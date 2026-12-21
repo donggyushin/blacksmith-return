@@ -1,0 +1,21 @@
+# macOS
+.DS_Store
+
+# Godot
+.godot/
+*.translation
+export_credentials.cfg
+
+# 빌드 산출물과 구운 중간 파일
+build/
+*.bin
+
+# 비밀 값
+.env
+.env.*
+
+# Claude Code 개인 설정
+.claude/settings.local.json
+
+# oh-my-claudecode 세션 상태
+.omc/
