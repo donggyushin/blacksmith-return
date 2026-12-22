@@ -6,12 +6,19 @@
 | --- | --- | --- | --- | --- | --- |
 | `skye_cuillin.ogg` | [Skye Cuillin](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100346) | Kevin MacLeod | 산속 맵 | CC BY 4.0 | 끊기지 않게 되풀이되도록 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0.2 끝 184 겹침 8) |
 | `drums_of_the_deep.ogg` | [Drums of the Deep](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400021) | Kevin MacLeod | 동굴 잠입 | CC BY 4.0 | 끊기지 않게 되풀이되도록 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0.2 끝 164 겹침 8) |
+| `world_op2.ogg` | [World_OP2](https://peritune.com/blog/2020/10/09/world_op2/) | PeriTune | 시작 화면 | CC BY 4.0 | 끊기지 않게 되풀이되도록 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0 끝 118 겹침 8) |
 
 ## 크레딧 문구
 
 ```
 "Skye Cuillin" Kevin MacLeod (incompetech.com), edited to loop
 "Drums of the Deep" Kevin MacLeod (incompetech.com), edited to loop
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+```
+
+```
+"World_OP2" PeriTune (https://peritune.com/), edited to loop
 Licensed under Creative Commons: By Attribution 4.0 License
 http://creativecommons.org/licenses/by/4.0/
 ```
