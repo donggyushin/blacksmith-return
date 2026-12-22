@@ -1,0 +1,192 @@
+class_name Bandit
+extends Actor
+## 도적 졸개. 공격은 모두 "예고(warn) → 판정(strike)" 두 단계입니다.
+
+var kind := "sword"
+var rules: Dictionary
+var seat := 0.0          # 둘러설 때의 자리(각도)
+var awake := false
+var _struck := false
+var _wait := 0.0
+## 마지막으로 맞은 뒤 지난 시간. 맞고 있는 도적보다 옆의 도적이 먼저 덤빕니다.
+var rested := 9.0
+var _heavy_from := Vector2.ZERO
+var _bumped := {}
+
+
+func setup(world_: Fight, kind_: String) -> void:
+	world = world_
+	kind = kind_
+	rules = Rules.SWORDSMAN if kind == "sword" else Rules.ARCHER
+	hp = rules.hp
+	radius = rules.radius
+	add_child(figure)
+	figure.setup(kind, false)
+	_wait = randf_range(0.2, 0.7)
+
+
+func warning() -> bool:
+	return state == "warn"
+
+
+## 예고가 얼마나 찼는지 0~1.
+func ripe() -> float:
+	return clampf(t / rules.warn, 0.0, 1.0)
+
+
+func step(dt: float) -> void:
+	step_body(dt)
+	_wait = maxf(0.0, _wait - dt)
+	rested += dt
+	var hero := world.hero
+	var to := hero.position - position
+	var before := position
+	match state:
+		"idle":
+			if awake and hero.alive():
+				if kind == "sword":
+					_think_sword(dt, to)
+				else:
+					_think_bow(dt, to)
+		"warn":
+			if kind == "bow" and t < rules.warn - rules.lock:
+				facing = to.normalized()
+			if t >= rules.warn:
+				_struck = false
+				enter("strike")
+				if kind == "sword":
+					shove(facing, rules.lunge)
+					Sound.play("swing2", -3.0)
+				else:
+					world.shoot(self, facing)
+		"strike":
+			if kind == "sword" and not _struck and t >= 0.04:
+				_struck = true
+				if Rules.in_arc(position, facing, hero.position, hero.radius * 0.5, rules.reach, rules.arc):
+					world.hero_hit(rules.damage, facing)
+			if t >= (rules.strike if kind == "sword" else 0.15):
+				enter("rest")
+		"rest":
+			if t >= rules.rest:
+				_wait = randf_range(0.1, 0.5)
+				enter("idle")
+		"stagger":
+			if t >= rules.stagger:
+				enter("idle")
+		"flung":
+			world.domino(self, _bumped)
+			if air == 0.0 and t > 0.1 and slide.length() < 60.0:
+				enter("lie" if alive() else "dead")
+		"lie":
+			if t >= Rules.DOWN_TIME:
+				_wait = 0.4
+				enter("idle")
+		"dead":
+			figure.modulate.a = clampf(1.6 - t, 0.0, 1.0)
+			if t > 1.6:
+				world.remove(self)
+				return
+	_show(before.distance_to(position))
+
+
+func _think_sword(dt: float, to: Vector2) -> void:
+	facing = to.normalized()
+	if world.my_turn(self):
+		if Rules.span(to) <= rules.start:
+			world.turn_used()
+			enter("warn")
+			Sound.play("warn", -8.0)
+			return
+		_walk(dt, world.hero.position)
+		return
+	# 차례가 아니면 둘러서서 천천히 돕니다.
+	seat += dt * 0.25
+	var spot := world.hero.position + Vector2(cos(seat), sin(seat) * Rules.SQUASH) * float(rules.stand)
+	if position.distance_to(spot) > 14.0:
+		_walk(dt, spot, 0.75)
+
+
+func _think_bow(dt: float, to: Vector2) -> void:
+	facing = to.normalized()
+	var d := Rules.span(to)
+	if d < rules.near and _wait > 0.0:
+		_walk(dt, position - to.normalized().rotated(0.5) * 100.0)
+	elif d > rules.far:
+		_walk(dt, world.hero.position)
+	elif _wait <= 0.0:
+		enter("warn")
+		Sound.play("bow_draw", -6.0)
+
+
+func _walk(dt: float, spot: Vector2, pace := 1.0) -> void:
+	var way := (spot - position).normalized() + world.apart(self)
+	position = world.settle(position + way.limit_length(1.0) * float(rules.speed) * pace * dt)
+
+
+func can_be_hit() -> bool:
+	return alive() and state != "lie"
+
+
+func take(damage: float, way: Vector2, push: float, heavy: bool) -> void:
+	hp = maxf(0.0, hp - damage)
+	rested = 0.0
+	awake = true
+	flash()
+	if heavy or not alive():
+		fling(way, maxf(push, 130.0))
+	elif state == "strike" or (state == "warn" and ripe() >= rules.get("poise", 1.0)):
+		pass  # 이미 휘두르기 시작했습니다
+	else:
+		shove(way, push)
+		facing = -way.normalized()
+		enter("stagger")
+
+
+func fling(way: Vector2, push: float) -> void:
+	_bumped = {}
+	facing = -way.normalized()
+	shove(way, push)
+	air_speed = clampf(push * 1.5, 220.0, 380.0)
+	enter("flung")
+
+
+func landed() -> void:
+	if state == "flung":
+		Sound.play("fall", -4.0)
+		world.dust(position, 10)
+
+
+func _show(moved: float) -> void:
+	figure.lean = 0.0
+	figure.squeeze = 1.0
+	figure.blade = 0.8
+	match state:
+		"warn":
+			figure.blade = lerpf(0.8, -2.3, minf(t * 6.0, 1.0))
+			figure.lean = -0.12
+			figure.position.x = sin(t * 70.0) * 1.2 * ripe()
+			figure.show_frame("atk", 0 if t < 0.18 else 1, facing)
+		"strike":
+			figure.position.x = 0.0
+			figure.blade = 0.9
+			figure.lean = 0.2
+			figure.show_frame("atk", 2, facing)
+		"rest":
+			figure.lean = 0.12
+			figure.show_frame("atk", 2 if t < 0.25 else 3, facing)
+		"stagger":
+			figure.position.x = 0.0
+			figure.lean = -0.25
+			figure.show_frame("hurt", 0, facing)
+		"flung":
+			figure.position.x = 0.0
+			figure.lean = -minf(t * 7.0, 1.45)
+			figure.show_frame("down", 0, facing)
+		"lie", "dead":
+			figure.lean = -1.45 if state == "dead" or t < Rules.DOWN_TIME - 0.2 else -0.5
+			figure.show_frame("down", 1, facing)
+		_:
+			if moved > 0.2:
+				figure.show_frame("walk", stride(moved, 24.0, 4), facing)
+			else:
+				figure.show_frame("idle", 0, facing)

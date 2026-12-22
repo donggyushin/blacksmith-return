@@ -1,0 +1,118 @@
+class_name Figure
+extends Node2D
+## 인물의 그림. assets/characters/<이름>/<동작>.png(칸 256, 발 (128,200))을 읽습니다.
+## 그 동작의 시트가 아직 없으면 임시 그림(주인공의 서 있는 그림에 색을 입히고 칼을 그린 것)을 씁니다.
+## 시트가 그 이름의 자리에 들어오면 코드를 고치지 않아도 바뀝니다.
+
+const DIR := "res://assets/characters/%s/%s.png"
+const CELL := 256
+const FOOT := Vector2(128, 200)
+## 줄의 방향. 왼쪽은 뒤집어 씁니다.
+const ROWS_8 := ["S", "SE", "E", "NE", "N"]
+const ROWS_4 := ["S", "E", "N"]
+const TINT := {"hero": Color.WHITE, "sword": Color(1.0, 0.45, 0.4), "bow": Color(0.5, 0.95, 0.55)}
+
+const FLASH := "shader_type canvas_item;
+uniform float flash = 0.0;
+void fragment() { COLOR.rgb = COLOR.rgb * (1.0 + 1.6 * flash) + vec3(0.42, 0.36, 0.28) * flash; }"
+
+static var _sheets := {}
+static var _shader: Shader
+
+var who := "hero"
+var eight := true
+## 임시 그림에서 쓸 칼의 각도(facing 기준, 라디안)와 몸짓.
+var blade := 0.9
+var lean := 0.0
+var spin := 0.0
+var squeeze := 1.0
+
+var _sprite := Sprite2D.new()
+var _facing := Vector2.DOWN
+var _temp := true
+
+
+func setup(name_: String, eight_ways: bool) -> void:
+	who = name_
+	eight = eight_ways
+	if _shader == null:
+		_shader = Shader.new()
+		_shader.code = FLASH
+	var mat := ShaderMaterial.new()
+	mat.shader = _shader
+	_sprite.material = mat
+	_sprite.centered = false
+	add_child(_sprite)
+	show_frame("idle", 0, Vector2.DOWN)
+
+
+static func sheet(who_: String, motion: String) -> Texture2D:
+	var path := DIR % [who_, motion]
+	if not _sheets.has(path):
+		_sheets[path] = load(path) if ResourceLoader.exists(path) else null
+	return _sheets[path]
+
+
+static func frames(who_: String, motion: String) -> int:
+	var texture := sheet(who_, motion)
+	return int(texture.get_width() / float(CELL)) if texture else 0
+
+
+func flash(amount: float) -> void:
+	(_sprite.material as ShaderMaterial).set_shader_parameter("flash", amount)
+
+
+func show_frame(motion: String, frame: int, facing: Vector2) -> void:
+	_facing = facing
+	var texture := sheet(who, motion)
+	_temp = texture == null
+	if _temp:
+		var still := sheet("hero", "still")
+		_sprite.texture = still
+		_sprite.region_enabled = false
+		_sprite.offset = Vector2(-still.get_width() * 0.5, -still.get_height() + 6)
+		_sprite.flip_h = facing.x < -0.05
+		_sprite.self_modulate = TINT[who]
+		_sprite.rotation = spin + lean * (signf(facing.x) if absf(facing.x) > 0.2 else 0.0)
+		_sprite.scale = Vector2(1.0 / squeeze, squeeze)
+		_sprite.position = Vector2(0, -80) + Vector2(0, 80).rotated(_sprite.rotation) if spin != 0.0 else Vector2.ZERO
+	else:
+		_sprite.texture = texture
+		_sprite.region_enabled = true
+		var rows := ROWS_8 if eight else ROWS_4
+		var pick := _row(facing)
+		var columns := int(texture.get_width() / float(CELL))
+		_sprite.region_rect = Rect2(clampi(frame, 0, columns - 1) * CELL, rows.find(pick[0]) * CELL, CELL, CELL)
+		_sprite.flip_h = pick[1]
+		_sprite.offset = -FOOT
+		_sprite.self_modulate = Color.WHITE
+		_sprite.rotation = 0.0
+		_sprite.scale = Vector2.ONE
+		_sprite.position = Vector2.ZERO
+	queue_redraw()
+
+
+## [줄 이름, 뒤집는지]
+func _row(facing: Vector2) -> Array:
+	var angle := Rules.ground(facing).angle()
+	if eight:
+		var i := posmod(roundi(angle / (PI / 4.0)), 8)
+		return [["E", false], ["SE", false], ["S", false], ["SE", true], ["E", true], ["NE", true], ["N", false], ["NE", false]][i]
+	# 네 방향은 옆을 조금 더 자주 씁니다. 옆모습이 공격을 읽기 쉽습니다.
+	if absf(facing.x) >= absf(facing.y) * 0.8:
+		return ["E", facing.x < 0.0]
+	return ["S" if facing.y > 0.0 else "N", false]
+
+
+func _draw() -> void:
+	if not _temp or spin != 0.0:
+		return
+	var hand := Vector2(_facing.x * 16.0, -72.0 + _facing.y * 8.0)
+	var way := Vector2.from_angle(_facing.angle() + blade)
+	way.y *= 0.8
+	if who == "bow":
+		draw_arc(hand + _facing * 14.0, 30.0, _facing.angle() - 1.2, _facing.angle() + 1.2, 12, Color("6b4a2b"), 4.0)
+		return
+	var length := 74.0 if who == "hero" else 56.0
+	draw_line(hand, hand + way * length, Color("2a2430"), 8.0)
+	draw_line(hand, hand + way * (length - 2.0), Color("dfe6ee"), 4.0)

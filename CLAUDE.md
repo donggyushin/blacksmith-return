@@ -28,6 +28,16 @@
 - 기기는 PC 입니다. 휴대폰은 지원하지 않지만 옮길 수 있게 만듭니다(8장).
 - 코드를 시작하면 이 파일에 명령어, 폴더 구조, 금지 사항을 채웁니다(`GAME_DESIGN.md` 11.3, 13장).
 
+## 코드 (`game/`, Godot 4)
+
+- 해 보기: `godot --path game`
+- 자동 시험: `./game/tests/run.sh` (입력, 능숙한 봇, 서툰 봇. 몇 초면 끝남)
+- 화면 사진: `./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --bot --lazy --shots=<폴더>`
+- 그림 넣기: `./tools/import_art.sh` (그림 폴더의 시트를 복사). 효과음: `~/tools/ace-step/.venv/bin/python tools/sound/make_sfx.py`
+- 싸움의 값은 `scripts/combat/rules.gd` 에만, 키는 `scripts/core/controls.gd` 에만, 걸을 자리와 적의 자리는 `assets/map/hideout.json` 에만 적습니다.
+- 인물 시트: `assets/characters/<이름>/<동작>.png`, 칸 256, 발 (128,200), 줄은 주인공 S·SE·E·NE·N, 졸개 S·E·N(왼쪽은 뒤집음). 시트가 없으면 임시 그림이 나옵니다.
+- 지금 바닥은 한 장짜리 평면 그림입니다. 3D 지형은 아직 넣지 않았습니다.
+
 ## 일하는 규칙
 
 - 답과 보고는 한국어로, 결론부터 씁니다. 확인한 것과 확인하지 못한 것을 나눠 적습니다.

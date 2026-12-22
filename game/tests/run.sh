@@ -1,0 +1,22 @@
+#!/bin/bash
+# 자동 시험을 모두 동시에 돌립니다(창 없음, 소리 없음).  ./game/tests/run.sh
+# 시험마다 프레임 상한(--quit-after)을 걸어, 오류로 멈춰도 끝나게 합니다.
+cd "$(dirname "$0")/../.." || exit 2
+out="$(mktemp -d)"
+one() {
+  local name="$1" want="$2" frames="$3"; shift 3
+  ./game/tests/godot.sh --headless --path game --fixed-fps 60 --quit-after "$frames" "$@" >"$out/$name" 2>&1
+  if grep -q "$want" "$out/$name" && ! grep -q "SCRIPT ERROR" "$out/$name"; then
+    echo "통과 $name: $(grep "$want" "$out/$name")"
+  else
+    echo "실패 $name"; tail -25 "$out/$name"; return 1
+  fi
+}
+godot --headless --path game --import >/dev/null 2>&1
+pids=()
+one "키와 마우스 입력" "INPUT OK" 900 -- --keys & pids+=($!)
+one "능숙한 봇" "BOT OK" 9600 -- --bot & pids+=($!)
+one "서툰 봇" "BOT OK" 9600 -- --bot --lazy & pids+=($!)
+failed=0
+for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+exit $failed
