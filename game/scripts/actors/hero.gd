@@ -4,14 +4,18 @@ extends Actor
 
 signal died
 
+const LAP := 215.0      # 달리기 한 바퀴(두 걸음)에 가는 거리. 짧으면 종종걸음, 길면 미끄러져 보입니다
+const BREATH := 6.0     # 서 있을 때 1초에 넘기는 장
+
 var stage := 0          # 지금(또는 방금) 친 단, 0 부터
-var potions: int = Rules.HERO.potions
+var bag := Bag.new()
 var safe := 0.0
 var _struck := false
 var _roll_wait := 0.0
 var _grace := 0.0       # 다음 단으로 이을 수 있는 남은 시간
 var _want := ""         # 미리 누른 행동
 var _want_left := 0.0
+var _lap := 0.0
 var _roll_way := Vector2.DOWN
 
 
@@ -25,6 +29,8 @@ func setup(world_: Fight) -> void:
 
 ## 누른 것은 화면이 멈춘 동안에도 받아 둡니다.
 func press(action: String) -> void:
+	if action == "attack" and _want == "roll":
+		return       # 미리 누른 구르기를 뒤이은 공격이 지우지 않게 합니다
 	_want = action
 	_want_left = Rules.HERO.buffer
 
@@ -56,11 +62,12 @@ func step(dt: float, move: Vector2, aim: Vector2) -> void:
 			if move != Vector2.ZERO:
 				facing = move.normalized()
 				position = world.settle(position + move * Rules.HERO.speed * dt)
+				world.coach.did("walk")
 		"attack":
 			var now: Dictionary = Rules.SWORD[stage]
 			if not _struck and t >= now.hit:
 				_struck = true
-				world.hero_strike(now, stage)
+				world.hero_strike(now)
 			if t >= now.end:
 				_grace = Rules.HERO.combo_grace
 				enter("idle")
@@ -80,6 +87,7 @@ func _start_attack(move: Vector2, aim: Vector2) -> void:
 	stage = stage + 1 if follows and stage + 1 < Rules.SWORD.size() else 0
 	_want = ""
 	_struck = false
+	world.hud.pressed("attack")
 	if aim != Vector2.ZERO:
 		facing = aim.normalized()
 	elif move != Vector2.ZERO:
@@ -99,6 +107,8 @@ func _start_attack(move: Vector2, aim: Vector2) -> void:
 func _start_roll(move: Vector2) -> void:
 	_want = ""
 	_roll_wait = Rules.ROLL.every
+	world.coach.did("roll")
+	world.hud.pressed("roll")
 	_roll_way = move.normalized() if move != Vector2.ZERO else facing
 	facing = _roll_way
 	slide = Vector2.ZERO
@@ -112,13 +122,25 @@ func _start_roll(move: Vector2) -> void:
 	world.dust(position, 6)
 
 
-func drink() -> void:
-	if potions <= 0 or not alive() or hp >= Rules.HERO.hp:
-		return
-	potions -= 1
-	hp = minf(Rules.HERO.hp, hp + Rules.HERO.potion_heal)
+## 다시 구를 수 있을 때까지 남은 시간.
+func roll_wait() -> float:
+	return _roll_wait
+
+
+## 단축 칸(0 은 Q, 1 은 E)에 넣어 둔 아이템을 씁니다.
+func use_quick(slot: int) -> void:
+	if bag.quick[slot] != "" and use(bag.quick[slot]):
+		world.hud.pressed("slot_%d" % (slot + 1))
+
+
+## 썼으면 true. 없거나 쓸 필요가 없으면 줄어들지 않습니다.
+func use(id: String) -> bool:
+	if not alive() or hp >= Rules.HERO.hp or not bag.take(id):
+		return false
+	hp = minf(Rules.HERO.hp, hp + Items.TABLE[id].heal)
 	Sound.play("potion", -4.0)
 	world.glow(position)
+	return true
 
 
 ## 맞으면 true, 피했으면 false.
@@ -155,23 +177,26 @@ func _show(move: Vector2) -> void:
 			figure.show_frame(now.motion, _attack_frame(now), facing)
 		"roll":
 			figure.spin = TAU * clampf(t / Rules.ROLL.time, 0.0, 1.0) * (-1.0 if facing.x < 0.0 else 1.0)
-			figure.show_frame("roll", int(t / Rules.ROLL.time * 5.0), facing)
+			figure.show_frame("roll", int(t / Rules.ROLL.time * maxi(figure.row_frames("roll", facing), 5)), facing)
 		"hurt":
 			figure.lean = -0.22
 			figure.show_frame("hurt", 0, facing)
 		"down":
 			figure.lean = -minf(t * 5.0, 1.45)
-			figure.show_frame("down", 0 if t < 0.35 else 1, facing)
+			figure.show_frame("down", mini(int(t / 0.13), maxi(figure.row_frames("down", facing), 2) - 1), facing)
 		_:
 			if move != Vector2.ZERO:
-				var count := maxi(Figure.frames("hero", "run"), 6)
-				var frame := stride(move.length() * Rules.HERO.speed * get_process_delta_time(), 30.0, count)
+				# 방향마다 장 수가 달라, 장이 아니라 한 바퀴에서 온 만큼(0~1)으로 넘깁니다.
+				_lap = fposmod(_lap + move.length() * Rules.HERO.speed * get_process_delta_time() / LAP, 1.0)
+				var count := maxi(figure.row_frames("run", facing), 1)
 				figure.lean = 0.07
-				figure.squeeze = 1.0 + 0.03 * sin(_step * 0.07)
-				figure.show_frame("run", frame, facing)
+				figure.squeeze = 1.0 + 0.03 * sin(_lap * TAU)
+				figure.show_frame("run", int(_lap * count), facing)
 			else:
 				figure.squeeze = 1.0 + 0.008 * sin(Time.get_ticks_msec() * 0.004)
-				figure.show_frame("idle", 0, facing)
+				_lap = 0.0
+				var breath := maxi(figure.row_frames("idle", facing), 1)
+				figure.show_frame("idle", int(t * BREATH) % breath, facing)
 
 
 ## 맞는 순간(hit)에 베는 장이 보이게 장을 나눕니다. 그림과 판정이 같은 표(Rules.SWORD)를 읽습니다.
@@ -184,7 +209,11 @@ func _attack_frame(now: Dictionary) -> int:
 		return int(t / (now.hit - 0.03) * strike)
 	if t < now.hit + 0.03:
 		return strike
-	return mini(count - 1, strike + 1 + int((t - now.hit - 0.03) / (now.end - now.hit) * (count - strike - 1)))
+	# 칼자국이 남은 다음 장은 짧게 지나가고, 나머지 시간은 버티고 거두는 자세입니다.
+	var after: float = t - now.hit - 0.03
+	if after < 0.05:
+		return strike + 1
+	return mini(count - 1, strike + 2 + int((after - 0.05) / (now.end - now.hit - 0.08) * (count - strike - 2)))
 
 
 func _temp_blade(now: Dictionary) -> float:

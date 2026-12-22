@@ -1,4 +1,6 @@
 {
+  "picture": "map.png",
+  "midday": true,
   "size": [1920, 2560],
   "start": [960, 2360],
   "zones": {

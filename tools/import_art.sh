@@ -3,12 +3,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 art="$HOME/Documents/blacksmith-return-art"
-hero="$art/round-2026-12-22-hero-motion/codex"
 bandits="$art/round-2026-12-22-bandits/codex"
 to=game/assets
-for motion in run idle atk1 atk2 atk3 atk4 roll hurt down; do
-  [ -f "$hero/$motion.png" ] && cp "$hero/$motion.png" "$to/characters/hero/$motion.png"
-done
+uv run -q --no-project --with pillow --with numpy --with scipy python tools/art/hero_sheets.py
 for who in sword bow; do
   for motion in walk idle atk hurt down; do
     [ -f "$bandits/${who}_$motion.png" ] && cp "$bandits/${who}_$motion.png" "$to/characters/$who/$motion.png"
@@ -17,7 +14,11 @@ done
 [ -f "$bandits/arrow.png" ] && cp "$bandits/arrow.png" "$to/characters/bow/arrow.png"
 [ -f "$bandits/map.png" ] && cp "$bandits/map.png" "$bandits/gate.png" "$to/map/"
 cp "$art/round-2026-12-22-bandit-chief/codex/A3.png" "$to/characters/chief/stand.png"
+uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python -I tools/art/terrain.py "$art/round-2026-12-22-mountain-trail" "$to/map"
 cp "$art/round-2026-12-22-brazier/codex/brazier.png" "$to/map/brazier.png"
+uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/hud_art.py "$art/round-2026-12-22-hud-frames" "$to/ui"
+mkdir -p "$to/props" && cp "$art/round-2026-12-22-forest-props/out/"{pine,spruce,stump,rock,bush}[1-5].png "$to/props/"
+cp "$art/round-2026-12-22-forest-props/out/props.json" "$to/props/props.json"
 cuts="$art/round-2026-12-22-memory-cuts"
 cp "$cuts/fix/5_smile.png" "$to/ending/cut_smile.png"
 cp "$cuts/fix/1_chief.png" "$to/ending/cut_chief.png"

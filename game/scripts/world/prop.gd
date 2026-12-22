@@ -1,0 +1,85 @@
+class_name Prop
+extends Node2D
+## 맵 위에 서 있는 나무, 바위, 덤불. position 이 땅에 닿는 점이고 사람과 앞뒤로 정렬됩니다.
+## 주인공이나 싸우는 적이 뒤에 가려지면 반투명해져 비쳐 보입니다. 그림과 값은 assets/props/ 에 있습니다.
+
+const DIR := "res://assets/props/%s"
+const CLEAR := 0.34       # 가릴 때의 진하기
+const FLAT := 0.6         # 막는 자리의 세로/가로. 비스듬히 내려다보므로 납작합니다
+## 사람의 몸에서 가려졌는지 볼 점들(발 기준).
+const BODY: Array[Vector2] = [Vector2(0, -20), Vector2(0, -55), Vector2(0, -95), Vector2(0, -135), Vector2(-18, -75), Vector2(18, -75)]
+const HIDDEN := 2         # 이만큼의 점이 가려지면 비칩니다
+
+static var _table := {}
+static var _images := {}
+
+var kind := ""
+var radius := 0.0
+var flip := false
+
+var _sprite := Sprite2D.new()
+var _foot := Vector2.ZERO
+var _image: Image
+var _wide := 0.0
+
+
+## bright 는 그림의 밝기. 숲 안쪽의 나무일수록 어둡습니다.
+func setup(kind_: String, at: Vector2, flip_: bool, bright := 1.0) -> void:
+	if _table.is_empty():
+		_table = JSON.parse_string(FileAccess.get_file_as_string(DIR % "props.json"))
+	kind = kind_
+	position = at
+	flip = flip_
+	var row: Dictionary = _table[kind]
+	radius = row.radius
+	_foot = Vector2(row.foot[0], row.foot[1])
+	_sprite.texture = load(DIR % (kind + ".png"))
+	if not _images.has(kind):
+		_images[kind] = _sprite.texture.get_image()
+	_image = _images[kind]
+	if flip:
+		_foot.x = _image.get_width() - _foot.x
+	_sprite.centered = false
+	_sprite.flip_h = flip
+	_sprite.offset = -_foot
+	_sprite.modulate = Color(bright, bright, bright * 1.03)
+	_wide = maxf(radius * 1.5, _image.get_width() * 0.26)
+	add_child(_sprite)
+
+
+## 이 물건이 그 자리에 선 사람을 가리는지.
+func hides(at: Vector2) -> bool:
+	if at.y >= position.y or at.y < position.y - _foot.y or absf(at.x - position.x) > _image.get_width():
+		return false
+	var covered := 0
+	for point in BODY:
+		var p := Vector2i(at + point - position + _foot)
+		if flip:
+			p.x = _image.get_width() - 1 - p.x
+		if Rect2i(Vector2i.ZERO, _image.get_size()).has_point(p) and _image.get_pixelv(p).a > 0.5:
+			covered += 1
+	return covered >= HIDDEN
+
+
+func fade(clear: bool, dt: float) -> void:
+	_sprite.modulate.a = move_toward(_sprite.modulate.a, CLEAR if clear else 1.0, dt * 4.0)
+
+
+## 줄기나 바위 속으로 들어온 자리를 밖으로 밀어냅니다. body 는 사람의 반지름.
+func push_out(at: Vector2, body: float) -> Vector2:
+	if radius <= 0.0 or absf(at.y - position.y) > radius + body:
+		return at
+	var gap := at - position
+	gap.y /= FLAT
+	var need := radius + body
+	if gap.length_squared() >= need * need:
+		return at
+	var way := gap.normalized() if gap != Vector2.ZERO else Vector2.DOWN
+	return position + Vector2(way.x, way.y * FLAT) * need
+
+
+func _draw() -> void:
+	var wide := _wide
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.4))
+	draw_circle(Vector2(wide * 0.15, 0), wide, Color(0.03, 0.02, 0.06, 0.30))
+	draw_circle(Vector2(wide * 0.08, 0), wide * 0.6, Color(0.03, 0.02, 0.06, 0.28))

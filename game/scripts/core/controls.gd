@@ -8,7 +8,9 @@ const KEYS := {
 	"down": [KEY_S, KEY_DOWN],
 	"attack": [KEY_J],
 	"roll": [KEY_SPACE, KEY_SHIFT],
-	"potion": [KEY_Q],
+	"slot_1": [KEY_Q],
+	"slot_2": [KEY_E],
+	"bag": [KEY_I, KEY_TAB],
 	"restart": [KEY_R],
 	"pause": [KEY_ESCAPE],
 }

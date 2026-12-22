@@ -1,0 +1,173 @@
+class_name Coach
+extends CanvasLayer
+## 처음 하는 사람에게 조작을 알려 주는 안내 창. 그 조작이 필요한 순간에 한 번씩만 나옵니다.
+## 해내면 바로 닫히고, 해내지 않아도 STAY 초 뒤에 닫힌 다음 다시 나오지 않습니다.
+
+## [작은 제목, 문장 조각들]. {"key"} 는 키 모양으로 그립니다.
+## 공격과 회복약은 화면의 아이콘(hud.gd)에 키가 적혀 있어 알려 주지 않습니다.
+const CARDS := {
+	"walk": ["이동", ["움직이시려면", {"key": "W"}, {"key": "A"}, {"key": "S"}, {"key": "D"}, "를 누르세요"]],
+	"roll": ["회피", ["회피하시려면", {"key": "Shift"}, "나", {"key": "Space"}, "를 누르세요"]],
+	"bag": ["가방", ["주운 물건을 보시려면", {"key": "I"}, "를 누르세요"]],
+}
+const WAIT := 2.5         # 처음에 이만큼 움직이지 않으면 걷는 법을 알려 줍니다
+const STAY := 7.0
+const SLOW := 0.12        # 회피를 알려 줄 때의 시간의 빠르기. 적의 칼이 오는 동안 읽을 수 있게 합니다
+const SLOW_FOR := 4.0
+const GOLD := Color("e8c27a")
+const INK := Color("f7efdf")
+const FONT := "res://assets/fonts/Hahmlet-Variable.ttf"
+
+var world: Fight
+## 지금 보이는 안내의 이름. 없으면 "".
+var now := ""
+## 해냈거나 이미 보여 준 조작.
+var done := {}
+var _found := false      # 땅에서 물건을 처음 주웠습니다
+
+var _card := Control.new()
+var _shown := ""          # 사라지는 동안에도 그릴 안내
+var _open := 0.0          # 0 닫힘 ~ 1 열림
+var _age := 0.0
+var _still := 0.0
+var _body: FontVariation
+var _strong: FontVariation
+var _board := StyleBoxTexture.new()
+var _jewel: Texture2D
+var _cap: StyleBoxTexture
+
+
+func _ready() -> void:
+	layer = 3
+	_body = font(500)
+	_strong = font(700)
+	_board.texture = load(PLAQUE)
+	_board.set_texture_margin_all(44)
+	_jewel = load(GEM)
+	_cap = Hud.key_box("key", 11, 9, 15)
+	_card.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.draw.connect(_paint)
+	add_child(_card)
+
+
+static func font(weight: int) -> FontVariation:
+	var made := FontVariation.new()
+	made.base_font = load(FONT)
+	made.variation_opentype = {"wght": weight}
+	return made
+
+
+## 그 조작을 해냈습니다.
+func did(what: String) -> void:
+	done[what] = true
+	if now == what:
+		now = ""
+
+
+func found() -> void:
+	_found = true
+
+
+## 이 안내가 떠 있는 동안의 시간의 빠르기.
+func pace() -> float:
+	return SLOW if now == "roll" and _age < SLOW_FOR else 1.0
+
+
+## dt 는 느려지지 않은 실제 시간입니다.
+func step(dt: float) -> void:
+	_still = 0.0 if done.has("walk") else _still + dt
+	_age += dt
+	if world.over or not world.hero.alive() or _age > STAY:
+		now = ""
+	if now == "" and not world.over and world.hero.alive():
+		var need := _need()
+		if need != "" and _open <= 0.0:
+			now = need
+			done[need] = true
+			_shown = need
+			_age = 0.0
+	_open = move_toward(_open, 1.0 if now != "" else 0.0, dt * 5.0)
+	_card.queue_redraw()
+
+
+func _need() -> String:
+	var hero := world.hero
+	if not done.has("roll") and world.foes.any(func(f: Bandit) -> bool: return f.alive() and f.warning() and (f.kind == "bow" or Rules.span(f.position - hero.position) < 190.0)):
+		return "roll"
+	if not done.has("walk") and _still > WAIT:
+		return "walk"
+	if not done.has("bag") and _found:
+		return "bag"
+	return ""
+
+
+# --- 그리기 ---
+
+const SIZE := 23
+const GAP := 9.0
+const TALL := 116.0
+const PLAQUE := "res://assets/ui/plaque.png"
+const GEM := "res://assets/ui/plaque_gem.png"
+
+
+func _width(part: Variant) -> float:
+	if part is String:
+		return _body.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
+	return maxf(48.0, roundf(_strong.get_string_size(part.key, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 30.0))
+
+
+func _paint() -> void:
+	if _open <= 0.0:
+		return
+	var ease_ := 1.0 - pow(1.0 - _open, 3.0)
+	_card.modulate.a = ease_
+	var parts: Array = CARDS[_shown][1]
+	var wide := -GAP
+	for part: Variant in parts:
+		wide += _width(part) + GAP
+	var middle := Vector2(_card.size.x * 0.5, _card.size.y - 138.0 + 16.0 * (1.0 - ease_))
+	_back(middle, wide * 0.5 + 62.0)
+	# 작은 제목과 양옆의 마름모
+	var title: String = CARDS[_shown][0]
+	var tw := _strong.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+	_card.draw_string(_strong, middle + Vector2(-tw * 0.5, -18), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, GOLD)
+	for side: float in [-1.0, 1.0]:
+		_gem(middle + Vector2(side * (tw * 0.5 + 18.0), -24), 4.0)
+	var x := middle.x - wide * 0.5
+	var line := middle.y + 16.0
+	for part: Variant in parts:
+		var w := _width(part)
+		if part is String:
+			_card.draw_string(_body, Vector2(x, line + 8.0), part, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, INK)
+		else:
+			_key(Rect2(x, line - 20.0, w, 44.0), part.key)
+		x += w + GAP
+
+
+## 청동 테를 두른 판자. 위아래 가운데에 장식이 박혀 있습니다.
+func _back(middle: Vector2, half: float) -> void:
+	var board := Rect2(middle - Vector2(half, TALL * 0.5), Vector2(half * 2.0, TALL))
+	board.position = board.position.round()
+	board.size = board.size.round()
+	var dark := StyleBoxFlat.new()
+	dark.bg_color = Color(0.02, 0.01, 0.03, 0.4)
+	dark.set_corner_radius_all(6)
+	_card.draw_style_box(dark, Rect2(board.position + Vector2(4, 7), board.size))
+	_card.draw_style_box(_board, board)
+	var jewel := _jewel.get_size()
+	for y: float in [board.position.y + 6.0, board.end.y - 6.0]:
+		_card.draw_texture(_jewel, (Vector2(middle.x, y) - jewel * 0.5).round())
+
+
+func _gem(at: Vector2, r: float) -> void:
+	_card.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0)]), GOLD)
+
+
+func _key(rect: Rect2, text: String) -> void:
+	# 눌러야 할 키가 천천히 눌렸다 올라옵니다.
+	var press := 3.0 if fmod(_age, 1.1) > 0.75 else 0.0
+	var face := Rect2((rect.position + Vector2(0, press)).round(), rect.size)
+	_card.draw_style_box(_cap, face)
+	var w := _strong.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	_card.draw_string(_strong, (face.position + Vector2((face.size.x - w) * 0.5, 23.0)).round(), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("33261c"))

@@ -4,17 +4,19 @@ extends Node2D
 ## 순서: 주인공이 먼저 움직이고 벤 다음 적이 움직입니다. 같은 때에 치면 먼저 때린 주인공이 이깁니다.
 
 const DUSK := Color(0.55, 0.50, 0.70)
-const MAP := "res://assets/map/hideout.json"
+## 처음 여는 맵. `-- --map=hideout` 처럼 다른 맵을 열 수 있습니다. fights 가 빈 맵은 돌아다니기만 합니다.
+const FIRST_MAP := "mountain"
+const MAP := "res://assets/map/%s.json"
 const GATE := "res://assets/map/gate.png"
-const HINT_START := "WASD 걷기    마우스 왼쪽·J 공격    Space·Shift 구르기    Q 회복약    Esc 멈춤"
-const HINT_DODGE := "화살은 옆으로 구르면 피할 수 있습니다"
 
 var map_size := Vector2.ZERO
 var zones := {}
 var hero: Hero
 var foes: Array[Bandit] = []
 var hud := Hud.new()
+var coach := Coach.new()
 var menu := PauseMenu.new()
+var bag_window := BagWindow.new()
 var ending := Ending.new()
 var fight := 0            # 지금(또는 다음) 싸움
 var fighting := false
@@ -29,8 +31,14 @@ var _shake := 0.0
 var _turn: Bandit
 var _turn_wait := 0.0
 var _arrows: Array[Arrow] = []
+var props: Array[Prop] = []
+## 걸을 자리를 칠한 그림(맵 json 의 walk). 흰 곳만 걸을 수 있습니다. 없으면 zones 의 다각형을 씁니다.
+var _walk: BitMap
+var _pickups: Array[Pickup] = []
 ## 저녁의 빛. 셰이더로 그리는 불과 바닥의 예고 표시는 이 빛을 받지 않아 또렷합니다.
 var sky := CanvasModulate.new()
+## 이 맵의 하늘빛. 맵 json 의 sky 가 없으면 DUSK 입니다.
+var dusk := DUSK
 var _camera := Camera2D.new()
 var _ground := Ground.new()
 var _marks := FloorMarks.new()
@@ -42,29 +50,57 @@ var _drop := 0.0
 
 
 func _ready() -> void:
-	_data = JSON.parse_string(FileAccess.get_file_as_string(MAP))
+	var map := FIRST_MAP
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--map="):
+			map = arg.trim_prefix("--map=")
+	_data = JSON.parse_string(FileAccess.get_file_as_string(MAP % map))
 	map_size = _point(_data.size)
 	for id: String in _data.zones:
 		var points := PackedVector2Array()
 		for pair: Array in _data.zones[id]:
 			points.append(_point(pair))
 		zones[id] = points
+	if _data.has("walk"):
+		var painted: Image = (load("res://assets/map/%s" % _data.walk) as Texture2D).get_image()
+		_walk = BitMap.new()
+		_walk.create(painted.get_size())
+		for y in painted.get_height():
+			for x in painted.get_width():
+				_walk.set_bit(x, y, painted.get_pixel(x, y).r > 0.5)
 	_ground.world = self
+	_ground.midday = _data.get("midday", false)
+	_ground.picture = "res://assets/map/%s" % _data.picture
 	_marks.world = self
 	_sorted.y_sort_enabled = true
 	hud.world = self
-	sky.color = DUSK
+	if _data.has("sky"):
+		dusk = Color(_data.sky)
+	sky.color = dusk
 	add_child(sky)
 	var clear := CanvasItemMaterial.new()
 	clear.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	_marks.material = clear
 	_effects.material = clear
 	add_child(_ground)
+	if _data.has("water"):
+		var creek := Sprite2D.new()
+		creek.texture = load("res://assets/map/%s" % _data.water)
+		creek.centered = false
+		creek.material = ShaderMaterial.new()
+		creek.material.shader = preload("res://assets/shaders/creek.gdshader")
+		add_child(creek)
 	add_child(_marks)
 	add_child(_sorted)
 	add_child(_effects)
-	_make_gate()
+	if _data.has("gate"):
+		_make_gate()
 	_make_fires()
+	for row: Array in _data.get("props", []):
+		var prop := Prop.new()
+		prop.setup(row[0], Vector2(row[1], row[2]), row.size() > 3 and row[3], row[4] if row.size() > 4 else 1.0)
+		_sorted.add_child(prop)
+		props.append(prop)
 	hero = Hero.new()
 	_sorted.add_child(hero)
 	hero.setup(self)
@@ -75,12 +111,17 @@ func _ready() -> void:
 	_camera.limit_right = int(map_size.x)
 	_camera.limit_bottom = int(map_size.y)
 	add_child(hud)
+	coach.world = self
+	add_child(coach)
+	bag_window.world = self
+	add_child(bag_window)
+	menu.bag = bag_window
 	add_child(menu)
 	ending.world = self
 	add_child(ending)
 	menu.restart.connect(begin.bind(0))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -112,7 +153,7 @@ func _make_gate() -> void:
 ## 저녁 마당을 밝히는 화로와, 바닥 그림에 있는 모닥불. 자리는 hideout.json 의 braziers, campfires 입니다.
 func _make_fires() -> void:
 	for kind: String in ["braziers", "campfires"]:
-		for pair: Array in _data[kind]:
+		for pair: Array in _data.get(kind, []):
 			var spot := Node2D.new()
 			spot.position = _point(pair)
 			var bowl := Vector2.ZERO
@@ -148,16 +189,18 @@ func begin(index: int) -> void:
 	over = false
 	_turn = null
 	_open = index > 0
-	_gate.visible = not _open
+	if _gate:
+		_gate.visible = not _open
 	hero.hp = Rules.HERO.hp
-	hero.potions = Rules.HERO.potions
+	hero.bag.reset()
+	_lay_items()
 	hero.slide = Vector2.ZERO
 	hero.safe = 0.5
 	hero.facing = Vector2.UP
 	hero.position = _point(_data.start) if index == 0 else _point(_data.gate.at)
 	hero.enter("idle")
 	_camera.position = hero.position
-	var list: Array = _data.fights[index].enemies
+	var list: Array = _data.fights[index].enemies if index < _data.fights.size() else []
 	for i in list.size():
 		var foe := Bandit.new()
 		foe.position = Vector2(list[i][1], list[i][2])
@@ -167,11 +210,11 @@ func begin(index: int) -> void:
 		foes.append(foe)
 	ending.stop()
 	hud.title("", 0.0)
-	hud.hint(HINT_START if index == 0 else "")
 
 
 func _process(delta: float) -> void:
-	var dt := minf(delta, 1.0 / 30.0)
+	var real := minf(delta, 1.0 / 30.0)
+	var dt := real * coach.pace()
 	clock += dt
 	var move := Controls.move()
 	var aim := Vector2.ZERO
@@ -186,8 +229,9 @@ func _process(delta: float) -> void:
 			hero.press("attack")
 		elif Input.is_action_pressed("attack"):
 			hero.hold_attack()
-		if not over and Input.is_action_just_pressed("potion"):
-			hero.drink()
+		for i in 2:
+			if not over and Input.is_action_just_pressed("slot_%d" % (i + 1)):
+				hero.use_quick(i)
 		# 싸우다 잘못 누르지 않게, 끝난 화면에서만 듣습니다. 도중에는 멈춤 화면에서 고릅니다.
 		if ending.beat == "title" and Input.is_action_just_pressed("restart"):
 			begin(0)
@@ -207,11 +251,45 @@ func _process(delta: float) -> void:
 		_check()
 	_marks.queue_redraw()
 	_follow(dt)
+	_see_through(real)
+	_pick_up()
+	coach.step(real)
 	if not hero.alive():
 		_drop += dt
 		if _drop > 1.8:
 			_drop = 0.0
 			begin(fight)
+
+
+## 주인공과 깨어 있는 적을 가리는 물건을 비치게 합니다. 숨어 있는 적은 비추지 않습니다.
+func _see_through(dt: float) -> void:
+	for prop in props:
+		var clear := prop.hides(hero.position)
+		if not clear:
+			clear = foes.any(func(f: Bandit) -> bool: return f.alive() and f.awake and prop.hides(f.position))
+		prop.fade(clear, dt)
+
+
+## 맵 json 의 items 를 땅에 놓습니다.
+func _lay_items() -> void:
+	for pickup in _pickups:
+		pickup.queue_free()
+	_pickups.clear()
+	for row: Array in _data.get("items", []):
+		var pickup := Pickup.new()
+		pickup.setup(row[0], Vector2(row[1], row[2]))
+		_sorted.add_child(pickup)
+		_pickups.append(pickup)
+
+
+func _pick_up() -> void:
+	for pickup: Pickup in _pickups.duplicate():
+		if hero.alive() and Rules.span(pickup.position - hero.position) < Pickup.NEAR and hero.bag.add(pickup.id):
+			hud.toast(pickup.id, 1)
+			coach.found()
+			Sound.play("potion", -9.0)
+			_pickups.erase(pickup)
+			pickup.queue_free()
 
 
 func _follow(dt: float) -> void:
@@ -227,7 +305,7 @@ func _follow(dt: float) -> void:
 
 
 func _check() -> void:
-	if over:
+	if over or _data.fights.is_empty():
 		return
 	if not fighting:
 		if fight < _data.fights.size() and foes.size() > 0 and (hero.position.y < _data.fights[fight].wake_y or foes.any(func(f: Bandit) -> bool: return f.awake and f.alive())):
@@ -238,30 +316,28 @@ func _check() -> void:
 				_open = false
 				_gate.visible = true
 				Sound.play("gate", -3.0)
-				hud.hint(HINT_DODGE)
 		return
 	if foes.any(func(f: Bandit) -> bool: return f.alive()):
 		return
 	fighting = false
 	if fight + 1 < _data.fights.size():
-		var kept := [hero.position, hero.hp, hero.potions, hero.state, hero.t, hero.stage, _camera.position, hero.facing]
+		var kept := [hero.position, hero.hp, hero.bag, hero.state, hero.t, hero.stage, _camera.position, hero.facing]
 		var dying := foes.duplicate()
 		foes.clear()
+		hero.bag = Bag.new()       # 가방은 다음 싸움으로 그대로 들고 갑니다
 		begin(fight + 1)
 		foes.append_array(dying)
 		hero.position = kept[0]
 		hero.hp = kept[1]
-		hero.potions = kept[2]
+		hero.bag = kept[2]
 		hero.state = kept[3]
 		hero.t = kept[4]
 		hero.stage = kept[5]
 		_camera.position = kept[6]
 		hero.facing = kept[7]
-		hud.hint("문이 열렸습니다")
 		Sound.play("gate")
 	else:
 		over = true
-		hud.hint("")
 		ending.play()
 
 
@@ -269,6 +345,10 @@ func _check() -> void:
 
 ## 걸을 수 있는 자리로 고칩니다. 밖이면 가장 가까운 가장자리로 옮겨, 벽을 따라 미끄러집니다.
 func settle(at: Vector2) -> Vector2:
+	for prop in props:
+		at = prop.push_out(at, 14.0)
+	if _walk:
+		return _on_path(at)
 	var best := at
 	var least := INF
 	for id: String in zones:
@@ -284,6 +364,29 @@ func settle(at: Vector2) -> Vector2:
 				least = d
 				best = near
 	return best
+
+
+## 그림에서 걸을 수 있는 가장 가까운 자리.
+func _on_path(at: Vector2) -> Vector2:
+	var size := Vector2(_walk.get_size())
+	var one := map_size / size
+	var here := (at / one).clamp(Vector2.ZERO, size - Vector2.ONE)
+	if _walk.get_bitv(Vector2i(here)):
+		return at
+	for r in range(1, 40):
+		var best := Vector2.ZERO
+		var least := INF
+		for i in r * 8:
+			var spot := here + Vector2.from_angle(TAU * i / (r * 8.0)) * r
+			if spot.x < 0.0 or spot.y < 0.0 or spot.x >= size.x or spot.y >= size.y or not _walk.get_bitv(Vector2i(spot)):
+				continue
+			var middle := (Vector2(Vector2i(spot)) + Vector2(0.5, 0.5)) * one
+			if middle.distance_squared_to(at) < least:
+				least = middle.distance_squared_to(at)
+				best = middle
+		if least < INF:
+			return best
+	return hero.position
 
 
 func apart(me: Bandit) -> Vector2:
@@ -335,8 +438,7 @@ func lunge_room(from: Vector2, facing: Vector2, wish: float) -> float:
 	return room
 
 
-func hero_strike(rules: Dictionary, stage: int) -> void:
-	_effects.trail(hero.position, hero.facing, stage, rules)
+func hero_strike(rules: Dictionary) -> void:
 	var heavy: bool = rules.get("heavy", false)
 	var hits := 0
 	for foe: Bandit in foes.duplicate():
@@ -353,6 +455,7 @@ func hero_strike(rules: Dictionary, stage: int) -> void:
 		_shake = maxf(_shake, rules.shake)
 		Sound.play("hit_heavy" if heavy else "hit")
 	if heavy:
+		_effects.slam(hero.position + hero.facing * 70.0)
 		_effects.dust(hero.position + hero.facing * 70.0, 14)
 		_shake = maxf(_shake, 4.0)
 

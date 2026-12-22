@@ -14,9 +14,11 @@ one() {
 }
 godot --headless --path game --import >/dev/null 2>&1
 pids=()
-one "키와 마우스 입력" "INPUT OK" 2400 -- --keys & pids+=($!)
-one "능숙한 봇" "BOT OK" 9600 -- --bot & pids+=($!)
-one "서툰 봇" "BOT OK" 9600 -- --bot --lazy & pids+=($!)
+one "키와 마우스 입력" "INPUT OK" 2400 -- --map=hideout --keys & pids+=($!)
+one "능숙한 봇" "BOT OK" 9600 -- --map=hideout --bot & pids+=($!)
+one "서툰 봇" "BOT OK" 9600 -- --map=hideout --bot --lazy & pids+=($!)
+one "산속 걷기" "STROLL OK" 3600 -- --stroll & pids+=($!)
+one "지름길과 회복약" "STROLL OK" 5400 -- --stroll --side & pids+=($!)
 failed=0
 for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
 exit $failed

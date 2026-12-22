@@ -1,19 +1,21 @@
 class_name Ground
 extends Node2D
-## 바닥. assets/map/map.png 가 있으면 그것을, 없으면 걸을 수 있는 자리를 칠한 임시 바닥을 그립니다.
-
-const PICTURE := "res://assets/map/map.png"
+## 바닥. 맵 json 의 picture 가 있으면 그것을, 없으면 걸을 수 있는 자리를 칠한 임시 바닥을 그립니다.
 
 var world: Fight
+var picture := ""
+## 한낮에 그린 그림이면 셰이더로 저녁처럼 바꿉니다.
+var midday := false
 var _picture: Texture2D
 
 
 func _ready() -> void:
-	if ResourceLoader.exists(PICTURE):
-		_picture = load(PICTURE)
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://assets/shaders/dusk_ground.gdshader")
-	material = mat
+	if ResourceLoader.exists(picture):
+		_picture = load(picture)
+	if midday:
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://assets/shaders/dusk_ground.gdshader")
+		material = mat
 
 
 func _draw() -> void:

@@ -7,7 +7,8 @@ extends Node2D
 const DIR := "res://assets/characters/%s/%s.png"
 const CELL := 256
 const FOOT := Vector2(128, 200)
-## 줄의 방향. 왼쪽은 뒤집어 씁니다.
+## 줄의 방향. 여덟 줄이면 뒤집지 않습니다(주인공은 장갑이 오른손에만 있음). 그보다 적으면 왼쪽을 뒤집어 씁니다.
+const ROWS_ALL := ["S", "SE", "E", "NE", "N", "NW", "W", "SW"]
 const ROWS_8 := ["S", "SE", "E", "NE", "N"]
 const ROWS_4 := ["S", "E", "N"]
 const TINT := {"hero": Color.WHITE, "sword": Color(1.0, 0.45, 0.4), "bow": Color(0.5, 0.95, 0.55)}
@@ -20,6 +21,7 @@ void fragment() { COLOR.rgb = COLOR.rgb * (1.0 + 1.6 * flash) + vec3(0.42, 0.36,
 	COLOR.rgb = COLOR.rgb * (1.0 + 0.9 * lit * vec3(1.0, 0.55, 0.3)) + vec3(2.4, 1.1, 0.35) * min(rim, 1.0) * lit; }"
 
 static var _sheets := {}
+static var _counts := {}
 static var _shader: Shader
 
 var who := "hero"
@@ -61,6 +63,33 @@ static func frames(who_: String, motion: String) -> int:
 	return int(texture.get_width() / float(CELL)) if texture else 0
 
 
+## 그 방향의 줄에 실제로 그려진 장 수. 시트가 없으면 0.
+func row_frames(motion: String, facing: Vector2) -> int:
+	var texture := sheet(who, motion)
+	if texture == null:
+		return 0
+	var key := DIR % [who, motion]
+	if not _counts.has(key):
+		_counts[key] = _count(texture)
+	return _counts[key][_row(facing, _full(texture))[0]]
+
+
+static func _count(texture: Texture2D) -> Array[int]:
+	var out: Array[int] = []
+	var image := texture.get_image()
+	var columns := int(image.get_width() / float(CELL))
+	for row in int(image.get_height() / float(CELL)):
+		var count := columns
+		while count > 1 and image.get_region(Rect2i((count - 1) * CELL, row * CELL, CELL, CELL)).is_invisible():
+			count -= 1
+		out.append(count)
+	return out
+
+
+static func _full(texture: Texture2D) -> bool:
+	return texture.get_height() >= ROWS_ALL.size() * CELL
+
+
 func flash(amount: float) -> void:
 	(_sprite.material as ShaderMaterial).set_shader_parameter("flash", amount)
 
@@ -87,10 +116,9 @@ func show_frame(motion: String, frame: int, facing: Vector2) -> void:
 	else:
 		_sprite.texture = texture
 		_sprite.region_enabled = true
-		var rows := ROWS_8 if eight else ROWS_4
-		var pick := _row(facing)
+		var pick := _row(facing, _full(texture))
 		var columns := int(texture.get_width() / float(CELL))
-		_sprite.region_rect = Rect2(clampi(frame, 0, columns - 1) * CELL, rows.find(pick[0]) * CELL, CELL, CELL)
+		_sprite.region_rect = Rect2(clampi(frame, 0, columns - 1) * CELL, pick[0] * CELL, CELL, CELL)
 		_sprite.flip_h = pick[1]
 		_sprite.offset = -FOOT
 		_sprite.self_modulate = Color.WHITE
@@ -100,16 +128,19 @@ func show_frame(motion: String, frame: int, facing: Vector2) -> void:
 	queue_redraw()
 
 
-## [줄 이름, 뒤집는지]
-func _row(facing: Vector2) -> Array:
+## [줄 번호, 뒤집는지]
+func _row(facing: Vector2, full: bool) -> Array:
 	var angle := Rules.ground(facing).angle()
 	if eight:
 		var i := posmod(roundi(angle / (PI / 4.0)), 8)
-		return [["E", false], ["SE", false], ["S", false], ["SE", true], ["E", true], ["NE", true], ["N", false], ["NE", false]][i]
+		var id: String = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"][i]
+		if full:
+			return [ROWS_ALL.find(id), false]
+		return [ROWS_8.find(id.replace("W", "E")), id.contains("W")]
 	# 네 방향은 옆을 조금 더 자주 씁니다. 옆모습이 공격을 읽기 쉽습니다.
 	if absf(facing.x) >= absf(facing.y) * 0.8:
-		return ["E", facing.x < 0.0]
-	return ["S" if facing.y > 0.0 else "N", false]
+		return [ROWS_4.find("E"), facing.x < 0.0]
+	return [ROWS_4.find("S" if facing.y > 0.0 else "N"), false]
 
 
 func _draw() -> void:

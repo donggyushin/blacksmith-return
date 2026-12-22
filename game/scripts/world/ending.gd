@@ -118,7 +118,7 @@ func _reset() -> void:
 		node.modulate.a = 0.0
 	if world and world.hero:
 		world.hud.visible = true
-		world.sky.color = Fight.DUSK
+		world.sky.color = world.dusk
 		world.hero.figure.light(0.0)
 	Sound.stop_loop()
 

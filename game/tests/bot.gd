@@ -41,14 +41,14 @@ func think(dt: float) -> Vector2:
 			if _done > at and _shots != "":
 				_shot("%s_%s_%d" % ["1", _beat, int(at * 100.0)])
 		if _beat == "title" and _done > 3.2:
-			print("BOT OK time=%.1f hits=%d hp=%d potions=%d deaths=%d" % [world.clock, _hits, hero.hp, hero.potions, world.deaths])
+			print("BOT OK time=%.1f hits=%d hp=%d potions=%d deaths=%d" % [world.clock, _hits, hero.hp, hero.bag.count("potion"), world.deaths])
 			get_tree().quit(0)
 		return Vector2.ZERO
 	if world.clock > LIMIT:
 		print("BOT FAIL time=%.1f fight=%d at=%s foes=%d" % [world.clock, world.fight, hero.position, world.foes.size()])
 		get_tree().quit(1)
 	if hero.hp < 45.0:
-		hero.drink()
+		hero.use_quick(0)
 	var target: Bandit
 	for foe in world.foes:
 		if not foe.can_be_hit():
@@ -75,6 +75,8 @@ func _look() -> void:
 	if _shots == "":
 		return
 	var hero := world.hero
+	if world.coach.now != "" and world.coach._open >= 1.0:
+		_shot("coach_" + world.coach.now)
 	if world.clock > 0.6:
 		_shot("01_start")
 	for foe in world.foes:

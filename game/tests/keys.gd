@@ -4,16 +4,26 @@ extends Node
 
 var world: Fight
 var _failed := 0
+var _shots := ""
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="):
+			_shots = arg.trim_prefix("--shots=")
 	await _frames(40)
+	_check("처음에는 안내가 없다", world.coach.now == "")
+	await _frames(150)
+	_check("가만히 있으면 걷는 법을 알려 준다", world.coach.now == "walk")
+	if _shots != "":
+		await _shot("coach_walk")
 	var before := world.hero.position
 	_key(KEY_W, true)
 	await _frames(20)
 	_key(KEY_W, false)
 	_check("W 로 위로 걷는다", world.hero.position.y < before.y - 60.0)
+	_check("걸으면 안내가 사라진다", world.coach.now == "")
 	await _frames(5)
 	for stage in Rules.SWORD.size():
 		_key(KEY_J, true)
@@ -61,17 +71,16 @@ func _ready() -> void:
 	# 도적에게 맞아 밀릴 수 있으므로, 처음 자리로 돌아갔는지로 봅니다.
 	_check("싸우는 중에는 R 이 듣지 않는다 %s → %s, 체력 %d, %s" % [here, world.hero.position, world.hero.hp, world.hero.state],
 		world.hero.position.distance_to(here) < 60.0 and here.distance_to(Vector2(960, 2360)) > 100.0)
+	await _bag()
 	await _tap(KEY_ESCAPE)
 	_check("Esc 로 멈춘다", get_tree().paused and world.menu.visible)
 	var stopped := world.clock
 	await _frames(20)
 	_check("멈춘 동안 시간이 가지 않는다", world.clock == stopped)
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--shots="):
-			RenderingServer.force_draw(false)
-			get_viewport().get_texture().get_image().save_png(arg.trim_prefix("--shots=").path_join("pause.png"))
+	if _shots != "":
+		await _shot("pause")
 	await _tap(KEY_SPACE)
-	_check("Space 로 계속하기를 골라도 구르지 않는다", not get_tree().paused and world.hero.state == "idle")
+	_check("Space 로 계속하기를 골라도 구르지 않는다", not get_tree().paused and world.hero.state != "roll")
 	await _tap(KEY_ESCAPE)
 	await _tap(KEY_ESCAPE)
 	_check("Esc 를 다시 누르면 이어진다", not get_tree().paused and not world.menu.visible)
@@ -91,6 +100,44 @@ func _ready() -> void:
 		and world.hero.position == Vector2(960, 2360) and world.sky.color == Fight.DUSK)
 	print("INPUT OK" if _failed == 0 else "INPUT FAIL %d" % _failed)
 	get_tree().quit(_failed)
+
+
+func _bag() -> void:
+	var bag := world.hero.bag
+	_check("회복약 세 개를 들고 시작하고 Q 칸에 들어 있다", bag.count("potion") == 3 and bag.quick[0] == "potion")
+	world.hero.hp = 100.0
+	await _tap(KEY_Q)
+	_check("체력이 가득하면 회복약이 줄지 않는다", bag.count("potion") == 3)
+	world.hero.hp = 30.0
+	world.hero.safe = 5.0
+	await _tap(KEY_Q)
+	_check("Q 로 마시면 체력이 차고 하나 줄어든다", world.hero.hp == 75.0 and bag.count("potion") == 2)
+	await _tap(KEY_I)
+	_check("I 로 가방이 열리고 게임이 멈춘다", world.bag_window.visible and get_tree().paused)
+	await _tap(KEY_E)
+	_check("E 를 누르면 E 칸으로 옮겨진다", bag.quick[1] == "potion" and bag.quick[0] == "")
+	if _shots != "":
+		await _shot("bag")
+	await _tap(KEY_ENTER)
+	_check("가방에서 Enter 로 마신다", world.hero.hp == 100.0 and bag.count("potion") == 1)
+	await _tap(KEY_RIGHT)
+	await _tap(KEY_ENTER)
+	_check("빈 칸에서는 아무 일도 없다", bag.count("potion") == 1)
+	await _tap(KEY_ESCAPE)
+	_check("Esc 는 가방만 닫는다", not world.bag_window.visible and not world.menu.visible and not get_tree().paused)
+	world.hero.hp = 30.0
+	world.hero.safe = 5.0
+	await _tap(KEY_E)
+	_check("옮긴 E 칸으로 마신다. 다 쓰면 0 개", world.hero.hp == 75.0 and bag.count("potion") == 0)
+	bag.add("potion")
+	_check("다시 얻으면 같은 E 칸에서 쓸 수 있다", bag.quick == (["", "potion"] as Array[String]) and bag.count("potion") == 1)
+	world.hero.hp = 100.0
+
+
+func _shot(id: String) -> void:
+	await _frames(10)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png(_shots.path_join(id + ".png"))
 
 
 func _frames(count: int) -> void:

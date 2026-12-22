@@ -4,6 +4,9 @@ extends CanvasLayer
 
 signal restart
 
+## 가방 창이 열려 있으면 Esc 는 가방을 닫습니다.
+var bag: BagWindow
+
 var _buttons: Array[Button] = []
 
 
@@ -50,7 +53,7 @@ func _add(column: VBoxContainer, text: String, action: Callable) -> void:
 
 
 func _process(_delta: float) -> void:
-	if Input.is_action_just_pressed("pause"):
+	if Input.is_action_just_pressed("pause") and not (bag and bag.busy):
 		if visible:
 			close()
 		else:

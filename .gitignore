@@ -19,3 +19,6 @@ build/
 
 # oh-my-claudecode 세션 상태
 .omc/
+
+# Python
+__pycache__/

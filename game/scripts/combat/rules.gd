@@ -14,8 +14,6 @@ const HERO := {
 	"combo_grace": 0.3,   # 한 단이 끝난 뒤 이 안에 누르면 다음 단으로 이어집니다
 	"hurt": 0.28,
 	"hurt_safe": 0.7,     # 맞은 뒤 다시 맞지 않는 시간. 여럿에게 한꺼번에 녹지 않게 합니다
-	"potions": 3,
-	"potion_heal": 45,
 	"assist": 150.0,      # 이 안의 적 쪽으로 베는 방향을 조금 맞춰 줍니다
 }
 const ROLL := {"time": 0.36, "distance": 235.0, "safe": 0.27, "every": 0.5}
