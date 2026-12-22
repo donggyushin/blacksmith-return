@@ -39,7 +39,6 @@ var zoom := 1.0
 var _run := 0
 var _things: Array[Node] = []
 var _tweens: Array[Tween] = []
-var _bars: Array[ColorRect] = []
 var _black := ColorRect.new()
 ## 일러스트 컷들(이름 → 그림). 뒤의 것이 위에 그려집니다.
 var _cuts := {}
@@ -50,12 +49,6 @@ var _again := Label.new()
 
 func _ready() -> void:
 	layer = 5
-	for top in [true, false]:
-		var bar := ColorRect.new()
-		bar.color = Color.BLACK
-		bar.set_anchors_preset(Control.PRESET_TOP_WIDE if top else Control.PRESET_BOTTOM_WIDE)
-		add_child(bar)
-		_bars.append(bar)
 	_black.color = Color.BLACK
 	_black.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_black)
@@ -111,21 +104,15 @@ func _reset() -> void:
 		if is_instance_valid(thing):
 			thing.queue_free()
 	_things.clear()
-	_set_bars(0.0)
 	_sparkle.emitting = false
 	_sparkle.visible = false
 	for node: Control in [_black, _title, _again] + _cuts.values():
 		node.modulate.a = 0.0
 	if world and world.hero:
-		world.hud.visible = true
+		world.cinema.stop()
 		world.sky.color = world.dusk
 		world.hero.figure.light(0.0)
 	Sound.stop_loop()
-
-
-func _set_bars(tall: float) -> void:
-	_bars[0].offset_bottom = tall
-	_bars[1].offset_top = -tall
 
 
 func _tween() -> Tween:
@@ -151,8 +138,7 @@ func play() -> void:
 	visible = true
 	# 1. 조용해집니다. 주인공이 안쪽 문을 보며 마당 가운데로 걸어갑니다.
 	beat = "quiet"
-	world.hud.visible = false
-	_tween().tween_method(_set_bars, 0.0, 76.0, 0.8).set_trans(Tween.TRANS_CUBIC)
+	world.cinema.open(0.8)
 	if not await _wait(0.9, run):
 		return
 	# 싸움을 이기고 웃습니다. 뒤에 이 웃음이 사라진 얼굴이 나옵니다.

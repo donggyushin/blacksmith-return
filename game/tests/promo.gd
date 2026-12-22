@@ -38,6 +38,8 @@ func _begin() -> void:
 	var hero := world.hero
 	hero.safe = 0.0
 	if _scene.has("walk"):
+		for foe: Bandit in world.foes.duplicate():
+			world.remove(foe)       # 걷는 장면에는 보초와 카메라 연출이 없습니다
 		hero.position = _scene.walk[0]
 		hero.facing = (_scene.walk[1] - _scene.walk[0]).normalized()
 	else:

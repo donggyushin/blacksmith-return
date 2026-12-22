@@ -43,7 +43,7 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("bag"):
 		if visible:
 			close()
-		elif not get_tree().paused and not world.over and world.hero.alive():
+		elif not get_tree().paused and not world.over and not world.cinema.busy and world.hero.alive():
 			open()
 		return
 	if not visible:

@@ -18,6 +18,7 @@ var coach := Coach.new()
 var menu := PauseMenu.new()
 var bag_window := BagWindow.new()
 var ending := Ending.new()
+var cinema := Cinema.new()
 var fight := 0            # 지금(또는 다음) 싸움
 var fighting := false
 var over := false
@@ -47,6 +48,8 @@ var _effects := Effects.new()
 var _gate: Node2D
 var _bot: Node
 var _drop := 0.0
+## 적을 비추는 연출을 이미 본 싸움. 쓰러져 다시 할 때는 되풀이하지 않습니다.
+var _seen := {}
 
 
 func _ready() -> void:
@@ -122,9 +125,11 @@ func _ready() -> void:
 	add_child(bag_window)
 	menu.bag = bag_window
 	add_child(menu)
+	cinema.world = self
+	add_child(cinema)
 	ending.world = self
 	add_child(ending)
-	menu.restart.connect(begin.bind(0))
+	menu.restart.connect(restart)
 	for arg in OS.get_cmdline_user_args():
 		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
@@ -132,7 +137,7 @@ func _ready() -> void:
 			add_child(test)
 			if arg != "--keys":
 				_bot = test
-	begin(0)
+	restart()
 
 
 static func _point(pair: Array) -> Vector2:
@@ -181,7 +186,35 @@ func _make_fires() -> void:
 			_marks.add_child(light)
 
 
-## index 번째 싸움의 처음으로 돌아갑니다. 쓰러진 뒤에도 이것을 부릅니다.
+## 맵의 처음부터 다시 합니다.
+func restart() -> void:
+	_seen.clear()
+	begin(0)
+
+
+## 쓰러진 싸움 앞에서 다시 합니다. 맵 json 의 싸움에 retry 자리가 있으면 거기서, 주운 물건을 그대로 들고 일어납니다.
+func _retry() -> void:
+	var rules: Dictionary = _data.fights[fight] if fight < _data.fights.size() else {}
+	if not rules.has("retry"):
+		begin(fight)
+		return
+	var bag := hero.bag
+	var left := _pickups.map(func(p: Pickup) -> Vector2: return p.position)
+	hero.bag = Bag.new()
+	begin(fight)
+	for id: String in Items.START:
+		while bag.count(id) < Items.START[id]:
+			bag.add(id)
+	hero.bag = bag
+	for pickup: Pickup in _pickups.duplicate():
+		if not left.has(pickup.position):
+			_pickups.erase(pickup)
+			pickup.queue_free()
+	hero.position = _point(rules.retry)
+	_camera.position = hero.position
+
+
+## index 번째 싸움의 처음으로 돌아갑니다.
 func begin(index: int) -> void:
 	for foe in foes:
 		foe.queue_free()
@@ -214,6 +247,7 @@ func begin(index: int) -> void:
 		foe.seat = TAU * i / maxf(list.size(), 1.0) + 0.6
 		foes.append(foe)
 	ending.stop()
+	cinema.stop()
 	hud.title("", 0.0)
 
 
@@ -225,7 +259,7 @@ func _process(delta: float) -> void:
 	var aim := Vector2.ZERO
 	if _bot:
 		move = _bot.call("think", dt)
-	else:
+	elif not cinema.busy:
 		if over:
 			pass
 		elif Input.is_action_just_pressed("roll"):
@@ -239,10 +273,12 @@ func _process(delta: float) -> void:
 				hero.use_quick(i)
 		# 싸우다 잘못 누르지 않게, 끝난 화면에서만 듣습니다. 도중에는 멈춤 화면에서 고릅니다.
 		if ending.beat == "title" and Input.is_action_just_pressed("restart"):
-			begin(0)
+			restart()
 			return
 		if Controls.pointing:
 			aim = get_global_mouse_position() - (hero.position + Vector2(0, -60))
+	if cinema.busy:
+		move = Vector2.ZERO
 	_effects.step(dt, 0.25 if _stop > 0.0 else 1.0)
 	if _stop > 0.0:
 		_stop -= dt
@@ -263,7 +299,7 @@ func _process(delta: float) -> void:
 		_drop += dt
 		if _drop > 1.8:
 			_drop = 0.0
-			begin(fight)
+			_retry()
 
 
 ## 주인공과 깨어 있는 적을 가리는 물건을 비치게 합니다. 숨어 있는 적은 비추지 않습니다.
@@ -297,23 +333,32 @@ func _pick_up() -> void:
 			pickup.queue_free()
 
 
+## 주인공을 따라갈 때 카메라가 볼 자리.
+func _hero_view() -> Vector2:
+	return hero.position + Vector2(0, -50) + hero.facing * 26.0
+
+
 func _follow(dt: float) -> void:
-	var look := hero.position + Vector2(0, -50) + hero.facing * 26.0
+	var look := _hero_view()
 	var quick := 7.0
 	if ending.look != Vector2.ZERO:
 		look = ending.look
 		quick = 2.6
 	_camera.position = _camera.position.lerp(look, 1.0 - exp(-quick * dt))
 	_camera.zoom = Vector2.ONE * ending.zoom
+	if cinema.busy:
+		_camera.position = cinema.eye
+		_camera.zoom = Vector2.ONE * cinema.zoom
 	_shake = maxf(0.0, _shake - dt * (12.0 + _shake * 5.0))
 	_camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
 
 
 func _check() -> void:
-	if over or _data.fights.is_empty():
+	if over or cinema.busy or fight >= _data.fights.size():
 		return
 	if not fighting:
-		if fight < _data.fights.size() and foes.size() > 0 and (hero.position.y < _data.fights[fight].wake_y or foes.any(func(f: Bandit) -> bool: return f.awake and f.alive())):
+		_present(_data.fights[fight])
+		if foes.size() > 0 and (hero.position.y < _data.fights[fight].wake_y or foes.any(func(f: Bandit) -> bool: return f.awake and f.alive())):
 			fighting = true
 			for foe in foes:
 				foe.awake = true
@@ -341,9 +386,24 @@ func _check() -> void:
 		_camera.position = kept[6]
 		hero.facing = kept[7]
 		Sound.play("gate")
+	elif not _data.has("gate"):
+		fight += 1       # 끝 장면이 없는 맵은 이긴 뒤에도 그대로 돌아다닙니다
 	else:
 		over = true
 		ending.play()
+
+
+## 싸움에 scene 이 있으면, 주인공이 그 자리에 처음 다가갈 때 카메라가 적을 비추고 돌아옵니다.
+func _present(rules: Dictionary) -> void:
+	if not rules.has("scene") or _seen.has(fight) or foes.is_empty():
+		return
+	if Rules.span(hero.position - _point(rules.scene.from)) > rules.scene.near:
+		return
+	_seen[fight] = true
+	hero.enter("idle")
+	hero._want = ""
+	hero.slide = Vector2.ZERO
+	cinema.show_foes(_camera.position, _point(rules.scene.look), _hero_view())
 
 
 # --- 자리 ---

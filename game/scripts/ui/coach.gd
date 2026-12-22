@@ -76,11 +76,11 @@ func pace() -> float:
 
 ## dt 는 느려지지 않은 실제 시간입니다.
 func step(dt: float) -> void:
-	_still = 0.0 if done.has("walk") else _still + dt
+	_still = 0.0 if done.has("walk") or world.cinema.busy else _still + dt
 	_age += dt
-	if world.over or not world.hero.alive() or _age > STAY:
+	if world.over or world.cinema.busy or not world.hero.alive() or _age > STAY:
 		now = ""
-	if now == "" and not world.over and world.hero.alive():
+	if now == "" and not world.over and not world.cinema.busy and world.hero.alive():
 		var need := _need()
 		if need != "" and _open <= 0.0:
 			now = need
