@@ -10,7 +10,7 @@ const FONT := "res://assets/fonts/Hahmlet-Variable.ttf"
 const MUSIC := ["world_op2", -9.5, 8.0]
 const CREAM := Color("f3d9b0")
 const DIM := Color("b9a58c")
-const LEFT := 96.0
+const LEFT := 84.0          # 제목은 벽의 쇠고리 위에, 단추는 모루의 위쪽에 놓아 그림을 가리지 않습니다
 
 var _art := TextureRect.new()
 var _black := ColorRect.new()
@@ -115,11 +115,11 @@ func _words() -> void:
 	name_.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55))
 	name_.add_theme_constant_override("shadow_offset_y", 4)
 	add_child(name_)
-	name_.position = Vector2(LEFT, 150)
+	name_.position = Vector2(LEFT, 104)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
 	add_child(column)
-	column.position = Vector2(LEFT + 4.0, 420)
+	column.position = Vector2(LEFT + 4.0, 306)
 	for row: Array in [["시작하기", _begin], ["끝내기", func() -> void: get_tree().quit()]]:
 		var item := Button.new()
 		item.text = row[0]
