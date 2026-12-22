@@ -640,17 +640,23 @@ func _keep_apart() -> void:
 # --- 때리고 맞기 ---
 
 ## 보는 쪽에서 조금 벗어난 가까운 적 쪽으로 방향을 맞춰 줍니다.
-func assist(from: Vector2, facing: Vector2) -> Vector2:
-	var best := facing
+## 벨 방향. 가까운 적이 있으면 그쪽, 없으면 toward 그대로입니다. firm 은 사람이 방향키나 마우스로 쪽을 정했는지입니다.
+func assist(from: Vector2, toward: Vector2, firm: bool) -> Vector2:
+	var best := toward
 	var least := INF
 	for foe in foes:
 		if not foe.can_be_hit():
 			continue
 		var to := foe.position - from
 		var d := Rules.span(to)
-		var off := absf(facing.angle_to(to))
-		if d < Rules.HERO.assist and off < deg_to_rad(60.0) and d + off * 60.0 < least:
-			least = d + off * 60.0
+		if d > Rules.ASSIST.reach or d < 1.0 or d > clear_way(from, to / d, Rules.ASSIST.reach):
+			continue
+		var off := absf(Rules.ground(toward).angle_to(Rules.ground(to)))
+		if firm and off > deg_to_rad(Rules.ASSIST.limit):
+			continue
+		var cost: float = d + off * (Rules.ASSIST.firm if firm else Rules.ASSIST.loose)
+		if cost < least:
+			least = cost
 			best = to.normalized()
 	return best
 

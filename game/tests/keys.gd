@@ -88,6 +88,7 @@ func _ready() -> void:
 	await _tap(KEY_S)
 	await _tap(KEY_ENTER)
 	_check("처음부터를 고르면 처음 자리로 간다", not get_tree().paused and world.hero.position == Vector2(960, 2360))
+	await _assist()
 	world.over = true
 	world.ending.play()
 	await _frames(360)
@@ -100,6 +101,28 @@ func _ready() -> void:
 		and world.hero.position == Vector2(960, 2360) and world.sky.color == Fight.DUSK)
 	print("INPUT OK" if _failed == 0 else "INPUT FAIL %d" % _failed)
 	get_tree().quit(_failed)
+
+
+## 공격을 누르면 가까운 적 쪽으로 돌아서는지. 한 명만 주인공의 왼쪽에 세워 두고 봅니다.
+func _assist() -> void:
+	var hero := world.hero
+	var foe := world.foes[0]
+	for round: Array in [["가만히 서서 누르면 뒤의 적에게 돌아서서 벤다", 0, true], ["적과 반대쪽을 누르고 있으면 누른 쪽으로 벤다", KEY_D, false],
+			["옆(아래)을 누르고 있으면 가까운 적에게 돌아선다", KEY_S, true]]:
+		await _frames(50)
+		hero.position = Vector2(960, 2200)
+		hero.facing = Vector2.RIGHT
+		hero.safe = 9.0
+		foe.position = hero.position + Vector2(-110, 0)
+		foe.hp = 60.0
+		if round[1] != 0:
+			_key(round[1], true)
+		_key(KEY_J, true)
+		_key(KEY_J, false)
+		await _frames(8)
+		if round[1] != 0:
+			_key(round[1], false)
+		_check("%s (본 쪽 %s, 적 체력 %d)" % [round[0], hero.facing, foe.hp], (hero.facing.x < -0.8 and foe.hp < 60.0) == round[2])
 
 
 func _bag() -> void:

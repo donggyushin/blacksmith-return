@@ -37,8 +37,8 @@ func think(dt: float) -> Vector2:
 				return Vector2.UP
 			if world._data.picture != "den.png":
 				return _end("FAIL 공터가 아닌 맵으로 넘어감", 1)
-			if world.foes.size() != 4 or not world.foes.all(func(f: Bandit) -> bool: return f.seated):
-				return _end("FAIL 졸개 넷이 앉아 있지 않음", 1)
+			if world.foes.size() != world._data.fights[0].enemies.size() or not world.foes.all(func(f: Bandit) -> bool: return f.seated):
+				return _end("FAIL 졸개가 모두 앉아 있지 않음", 1)
 			_part = "scene"
 		"scene":
 			for text: String in world.speech.showing():
@@ -80,7 +80,7 @@ func think(dt: float) -> Vector2:
 				hero.take(999.0, Vector2.DOWN)
 				return Vector2.ZERO
 			if world.deaths > 0 and hero.alive():
-				if world.foes.size() != 4 or world.foes.any(func(f: Bandit) -> bool: return f.seated or f.awake):
+				if world.foes.size() != world._data.fights[0].enemies.size() or world.foes.any(func(f: Bandit) -> bool: return f.seated or f.awake):
 					return _end("FAIL 다시 할 때의 졸개가 다름", 1)
 				_part = "again"
 				_done = 0.0

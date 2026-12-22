@@ -92,7 +92,7 @@ func _start_attack(move: Vector2, aim: Vector2) -> void:
 		facing = aim.normalized()
 	elif move != Vector2.ZERO:
 		facing = move.normalized()
-	facing = world.assist(position, facing)
+	facing = world.assist(position, facing, aim != Vector2.ZERO or move != Vector2.ZERO)
 	enter("attack")
 	var now: Dictionary = Rules.SWORD[stage]
 	# 적의 몸을 뚫고 지나가지 않을 만큼만 내딛습니다.
