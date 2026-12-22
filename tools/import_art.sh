@@ -18,8 +18,10 @@ done
 [ -f "$bandits/map.png" ] && cp "$bandits/map.png" "$bandits/gate.png" "$to/map/"
 cp "$art/round-2026-12-22-bandit-chief/codex/A3.png" "$to/characters/chief/stand.png"
 cp "$art/round-2026-12-22-brazier/codex/brazier.png" "$to/map/brazier.png"
-for picture in face_smile face_hard memory; do
-  from="$art/round-2026-12-22-ending-scene/codex/$picture.png"
-  if [ -f "$from" ]; then cp "$from" "$to/ending/$picture.png"; fi
-done
+cuts="$art/round-2026-12-22-memory-cuts"
+cp "$cuts/fix/5_smile.png" "$to/ending/cut_smile.png"
+cp "$cuts/fix/1_chief.png" "$to/ending/cut_chief.png"
+cp "$cuts/codex/2_that_night.png" "$to/ending/cut_that_night.png"
+cp "$cuts/codex/3_child.png" "$to/ending/cut_child.png"
+cp "$cuts/fix/4_now.png" "$to/ending/cut_now.png"
 ls "$to"/characters/*/*.png | wc -l

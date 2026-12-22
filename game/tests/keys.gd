@@ -81,8 +81,8 @@ func _ready() -> void:
 	_check("처음부터를 고르면 처음 자리로 간다", not get_tree().paused and world.hero.position == Vector2(960, 2360))
 	world.over = true
 	world.ending.play()
-	await _frames(260)
-	_check("끝 장면이 나아간다 (%s)" % world.ending.beat, world.ending.beat not in ["", "quiet"])
+	await _frames(360)
+	_check("끝 장면이 나아간다 (%s)" % world.ending.beat, world.ending.beat not in ["", "quiet", "smile"])
 	await _tap(KEY_ESCAPE)
 	await _tap(KEY_S)
 	await _tap(KEY_ENTER)

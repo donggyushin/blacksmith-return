@@ -1,6 +1,6 @@
 class_name Ending
 extends CanvasLayer
-## 첫 2~3분의 끝(기획서 12.0). 조용해짐 → 불길이 마당을 가름 → 우두머리가 드러남 → 웃음이 사라짐 → 기억 → 제목.
+## 첫 2~3분의 끝(기획서 12.0). 조용해짐 → 불길이 마당을 가름 → 우두머리가 드러남 → 일러스트 컷(그의 검, 그날 밤, 아이, 지금) → 제목.
 ## 싸움이 끝나면 play, 처음으로 돌아가면 stop 을 부릅니다. 모든 기다림은 멈춤 화면(Esc)에서 함께 멈춥니다.
 
 const DIR := "res://assets/ending/%s.png"
@@ -17,6 +17,10 @@ const HAZE := preload("res://assets/shaders/heat_haze.gdshader")
 const RING := preload("res://assets/shaders/shock_ring.gdshader")
 const GLOW := preload("res://assets/shaders/fire_glow.gdshader")
 const LIT := preload("res://assets/shaders/firelit.gdshader")
+## 일러스트 컷(assets/ending/cut_*.png). 그리는 순서대로 적습니다.
+const CUTS := ["smile", "chief", "that_night", "child", "now"]
+## 아이와 지금의 주인공의 두 눈 사이(화면에서 0~1).
+const EYES := Vector2(0.5, 0.29)
 ## 불이 나타난 뒤의 하늘빛. 불이 도드라지도록 저녁보다 더 어둡습니다.
 const NIGHT := Color(0.30, 0.27, 0.42)
 ## 불빛을 받기 전 우두머리의 그림자.
@@ -37,10 +41,9 @@ var _things: Array[Node] = []
 var _tweens: Array[Tween] = []
 var _bars: Array[ColorRect] = []
 var _black := ColorRect.new()
-var _face := Control.new()
-var _smile := TextureRect.new()
-var _hard := TextureRect.new()
-var _memory := TextureRect.new()
+## 일러스트 컷들(이름 → 그림). 뒤의 것이 위에 그려집니다.
+var _cuts := {}
+var _sparkle := CPUParticles2D.new()
 var _title := Label.new()
 var _again := Label.new()
 
@@ -53,24 +56,20 @@ func _ready() -> void:
 		bar.set_anchors_preset(Control.PRESET_TOP_WIDE if top else Control.PRESET_BOTTOM_WIDE)
 		add_child(bar)
 		_bars.append(bar)
-	_face.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
-	_face.offset_top = -130.0
-	_face.offset_bottom = 130.0
-	_face.clip_contents = true
-	for pair: Array in [[_smile, "face_smile"], [_hard, "face_hard"], [_memory, "memory"]]:
-		var rect: TextureRect = pair[0]
-		rect.texture = load(DIR % pair[1]) if ResourceLoader.exists(DIR % pair[1]) else null
-		rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_face.add_child(_smile)
-	_face.add_child(_hard)
-	_memory.pivot_offset = Vector2(640, 360)
 	_black.color = Color.BLACK
 	_black.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_black)
-	add_child(_face)
-	add_child(_memory)
+	for id: String in CUTS:
+		var cut := TextureRect.new()
+		cut.texture = load(DIR % ("cut_" + id))
+		cut.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		cut.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		cut.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		cut.set_anchors_preset(Control.PRESET_FULL_RECT)
+		cut.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(cut)
+		_cuts[id] = cut
+	_make_sparkle()
 	var font := FontVariation.new()
 	font.base_font = load(TITLE_FONT)
 	font.variation_opentype = {"wght": 600}
@@ -87,7 +86,7 @@ func _ready() -> void:
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		add_child(label)
 	_again.offset_top = 250.0
-	for node: Control in [_black, _face, _smile, _hard, _memory, _title, _again]:
+	for node: Control in [_black, _title, _again]:
 		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_reset()
 
@@ -113,7 +112,9 @@ func _reset() -> void:
 			thing.queue_free()
 	_things.clear()
 	_set_bars(0.0)
-	for node: Control in [_black, _face, _hard, _memory, _title, _again]:
+	_sparkle.emitting = false
+	_sparkle.visible = false
+	for node: Control in [_black, _title, _again] + _cuts.values():
 		node.modulate.a = 0.0
 	if world and world.hero:
 		world.hud.visible = true
@@ -154,6 +155,12 @@ func play() -> void:
 	_tween().tween_method(_set_bars, 0.0, 76.0, 0.8).set_trans(Tween.TRANS_CUBIC)
 	if not await _wait(0.9, run):
 		return
+	# 싸움을 이기고 웃습니다. 뒤에 이 웃음이 사라진 얼굴이 나옵니다.
+	beat = "smile"
+	_cut("smile", 0.25, 2.2, 1.0, 1.06, Vector2(0.5, 0.35))
+	if not await _wait(1.7, run):
+		return
+	_fade(_cuts.smile, 0.0, 0.35)
 	beat = "walk"
 	look = HERO_AT + Vector2(0, -130)
 	var spent := 0.0
@@ -258,29 +265,39 @@ func play() -> void:
 	_tween().tween_method(func(v: float) -> void: (picture.material as ShaderMaterial).set_shader_parameter("lit", v), 0.35, 1.0, 0.2)
 	if not await _wait(2.6, run):
 		return
-	# 4. 웃음이 사라집니다.
-	beat = "face"
-	if _smile.texture and _hard.texture:
-		_face.scale = Vector2.ONE
-		_fade(_black, 0.72, 0.18)
-		_fade(_face, 1.0, 0.18)
-		if not await _wait(0.85, run):
-			return
-		_fade(_hard, 1.0, 0.7)
-		if not await _wait(1.7, run):
-			return
-	# 5. 다섯 살의 그 밤이 한순간 겹쳐 보입니다.
-	beat = "memory"
-	Sound.play("fire_burst", -5.0, 0.0)
-	if _memory.texture:
-		_memory.scale = Vector2.ONE * 1.06
-		_fade(_memory, 1.0, 0.16)
-		_tween().tween_property(_memory, "scale", Vector2.ONE, 1.9)
-		if not await _wait(1.45, run):
-			return
+	# 4. 일러스트 컷. 저 검 → 12년 전 그 검을 빼앗긴 밤 → 장갑을 안은 아이 → 자란 주인공.
+	beat = "cut_chief"
+	_sparkle.modulate.a = 1.0
+	_sparkle.visible = true
+	_sparkle.emitting = true
+	_cut("chief", 0.2, 3.0, 1.0, 1.10, Vector2(0.30, 0.45))
+	world.shake(6.0)
+	if not await _wait(2.2, run):
+		return
+	beat = "cut_night"
+	Sound.play("fire_burst", -4.0, 0.0)
+	_cut("that_night", 0.45, 4.2, 1.10, 1.0, Vector2(0.72, 0.35))
+	if not await _wait(3.4, run):
+		return
+	beat = "cut_child"
+	_cut("child", 0.5, 5.6, 1.0, 1.14, EYES)
+	if not await _wait(2.4, run):
+		return
+	# 같은 자리의 두 눈이 겹치며 아이가 자랍니다. 두 컷은 같은 빠르기로 다가갑니다.
+	beat = "cut_now"
+	var child: TextureRect = _cuts.child
+	var now: TextureRect = _cuts.now
+	now.pivot_offset = child.pivot_offset
+	now.scale = child.scale
+	_tween().tween_method(func(_v: float) -> void: now.scale = child.scale, 0.0, 1.0, 3.6)
+	_fade(now, 1.0, 1.1)
+	if not await _wait(3.0, run):
+		return
+	for id: String in ["chief", "that_night", "child"]:
+		_cuts[id].modulate.a = 0.0
 	_black.modulate.a = 1.0
-	_fade(_memory, 0.0, 0.5)
-	_face.modulate.a = 0.0
+	_fade(now, 0.0, 0.6)
+	_fade(_sparkle, 0.0, 0.6)
 	Sound.stop_loop(1.4)
 	if not await _wait(1.3, run):
 		return
@@ -289,6 +306,40 @@ func play() -> void:
 	if not await _wait(2.0, run):
 		return
 	_fade(_again, 1.0, 0.8)
+
+
+## 컷 하나를 fade 초 동안 띄우고, sec 초 동안 크기를 from 에서 to 로 바꿉니다. at 은 다가가는 자리(0~1).
+func _cut(id: String, fade: float, sec: float, from: float, to: float, at: Vector2) -> void:
+	var cut: TextureRect = _cuts[id]
+	cut.pivot_offset = cut.size * at
+	cut.scale = Vector2.ONE * from
+	_tween().tween_property(cut, "scale", Vector2.ONE * to, sec).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_fade(cut, 1.0, fade)
+
+
+## 컷 위로 날리는 불티.
+func _make_sparkle() -> void:
+	_sparkle.position = Vector2(640, 760)
+	_sparkle.amount = 46
+	_sparkle.lifetime = 4.5
+	_sparkle.preprocess = 4.0
+	_sparkle.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	_sparkle.emission_rect_extents = Vector2(760, 20)
+	_sparkle.direction = Vector2(0.35, -1)
+	_sparkle.spread = 22.0
+	_sparkle.gravity = Vector2(18, -26)
+	_sparkle.initial_velocity_min = 60.0
+	_sparkle.initial_velocity_max = 170.0
+	_sparkle.scale_amount_min = 2.0
+	_sparkle.scale_amount_max = 6.0
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_sparkle.material = add
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1.0, 0.72, 0.3, 0.9))
+	ramp.set_color(1, Color(0.9, 0.2, 0.05, 0.0))
+	_sparkle.color_ramp = ramp
+	add_child(_sparkle)
 
 
 ## 불 한 겹을 자리에 놓습니다. layer 를 주지 않으면 사람과 앞뒤로 정렬됩니다.

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dgdo1s02g74f8"
-path="res://.godot/imported/memory.png-3bf37c5905bbbc7542d68c05b60133e6.ctex"
+uid="uid://dhmy6h25cs720"
+path="res://.godot/imported/cut_that_night.png-f55c089aa472adf3945b94c7297b4c09.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ending/memory.png"
-dest_files=["res://.godot/imported/memory.png-3bf37c5905bbbc7542d68c05b60133e6.ctex"]
+source_file="res://assets/ending/cut_that_night.png"
+dest_files=["res://.godot/imported/cut_that_night.png-f55c089aa472adf3945b94c7297b4c09.ctex"]
 
 [params]
 
