@@ -6,9 +6,14 @@
 | --- | --- | --- | --- | --- | --- |
 | `skye_cuillin.ogg` | [Skye Cuillin](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100346) | Kevin MacLeod | 산속 맵 | CC BY 4.0 | 끊기지 않게 되풀이되도록 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0.2 끝 184 겹침 8) |
 | `drums_of_the_deep.ogg` | [Drums of the Deep](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400021) | Kevin MacLeod | 동굴 잠입 | CC BY 4.0 | 끊기지 않게 되풀이되도록 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0.2 끝 164 겹침 8) |
+| `juggernaut.ogg` | [Juggernaut](https://www.scottbuckley.com.au/library/juggernaut/) | Scott Buckley | 큰 공터의 졸개 싸움 | CC BY 4.0 | 끊기지 않게 되풀이되도록 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0 끝 208 겹침 6) |
 | `world_op2.ogg` | [World_OP2](https://peritune.com/blog/2020/10/09/world_op2/) | PeriTune | 시작 화면 | CC BY 4.0 | 끊기지 않게 되풀이되도록 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0 끝 118 겹침 8) |
 
 ## 크레딧 문구
+
+```
+'Juggernaut' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (edited to loop)
+```
 
 ```
 "Skye Cuillin" Kevin MacLeod (incompetech.com), edited to loop

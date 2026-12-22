@@ -47,6 +47,16 @@ func think(dt: float) -> Vector2:
 	if world.clock > LIMIT:
 		print("BOT FAIL time=%.1f fight=%d at=%s foes=%d" % [world.clock, world.fight, hero.position, world.foes.size()])
 		get_tree().quit(1)
+	var move := battle()
+	if move != Vector2.INF:
+		return move
+	var goal := Vector2(960, 700)
+	return (goal - hero.position).normalized() if absf(hero.position.x - 960) < 60 or hero.position.y < 1300 else Vector2(signf(960 - hero.position.x), 0)
+
+
+## 싸우는 동안의 움직임. 싸울 상대가 없으면 Vector2.INF 입니다. 다른 시험(den.gd)도 씁니다.
+func battle() -> Vector2:
+	var hero := world.hero
 	if hero.hp < 45.0:
 		hero.use_quick(0)
 	var target: Bandit
@@ -60,8 +70,7 @@ func think(dt: float) -> Vector2:
 		if target == null or Rules.span(foe.position - hero.position) < Rules.span(target.position - hero.position):
 			target = foe
 	if target == null or not world.fighting:
-		var goal := Vector2(960, 700)
-		return (goal - hero.position).normalized() if absf(hero.position.x - 960) < 60 or hero.position.y < 1300 else Vector2(signf(960 - hero.position.x), 0)
+		return Vector2.INF
 	var to := target.position - hero.position
 	if Rules.span(to) < 110.0:
 		if _tap <= 0.0:

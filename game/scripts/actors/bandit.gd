@@ -15,6 +15,9 @@ var group := 0           # 한 명이 알아차리면 같은 무리가 함께 �
 var watch: Array = []
 var gaze := 0.0          # 지금 보는 쪽(바닥에서 잰 각도, 라디안)
 var _watch_t := 0.0
+var seated := false      # 앉아서 쉬는 중. 알아차리면 일어납니다
+var _act := "rest"       # 앉아서 하는 몸짓(SIT)
+var _act_t := 0.0
 var _struck := false
 var _wait := 0.0
 ## 마지막으로 맞은 뒤 지난 시간. 맞고 있는 도적보다 옆의 도적이 먼저 덤빕니다.
@@ -28,6 +31,13 @@ var _glance_in := 0.0     # 다음에 스스로 둘러보기까지
 
 const BREATH_FPS := 5.0
 const GLANCE_FPS := 8.0
+const SIT_FPS := 8.0
+## 앉아서 하는 몸짓마다 쓸 장(assets/characters/<이름>/sit.png). 첫 장과 끝 장이 이어집니다. [처음, 끝]
+const SIT := {
+	"sword_E": {"rest": [6, 11], "talk": [0, 11], "laugh": [13, 22]},
+	"sword_S": {"rest": [0, 13], "talk": [14, 21], "laugh": [14, 21]},
+	"bow_E": {"rest": [0, 23]},
+}
 
 
 func setup(world_: Fight, kind_: String) -> void:
@@ -40,6 +50,7 @@ func setup(world_: Fight, kind_: String) -> void:
 	figure.setup(kind, false)
 	_wait = randf_range(0.2, 0.7)
 	_breath = fmod(position.x * 0.011, 1.6)
+	_act_t = _breath
 	_glance_in = 3.0 + fmod(position.x * 0.013, 3.0)
 
 
@@ -56,6 +67,29 @@ func hold_still(sec: float) -> void:
 	_glance_in = maxf(_glance_in, sec)
 
 
+## way 를 보고 앉습니다. 앉은 그림(sit)이 있는 방향은 앞(S)과 옆(E)뿐입니다.
+func sit(way: Vector2) -> void:
+	seated = true
+	facing = way
+	head = 136.0
+
+
+## 앉아서 할 몸짓을 바꿉니다: rest 쉼, talk 말함, laugh 웃음.
+func act(what: String) -> void:
+	if what != _act:
+		_act = what
+		_act_t = 0.0
+
+
+## 벌떡 일어나 at 을 봅니다.
+func rise(at: Vector2) -> void:
+	if seated:
+		seated = false
+		head = 172.0
+		air_speed = 190.0
+	facing = (at - position).normalized()
+
+
 func warning() -> bool:
 	return state == "warn"
 
@@ -70,7 +104,8 @@ func step(dt: float) -> void:
 	_wait = maxf(0.0, _wait - dt)
 	rested += dt
 	_breath += dt
-	if awake or sneaky or state != "idle":
+	_act_t += dt
+	if awake or sneaky or seated or state != "idle":
 		_glance = -1.0       # 시야를 보여 주는 적은 고개를 돌리지 않습니다. 보이는 부채꼴과 눈길이 달라지기 때문입니다
 	elif _glance >= 0.0:
 		_glance += dt
@@ -296,6 +331,10 @@ func _show(moved: float) -> void:
 		_:
 			if moved > 0.2:
 				figure.show_frame("walk", stride(moved, 24.0, 4), facing)
+			elif seated:
+				var moves: Dictionary = SIT[kind + ("_E" if absf(facing.x) > 0.5 else "_S")]
+				var span: Array = moves.get(_act, moves.rest)
+				figure.show_frame("sit", span[0] + int(_act_t * SIT_FPS) % (span[1] - span[0] + 1), facing)
 			elif sneaky and not awake and _head() >= 0:
 				figure.show_frame("look", _head(), facing)
 			elif _glance >= 0.0:

@@ -52,7 +52,7 @@ func think(dt: float) -> Vector2:
 func _act(hero: Hero) -> Vector2:
 	match _part:
 		"enter":
-			if not _came and world._data.has("exits"):
+			if not _came and not world._data.has("ghost"):
 				_came = true
 				for foe: Bandit in world.foes:
 					foe.hp = 0.0
@@ -60,7 +60,7 @@ func _act(hero: Hero) -> Vector2:
 				hero.position = Vector2(1580, 520)
 				hero.hp = 61.0
 				hero.bag.add("potion", 4)
-			if world._data.has("exits"):
+			if not world._data.has("ghost"):
 				return (Vector2(1560, 400) - hero.position).normalized()
 			if hero.hp != 61.0 or hero.bag.count("potion") != Items.START.potion + 4:
 				return _end("FAIL 굴로 들어오며 짐이 달라짐", 1)

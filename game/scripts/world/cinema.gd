@@ -1,7 +1,8 @@
 class_name Cinema
 extends CanvasLayer
 ## 영화 같은 연출의 공통. 화면 위아래를 검은 띠로 덮고 화면 틀(hud)을 숨깁니다. 끝 장면(ending.gd)도 이 띠를 씁니다.
-## show_foes 는 카메라가 적을 비추고 주인공에게 돌아오는 연출입니다. 그동안(busy) 조작과 적이 멈춥니다.
+## show_foes 는 카메라가 적을 비추고 주인공에게 돌아오는 연출이고, overhear 는 거기에 적의 잡담과 주인공의 대사를 더한 것입니다.
+## 그동안(busy) 조작과 적이 멈춥니다.
 
 const BAR := 76.0
 const OPEN := 0.5         # 띠가 닫히고 열리는 시간
@@ -17,6 +18,7 @@ var eye := Vector2.ZERO
 var zoom := 1.0
 
 var _run := 0
+var _skip := false
 var _bars: Array[ColorRect] = []
 var _tall := 0.0
 var _tweens: Array[Tween] = []
@@ -86,6 +88,78 @@ func show_foes(from: Vector2, at: Vector2, back: Vector2) -> void:
 		return
 	busy = false
 	close(0.35)
+
+
+## 적들이 노닥거리는 모습을 비추고, 그들이 주인공을 알아차리면 주인공에게 돌아와 대사를 합니다. 끝나면 싸움이 시작됩니다.
+## scene 은 맵 json 의 싸움에 적힌 것입니다: look, chat [[몇 번째 적, 말, 초, 다 함께 웃는지]], notice [[몇 번째 적, 말, 초]],
+## reply [[주인공의 말, 초, 보는 쪽 [x, y]]].
+func overhear(scene: Dictionary, from: Vector2, back: Vector2) -> void:
+	_run += 1
+	var run := _run
+	var foes := world.foes.duplicate()
+	busy = true
+	eye = from
+	zoom = 1.0
+	open()
+	if not await _wait(0.35, run):
+		return
+	var go := _tween().set_parallel()
+	go.tween_property(self, "eye", Vector2(scene.look[0], scene.look[1]), GO).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	go.tween_property(self, "zoom", 1.25, GO + 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if not await _wait(GO - 0.2, run):
+		return
+	for line: Array in scene.chat:
+		for i in foes.size():
+			foes[i].act("laugh" if line[3] else ("talk" if i == int(line[0]) else "rest"))
+		if not await _line(foes[line[0]], line[1], line[2], run):
+			return
+	for foe: Bandit in foes:
+		foe.act("rest")
+	for line: Array in scene.notice:
+		foes[line[0]].rise(world.hero.position)
+		if line == scene.notice[-1]:
+			for foe: Bandit in foes:
+				foe.rise(world.hero.position)
+			Sound.play("warn", -2.0)
+			world.play_fight_music()
+		if not await _line(foes[line[0]], line[1], line[2], run):
+			return
+	var home := _tween().set_parallel()
+	home.tween_property(self, "eye", back, BACK).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	home.tween_property(self, "zoom", 1.35, BACK).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if not await _wait(BACK, run):
+		return
+	for line: Array in scene.reply:
+		world.hero.facing = Vector2(line[2][0], line[2][1]).normalized()
+		if not await _line(world.hero, line[0], line[1], run):
+			return
+	_tween().tween_property(self, "zoom", 1.0, 0.3).set_trans(Tween.TRANS_SINE)
+	if not await _wait(0.3, run):
+		return
+	world.speech.clear()
+	busy = false
+	for foe: Bandit in foes:
+		foe.awake = true
+	close(0.35)
+
+
+## 지금 하는 말을 넘깁니다.
+func skip() -> void:
+	_skip = true
+
+
+func _line(who: Actor, text: String, sec: float, run: int) -> bool:
+	world.speech.clear()
+	world.speech.say(who, text, 0.0, sec)
+	_skip = false
+	var left := sec + 0.1
+	while left > 0.0 and not _skip:
+		await get_tree().process_frame
+		if run != _run:
+			return false
+		if not get_tree().paused:
+			left -= get_process_delta_time()
+	return true
 
 
 func _set_bars(tall: float) -> void:

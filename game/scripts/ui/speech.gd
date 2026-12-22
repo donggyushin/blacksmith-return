@@ -5,7 +5,6 @@ extends CanvasLayer
 
 const STAY := 1.7
 const SIZE := 23
-const HEAD := 172.0       # 발에서 말풍선 꼬리 끝까지
 const PAPER := Color("f7efdf")
 const INK := Color("2a1c18")
 const EDGE := 14.0
@@ -25,8 +24,8 @@ func _ready() -> void:
 	add_child(_face)
 
 
-func say(who: Actor, text: String, after := 0.0) -> void:
-	_said.append({"who": who, "text": text, "t": -after})
+func say(who: Actor, text: String, after := 0.0, stay := STAY) -> void:
+	_said.append({"who": who, "text": text, "t": -after, "stay": stay})
 
 
 func clear() -> void:
@@ -46,9 +45,9 @@ func step(dt: float) -> void:
 		if before < 0.0 and line.t >= 0.0:
 			for other: Dictionary in _said:
 				if other != line and other.t >= 0.0:
-					other.t = maxf(other.t, STAY - 0.08)
+					other.t = maxf(other.t, other.stay - 0.08)
 		# 말하던 사람이 쓰러지면 말도 끊깁니다
-		if line.t > STAY or not is_instance_valid(line.who) or not line.who.alive():
+		if line.t > line.stay or not is_instance_valid(line.who) or not line.who.alive():
 			_said.erase(line)
 	_face.queue_redraw()
 
@@ -62,9 +61,9 @@ func _paint() -> void:
 func _bubble(line: Dictionary) -> void:
 	var who: Actor = line.who
 	var view := who.get_global_transform_with_canvas()
-	var tip := view.origin + Vector2(0, -HEAD) * view.get_scale().y
+	var tip := view.origin + Vector2(0, -who.head) * view.get_scale().y
 	var pop := 1.0 - pow(1.0 - minf(line.t * 7.0, 1.0), 3.0)
-	var alpha := minf(pop, clampf((STAY - line.t) * 6.0, 0.0, 1.0))
+	var alpha := minf(pop, clampf((line.stay - line.t) * 6.0, 0.0, 1.0))
 	var wide := _font.get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
 	var size := Vector2(roundf(wide) + 36.0, 46.0)
 	var at := tip + Vector2(-size.x * 0.5, -size.y - 12.0 + 10.0 * (1.0 - pop))

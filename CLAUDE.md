@@ -22,7 +22,7 @@
 - 2026-12-22 에 동굴 입구의 보초 두 명과, 처음 다가갈 때 카메라가 보초를 비추고 돌아오는 연출을 만들었습니다. 기획자가 해 보고 좋다고 했습니다. 그 뒤에 보초의 숨쉬기·둘러보기와 "누구냐!" 말풍선을 더했고, 기획자가 완벽하다고 했습니다.
 - 2026-12-22 에 동굴의 첫 방(`cave` 맵)을 만들었습니다: 노란 시야, 기습, 바닥과 사람을 함께 비추는 불빛, 산속 맵의 동굴 입구에서 들어가는 길. 기획자가 해 보고 나쁘지 않다고 했고, 넓은 굴에 두리번거리는 보초를 늘리고 숨을 장애물을 놓되 난이도는 너무 낮지 않게 해 달라고 했습니다. 그대로 고쳐 보초 여덟 명과 큰 장애물 스무 개를 넣었고, 기획자가 난이도가 딱 좋다고 했습니다(2026-12-23). `SIGHT` 의 값과 보초·장애물의 자리는 그림을 바꿀 때도 그대로 둡니다. 바닥·벽·소품은 codex 가 그린 새 그림입니다(그림 폴더의 `round-2026-12-23-cave/codex/`). 기획자가 해 보고 좋다고 했습니다(2026-12-23).
 - 시작 화면(`scripts/ui/title.gd`)을 만들었습니다. 일러스트는 기획자가 여섯 화풍 가운데 고른 유화의 원본(그림 폴더의 `round-2026-12-23-title/codex/1_oil.png`)이고 `game/assets/title/title.png` 에 있습니다. 머리를 짧게 한 시안(`round-2026-12-23-title-final/`)은 보고 버렸습니다(2026-12-23). 그림을 바꿔 가며 보기: `./tools/title_styles.sh <그림 폴더>`.
-- 다음은 큰 공터입니다(둘째 방은 두지 않음, 2026-12-23). 졸개 싸움과 우두머리와의 첫 싸움을 만듭니다. 개발하기 전에 기획자와 하나씩 정하는 중이고, 정한 것과 미정은 `GAME_DESIGN.md` 4.7.1 에 있습니다. 미정이 모두 정해지기 전에는 코드와 그림을 만들지 않습니다.
+- 큰 공터와 우두머리와의 첫 싸움을 만드는 중입니다(기획은 `GAME_DESIGN.md` 4.7.1 에서 확정, 2026-12-23. 다섯 단계). 1단계인 공터(`den` 맵)와 졸개 싸움, 노닥거리는 졸개를 비추는 연출과 주인공의 첫 대사를 만들었습니다. 기획자가 아직 해 보지 않았습니다. 다음은 2단계(우두머리와의 싸움, 임시 그림)이고, 기획자가 1단계를 괜찮다고 한 뒤에 시작합니다.
 - 다음에 할 것(기획자와 하나씩 정합니다): 이야기의 매듭(은둔고수의 정체, 형제임이 드러나는 방법, 도적 우두머리의 처리, 마지막 장면), 동행과 형의 생김새. 주인공 그림은 PixelLab 으로 다시 뽑습니다(기획자가 횟수를 묻지 말고 품질을 최대로 하라고 했습니다, 2026-12-22). 무기를 쥔 몸을 통째로 뽑고, 무기마다 동작을 새로 뽑습니다.
 - 그림 시안은 저장소 밖 `~/Documents/blacksmith-return-art/` 에 라운드별로 둡니다. 시안은 라운드 폴더에 `BRIEF.md` 를 쓰고 `codex exec` 로 맡깁니다(한 번에 5~8분).
 
@@ -39,6 +39,7 @@
 - 산속 맵 걸어 보기 시험: `./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --stroll --shots=<폴더>` (`--side` 를 더하면 지름길을 지나 회복약을 모두 주움)
 - 주인공의 동작을 여덟 방향으로 모아 보기: `./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --moves --shots=<폴더>`
 - 동굴 첫 방만 해 보기: `godot --path game -- --map=cave`. 잠입 시험: `./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --sneak --shots=<폴더>`
+- 큰 공터만 해 보기: `godot --path game -- --map=den`. 공터 시험: `./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=cave --den --shots=<폴더>`
 - 자동 시험: `./game/tests/run.sh` (입력, 능숙한 봇, 서툰 봇. 몇 초면 끝남)
 - 화면 사진: `./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=hideout --bot --lazy --shots=<폴더>`
 - 끝 장면만 보기: `./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=hideout --ending --shots=<폴더>`
@@ -49,6 +50,8 @@
 - 산속 땅은 `tools/art/terrain.py` 가 3D 높이로 만들어 게임과 같은 각도로 미리 그린 그림입니다(약 20초). 자리·높은 땅·길·회복약의 자리는 그 파일의 표에서 고칩니다. `mountain.json` 은 손으로 고치지 않습니다. 게임 안에서 실시간으로 비추는 빛과 그림자는 아직 없습니다.
 - 동굴의 땅은 `tools/art/cave.py` 가 만듭니다(`cave.json` 은 손으로 고치지 않습니다). 맵 json 에 `lit` 이 있으면 어두운 굴이고, 화로가 `PointLight2D` 로 사람까지 비춥니다. `lamps` 는 불꽃 없는 빛입니다.
 - 잠입: 맵 json 의 싸움에 `sneak` 을 적으면 그 적은 시야로만 알아차립니다. 값은 `rules.gd` 의 `SIGHT`, `AMBUSH` 이고, 바닥의 부채꼴과 판정이 같은 값을 읽습니다. 보초·장애물의 자리와 두리번거리는 차례는 `cave.py` 의 `GUARDS`, `COVERS` 이고, 고치면 `--plan` 으로 다시 돌려 숨어 갈 길과 난이도를 확인합니다. 굴의 소품은 `tools/art/cave_props.py` 가 `props.json` 에 더합니다.
+- 큰 공터는 `tools/art/den.py` 가 만듭니다(`den.json` 은 손으로 고치지 않습니다). 땅과 벽을 그리는 코드는 첫 방과 함께 쓰는 `cave_ground.py` 이고, 앉은 졸개의 시트는 `sit_sheets.py`, 몸짓마다 쓸 장은 `bandit.gd` 의 `SIT` 입니다.
+- 대사가 있는 연출: 맵 json 의 싸움의 `scene` 에 `chat`(적의 잡담), `notice`(알아차림), `reply`(주인공의 말)를 적으면 `cinema.gd` 의 `overhear` 가 틀고, 공격이나 회피를 누르면 말이 하나씩 넘어갑니다. `sit` 은 앉아서 보는 쪽입니다. 싸움에 `music` 을 적으면 그 싸움 동안만 곡이 바뀝니다.
 - 맵에서 맵으로 넘어가는 자리는 맵 json 의 `exits` 이고 `scripts/world/passage.gd` 가 짐과 체력을 들고 넘어갑니다.
 - 영화 같은 연출은 모두 `scripts/world/cinema.gd` 를 씁니다. 화면 위아래의 검은 띠를 덮고 화면 틀을 숨깁니다. 적을 비추는 연출은 맵 json 의 싸움에 `scene`(다가갈 자리 `from`, 거리 `near`, 비출 자리 `look`)을 적으면 나옵니다. 쓰러진 뒤 다시 시작할 자리는 `retry`, 적이 처음 알아차리며 외치는 말은 `lines` 입니다(말풍선은 `scripts/ui/speech.gd`). 산속 맵의 것은 `terrain.py` 의 `FIGHTS` 에서 고칩니다.
 - 아이템: 표는 `scripts/items/items.gd`, 가방(12칸)과 단축 칸(Q·E)은 `scripts/items/bag.gd`, 가방 창은 `scripts/ui/bag_window.gd`(I 또는 Tab, 여는 동안 멈춤), 땅에 놓인 것은 맵 json 의 `items` 입니다. 그림은 그리는 동안 붙잡아 둡니다(`Items.icon`). 놓치면 흰 네모로 나옵니다.

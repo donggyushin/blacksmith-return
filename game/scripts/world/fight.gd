@@ -150,7 +150,7 @@ func _ready() -> void:
 	add_child(ending)
 	menu.restart.connect(restart)
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -193,6 +193,9 @@ func _make_fires() -> void:
 				stand.offset = Vector2(-48, -120)
 				spot.add_child(stand)
 				bowl = Vector2(0, -68)
+			elif _data.get("lit", false):
+				spot.position.y += 1.0      # 장작 그림(소품)보다 앞에서 탑니다
+				bowl = Vector2(0, -14)
 			var fire := Flame.column(bowl, 21.0, 62.0)
 			fire.power = 1.0
 			spot.add_child(fire)
@@ -289,6 +292,8 @@ func begin(index: int) -> void:
 			foe.group = list[i][3]
 			foe.set_watch(list[i][4])
 		foe.seat = TAU * i / maxf(list.size(), 1.0) + 0.6
+		if not _seen.has(index) and _data.fights[index].get("scene", {}).has("sit"):
+			foe.sit(_point(_data.fights[index].scene.sit[i]))
 		foes.append(foe)
 	ending.stop()
 	cinema.stop()
@@ -322,6 +327,8 @@ func _process(delta: float) -> void:
 			return
 		if Controls.pointing:
 			aim = get_global_mouse_position() - (hero.position + Vector2(0, -60))
+	elif cinema.busy and (Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("roll")):
+		cinema.skip()
 	if cinema.busy or passage.busy:
 		move = Vector2.ZERO
 	_effects.step(dt, 0.25 if _stop > 0.0 else 1.0)
@@ -335,7 +342,7 @@ func _process(delta: float) -> void:
 		_fly(dt)
 		_keep_apart()
 		_check()
-		if fight >= _data.fights.size():
+		if fight >= _data.fights.size() or _data.fights[fight].get("sneak", false):      # 몰래 지나가는 굴은 보초를 남기고 떠날 수 있습니다
 			passage.step(_data.get("exits", []))
 	_marks.queue_redraw()
 	_follow(dt)
@@ -414,7 +421,8 @@ func _check() -> void:
 			for foe in foes:
 				foe.awake = true
 			_shout(_data.fights[fight])
-			if fight == 1:
+			play_fight_music()
+			if fight == 1 and _gate:
 				_open = false
 				_gate.visible = true
 				Sound.play("gate", -3.0)
@@ -440,6 +448,8 @@ func _check() -> void:
 		Sound.play("gate")
 	elif not _data.has("gate"):
 		fight += 1       # 끝 장면이 없는 맵은 이긴 뒤에도 그대로 돌아다닙니다
+		if _data.has("music"):
+			Sound.music(_data.music[0], _data.music[1], _data.music[2], 4.0)
 	else:
 		over = true
 		ending.play()
@@ -472,7 +482,17 @@ func _present(rules: Dictionary) -> void:
 	hero.enter("idle")
 	hero._want = ""
 	hero.slide = Vector2.ZERO
+	if rules.scene.has("chat"):
+		cinema.overhear(rules.scene, _camera.position, _hero_view())
+		return
 	cinema.show_foes(_camera.position, _point(rules.scene.look), _hero_view())
+
+
+## 싸움에 따로 정한 곡이 있으면 그 곡으로 바꿉니다. 맵 json 의 싸움의 music([이름, 음량 dB, 되돌아갈 초])입니다.
+func play_fight_music() -> void:
+	var tune: Array = _data.fights[fight].get("music", [])
+	if not tune.is_empty():
+		Sound.music(tune[0], tune[1], tune[2], 0.8)
 
 
 ## 적이 주인공을 처음 알아차리며 외칩니다. 그동안은 둘러서기만 하고, 외침이 끝날 즈음 덤빕니다.

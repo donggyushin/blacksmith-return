@@ -6,6 +6,7 @@ var world: Fight
 var figure := Figure.new()
 var hp := 1.0
 var radius := 20.0
+var head := 172.0        # 발에서 말풍선 꼬리 끝까지
 var state := "idle"
 var t := 0.0
 var facing := Vector2.DOWN
