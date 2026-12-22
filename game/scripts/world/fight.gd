@@ -126,7 +126,7 @@ func _ready() -> void:
 	add_child(ending)
 	menu.restart.connect(begin.bind(0))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)

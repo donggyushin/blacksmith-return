@@ -44,6 +44,8 @@
 - 산속 땅은 `tools/art/terrain.py` 가 3D 높이로 만들어 게임과 같은 각도로 미리 그린 그림입니다(약 20초). 자리·높은 땅·길·회복약의 자리는 그 파일의 표에서 고칩니다. `mountain.json` 은 손으로 고치지 않습니다. 게임 안에서 실시간으로 비추는 빛과 그림자는 아직 없습니다.
 - 아이템: 표는 `scripts/items/items.gd`, 가방(12칸)과 단축 칸(Q·E)은 `scripts/items/bag.gd`, 가방 창은 `scripts/ui/bag_window.gd`(I 또는 Tab, 여는 동안 멈춤), 땅에 놓인 것은 맵 json 의 `items` 입니다. 그림은 그리는 동안 붙잡아 둡니다(`Items.icon`). 놓치면 흰 네모로 나옵니다.
 - 배경음악은 맵 json 의 `music`([이름, 음량 dB, 되돌아갈 초])이고 `terrain.py` 에서 적습니다. 곡은 기획자가 직접 듣고 고릅니다. 후보를 게임에서 들어 보기: `./tools/listen.sh <번호>`. 출처와 크레딧 문구는 `game/assets/music/SOURCES.md` 에 적습니다.
+- 계단 세 개는 모두 PixelLab 그림을 얹은 것입니다(`terrain.py` 의 `STAIRS`). 코드로 색을 계산해 칠한 물건은 도트 그림 옆에서 흐릿하게 튀므로, 눈에 띄는 물건은 그림으로 만듭니다.
+- 홍보용 세로 영상: `./tools/promo/make.sh <출력.mp4>` (약 1분 20초). 글과 순서는 `tools/promo/short.py` 의 `CUTS`, 연기는 `game/tests/promo.gd` 의 `SCENES` 에서 고칩니다. 완성본은 그림 폴더의 `shorts/` 에 둡니다.
 - 화면 틀의 그림은 `tools/art/hud_art.py` 가 PixelLab 원본에서 잘라 `assets/ui/` 에 넣습니다.
 
 ## 일하는 규칙
