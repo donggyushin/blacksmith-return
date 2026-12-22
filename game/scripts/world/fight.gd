@@ -19,6 +19,7 @@ var menu := PauseMenu.new()
 var bag_window := BagWindow.new()
 var ending := Ending.new()
 var cinema := Cinema.new()
+var speech := Speech.new()
 var fight := 0            # 지금(또는 다음) 싸움
 var fighting := false
 var over := false
@@ -48,8 +49,9 @@ var _effects := Effects.new()
 var _gate: Node2D
 var _bot: Node
 var _drop := 0.0
-## 적을 비추는 연출을 이미 본 싸움. 쓰러져 다시 할 때는 되풀이하지 않습니다.
+## 적을 비추는 연출을 이미 본 싸움과, 적의 첫마디를 이미 들은 싸움. 쓰러져 다시 할 때는 되풀이하지 않습니다.
 var _seen := {}
+var _heard := {}
 
 
 func _ready() -> void:
@@ -125,6 +127,7 @@ func _ready() -> void:
 	add_child(bag_window)
 	menu.bag = bag_window
 	add_child(menu)
+	add_child(speech)
 	cinema.world = self
 	add_child(cinema)
 	ending.world = self
@@ -189,6 +192,7 @@ func _make_fires() -> void:
 ## 맵의 처음부터 다시 합니다.
 func restart() -> void:
 	_seen.clear()
+	_heard.clear()
 	begin(0)
 
 
@@ -248,6 +252,7 @@ func begin(index: int) -> void:
 		foes.append(foe)
 	ending.stop()
 	cinema.stop()
+	speech.clear()
 	hud.title("", 0.0)
 
 
@@ -295,6 +300,7 @@ func _process(delta: float) -> void:
 	_see_through(real)
 	_pick_up()
 	coach.step(real)
+	speech.step(real)
 	if not hero.alive():
 		_drop += dt
 		if _drop > 1.8:
@@ -362,6 +368,7 @@ func _check() -> void:
 			fighting = true
 			for foe in foes:
 				foe.awake = true
+			_shout(_data.fights[fight])
 			if fight == 1:
 				_open = false
 				_gate.visible = true
@@ -404,6 +411,16 @@ func _present(rules: Dictionary) -> void:
 	hero._want = ""
 	hero.slide = Vector2.ZERO
 	cinema.show_foes(_camera.position, _point(rules.scene.look), _hero_view())
+
+
+## 적이 주인공을 처음 알아차리며 외칩니다. 그동안은 둘러서기만 하고, 외침이 끝날 즈음 덤빕니다.
+func _shout(rules: Dictionary) -> void:
+	if not rules.has("lines") or _heard.has(fight):
+		return
+	_heard[fight] = true
+	for line: Array in rules.lines:
+		speech.say(foes[line[0]], line[1], line[2])
+	_turn_wait = 1.1
 
 
 # --- 자리 ---
@@ -616,5 +633,6 @@ func glow(at: Vector2) -> void:
 
 func _on_died() -> void:
 	deaths += 1
+	speech.clear()
 	_drop = 0.0
 	hud.title("쓰러졌습니다", 0.7)

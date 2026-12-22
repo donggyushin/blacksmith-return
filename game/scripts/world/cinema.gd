@@ -63,24 +63,21 @@ func show_foes(from: Vector2, at: Vector2, back: Vector2) -> void:
 	var run := _run
 	busy = true
 	eye = from
+	for foe in world.foes:
+		foe.hold_still(GO + STAY + BACK + 1.0)
 	zoom = 1.0
 	open()
 	if not await _wait(0.35, run):
 		return
 	_tween().tween_property(self, "eye", at, GO).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	if not await _wait(GO, run):
+	# 카메라가 닿을 즈음 한 명이 주위를 둘러봅니다. 다른 한 명은 앞을 지킵니다.
+	if not await _wait(GO - 0.3, run):
+		return
+	world.foes[0].look_around()
+	if not await _wait(0.3, run):
 		return
 	_tween().tween_property(self, "zoom", CLOSE_UP, STAY).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	# 한 명이 옆의 동료를 돌아봤다가 다시 앞을 봅니다.
-	var guard: Bandit = world.foes[0]
-	var front := guard.facing
-	if not await _wait(0.5, run):
-		return
-	guard.facing = (world.foes[-1].position - guard.position).normalized() if world.foes.size() > 1 else front
-	if not await _wait(0.9, run):
-		return
-	guard.facing = front
-	if not await _wait(STAY - 1.4, run):
+	if not await _wait(STAY, run):
 		return
 	var home := _tween().set_parallel()
 	home.tween_property(self, "eye", back, BACK).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)

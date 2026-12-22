@@ -12,6 +12,13 @@ var _wait := 0.0
 var rested := 9.0
 var _heavy_from := Vector2.ZERO
 var _bumped := {}
+## 숨 쉬는 때와 둘러보는 때. 여럿이 똑같이 움직이지 않게 선 자리로 어긋나게 합니다.
+var _breath := 0.0
+var _glance := -1.0       # 둘러보기 시작한 뒤의 시간. 음수면 둘러보지 않습니다
+var _glance_in := 0.0     # 다음에 스스로 둘러보기까지
+
+const BREATH_FPS := 5.0
+const GLANCE_FPS := 8.0
 
 
 func setup(world_: Fight, kind_: String) -> void:
@@ -23,6 +30,21 @@ func setup(world_: Fight, kind_: String) -> void:
 	add_child(figure)
 	figure.setup(kind, false)
 	_wait = randf_range(0.2, 0.7)
+	_breath = fmod(position.x * 0.011, 1.6)
+	_glance_in = 3.0 + fmod(position.x * 0.013, 3.0)
+
+
+## 고개를 돌려 주위를 한 번 둘러봅니다. 그 그림이 없는 적은 그대로 서 있습니다.
+func look_around() -> void:
+	if Figure.frames(kind, "look") > 0:
+		_glance = 0.0
+	_glance_in = 6.0 + fmod(position.x * 0.013, 3.0)
+
+
+## sec 초 동안은 스스로 둘러보지 않습니다.
+func hold_still(sec: float) -> void:
+	_glance = -1.0
+	_glance_in = maxf(_glance_in, sec)
 
 
 func warning() -> bool:
@@ -38,6 +60,17 @@ func step(dt: float) -> void:
 	step_body(dt)
 	_wait = maxf(0.0, _wait - dt)
 	rested += dt
+	_breath += dt
+	if awake or state != "idle":
+		_glance = -1.0
+	elif _glance >= 0.0:
+		_glance += dt
+		if _glance * GLANCE_FPS >= Figure.frames(kind, "look"):
+			_glance = -1.0
+	else:
+		_glance_in -= dt
+		if _glance_in <= 0.0:
+			look_around()
 	var hero := world.hero
 	var to := hero.position - position
 	var before := position
@@ -188,5 +221,7 @@ func _show(moved: float) -> void:
 		_:
 			if moved > 0.2:
 				figure.show_frame("walk", stride(moved, 24.0, 4), facing)
+			elif _glance >= 0.0:
+				figure.show_frame("look", int(_glance * GLANCE_FPS), facing)
 			else:
-				figure.show_frame("idle", 0, facing)
+				figure.show_frame("idle", int(_breath * BREATH_FPS) % maxi(Figure.frames(kind, "idle"), 1), facing)

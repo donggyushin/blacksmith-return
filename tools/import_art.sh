@@ -11,6 +11,8 @@ for who in sword bow; do
     [ -f "$bandits/${who}_$motion.png" ] && cp "$bandits/${who}_$motion.png" "$to/characters/$who/$motion.png"
   done
 done
+# 칼 든 졸개의 숨쉬기(8장)와 둘러보기(16장). PixelLab 으로 뽑은 것이 위의 한 장짜리 idle 을 대신합니다
+cp "$art/round-2026-12-22-guard-idle/out/"{idle,look}.png "$to/characters/sword/"
 [ -f "$bandits/arrow.png" ] && cp "$bandits/arrow.png" "$to/characters/bow/arrow.png"
 [ -f "$bandits/map.png" ] && cp "$bandits/map.png" "$bandits/gate.png" "$to/map/"
 cp "$art/round-2026-12-22-bandit-chief/codex/A3.png" "$to/characters/chief/stand.png"

@@ -22,6 +22,8 @@ var _stood := Vector2.ZERO
 var _fell := false
 var _carried := 0
 var _left := 0
+var _words := {}          # 말풍선으로 나온 말 → 나온 횟수
+var _now: Array = []
 
 
 func _ready() -> void:
@@ -36,7 +38,7 @@ func think(dt: float) -> Vector2:
 	var hero := world.hero
 	_time += dt
 	if _shots != "" and _time > _next:
-		_next = _time + 0.7
+		_next = _time + (0.15 if world.fighting else 0.7)
 		RenderingServer.force_draw(false)
 		get_viewport().get_texture().get_image().save_jpg(_shots.path_join("%05d.jpg" % int(_time * 100.0)), 0.92)
 	if _route.is_empty():
@@ -55,6 +57,11 @@ func think(dt: float) -> Vector2:
 		hero.press("attack")       # 연출 도중에 누른 것은 듣지 않아야 합니다
 		hero._want = ""
 		return Vector2.RIGHT
+	var words := world.speech.showing()
+	for text: String in words:
+		if not _now.has(text):
+			_words[text] = _words.get(text, 0) + 1
+	_now = words
 	if world.fighting or not hero.alive():
 		return _battle(dt)
 	if _fell and world.deaths == 1 and _left >= 0:
@@ -66,6 +73,8 @@ func think(dt: float) -> Vector2:
 	if _leg >= _route.size():
 		if _scenes != 1:
 			return _end("FAIL 보초를 비추는 연출이 %d번 나옴" % _scenes, 1)
+		if not _side and _words != {"누구냐!": 1, "침입자다! 잡아라!": 1}:
+			return _end("FAIL 보초의 말이 한 번씩 나오지 않음 %s" % _words, 1)
 		if not _side and world.foes.any(func(f: Bandit) -> bool: return f.alive()):
 			return _end("FAIL 보초가 남아 있음", 1)
 		if not Sound.music_playing():
