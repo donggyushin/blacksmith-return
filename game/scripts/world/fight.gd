@@ -105,6 +105,11 @@ func _ready() -> void:
 	_sorted.add_child(hero)
 	hero.setup(self)
 	hero.died.connect(_on_died)
+	var tune: Array = _data.get("music", ["", 0.0, 0.0])
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--bgm="):
+			tune = [arg.trim_prefix("--bgm="), -3.0, 0.0]
+	Sound.music(tune[0], tune[1], tune[2])
 	add_child(_camera)
 	_camera.limit_left = 0
 	_camera.limit_top = 0

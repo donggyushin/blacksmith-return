@@ -396,5 +396,5 @@ ROUTE = [(700, 2060), (1230, 2070), (1215, 1880), (1210, 1560), (760, 1430), (43
 SIDE = [(350, 1335), (1180, 1500), (1640, 1080), (1980, 950), (2920, 1130), (2700, 1500), (2930, 1890), (1920, 1760), (1230, 2090)]
 Image.fromarray(image.astype(np.uint8)).save(OUT / "mountain.png", compress_level=6)
 Image.fromarray((cv2.resize(walk, (W // 4, H // 4), interpolation=cv2.INTER_AREA) > 0).astype(np.uint8) * 255).save(OUT / "mountain_walk.png", optimize=True)
-json.dump({"picture": "mountain.png", "walk": "mountain_walk.png", "water": "mountain_water.png", "sky": "f2e8f0", "size": [W, H], "start": [330, 2090], "zones": {},
+json.dump({"picture": "mountain.png", "walk": "mountain_walk.png", "water": "mountain_water.png", "sky": "f2e8f0", "music": ["skye_cuillin", -7.5, 8.0], "size": [W, H], "start": [330, 2090], "zones": {},
            "route": ROUTE, "side": SIDE, "fights": [], "items": ITEMS, "props": props}, open(OUT / "mountain.json", "w"), ensure_ascii=False, separators=(",", ":"))

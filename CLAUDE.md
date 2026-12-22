@@ -43,6 +43,7 @@
 - 인물 시트: `assets/characters/<이름>/<동작>.png`, 칸 256, 발 (128,200), 줄은 주인공 S·SE·E·NE·N·NW·W·SW(PixelLab 으로 뽑은 것. `tools/art/hero_sheets.py` 의 표에서 방향마다 쓸 장을 고르고, 장 수가 달라도 됨), 졸개 S·E·N(왼쪽은 뒤집음). 칼자국은 주인공의 그림 안에 있어 코드로 그리지 않습니다. 시트가 없으면 임시 그림이 나옵니다.
 - 산속 땅은 `tools/art/terrain.py` 가 3D 높이로 만들어 게임과 같은 각도로 미리 그린 그림입니다(약 20초). 자리·높은 땅·길·회복약의 자리는 그 파일의 표에서 고칩니다. `mountain.json` 은 손으로 고치지 않습니다. 게임 안에서 실시간으로 비추는 빛과 그림자는 아직 없습니다.
 - 아이템: 표는 `scripts/items/items.gd`, 가방(12칸)과 단축 칸(Q·E)은 `scripts/items/bag.gd`, 가방 창은 `scripts/ui/bag_window.gd`(I 또는 Tab, 여는 동안 멈춤), 땅에 놓인 것은 맵 json 의 `items` 입니다. 그림은 그리는 동안 붙잡아 둡니다(`Items.icon`). 놓치면 흰 네모로 나옵니다.
+- 배경음악은 맵 json 의 `music`([이름, 음량 dB, 되돌아갈 초])이고 `terrain.py` 에서 적습니다. 곡은 기획자가 직접 듣고 고릅니다. 후보를 게임에서 들어 보기: `./tools/listen.sh <번호>`. 출처와 크레딧 문구는 `game/assets/music/SOURCES.md` 에 적습니다.
 - 화면 틀의 그림은 `tools/art/hud_art.py` 가 PixelLab 원본에서 잘라 `assets/ui/` 에 넣습니다.
 
 ## 일하는 규칙

@@ -34,6 +34,8 @@ func think(dt: float) -> Vector2:
 	if _route.is_empty():
 		_plan()
 	if _leg >= _route.size():
+		if not Sound.music_playing():
+			return _end("FAIL 배경음악이 흐르지 않음", 1)
 		if _side and not world._pickups.is_empty():
 			return _end("FAIL 줍지 못한 물건 %d" % world._pickups.size(), 1)
 		for i in 8:
