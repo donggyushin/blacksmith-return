@@ -1,0 +1,36 @@
+"""굴의 소품 그림을 게임에 넣고 assets/props/props.json 에 더합니다.
+
+    uv run --no-project --with pillow --with numpy python tools/art/cave_props.py <그림 폴더> <게임의 props 폴더>
+
+그림은 투명한 가장자리를 잘라 냅니다. 발(foot)은 아래쪽 밑동의 한가운데이고, 키(height)에 맞춰 줄입니다.
+"""
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+ART, TO = Path(sys.argv[1]), Path(sys.argv[2])
+# 이름: (게임에서의 높이 px, 밑동의 반지름, 뒤에 숨을 수 있는지). 숨는 것의 반지름은 cave.py 의 RADIUS 와 같아야 합니다
+PROPS = {
+    "pillar1": (235, 58, True), "pillar2": (225, 58, True), "boulder1": (165, 84, True), "boulder2": (160, 84, True), "crates_big": (175, 84, True), "cart": (160, 90, True),
+    "rock1": (88, 40, False), "rock2": (92, 40, False), "rock3": (84, 40, False), "rock4": (90, 40, False), "stalagmite1": (150, 26, False), "stalagmite2": (135, 26, False),
+    "crates": (118, 52, False), "barrel": (92, 28, False), "bedroll": (72, 0, False),
+}
+table = json.loads((TO / "props.json").read_text())
+for name, (tall, radius, cover) in PROPS.items():
+    image = Image.open(ART / f"{name}.png").convert("RGBA")
+    a = np.array(image)
+    a[..., 3] = np.where(a[..., 3] > 127, 255, 0)      # 반투명한 테두리는 어두운 굴에서 뿌옇게 보입니다
+    image = Image.fromarray(a)
+    image = image.crop(image.getchannel("A").getbbox())
+    if abs(image.height - tall) > tall * 0.12:
+        image = image.resize((max(1, round(image.width * tall / image.height)), tall), Image.NEAREST)
+    a = np.array(image.getchannel("A")) > 0
+    base = np.where(a[int(image.height * 0.82):].any(0))[0]
+    key = f"cave_{name}"
+    image.save(TO / f"{key}.png", optimize=True)
+    table[key] = {"foot": [int((base.min() + base.max()) / 2), int(image.height - radius * 0.6 * 0.75 - 2) if radius else image.height - 4], "radius": radius, "cover": cover}
+    print(key, image.size, table[key])
+(TO / "props.json").write_text(json.dumps(table))

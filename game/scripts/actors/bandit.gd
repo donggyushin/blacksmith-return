@@ -9,6 +9,12 @@ var awake := false
 ## 몰래 지나갈 수 있는 방의 적. 시야(Rules.SIGHT)로만 알아차립니다.
 var sneaky := false
 var noticed := 0.0       # 0 모름 ~ 1 들킴
+var number := 0          # 맵 json 에 적힌 차례
+var group := 0           # 한 명이 알아차리면 같은 무리가 함께 덤빕니다
+## 두리번거리는 차례 [[볼 쪽(도. 0 오른쪽, 90 아래), 머무는 초], ...]. 되풀이합니다.
+var watch: Array = []
+var gaze := 0.0          # 지금 보는 쪽(바닥에서 잰 각도, 라디안)
+var _watch_t := 0.0
 var _struck := false
 var _wait := 0.0
 ## 마지막으로 맞은 뒤 지난 시간. 맞고 있는 도적보다 옆의 도적이 먼저 덤빕니다.
@@ -127,7 +133,61 @@ func step(dt: float) -> void:
 	_show(before.distance_to(position))
 
 
+## 두리번거리기 시작한 지 time 초 뒤에 보는 쪽(도). tools/art/cave.py 의 gaze_at 과 같은 계산입니다.
+static func gaze_at(list: Array, time: float) -> float:
+	var whole := 0.0
+	for i in list.size():
+		whole += list[i][1] + absf(_gap(list[i][0], list[(i + 1) % list.size()][0])) / Rules.SIGHT.turn
+	var left := fmod(time, whole)
+	for i in list.size():
+		if left < list[i][1]:
+			return list[i][0]
+		left -= list[i][1]
+		var gap := _gap(list[i][0], list[(i + 1) % list.size()][0])
+		if left < absf(gap) / Rules.SIGHT.turn:
+			return list[i][0] + signf(gap) * left * Rules.SIGHT.turn
+		left -= absf(gap) / Rules.SIGHT.turn
+	return list[0][0]
+
+
+## from 에서 to 로 도는 가까운 쪽의 각도(도). -180 이상 180 미만.
+static func _gap(from: float, to: float) -> float:
+	return fposmod(to - from + 180.0, 360.0) - 180.0
+
+
+func set_watch(list: Array) -> void:
+	watch = list
+	gaze = deg_to_rad(gaze_at(watch, 0.0))
+	facing = Vector2.from_angle(roundf(gaze / (PI / 2.0)) * PI / 2.0)
+
+
+## 보는 쪽에 맞춰 몸을 네 방향으로 돌립니다. 경계에서 몸이 떨리지 않게 조금 더 돌아야 넘어갑니다.
+func _look_along() -> void:
+	var off := absf(wrapf(gaze - facing.angle(), -PI, PI))
+	if off > deg_to_rad(55.0):
+		facing = Vector2.from_angle(roundf(gaze / (PI / 2.0)) * PI / 2.0)
+
+
+## 몸과 다른 쪽을 볼 때 고개를 돌린 장. 앞을 보면 -1.
+func _head() -> int:
+	var off := rad_to_deg(wrapf(gaze - facing.angle(), -PI, PI))
+	if absf(off) < 14.0 or Figure.frames(kind, "look") < 16:
+		return -1
+	var far := absf(off) > 26.0
+	if absf(facing.y) > 0.5:
+		return (4 if far else 2) if off < 0.0 else (10 if far else 8)
+	# 옆모습은 화면 앞쪽(아래)을 보는 장만 있습니다
+	return (6 if far else 3) if off * signf(facing.x) > 0.0 else -1
+
+
 func _watch(dt: float) -> void:
+	if not watch.is_empty() and state == "idle":
+		if noticed <= 0.0:       # 무언가 보이면 고개를 멈추고 그쪽을 살핍니다
+			_watch_t += dt
+		gaze = deg_to_rad(gaze_at(watch, _watch_t))
+		_look_along()
+	if alive() and world.sees_fallen(self):
+		noticed = 1.0
 	if alive() and world.hero.alive() and world.sees(self, world.hero.position):
 		noticed = minf(1.0, noticed + dt / Rules.SIGHT.notice)
 	else:
@@ -236,6 +296,8 @@ func _show(moved: float) -> void:
 		_:
 			if moved > 0.2:
 				figure.show_frame("walk", stride(moved, 24.0, 4), facing)
+			elif sneaky and not awake and _head() >= 0:
+				figure.show_frame("look", _head(), facing)
 			elif _glance >= 0.0:
 				figure.show_frame("look", int(_glance * GLANCE_FPS), facing)
 			else:

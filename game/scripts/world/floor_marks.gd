@@ -26,7 +26,7 @@ func _draw_sight(foe: Bandit) -> void:
 	var edge := PackedVector2Array()
 	var full := PackedVector2Array([foe.position])
 	var half := deg_to_rad(Rules.SIGHT.arc * 0.5)
-	var middle := Rules.ground(foe.facing).angle()
+	var middle := foe.gaze
 	for i in 41:
 		var way := Vector2.from_angle(middle - half + half * 2.0 * i / 40.0)
 		way.y *= Rules.SQUASH

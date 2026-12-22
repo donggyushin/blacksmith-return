@@ -38,6 +38,10 @@ var props: Array[Prop] = []
 var _stands: Array[Vector2] = []      # 굴 안에 세운 화로. 몸이 지나가지 못합니다
 ## 걸을 자리를 칠한 그림(맵 json 의 walk). 흰 곳만 걸을 수 있습니다. 없으면 zones 의 다각형을 씁니다.
 var _walk: BitMap
+## 적이 볼 수 있는 자리. 걸을 자리에서 숨을 수 있는 물건(Prop.cover)을 뺀 것입니다.
+var _view: BitMap
+## 마지막으로 지난 쉼터. 쓰러지면 여기서 다시 합니다. 맵 json 의 camps 입니다.
+var _camp := Vector2.INF
 var _pickups: Array[Pickup] = []
 ## 저녁의 빛. 셰이더로 그리는 불과 바닥의 예고 표시는 이 빛을 받지 않아 또렷합니다.
 var sky := CanvasModulate.new()
@@ -111,6 +115,7 @@ func _ready() -> void:
 		prop.setup(row[0], Vector2(row[1], row[2]), row.size() > 3 and row[3], row[4] if row.size() > 4 else 1.0)
 		_sorted.add_child(prop)
 		props.append(prop)
+	_make_view()
 	hero = Hero.new()
 	_sorted.add_child(hero)
 	hero.setup(self)
@@ -216,6 +221,7 @@ func _make_fires() -> void:
 func restart() -> void:
 	_seen.clear()
 	_heard.clear()
+	_camp = Vector2.INF
 	begin(0)
 	passage.unpack(hero)
 
@@ -229,7 +235,12 @@ func _retry() -> void:
 	var bag := hero.bag
 	var left := _pickups.map(func(p: Pickup) -> Vector2: return p.position)
 	hero.bag = Bag.new()
+	var living := foes.filter(func(f: Bandit) -> bool: return f.alive()).map(func(f: Bandit) -> int: return f.number)
 	begin(fight)
+	if rules.get("sneak", false):
+		for foe: Bandit in foes.duplicate():
+			if not living.has(foe.number):      # 이미 쓰러뜨린 보초는 다시 나오지 않습니다
+				remove(foe)
 	for id: String in Items.START:
 		while bag.count(id) < Items.START[id]:
 			bag.add(id)
@@ -238,7 +249,7 @@ func _retry() -> void:
 		if not left.has(pickup.position):
 			_pickups.erase(pickup)
 			pickup.queue_free()
-	hero.position = _point(rules.retry)
+	hero.position = _point(rules.retry) if _camp == Vector2.INF else _camp
 	_camera.position = hero.position
 
 
@@ -273,8 +284,10 @@ func begin(index: int) -> void:
 		_sorted.add_child(foe)
 		foe.setup(self, list[i][0])
 		foe.sneaky = _data.fights[index].get("sneak", false)
+		foe.number = i
 		if list[i].size() > 3:
-			foe.facing = {"N": Vector2.UP, "E": Vector2.RIGHT, "S": Vector2.DOWN, "W": Vector2.LEFT}[list[i][3]]
+			foe.group = list[i][3]
+			foe.set_watch(list[i][4])
 		foe.seat = TAU * i / maxf(list.size(), 1.0) + 0.6
 		foes.append(foe)
 	ending.stop()
@@ -391,11 +404,11 @@ func _follow(dt: float) -> void:
 func _check() -> void:
 	if over or cinema.busy or fight >= _data.fights.size():
 		return
+	if _data.fights[fight].get("sneak", false):
+		_check_sneak()
+		return
 	if not fighting:
 		_present(_data.fights[fight])
-		if _data.fights[fight].get("sneak", false) and not foes.any(func(f: Bandit) -> bool: return f.alive()):
-			fight += 1       # 아무도 모르게 모두 쓰러뜨렸습니다
-			return
 		if foes.size() > 0 and (hero.position.y < _data.fights[fight].get("wake_y", -INF) or foes.any(func(f: Bandit) -> bool: return f.awake and f.alive())):
 			fighting = true
 			for foe in foes:
@@ -432,6 +445,23 @@ func _check() -> void:
 		ending.play()
 
 
+## 몰래 지나가는 굴. 들킨 무리만 덤비고, 다른 무리는 제 눈으로 볼 때까지 모릅니다.
+func _check_sneak() -> void:
+	for foe in foes:
+		if foe.awake and foe.alive():
+			for other in foes:
+				if other.group == foe.group:
+					other.awake = true
+	fighting = foes.any(func(f: Bandit) -> bool: return f.awake and f.alive())
+	if not foes.any(func(f: Bandit) -> bool: return f.alive()):
+		fight += 1
+	if fighting or not hero.alive():
+		return
+	for pair: Array in _data.get("camps", []):
+		if Rules.span(hero.position - _point(pair)) < 150.0:
+			_camp = _point(pair)
+
+
 ## 싸움에 scene 이 있으면, 주인공이 그 자리에 처음 다가갈 때 카메라가 적을 비추고 돌아옵니다.
 func _present(rules: Dictionary) -> void:
 	if not rules.has("scene") or _seen.has(fight) or foes.is_empty():
@@ -459,13 +489,13 @@ func _shout(rules: Dictionary) -> void:
 
 ## from 에서 way(화면의 방향, 길이는 바닥의 1)로 벽에 막히지 않고 볼 수 있는 거리.
 func clear_way(from: Vector2, way: Vector2, reach: float) -> float:
-	if _walk == null:
+	if _view == null:
 		return reach
-	var one := map_size / Vector2(_walk.get_size())
+	var one := map_size / Vector2(_view.get_size())
 	var d := 20.0
 	while d < reach:
 		var spot := Vector2i((from + way * d) / one)
-		if not Rect2i(Vector2i.ZERO, _walk.get_size()).has_point(spot) or not _walk.get_bitv(spot):
+		if not Rect2i(Vector2i.ZERO, _view.get_size()).has_point(spot) or not _view.get_bitv(spot):
 			return d
 		d += 6.0
 	return reach
@@ -475,12 +505,33 @@ func clear_way(from: Vector2, way: Vector2, reach: float) -> float:
 func sees(foe: Bandit, at: Vector2) -> bool:
 	var to := Rules.ground(at - foe.position)
 	var d := to.length()
-	if d > Rules.SIGHT.reach or absf(Rules.ground(foe.facing).angle_to(to)) > deg_to_rad(Rules.SIGHT.arc * 0.5):
+	if d > Rules.SIGHT.reach or absf(wrapf(to.angle() - foe.gaze, -PI, PI)) > deg_to_rad(Rules.SIGHT.arc * 0.5):
 		return false
 	return d <= clear_way(foe.position, (at - foe.position) / maxf(d, 1.0), Rules.SIGHT.reach)
 
 
-## 시야에 오래 머물러 들켰습니다. 그 방의 적이 모두 깨어납니다.
+## 동료가 쓰러지는 모습을 보았는지.
+func sees_fallen(foe: Bandit) -> bool:
+	return foes.any(func(f: Bandit) -> bool: return f != foe and not f.alive() and sees(foe, f.position))
+
+
+func _make_view() -> void:
+	if _walk == null:
+		return
+	_view = _walk.duplicate()
+	var one := map_size / Vector2(_view.get_size())
+	for prop in props:
+		if not prop.cover:
+			continue
+		var r := Vector2(prop.radius, prop.radius * Prop.FLAT) / one
+		var middle := prop.position / one
+		for y in range(int(middle.y - r.y), int(middle.y + r.y) + 1):
+			for x in range(int(middle.x - r.x), int(middle.x + r.x) + 1):
+				if ((Vector2(x, y) + Vector2(0.5, 0.5) - middle) / r).length() <= 1.0 and Rect2i(Vector2i.ZERO, _view.get_size()).has_point(Vector2i(x, y)):
+					_view.set_bit(x, y, false)
+
+
+## 시야에 오래 머물렀거나 쓰러진 동료를 보아 들켰습니다. 같은 무리가 모두 깨어납니다.
 func spotted(foe: Bandit) -> void:
 	speech.say(foe, "!")
 	Sound.play("warn", -2.0)
@@ -672,7 +723,7 @@ func my_turn(foe: Bandit) -> bool:
 	if _turn == null and _turn_wait <= 0.0:
 		var least := INF
 		for other in foes:
-			if other.kind == "sword" and other.alive() and other.state == "idle":
+			if other.kind == "sword" and other.awake and other.alive() and other.state == "idle":
 				var d := Rules.span(other.position - hero.position) + (400.0 if other.rested < 1.2 else 0.0)
 				if d < least:
 					least = d

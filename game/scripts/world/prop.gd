@@ -16,6 +16,8 @@ static var _images := {}
 var kind := ""
 var radius := 0.0
 var flip := false
+## 뒤에 숨을 수 있는 큰 물건. 적의 시야를 막습니다.
+var cover := false
 
 var _sprite := Sprite2D.new()
 var _foot := Vector2.ZERO
@@ -32,6 +34,7 @@ func setup(kind_: String, at: Vector2, flip_: bool, bright := 1.0) -> void:
 	flip = flip_
 	var row: Dictionary = _table[kind]
 	radius = row.radius
+	cover = row.get("cover", false)
 	_foot = Vector2(row.foot[0], row.foot[1])
 	_sprite.texture = load(DIR % (kind + ".png"))
 	if not _images.has(kind):
