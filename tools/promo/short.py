@@ -1,38 +1,74 @@
 """찍어 둔 장면을 세로 영상(1080x1920) 한 편으로 묶습니다. 보통은 make.sh 가 부릅니다.
 
-    uv run --no-project --with pillow --with numpy python tools/promo/short.py <장면 폴더> <배경음악> <출력.mp4>
+    uv run --no-project --with pillow --with numpy python tools/promo/short.py <일차> <장면 폴더> <출력.mp4>
 
 컷은 음악의 박자에 맞춰 바뀝니다. 끝과 처음이 이어져 되풀이해 틀어도 음악이 끊기지 않습니다.
-글과 순서는 CUTS 만 고치면 됩니다.
+글과 순서는 DAYS 에서 그 날의 cuts 만 고치면 됩니다.
 """
+import json
+import math
 import subprocess
 import sys
 from concurrent.futures import ProcessPoolExecutor
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-SHOTS, SONG, OUT = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+DAY, SHOTS, OUT = sys.argv[1], Path(sys.argv[2]), sys.argv[3]
+ART = Path.home() / "Documents/blacksmith-return-art"
 GAME = Path(__file__).resolve().parents[2] / "game"
 FONT = str(GAME / "assets/fonts/Hahmlet-Variable.ttf")
 W, H, FPS, RATE = 1080, 1920, 60, 48000
-MUSIC = (42.71, 14.01)                              # 곡에서 쓸 자리(초)와 길이. 여덟 마디
 GOLD, INK = "#f3d9b0", "#fff8ea"
-# (장면, 길이(박), 시작할 장, 작은 글, 큰 글). 박을 모두 더하면 32(네 박자 여덟 마디). "title" 은 그림 위에 제목을 얹습니다
-CUTS = [
-    ("slam", 4, 7, "AI로 게임 만들기", "1일차"),
-    ("early", 3, 150, "맨 처음엔", "이랬는데"),
-    ("stairs", 4, 8, "하루 만에", "산이 생기고"),
-    ("bridge", 3, 30, "", "개울도 건너고"),
-    ("cave", 4, 48, "", "동굴도 찾고"),
-    ("pickup", 2, 12, "", "약도 줍고"),
-    ("bag", 4, 2, "", "가방도 열리고"),
-    ("combo", 4, 104, "", "싸움까지 됩니다"),
-    ("title", 4, 0, "2일차에 계속", "Blacksmith Return"),
-]
-CREDIT = "음악  Skye Cuillin  Kevin MacLeod (incompetech.com)  CC BY 4.0"
 TEXT_Y = 330                                        # 쇼츠 화면의 버튼과 설명에 가리지 않는 자리
+HIGH, LOW = 215, 1130                               # 일기 종이가 놓이는 자리. 위, 아래
+WHOLE, BUST = (0, 0, 1080), (0.665, 120, 640)       # 그림에서 쓸 자리: (왼쪽 0~1, 위 px, 높이 px). WHOLE 은 cover 로 자릅니다
+STYLES = [(ART / f"round-2026-12-23-title/codex/{n}.png", WHOLE) for n in ("1_oil", "2_anime", "3_watercolor", "4_ink", "5_comic", "6_pixel")]
+HAIR = [(ART / f"round-2026-12-23-title-final/codex/{n}.png", BUST) for n in ("1_short", "1_short", "2_crop", "2_crop", "3_buzz", "3_buzz")] + [(GAME / "assets/title/title.png", BUST)] * 2
+# music: 곡에서 쓸 자리(초)와 길이. gain: 곡의 크기. back: 마지막 컷의 그림과, 세로로 자를 때 가운데에 둘 가로 자리(0~1)
+# cuts: (장면, 길이(박), 시작할 장, 작은 글, 큰 글[, 글의 세로 자리]). 박을 모두 더하면 네 박자의 마디로 떨어져야 합니다
+# "title" 은 그림 위에 제목을 얹고, "plan" 은 굴의 지도 위로 숨어 갈 길을 그립니다. pages 에 적은 장면은 그림을 한 박에 하나씩 넘깁니다
+DAYS = {
+    "1": {
+        "song": ART / "round-2026-12-22-bgm/mountain/original/6_Skye_Cuillin.mp3", "music": (42.71, 14.01), "gain": 0.62,
+        "credit": "음악  Skye Cuillin  Kevin MacLeod (incompetech.com)  CC BY 4.0", "back": (GAME / "assets/ending/cut_now.png", 0.5),
+        "cuts": [
+            ("slam", 4, 7, "AI로 게임 만들기", "1일차"),
+            ("early", 3, 150, "맨 처음엔", "이랬는데"),
+            ("stairs", 4, 8, "하루 만에", "산이 생기고"),
+            ("bridge", 3, 30, "", "개울도 건너고"),
+            ("cave", 4, 48, "", "동굴도 찾고"),
+            ("pickup", 2, 12, "", "약도 줍고"),
+            ("bag", 4, 2, "", "가방도 열리고"),
+            ("combo", 4, 104, "", "싸움까지 됩니다"),
+            ("title", 4, 0, "2일차에 계속", "Blacksmith Return"),
+        ],
+    },
+    # 2일차부터는 일기입니다. cuts 에는 글이 없고, cards 가 여러 컷에 걸쳐 놓입니다: (길이(박), 날짜, 글, 종이의 세로 자리)
+    "2": {
+        "song": ART / "round-2026-12-22-bgm/original/PerituneMaterial_World_OP2.ogg", "music": (45.66, 36.37), "gain": 0.36,
+        "credit": "음악  World_OP2  PeriTune (peritune.com)  CC BY 4.0", "back": (GAME / "assets/title/title.png", 0.755),
+        "pages": {"styles": STYLES, "hair": HAIR},
+        "cuts": [("strike", 4, 10), ("stab", 4, 10), ("guards", 8, 14), ("shout", 6, 14), ("first", 8, 10), ("caught", 4, 10), ("hide", 6, 16), ("plan", 10, 0),
+                 ("old", 4, 2), ("room", 6, 111), ("styles", 6, 0), ("hair", 8, 0), ("title", 6, 0, "3일차에 계속", "Blacksmith Return")],
+        "head": (8, "AI로 게임 만들기", "2일차"),
+        "cards": [
+            (8, "오늘의 고민", "숨어 다니는 게 재밌으려면\n무엇이 필요할까?", LOW),
+            (8, "12월 22일  밤 11:22", "동굴 앞이 심심하다.\n보초 둘을 세우고,\n카메라가 먼저 비추게 했다.", HIGH),
+            (6, "밤 11:32", "말없이 덤비니 어색하다.\n“누구냐!”를 넣었다.", LOW),
+            (8, "밤 11:42", "잠입을 넣었다.\n그런데 보초가 한 명, 그것도\n한 곳만 본다. 너무 쉽다.", HIGH),
+            (10, "밤 11:56", "여덟 명이 두리번거리게 했다.\n이러면 무조건 들키니까\n숨을 곳을 스무 개 놓았다.", HIGH),
+            (10, "그런데 이거, 깰 수는 있나?", "들키지 않고 갈 길이 있는지\n컴퓨터가 먼저\n찾아보게 했다.", HIGH),
+            (10, "12월 23일  밤 12:46", "그림이 없어 숲의 바위를\n늘려 썼었다. 새 그림을 입히니\n이제야 동굴 같다.", HIGH),
+            (6, "밤 12:48", "시작 화면은 여섯 화풍을\n그려 보고 유화로 골랐다.", LOW),
+            (8, "밤 12:57", "머리도 짧게 잘라 봤는데\n역시 원본이 낫다.", LOW),
+        ],
+    },
+}
+SONG, MUSIC, GAIN, CREDIT, CUTS = (DAYS[DAY][k] for k in ("song", "music", "gain", "credit", "cuts"))
+CARDS, PAGES = DAYS[DAY].get("cards", []), DAYS[DAY].get("pages", {})
 
 
 def font(size, weight):
@@ -55,12 +91,121 @@ def words(lines):
     return Image.alpha_composite(Image.alpha_composite(glow, dark), ink)
 
 
-def cover(image):
-    """화면을 꽉 채우게 키웁니다. 도트는 정수배라 또렷합니다. 남는 높이는 아래를 버립니다."""
+def cover(image, middle=0.5):
+    """화면을 꽉 채우게 키웁니다. 도트는 정수배라 또렷합니다. 남는 높이는 아래를 버립니다. middle 은 가운데에 둘 가로 자리(0~1)입니다."""
     s = max(W / image.width, H / image.height)
     a = image.resize((round(image.width * s), round(image.height * s)), Image.NEAREST if s == int(s) else Image.LANCZOS)
-    x = (a.width - W) // 2
+    x = min(max(round(a.width * middle - W / 2), 0), a.width - W)
     return a.crop((x, 0, x + W, H))
+
+
+def page(path, spot):
+    image = Image.open(path).convert("RGB")
+    if spot == WHOLE:
+        return cover(image, 0.72)
+    left, top, tall = round(spot[0] * image.width), spot[1], spot[2]
+    return image.crop((left, top, left + tall * W // H, top + tall)).resize((W, H), Image.LANCZOS)
+
+
+@lru_cache(maxsize=4)
+def paper(date, text, count):
+    """일기 한 장. 게임의 말풍선처럼 모서리를 깎은 종이에 글이 count 자까지 적혀 있습니다."""
+    f, small = font(57, 640), ImageFont.truetype(str(GAME / "assets/fonts/Galmuri11-Bold.ttf"), 36)
+    rows = text.split("\n")
+    wide = 900
+    assert max(f.getlength(r) for r in rows) < wide - 100, f"글이 종이보다 깁니다: {rows}"
+    tall = 118 + 80 * len(rows)
+    image = Image.new("RGBA", (wide + 12, tall + 16), (0, 0, 0, 0))
+    pen = ImageDraw.Draw(image)
+    for move, color, inset in ((12, (8, 4, 10, 110), 0), (0, "#2a1c18", 0), (0, "#f7efdf", 8)):
+        a, b, c, d = move + inset, move + inset, move + wide - inset, move + tall - inset
+        pen.rectangle((a + 8, b, c - 8, d), fill=color)
+        pen.rectangle((a, b + 8, c, d - 8), fill=color)
+    pen.text((50, 32), date, font=small, fill="#a4581f")
+    left = count
+    for k, row in enumerate(rows):
+        pen.text((50, 84 + 80 * k), row[:max(left, 0)], font=f, fill="#2a1c18")
+        left -= len(row)
+    return image
+
+
+def lay_card(image, frame):
+    """영상 전체의 frame 번째 장에 놓일 일기와, 첫머리의 제목을 얹습니다."""
+    beat, at = total / beats, 0
+    head = DAYS[DAY].get("head")
+    if head and frame < head[0] * beat:
+        layer = HEAD
+        image.paste(layer, (0, 0), layer)
+    for number, (long, date, text, y) in enumerate(CARDS):
+        if at * beat <= frame < (at + long) * beat:
+            age = frame - at * beat
+            count = len(text) if number == 0 else int(age / FPS * 26)      # 한 글자씩 적힙니다. 첫 장은 표지라 처음부터 다 보입니다
+            sheet = paper(date, text, min(count, len(text)))
+            rise = 0 if number == 0 else round(46 * (1 - min(1, age / 9)) ** 2)
+            image.paste(sheet, (60, y + rise), sheet)
+        at += long
+
+
+def plan_frame(i, n):
+    """굴의 지도 위로, 컴퓨터가 찾은 숨어 갈 길(cave.json 의 ghost)과 그 순간 보초들이 보는 쪽을 그립니다."""
+    at = min(1.0, i / (n * 0.94)) * (len(CAVE["ghost"]) - 1)
+    image = MAP.copy()
+    glow = Image.new("RGBA", MAP.size, (0, 0, 0, 0))
+    pen = ImageDraw.Draw(glow)
+    k = MAP_SCALE
+    for _, x, y, _, watch in CAVE["fights"][0]["enemies"]:
+        middle, edge = gaze_at(watch, at * 0.1), [(x * k, y * k)]
+        for step in range(31):
+            way = math.radians(middle - 42 + 84 * step / 30)
+            far = 0
+            while far < 440 and VIEW[min(int(y + math.sin(way) * 0.77 * far), VIEW.shape[0] - 1), min(int(x + math.cos(way) * far), VIEW.shape[1] - 1)]:
+                far += 8
+            edge.append(((x + math.cos(way) * far) * k, (y + math.sin(way) * 0.77 * far) * k))
+        pen.polygon(edge, fill=(255, 214, 86, 78), outline=(255, 214, 86, 190))
+        pen.ellipse((x * k - 13, y * k - 13, x * k + 13, y * k + 13), fill="#d8362c", outline="#2a0a0a", width=3)
+    way = [(x * k, y * k) for x, y in CAVE["ghost"][:int(at) + 1]]
+    if len(way) > 1:
+        pen.line(way, fill="#1a0c06", width=15, joint="curve")
+        pen.line(way, fill="#ff9d3c", width=8, joint="curve")
+    x, y = way[-1]
+    pen.ellipse((x - 17, y - 17, x + 17, y + 17), fill="#ffffff", outline="#1a0c06", width=4)
+    image.paste(glow, (0, 0), glow)
+    out = Image.new("RGB", (W, H), "#0c0709")
+    out.paste(image, ((W - image.width) // 2, 690))
+    return out
+
+
+def gaze_at(watch, time):
+    """tools/art/cave.py 와 게임의 gaze_at 과 같은 계산입니다."""
+    turns = [(b[0] - a[0] + 180) % 360 - 180 for a, b in zip(watch, watch[1:] + watch[:1])]
+    left = time % sum(w[1] + abs(t) / 90 for w, t in zip(watch, turns))
+    for (angle, hold), turn in zip(watch, turns):
+        if left < hold:
+            return angle
+        left -= hold
+        if left < abs(turn) / 90:
+            return angle + math.copysign(left * 90, turn)
+        left -= abs(turn) / 90
+    return watch[0][0]
+
+
+def make_map():
+    """지도와, 시야가 지나갈 수 있는 자리."""
+    image = Image.open(GAME / "assets/map/cave.png").convert("RGB")
+    table = json.loads((GAME / "assets/props/props.json").read_text())
+    view = np.array(Image.open(GAME / "assets/map" / CAVE["walk"]).convert("L").resize(image.size, Image.NEAREST)) > 127
+    yy, xx = np.mgrid[:view.shape[0], :view.shape[1]]
+    for name, x, y, flip, size in sorted(CAVE["props"], key=lambda p: p[2]):
+        thing = Image.open(GAME / f"assets/props/{name}.png").convert("RGBA")
+        foot = table[name]["foot"]
+        if flip:
+            thing, foot = thing.transpose(Image.FLIP_LEFT_RIGHT), [thing.width - foot[0], foot[1]]
+        image.paste(thing, (round(x - foot[0]), round(y - foot[1])), thing)
+        if table[name]["cover"]:
+            view &= np.hypot(xx - x, (yy - y) / 0.6) > table[name]["radius"] * 0.8
+    image = image.crop((0, 0, 2760, image.height))
+    k = W / image.width
+    return image.resize((W, round(image.height * k)), Image.LANCZOS), view, k
 
 
 def title_frame(i, n):
@@ -71,12 +216,17 @@ def title_frame(i, n):
     return Image.composite(a, Image.new("RGB", (W, H), "#0c0709"), SHADE)
 
 
-BACK = cover(Image.open(GAME / "assets/ending/cut_now.png").convert("RGB"))
+BACK = cover(Image.open(DAYS[DAY]["back"][0]).convert("RGB"), DAYS[DAY]["back"][1])
 ramp = np.interp(np.arange(H), [0, 900, 1350, H], [235, 235, 70, 40]).astype(np.uint8)
 SHADE = Image.fromarray(np.repeat(ramp[:, None], W, 1))
 
 total = round(MUSIC[1] * FPS)
 beats = sum(c[1] for c in CUTS)
+assert not CARDS or sum(c[0] for c in CARDS) == beats - CUTS[-1][1], "일기의 길이가 마지막 컷 앞까지와 다릅니다"
+HEAD = words([(DAYS[DAY]["head"][1], 104, 700, INK, TEXT_Y), (DAYS[DAY]["head"][2], 190, 800, GOLD, TEXT_Y + 170)]) if "head" in DAYS[DAY] else None
+if any(c[0] == "plan" for c in CUTS):
+    CAVE = json.loads((GAME / "assets/map/cave.json").read_text())
+    MAP, VIEW, MAP_SCALE = make_map()
 edges = [round(total * sum(c[1] for c in CUTS[:i]) / beats) for i in range(len(CUTS) + 1)]
 
 
@@ -87,7 +237,7 @@ def audio(path, start, seconds):
 
 def draw(index):
     """컷 하나를 그려 소리 없는 영상 조각으로 만듭니다."""
-    scene, _, first, small, big = CUTS[index]
+    scene, beat, first, small, big = (*CUTS[index], "", "")[:5]
     n = edges[index + 1] - edges[index]
     if scene == "title":
         text = words([(big, 104, 600, GOLD, 1330), (small, 58, 600, INK, 1460), (CREDIT, 27, 500, "#cbb79c", 1560)])
@@ -96,13 +246,17 @@ def draw(index):
     else:
         text = words([(small, 74, 700, INK, TEXT_Y - 14), (big, 116, 800, GOLD, TEXT_Y + 96)])
     frames = sorted((SHOTS / scene).glob("*.png"))
-    assert scene == "title" or len(frames) >= first + n, f"{scene}: {len(frames)}장뿐입니다. {first + n}장이 필요합니다"
+    if scene in PAGES:
+        pages = [page(*p) for p in PAGES[scene]]
+        frames = [pages[min(i * beat // n, len(pages) - 1)] for i in range(n)]
+    made = {"title": title_frame, "plan": plan_frame}.get(scene)
+    assert made or len(frames) >= first + n, f"{scene}: {len(frames)}장뿐입니다. {first + n}장이 필요합니다"
     part = f"{OUT}.{index}.mp4"
     video = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-threads", "2",
                               "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-crf", "16", "-preset", "fast", "-pix_fmt", "yuv420p",
                               "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", part], stdin=subprocess.PIPE)
     for i in range(n):
-        image = title_frame(i, n) if scene == "title" else cover(Image.open(frames[first + i]).convert("RGB"))
+        image = made(i, n) if made else (frames[i].copy() if scene in PAGES else cover(Image.open(frames[first + i]).convert("RGB")))
         assert max(image.resize((9, 16)).convert("L").getdata()) > 12, f"{scene}: {first + i}번째 장이 검습니다. 다시 찍어야 합니다"
         t = min(1.0, (i + 1) / 7) if index else 1.0     # 글이 살짝 커졌다 제자리로 옵니다. 첫 장은 그대로 표지가 됩니다
         layer = text
@@ -112,6 +266,8 @@ def draw(index):
             layer = text.transform((W, H), Image.AFFINE, (1 / s, 0, (W - W / s) / 2, 0, 1 / s, y), Image.BILINEAR)
             layer.putalpha(layer.getchannel("A").point(lambda v: int(v * t)))
         image.paste(layer, (0, 0), layer)
+        if CARDS:
+            lay_card(image, edges[index] + i)
         video.stdin.write(image.tobytes())
     video.stdin.close()
     assert video.wait() == 0
@@ -122,9 +278,9 @@ def mix():
     """배경음악 위에 장면마다 녹음된 게임 소리를 얹습니다."""
     sound = np.zeros((round(total / FPS * RATE), 2), np.float32)
     song = audio(SONG, *MUSIC)[:len(sound)]
-    sound[:len(song)] += song * 0.62
-    for (scene, _, first, _, _), a, b in zip(CUTS, edges, edges[1:]):
-        if scene == "title":
+    sound[:len(song)] += song * GAIN
+    for (scene, _, first, *_), a, b in zip(CUTS, edges, edges[1:]):
+        if not list((SHOTS / scene).glob("*.wav")):
             continue
         cut = audio(next((SHOTS / scene).glob("*.wav")), first / FPS, (b - a) / FPS)
         ease = min(len(cut), RATE // 25)
