@@ -1,4 +1,5 @@
 """효과음을 코드로 합성해 game/assets/sfx/*.ogg 로 씁니다. 외부 소리를 쓰지 않습니다(동유의 도구를 옮겨 고침).
+녹음한 소리(bow_shot)는 여기서 만들지 않습니다. 출처는 game/assets/sfx/SOURCES.md 에 있습니다.
 
     ~/tools/ace-step/.venv/bin/python tools/sound/make_sfx.py [이름...]
 """
@@ -185,16 +186,6 @@ def bow_draw():
     return finish(bandpass(creak * (0.6 + 0.4 * noise(s)), 250, 1500), 0.35)
 
 
-def bow_shot():
-    s = 0.3
-    t = t_of(s)
-    phase = 2 * np.pi * np.cumsum(190 * (1 + 0.6 * np.exp(-t * 40))) / RATE
-    string = sum(np.sin(phase * n) * 0.7**n for n in range(1, 6))
-    total = soft(string, 1800, 2) * env(s, 0.001, 0.28, curve=3)
-    place(total, bandpass(noise(0.18), 900, 3200) * bell(0.18, 0.35, 0.18) * 0.6, 0.02)
-    return finish(total, 0.7)
-
-
 def gate():
     s = 1.1
     total = lowpass(noise(s), 420) * bell(s, 0.4, 0.25) * 1.4
@@ -215,7 +206,7 @@ def potion():
 SOUNDS = {
     "swing1": lambda: swing(700, 3200), "swing2": lambda: swing(900, 3700), "swing3": lambda: swing(600, 2900, 0.3),
     "swing_heavy": swing_heavy, "hit": hit, "hit_heavy": hit_heavy, "roll": roll, "hurt": hurt, "fall": fall,
-    "warn": warn, "bow_draw": bow_draw, "bow_shot": bow_shot, "gate": gate, "potion": potion,
+    "warn": warn, "bow_draw": bow_draw, "gate": gate, "potion": potion,
 }
 
 
