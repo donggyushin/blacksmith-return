@@ -10,6 +10,8 @@ const INK := Color("2a1c18")
 const EDGE := 14.0
 const HEALTH := Vector2(392, 134)      # 체력 칸이 차지하는 왼쪽 위의 자리
 
+## 연출의 검은 띠가 덮은 높이(cinema.gd 가 적습니다). 말풍선은 띠 안쪽에만 놓입니다.
+var bar := 0.0
 var _face := Control.new()
 var _said: Array[Dictionary] = []
 var _font: FontVariation
@@ -58,20 +60,37 @@ func _paint() -> void:
 			_bubble(line)
 
 
-func _bubble(line: Dictionary) -> void:
-	var who: Actor = line.who
-	var view := who.get_global_transform_with_canvas()
-	var tip := view.origin + Vector2(0, -who.head) * view.get_scale().y
-	var pop := 1.0 - pow(1.0 - minf(line.t * 7.0, 1.0), 3.0)
-	var alpha := minf(pop, clampf((line.stay - line.t) * 6.0, 0.0, 1.0))
+## 말하는 사람의 머리 위. 꼬리가 가리킬 자리입니다.
+func _tip(line: Dictionary) -> Vector2:
+	var view: Transform2D = line.who.get_global_transform_with_canvas()
+	return view.origin + Vector2(0, -line.who.head) * view.get_scale().y
+
+
+## 말풍선이 놓일 자리.
+func place(line: Dictionary) -> Rect2:
 	var wide := _font.get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
 	var size := Vector2(roundf(wide) + 36.0, 46.0)
-	var at := tip + Vector2(-size.x * 0.5, -size.y - 12.0 + 10.0 * (1.0 - pop))
+	var at := _tip(line) + Vector2(-size.x * 0.5, -size.y - 12.0)
 	at.x = clampf(at.x, EDGE, _face.size.x - size.x - EDGE)
-	at.y = clampf(at.y, EDGE, _face.size.y - size.y - EDGE)
-	if at.x < HEALTH.x and at.y < HEALTH.y:
-		at.y = HEALTH.y
-	at = at.round()
+	at.y = clampf(at.y, bar + EDGE, _face.size.y - bar - size.y - EDGE)
+	if bar <= 0.0 and at.x < HEALTH.x and at.y < HEALTH.y:
+		at.y = HEALTH.y       # 연출 중에는 화면 틀이 숨어 있어 피하지 않아도 됩니다
+	return Rect2(at, size)
+
+
+## 지금 보이는 말풍선이 모두 검은 띠 안쪽에 있는지. 시험이 봅니다.
+func in_frame() -> bool:
+	var open := Rect2(0, bar, _face.size.x, _face.size.y - bar * 2.0)
+	return _said.all(func(line: Dictionary) -> bool: return line.t < 0.0 or open.encloses(place(line)))
+
+
+func _bubble(line: Dictionary) -> void:
+	var tip := _tip(line)
+	var pop := 1.0 - pow(1.0 - minf(line.t * 7.0, 1.0), 3.0)
+	var alpha := minf(pop, clampf((line.stay - line.t) * 6.0, 0.0, 1.0))
+	var box := place(line)
+	var size := box.size
+	var at := (box.position + Vector2(0, 10.0 * (1.0 - pop))).round()
 	var paper := Color(PAPER, alpha)
 	var ink := Color(INK, alpha)
 	# 모서리를 한 칸씩 깎은 네모. 도트 그림 옆에서 어울리게 둥글리지 않습니다

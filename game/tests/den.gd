@@ -46,6 +46,8 @@ func think(dt: float) -> Vector2:
 					_said.append(text)
 			if world.cinema.busy:
 				_scene_time += dt
+				if not world.speech.in_frame():
+					return _end("FAIL 말풍선이 화면 밖이나 검은 띠에 가려짐: %s" % [world.speech.showing()], 1)
 				if _lazy and _tap <= 0.0:      # 서툰 봇은 말을 하나씩 넘깁니다
 					_tap = 0.5
 					world.cinema.skip()
