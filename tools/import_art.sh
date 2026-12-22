@@ -17,6 +17,7 @@ cp "$art/round-2026-12-22-guard-idle/out/"{idle,look}.png "$to/characters/sword/
 [ -f "$bandits/map.png" ] && cp "$bandits/map.png" "$bandits/gate.png" "$to/map/"
 cp "$art/round-2026-12-22-bandit-chief/codex/A3.png" "$to/characters/chief/stand.png"
 uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python -I tools/art/terrain.py "$art/round-2026-12-22-mountain-trail" "$to/map"
+uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python -I tools/art/cave.py "$art/round-2026-12-22-mountain-trail" "$to/map"
 cp "$art/round-2026-12-22-brazier/codex/brazier.png" "$to/map/brazier.png"
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/hud_art.py "$art/round-2026-12-22-hud-frames" "$to/ui"
 mkdir -p "$to/props" && cp "$art/round-2026-12-22-forest-props/out/"{pine,spruce,stump,rock,bush}[1-5].png "$to/props/"

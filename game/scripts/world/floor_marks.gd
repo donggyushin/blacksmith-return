@@ -7,6 +7,8 @@ var world: Fight
 
 func _draw() -> void:
 	for foe in world.foes:
+		if foe.sneaky and not foe.awake and foe.alive():
+			_draw_sight(foe)
 		if not foe.warning():
 			continue
 		var ripe := foe.ripe()
@@ -14,6 +16,31 @@ func _draw() -> void:
 			_draw_fan(foe, ripe)
 		else:
 			_draw_line(foe, ripe)
+
+
+## 눈치채지 못한 적의 시야. 안에 머무는 동안 눈에서부터 차오릅니다.
+func _draw_sight(foe: Bandit) -> void:
+	var near := clampf((Rules.SIGHT.show - Rules.span(world.hero.position - foe.position)) / 120.0, 0.0, 1.0)
+	if near <= 0.0:
+		return
+	var edge := PackedVector2Array()
+	var full := PackedVector2Array([foe.position])
+	var half := deg_to_rad(Rules.SIGHT.arc * 0.5)
+	var middle := Rules.ground(foe.facing).angle()
+	for i in 41:
+		var way := Vector2.from_angle(middle - half + half * 2.0 * i / 40.0)
+		way.y *= Rules.SQUASH
+		var far := world.clear_way(foe.position, way, Rules.SIGHT.reach)
+		edge.append(foe.position + way * far)
+		full.append(foe.position + way * minf(far, Rules.SIGHT.reach * maxf(foe.noticed, 0.01)))
+	var yellow := Color(1.0, 0.84, 0.34)
+	var whole := PackedVector2Array([foe.position])
+	whole.append_array(edge)
+	draw_colored_polygon(whole, Color(yellow, 0.15 * near))
+	if foe.noticed > 0.02:
+		draw_colored_polygon(full, Color(1.0, 0.74, 0.20, 0.34 * near))
+	whole.append(foe.position)
+	draw_polyline(whole, Color(yellow, 0.55 * near), 2.0)
 
 
 func _draw_fan(foe: Bandit, ripe: float) -> void:

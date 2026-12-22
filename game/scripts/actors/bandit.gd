@@ -6,6 +6,9 @@ var kind := "sword"
 var rules: Dictionary
 var seat := 0.0          # 둘러설 때의 자리(각도)
 var awake := false
+## 몰래 지나갈 수 있는 방의 적. 시야(Rules.SIGHT)로만 알아차립니다.
+var sneaky := false
+var noticed := 0.0       # 0 모름 ~ 1 들킴
 var _struck := false
 var _wait := 0.0
 ## 마지막으로 맞은 뒤 지난 시간. 맞고 있는 도적보다 옆의 도적이 먼저 덤빕니다.
@@ -61,8 +64,8 @@ func step(dt: float) -> void:
 	_wait = maxf(0.0, _wait - dt)
 	rested += dt
 	_breath += dt
-	if awake or state != "idle":
-		_glance = -1.0
+	if awake or sneaky or state != "idle":
+		_glance = -1.0       # 시야를 보여 주는 적은 고개를 돌리지 않습니다. 보이는 부채꼴과 눈길이 달라지기 때문입니다
 	elif _glance >= 0.0:
 		_glance += dt
 		if _glance * GLANCE_FPS >= Figure.frames(kind, "look"):
@@ -71,6 +74,8 @@ func step(dt: float) -> void:
 		_glance_in -= dt
 		if _glance_in <= 0.0:
 			look_around()
+	if sneaky and not awake:
+		_watch(dt)
 	var hero := world.hero
 	var to := hero.position - position
 	var before := position
@@ -120,6 +125,16 @@ func step(dt: float) -> void:
 				world.remove(self)
 				return
 	_show(before.distance_to(position))
+
+
+func _watch(dt: float) -> void:
+	if alive() and world.hero.alive() and world.sees(self, world.hero.position):
+		noticed = minf(1.0, noticed + dt / Rules.SIGHT.notice)
+	else:
+		noticed = maxf(0.0, noticed - dt / Rules.SIGHT.forget)
+	if noticed >= 1.0:
+		awake = true
+		world.spotted(self)
 
 
 func _think_sword(dt: float, to: Vector2) -> void:

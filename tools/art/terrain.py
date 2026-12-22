@@ -384,7 +384,9 @@ SIDE = [(350, 1335), (1180, 1500), (1640, 1080), (1980, 950), (2920, 1130), (270
 # scene: 주인공이 from 에 near 만큼 처음 다가가면 카메라가 look 을 비추고 돌아옵니다. 돌계단 아래 갈림길은 어느 길로 와도 지납니다
 FIGHTS = [{"name": "cave", "wake_y": 620, "enemies": [["sword", 1475, 455], ["sword", 1690, 455]],
            "lines": [[1, "누구냐!", 0.0], [0, "침입자다! 잡아라!", 1.0]], "retry": [1860, 950], "scene": {"from": [1790, 920], "near": 210, "look": [1582, 370]}}]
+# 보초를 이긴 뒤 다가가면 다음 맵이 열리는 자리
+EXITS = [{"at": [MOUTH[0], MOUTH[1] + 14], "near": 42, "to": "cave"}]
 Image.fromarray(image.astype(np.uint8)).save(OUT / "mountain.png", compress_level=6)
 Image.fromarray((cv2.resize(walk, (W // 4, H // 4), interpolation=cv2.INTER_AREA) > 0).astype(np.uint8) * 255).save(OUT / "mountain_walk.png", optimize=True)
 json.dump({"picture": "mountain.png", "walk": "mountain_walk.png", "water": "mountain_water.png", "sky": "f2e8f0", "music": ["skye_cuillin", -7.5, 8.0], "size": [W, H], "start": [330, 2090], "zones": {},
-           "route": ROUTE, "side": SIDE, "fights": FIGHTS, "items": ITEMS, "props": props}, open(OUT / "mountain.json", "w"), ensure_ascii=False, separators=(",", ":"))
+           "route": ROUTE, "side": SIDE, "fights": FIGHTS, "items": ITEMS, "exits": EXITS, "props": props}, open(OUT / "mountain.json", "w"), ensure_ascii=False, separators=(",", ":"))

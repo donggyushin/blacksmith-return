@@ -42,7 +42,13 @@ var glow := 1.0:
 ## 0 보다 크면 빛의 세기(strength)를 이만큼 일렁이게 합니다.
 var flicker := 0.0
 
+## 불과 같은 시계로 일렁이는 빛. 바닥, 벽, 사람을 함께 비춥니다.
+var lamp: PointLight2D
+var lamp_power := 1.0
+
 var _clock := randf() * 20.0
+
+static var _pool: GradientTexture2D
 
 
 ## 끊김 없이 이어지는 잡음. 처음 한 번만 만듭니다.
@@ -96,6 +102,27 @@ static func column(at: Vector2, half_width: float, tall: float) -> Flame:
 	return out
 
 
+## 비스듬한 바닥에 맞게 납작한 빛. wide 는 화면에서의 폭입니다.
+static func light(wide: float, power_: float, color: Color) -> PointLight2D:
+	if _pool == null:
+		var fade := Gradient.new()
+		fade.offsets = PackedFloat32Array([0.0, 0.18, 0.42, 0.70, 1.0])
+		fade.colors = PackedColorArray([Color.WHITE, Color(0.80, 0.80, 0.80), Color(0.36, 0.36, 0.36), Color(0.09, 0.09, 0.09), Color.BLACK])
+		_pool = GradientTexture2D.new()
+		_pool.gradient = fade
+		_pool.width = 256
+		_pool.height = 256
+		_pool.fill = GradientTexture2D.FILL_RADIAL
+		_pool.fill_from = Vector2(0.5, 0.5)
+		_pool.fill_to = Vector2(1.0, 0.5)
+	var out := PointLight2D.new()
+	out.texture = _pool
+	out.scale = Vector2(wide, wide * Rules.SQUASH) / 256.0
+	out.energy = power_
+	out.color = color
+	return out
+
+
 func _put(id: String, value: Variant) -> void:
 	(material as ShaderMaterial).set_shader_parameter(id, value)
 
@@ -103,5 +130,7 @@ func _put(id: String, value: Variant) -> void:
 func _process(delta: float) -> void:
 	_clock += delta
 	_put("clock", _clock)
+	if lamp:
+		lamp.energy = lamp_power * (1.0 + 0.055 * sin(_clock * 5.3) + 0.03 * sin(_clock * 13.0) + 0.02 * sin(_clock * 29.0))
 	if flicker > 0.0:
 		_put("strength", 1.0 + flicker * (sin(_clock * 9.0) + 0.6 * sin(_clock * 23.0)))
