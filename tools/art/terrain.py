@@ -53,8 +53,8 @@ TRAILS = [("start", "woods", 40), ("hill", "lookout", 30), ("crag", "ledge", -46
 MOUTH = (1560, 398)                                  # 동굴 입구의 바닥(화면)
 CREEK = [(2345, 1395), (2330, 1520), (2300, 1650), (2338, 1800), (2390, 1950), (2360, 2130), (2310, 2330), (2330, 2760)]
 BRIDGE = (2338, 1800)
-# 돌계단 그림: (그림, 맨 아랫단 앞의 가운데, 그 점이 놓일 화면 자리). 위의 RAMPS 의 stone 과 짝이 맞아야 합니다
-STAIRS = [("stairs1", (143, 452), (2647, 1527)), ("stairs2", (260, 398), (1795, 943))]
+# 계단 그림: (그림, 맨 아랫단 앞의 가운데, 그 점이 놓일 화면 자리). 위의 RAMPS 의 log, stone 과 짝이 맞아야 합니다
+STAIRS = [("stairs1", (143, 452), (2647, 1527)), ("stairs2", (260, 398), (1795, 943)), ("stairs3", (150, 392), (1235, 1992))]
 WATER = -72.0
 
 
@@ -150,12 +150,9 @@ trail = np.maximum(trail, 70 - d)
 bumps = 7 * noise(150, 5) + 5 * noise(52, 6) + 2.0 * noise(20, 7)
 calm = smooth(trail, -30, 30)
 L += bumps * (1 - 0.72 * calm) - 5 * calm          # 다져진 길은 둘레보다 조금 낮고 덜 울퉁불퉁합니다
-steps = np.zeros((VH, W), np.float32)               # 1 통나무, 2 돌(그림을 얹는 자리)
+steps = np.zeros((VH, W), np.float32)               # 계단 그림을 얹는 자리
 for kind, width, points in RAMPS:
     d, target = along(points)
-    if kind == "log":
-        rise = 15.0
-        target = np.floor((target - points[0][2]) / rise + 0.5) * rise + points[0][2]
     wide = d + 7 * noise(30, 8)
     mix = 1 - smooth(wide, width * 0.5 - 6, width * 0.5 + (9 if kind != "dirt" else 34))
     if kind == "stone":
@@ -163,7 +160,7 @@ for kind, width, points in RAMPS:
     near = smooth(np.minimum(np.hypot(X - points[0][0], V - points[0][1]), np.hypot(X - points[-1][0], V - points[-1][1])), 0, 60)
     target = target + (bumps * 0.2 if kind == "dirt" else 0) * near
     L = L * (1 - mix) + target * mix
-    steps = np.where(wide < width * 0.5 - 4, {"dirt": 0, "log": 1, "stone": 2}[kind], steps)
+    steps = np.where(wide < width * 0.5 - 4, kind != "dirt", steps)
     trail = np.maximum(trail, width * 0.5 - 12 - d)
 d, _ = along(CREEK)
 bed = smooth(d + 10 * noise(46, 9) + 5 * noise(14, 10), 62, 104)
@@ -243,21 +240,9 @@ hang = np.clip(hang, 2, 30) * np.where(tall < 46, 0.45, 1.0)
 fringe = wall & (down < hang)
 moss_hang = scatter("moss", np.broadcast_to(sy, (H, W)), cols, 70) * (1.16 - 0.62 * np.clip(down / np.maximum(hang, 1), 0, 1))[..., None] * [1.10, 1.0, 0.78]
 
-# 통나무 계단의 앞면. 돌계단은 뒤에서 그림(STAIRS)을 얹습니다
-kind = at(steps)
-riser = (kind == 1) & ((at(L) - lift > 0.8) | (at(steep) > 5)) & (tall < 60)
-drop = np.maximum(at(L) - lift, 0)                    # 이 단의 윗면에서 내려온 거리
-number = np.round(at(L) / 15).astype(np.int32)         # 몇째 단인지
-own = np.random.default_rng(8).uniform(0, 1, (80, 6))[np.clip(number, 0, 79)]
-grain = cv2.GaussianBlur(np.random.default_rng(9).standard_normal((H, W)).astype(np.float32), (0, 0), sigmaX=8, sigmaY=0.7)
-grain /= grain.std()
-round_ = np.sin(np.clip((drop + 1.5) / 15.5, 0, 1) * np.pi) ** 0.7
-log = np.array([118, 78, 52], np.float32) * ((0.42 + 0.60 * round_ + 0.10 * np.round(grain * 1.5) / 1.5) * (0.86 + 0.26 * own[..., 0]))[..., None]
-log = np.where((drop < 3.2)[..., None], log * [1.42, 1.34, 1.18], log)
 image = image * tone
 image = np.where(wall[..., None], rock * (1 - 0.35 * at(shade))[..., None], image)
 image = np.where(fringe[..., None], moss_hang * (1 - 0.35 * at(shade))[..., None], image)
-image = np.where((riser & (kind == 1))[..., None], log * tone, image)
 
 # 절벽 끝의 밝은 풀
 brink = (~wall) & (at(shift(L, 9)) < at(L) - 26)
