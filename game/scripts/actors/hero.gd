@@ -29,6 +29,12 @@ func press(action: String) -> void:
 	_want_left = Rules.HERO.buffer
 
 
+## 공격을 누르고 있으면 다음 단으로 계속 잇습니다. 먼저 누른 구르기를 지우지 않습니다.
+func hold_attack() -> void:
+	if _want == "":
+		press("attack")
+
+
 func step(dt: float, move: Vector2, aim: Vector2) -> void:
 	step_body(dt)
 	safe = maxf(0.0, safe - dt)
@@ -87,7 +93,7 @@ func _start_attack(move: Vector2, aim: Vector2) -> void:
 		air_speed = 200.0
 		Sound.play("swing_heavy")
 	else:
-		Sound.play("swing%d" % (stage + 1), -5.0)
+		Sound.play("swing%d" % (stage + 1))
 
 
 func _start_roll(move: Vector2) -> void:

@@ -31,14 +31,36 @@ func _ready() -> void:
 	Input.parse_input_event(click)
 	await _frames(2)
 	_check("마우스 왼쪽으로 1단부터 공격한다", world.hero.state == "attack" and world.hero.stage == 0)
+	var let_go: InputEventMouseButton = click.duplicate()
+	let_go.pressed = false
+	Input.parse_input_event(let_go)
 	_key(KEY_SPACE, true)
 	await _frames(2)
 	_check("공격 도중 구르기로 끊는다", world.hero.state == "roll" and world.hero.safe > 0.0)
 	_key(KEY_SPACE, false)
 	await _frames(40)
 	var here := world.hero.position
+	var seen: Array[int] = []
+	_key(KEY_J, true)
+	for i in 110:
+		await _frames(1)
+		if world.hero.state == "attack" and (seen.is_empty() or seen[-1] != world.hero.stage):
+			seen.append(world.hero.stage)
+	_check("J 를 누르고 있으면 1~4단을 되풀이한다 %s" % [seen], seen.slice(0, 5) == [0, 1, 2, 3, 0])
+	_key(KEY_SPACE, true)
+	await _frames(3)
+	_key(KEY_SPACE, false)
+	_check("누른 채로도 구를 수 있다", world.hero.state == "roll")
+	await _frames(40)
+	_check("구른 뒤 누르고 있으면 다시 벤다", world.hero.state == "attack")
+	_key(KEY_J, false)
+	await _frames(70)
+	_check("떼면 멈춘다", world.hero.state == "idle")
+	here = world.hero.position
 	await _tap(KEY_R)
-	_check("싸우는 중에는 R 이 듣지 않는다", world.hero.position == here)
+	# 도적에게 맞아 밀릴 수 있으므로, 처음 자리로 돌아갔는지로 봅니다.
+	_check("싸우는 중에는 R 이 듣지 않는다 %s → %s, 체력 %d, %s" % [here, world.hero.position, world.hero.hp, world.hero.state],
+		world.hero.position.distance_to(here) < 60.0 and here.distance_to(Vector2(960, 2360)) > 100.0)
 	await _tap(KEY_ESCAPE)
 	_check("Esc 로 멈춘다", get_tree().paused and world.menu.visible)
 	var stopped := world.clock

@@ -5,6 +5,10 @@
 | 파일 | 원본 | 허락 | 확인한 날 |
 | --- | --- | --- | --- |
 | `bow_shot.ogg` | Freesound 394179 "Longbow Release 2" (saturdaysoundguy) + 394186 "Slingshot Fly by 2" (saturdaysoundguy). 자르고 겹침 | 둘 다 CC0 1.0 | 2026-12-22 |
+| `swing1.ogg` ~ `swing3.ogg` | Freesound 855844 "Whoosh - Long Bamboo stick - OS ST 13" (Sadiquecat). 자르고 높이를 셋으로 바꿈 | CC0 1.0 | 2026-12-22 |
+| `hit.ogg` | Freesound 385966 "Large Swede Stab with Whoosh" (minituffy). 자름 | CC0 1.0 | 2026-12-22 |
+| `swing_heavy.ogg` | Freesound 855844 (위와 같음). 자르고 낮춤 | CC0 1.0 | 2026-12-22 |
+| `hit_heavy.ogg` | Freesound 385966 (위와 같음. 낮춤) + 879268 "Heavy Slam Impact" (Qvantor). 자르고 겹침 | 둘 다 CC0 1.0 | 2026-12-22 |
 
-원본 주소: https://freesound.org/s/394179/ , https://freesound.org/s/394186/
-다듬은 과정: 그림 폴더의 `round-2026-12-22-arrow-sound/pick.py` (후보 3번)
+원본 주소: `https://freesound.org/s/<번호>/`
+다듬은 과정: 그림 폴더의 `round-2026-12-22-arrow-sound/pick.py` (후보 3번), `round-2026-12-22-sword-sound/pick.py` (4번), `round-2026-12-22-heavy-sound/pick.py` (2번)

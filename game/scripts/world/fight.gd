@@ -137,10 +137,12 @@ func _process(delta: float) -> void:
 	if _bot:
 		move = _bot.call("think", dt)
 	else:
-		if Input.is_action_just_pressed("attack"):
-			hero.press("attack")
 		if Input.is_action_just_pressed("roll"):
 			hero.press("roll")
+		elif Input.is_action_just_pressed("attack"):
+			hero.press("attack")
+		elif Input.is_action_pressed("attack"):
+			hero.hold_attack()
 		if Input.is_action_just_pressed("potion"):
 			hero.drink()
 		# 싸우다 잘못 누르지 않게, 끝난 화면에서만 듣습니다. 도중에는 멈춤 화면에서 고릅니다.

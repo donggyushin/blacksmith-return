@@ -1,5 +1,5 @@
 """효과음을 코드로 합성해 game/assets/sfx/*.ogg 로 씁니다. 외부 소리를 쓰지 않습니다(동유의 도구를 옮겨 고침).
-녹음한 소리(bow_shot)는 여기서 만들지 않습니다. 출처는 game/assets/sfx/SOURCES.md 에 있습니다.
+녹음한 소리(bow_shot, swing1~3, swing_heavy, hit, hit_heavy)는 여기서 만들지 않습니다. 출처는 game/assets/sfx/SOURCES.md 에 있습니다.
 
     ~/tools/ace-step/.venv/bin/python tools/sound/make_sfx.py [이름...]
 """
@@ -129,32 +129,6 @@ def whoosh(s, low, high, peak=0.42, width=0.18):
     return (lowpass(n, low + high * bell(s, peak, 0.2)) - lowpass(n, low * 0.45)) * bell(s, peak, width)
 
 
-def swing(low, high, s=0.22):
-    ring = tone(2350, s, (1.0, 0.4), detune=0.002) * env(s, 0.05, 0.15) * 0.06
-    return finish(whoosh(s, low, high) + ring, 0.6)
-
-
-def swing_heavy():
-    s = 0.5
-    return finish(whoosh(s, 380, 1900, 0.5, 0.17) + sweep(150, 60, s) * bell(s, 0.55, 0.15) * 0.3, 0.75)
-
-
-def hit():
-    s = 0.2
-    thud = sweep(220, 90, s, curve=0.6) * env(s, 0.001, 0.14, curve=3) * 0.4
-    smack = soft(noise(s), 2600, 2)
-    smack = (smack - soft(smack, 450, 2)) * env(s, 0.0005, 0.05, curve=2.5) * 3.0
-    return finish(thud + smack, 0.8)
-
-
-def hit_heavy():
-    s = 0.6
-    boom = sweep(130, 34, s, curve=0.5) * env(s, 0.001, 0.5, curve=2.4)
-    crack = soft(noise(s), 3600, 2) * env(s, 0.0005, 0.09, curve=2.5) * 2.6
-    ring = tone(1180, s, (1.0, 0.5, 0.3), detune=0.004) * env(s, 0.001, 0.35, curve=3) * 0.1
-    return finish(np.tanh((boom + crack) * 1.6) + ring, 0.95)
-
-
 def roll():
     s = 0.26
     cloth = bandpass(noise(s), 300, 1200) * env(s, 0.005, 0.16) * 0.4
@@ -204,8 +178,7 @@ def potion():
 
 
 SOUNDS = {
-    "swing1": lambda: swing(700, 3200), "swing2": lambda: swing(900, 3700), "swing3": lambda: swing(600, 2900, 0.3),
-    "swing_heavy": swing_heavy, "hit": hit, "hit_heavy": hit_heavy, "roll": roll, "hurt": hurt, "fall": fall,
+    "roll": roll, "hurt": hurt, "fall": fall,
     "warn": warn, "bow_draw": bow_draw, "gate": gate, "potion": potion,
 }
 
