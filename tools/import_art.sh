@@ -16,4 +16,10 @@ for who in sword bow; do
 done
 [ -f "$bandits/arrow.png" ] && cp "$bandits/arrow.png" "$to/characters/bow/arrow.png"
 [ -f "$bandits/map.png" ] && cp "$bandits/map.png" "$bandits/gate.png" "$to/map/"
+cp "$art/round-2026-12-22-bandit-chief/codex/A3.png" "$to/characters/chief/stand.png"
+cp "$art/round-2026-12-22-brazier/codex/brazier.png" "$to/map/brazier.png"
+for picture in face_smile face_hard memory; do
+  from="$art/round-2026-12-22-ending-scene/codex/$picture.png"
+  if [ -f "$from" ]; then cp "$from" "$to/ending/$picture.png"; fi
+done
 ls "$to"/characters/*/*.png | wc -l

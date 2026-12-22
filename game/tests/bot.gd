@@ -12,6 +12,7 @@ var _taken := {}
 var _lazy := false
 var _tap := 0.0
 var _done := 0.0
+var _beat := ""
 var _hits := 0
 var _last_hp := 100.0
 
@@ -32,8 +33,14 @@ func think(dt: float) -> Vector2:
 	_last_hp = hero.hp
 	_look()
 	if world.over:
+		if world.ending.beat != _beat:
+			_beat = world.ending.beat
+			_done = 0.0
 		_done += dt
-		if _done > 1.5:
+		for at: float in [0.25, 0.8, 1.6, 2.9]:
+			if _done > at and _shots != "":
+				_shot("%s_%s_%d" % ["1", _beat, int(at * 100.0)])
+		if _beat == "title" and _done > 3.2:
 			print("BOT OK time=%.1f hits=%d hp=%d potions=%d deaths=%d" % [world.clock, _hits, hero.hp, hero.potions, world.deaths])
 			get_tree().quit(0)
 		return Vector2.ZERO
@@ -79,8 +86,6 @@ func _look() -> void:
 		_shot("03_atk%d" % (hero.stage + 1))
 	if hero.state == "roll" and hero.t > 0.12:
 		_shot("05_roll")
-	if world.over and _done > 0.5:
-		_shot("09_over")
 
 
 func _shot(id: String) -> void:

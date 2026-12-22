@@ -3,6 +3,7 @@ extends Node2D
 ## 소굴 앞에서 안마당까지의 싸움. 판정은 모두 맵의 평면 좌표로 합니다.
 ## 순서: 주인공이 먼저 움직이고 벤 다음 적이 움직입니다. 같은 때에 치면 먼저 때린 주인공이 이깁니다.
 
+const DUSK := Color(0.55, 0.50, 0.70)
 const MAP := "res://assets/map/hideout.json"
 const GATE := "res://assets/map/gate.png"
 const HINT_START := "WASD 걷기    마우스 왼쪽·J 공격    Space·Shift 구르기    Q 회복약    Esc 멈춤"
@@ -14,6 +15,7 @@ var hero: Hero
 var foes: Array[Bandit] = []
 var hud := Hud.new()
 var menu := PauseMenu.new()
+var ending := Ending.new()
 var fight := 0            # 지금(또는 다음) 싸움
 var fighting := false
 var over := false
@@ -27,6 +29,8 @@ var _shake := 0.0
 var _turn: Bandit
 var _turn_wait := 0.0
 var _arrows: Array[Arrow] = []
+## 저녁의 빛. 셰이더로 그리는 불과 바닥의 예고 표시는 이 빛을 받지 않아 또렷합니다.
+var sky := CanvasModulate.new()
 var _camera := Camera2D.new()
 var _ground := Ground.new()
 var _marks := FloorMarks.new()
@@ -49,11 +53,18 @@ func _ready() -> void:
 	_marks.world = self
 	_sorted.y_sort_enabled = true
 	hud.world = self
+	sky.color = DUSK
+	add_child(sky)
+	var clear := CanvasItemMaterial.new()
+	clear.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	_marks.material = clear
+	_effects.material = clear
 	add_child(_ground)
 	add_child(_marks)
 	add_child(_sorted)
 	add_child(_effects)
 	_make_gate()
+	_make_fires()
 	hero = Hero.new()
 	_sorted.add_child(hero)
 	hero.setup(self)
@@ -65,13 +76,15 @@ func _ready() -> void:
 	_camera.limit_bottom = int(map_size.y)
 	add_child(hud)
 	add_child(menu)
+	ending.world = self
+	add_child(ending)
 	menu.restart.connect(begin.bind(0))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys"]:
+		if arg in ["--bot", "--keys", "--ending"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
-			if arg == "--bot":
+			if arg != "--keys":
 				_bot = test
 	begin(0)
 
@@ -93,6 +106,33 @@ func _make_gate() -> void:
 		_gate = box
 	_gate.position = _point(_data.gate.at) + Vector2(0, 60)
 	_sorted.add_child(_gate)
+
+
+
+## 저녁 마당을 밝히는 화로와, 바닥 그림에 있는 모닥불. 자리는 hideout.json 의 braziers, campfires 입니다.
+func _make_fires() -> void:
+	for kind: String in ["braziers", "campfires"]:
+		for pair: Array in _data[kind]:
+			var spot := Node2D.new()
+			spot.position = _point(pair)
+			var bowl := Vector2.ZERO
+			if kind == "braziers":
+				var stand := Sprite2D.new()
+				stand.texture = preload("res://assets/map/brazier.png")
+				stand.centered = false
+				stand.offset = Vector2(-48, -120)
+				spot.add_child(stand)
+				bowl = Vector2(0, -68)
+			var fire := Flame.column(bowl, 21.0, 62.0)
+			fire.power = 1.0
+			spot.add_child(fire)
+			_sorted.add_child(spot)
+			var area := Vector2(760, 560)
+			var light := Flame.sheet(preload("res://assets/shaders/fire_glow.gdshader"), area, -area * 0.5)
+			light.position = spot.position
+			light.flicker = 0.07
+			light._put("gain", 0.85)
+			_marks.add_child(light)
 
 
 ## index 번째 싸움의 처음으로 돌아갑니다. 쓰러진 뒤에도 이것을 부릅니다.
@@ -125,6 +165,7 @@ func begin(index: int) -> void:
 		foe.setup(self, list[i][0])
 		foe.seat = TAU * i / maxf(list.size(), 1.0) + 0.6
 		foes.append(foe)
+	ending.stop()
 	hud.title("", 0.0)
 	hud.hint(HINT_START if index == 0 else "")
 
@@ -137,16 +178,18 @@ func _process(delta: float) -> void:
 	if _bot:
 		move = _bot.call("think", dt)
 	else:
-		if Input.is_action_just_pressed("roll"):
+		if over:
+			pass
+		elif Input.is_action_just_pressed("roll"):
 			hero.press("roll")
 		elif Input.is_action_just_pressed("attack"):
 			hero.press("attack")
 		elif Input.is_action_pressed("attack"):
 			hero.hold_attack()
-		if Input.is_action_just_pressed("potion"):
+		if not over and Input.is_action_just_pressed("potion"):
 			hero.drink()
 		# 싸우다 잘못 누르지 않게, 끝난 화면에서만 듣습니다. 도중에는 멈춤 화면에서 고릅니다.
-		if over and Input.is_action_just_pressed("restart"):
+		if ending.beat == "title" and Input.is_action_just_pressed("restart"):
 			begin(0)
 			return
 		if Controls.pointing:
@@ -155,7 +198,7 @@ func _process(delta: float) -> void:
 	if _stop > 0.0:
 		_stop -= dt
 	else:
-		hero.step(dt, move if not over else Vector2.ZERO, aim)
+		hero.step(dt, move if not over else ending.walk, aim)
 		_turn_wait -= dt
 		for foe: Bandit in foes.duplicate():
 			foe.step(dt)
@@ -172,7 +215,13 @@ func _process(delta: float) -> void:
 
 
 func _follow(dt: float) -> void:
-	_camera.position = _camera.position.lerp(hero.position + Vector2(0, -50) + hero.facing * 26.0, 1.0 - exp(-7.0 * dt))
+	var look := hero.position + Vector2(0, -50) + hero.facing * 26.0
+	var quick := 7.0
+	if ending.look != Vector2.ZERO:
+		look = ending.look
+		quick = 2.6
+	_camera.position = _camera.position.lerp(look, 1.0 - exp(-quick * dt))
+	_camera.zoom = Vector2.ONE * ending.zoom
 	_shake = maxf(0.0, _shake - dt * (12.0 + _shake * 5.0))
 	_camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
 
@@ -213,7 +262,7 @@ func _check() -> void:
 	else:
 		over = true
 		hud.hint("")
-		hud.title("졸개들을 모두 물리쳤습니다\n\nR 처음부터 다시", 0.45)
+		ending.play()
 
 
 # --- 자리 ---
@@ -375,6 +424,18 @@ func turn_used() -> void:
 func remove(foe: Bandit) -> void:
 	foes.erase(foe)
 	foe.queue_free()
+
+
+func shake(amount: float) -> void:
+	_shake = maxf(_shake, amount)
+
+
+func floor_layer() -> Node2D:
+	return _marks
+
+
+func people_layer() -> Node2D:
+	return _sorted
 
 
 func dust(at: Vector2, count: int) -> void:

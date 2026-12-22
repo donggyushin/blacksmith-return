@@ -14,7 +14,10 @@ const TINT := {"hero": Color.WHITE, "sword": Color(1.0, 0.45, 0.4), "bow": Color
 
 const FLASH := "shader_type canvas_item;
 uniform float flash = 0.0;
-void fragment() { COLOR.rgb = COLOR.rgb * (1.0 + 1.6 * flash) + vec3(0.42, 0.36, 0.28) * flash; }"
+uniform float lit = 0.0;
+void fragment() { COLOR.rgb = COLOR.rgb * (1.0 + 1.6 * flash) + vec3(0.42, 0.36, 0.28) * flash;
+	float rim = (1.0 - texture(TEXTURE, UV + vec2(0.0, -3.0) * TEXTURE_PIXEL_SIZE).a) + 0.4 * (1.0 - texture(TEXTURE, UV + vec2(0.0, -7.0) * TEXTURE_PIXEL_SIZE).a);
+	COLOR.rgb = COLOR.rgb * (1.0 + 0.9 * lit * vec3(1.0, 0.55, 0.3)) + vec3(2.4, 1.1, 0.35) * min(rim, 1.0) * lit; }"
 
 static var _sheets := {}
 static var _shader: Shader
@@ -60,6 +63,11 @@ static func frames(who_: String, motion: String) -> int:
 
 func flash(amount: float) -> void:
 	(_sprite.material as ShaderMaterial).set_shader_parameter("flash", amount)
+
+
+## 앞쪽(화면 위)의 불빛을 받는 정도. 윤곽 위쪽이 주황으로 밝아집니다.
+func light(amount: float) -> void:
+	(_sprite.material as ShaderMaterial).set_shader_parameter("lit", amount)
 
 
 func show_frame(motion: String, frame: int, facing: Vector2) -> void:

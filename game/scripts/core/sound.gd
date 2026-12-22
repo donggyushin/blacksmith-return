@@ -25,3 +25,31 @@ func play(id: String, volume_db := 0.0, vary := 0.06) -> void:
 	voice.volume_db = volume_db
 	voice.pitch_scale = randf_range(1.0 - vary, 1.0 + vary)
 	voice.play()
+
+
+var _loop: AudioStreamPlayer
+
+
+## 이어지는 소리 하나(불타는 소리)를 되풀이합니다. 파일이 끝나면 처음부터 다시 틉니다.
+func loop(id: String, volume_db := 0.0) -> void:
+	stop_loop()
+	_loop = AudioStreamPlayer.new()
+	var stream: AudioStreamOggVorbis = load(DIR % id).duplicate()
+	stream.loop = true
+	_loop.stream = stream
+	_loop.volume_db = volume_db
+	add_child(_loop)
+	_loop.play()
+
+
+func stop_loop(sec := 0.0) -> void:
+	if _loop == null:
+		return
+	var old := _loop
+	_loop = null
+	if sec <= 0.0:
+		old.queue_free()
+		return
+	var tween := create_tween()
+	tween.tween_property(old, "volume_db", -50.0, sec)
+	tween.tween_callback(old.queue_free)

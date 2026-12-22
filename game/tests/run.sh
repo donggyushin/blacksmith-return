@@ -14,7 +14,7 @@ one() {
 }
 godot --headless --path game --import >/dev/null 2>&1
 pids=()
-one "키와 마우스 입력" "INPUT OK" 1500 -- --keys & pids+=($!)
+one "키와 마우스 입력" "INPUT OK" 2400 -- --keys & pids+=($!)
 one "능숙한 봇" "BOT OK" 9600 -- --bot & pids+=($!)
 one "서툰 봇" "BOT OK" 9600 -- --bot --lazy & pids+=($!)
 failed=0

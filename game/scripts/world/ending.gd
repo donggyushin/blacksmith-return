@@ -1,0 +1,403 @@
+class_name Ending
+extends CanvasLayer
+## 첫 2~3분의 끝(기획서 12.0). 조용해짐 → 불길이 마당을 가름 → 우두머리가 드러남 → 웃음이 사라짐 → 기억 → 제목.
+## 싸움이 끝나면 play, 처음으로 돌아가면 stop 을 부릅니다. 모든 기다림은 멈춤 화면(Esc)에서 함께 멈춥니다.
+
+const DIR := "res://assets/ending/%s.png"
+const CHIEF := "res://assets/characters/chief/stand.png"
+const TITLE_FONT := "res://assets/fonts/Hahmlet-Variable.ttf"
+## 문 앞에서 불이 시작하는 자리, 불이 가로로 갈라지는 줄, 우두머리와 주인공이 서는 자리.
+const DOOR := Vector2(960, 470)
+const LINE_Y := 780.0
+const CHIEF_AT := Vector2(972, 668)
+const HERO_AT := Vector2(960, 872)
+const GROUND := preload("res://assets/shaders/fire_ground.gdshader")
+const SMOKE := preload("res://assets/shaders/smoke.gdshader")
+const HAZE := preload("res://assets/shaders/heat_haze.gdshader")
+const RING := preload("res://assets/shaders/shock_ring.gdshader")
+const GLOW := preload("res://assets/shaders/fire_glow.gdshader")
+const LIT := preload("res://assets/shaders/firelit.gdshader")
+## 불이 나타난 뒤의 하늘빛. 불이 도드라지도록 저녁보다 더 어둡습니다.
+const NIGHT := Color(0.30, 0.27, 0.42)
+## 불빛을 받기 전 우두머리의 그림자.
+const SHADE := Color(0.06, 0.045, 0.09)
+## 불빛을 받는 사람의 색.
+const FIRELIT := Color(1.0, 0.8, 0.66)
+
+var world: Fight
+## 지금의 마디. 시험과 다시 시작이 읽습니다. 비어 있으면 끝 장면이 아닙니다.
+var beat := ""
+## 주인공을 걷게 하는 방향과, 카메라가 볼 자리(0 이면 주인공).
+var walk := Vector2.ZERO
+var look := Vector2.ZERO
+var zoom := 1.0
+
+var _run := 0
+var _things: Array[Node] = []
+var _tweens: Array[Tween] = []
+var _bars: Array[ColorRect] = []
+var _black := ColorRect.new()
+var _face := Control.new()
+var _smile := TextureRect.new()
+var _hard := TextureRect.new()
+var _memory := TextureRect.new()
+var _title := Label.new()
+var _again := Label.new()
+
+
+func _ready() -> void:
+	layer = 5
+	for top in [true, false]:
+		var bar := ColorRect.new()
+		bar.color = Color.BLACK
+		bar.set_anchors_preset(Control.PRESET_TOP_WIDE if top else Control.PRESET_BOTTOM_WIDE)
+		add_child(bar)
+		_bars.append(bar)
+	_face.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
+	_face.offset_top = -130.0
+	_face.offset_bottom = 130.0
+	_face.clip_contents = true
+	for pair: Array in [[_smile, "face_smile"], [_hard, "face_hard"], [_memory, "memory"]]:
+		var rect: TextureRect = pair[0]
+		rect.texture = load(DIR % pair[1]) if ResourceLoader.exists(DIR % pair[1]) else null
+		rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_face.add_child(_smile)
+	_face.add_child(_hard)
+	_memory.pivot_offset = Vector2(640, 360)
+	_black.color = Color.BLACK
+	_black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_black)
+	add_child(_face)
+	add_child(_memory)
+	var font := FontVariation.new()
+	font.base_font = load(TITLE_FONT)
+	font.variation_opentype = {"wght": 600}
+	_title.text = ProjectSettings.get_setting("application/config/name")
+	_title.add_theme_font_override("font", font)
+	_title.add_theme_font_size_override("font_size", 78)
+	_title.add_theme_color_override("font_color", Color("f3d9b0"))
+	_again.text = "R 처음부터 다시"
+	_again.add_theme_font_size_override("font_size", 22)
+	_again.add_theme_color_override("font_color", Color("9a8570"))
+	for label: Label in [_title, _again]:
+		label.set_anchors_preset(Control.PRESET_FULL_RECT)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		add_child(label)
+	_again.offset_top = 250.0
+	for node: Control in [_black, _face, _smile, _hard, _memory, _title, _again]:
+		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_reset()
+
+
+func stop() -> void:
+	if beat == "":
+		return
+	_run += 1
+	_reset()
+
+
+func _reset() -> void:
+	beat = ""
+	walk = Vector2.ZERO
+	look = Vector2.ZERO
+	zoom = 1.0
+	visible = false
+	for tween in _tweens:
+		tween.kill()
+	_tweens.clear()
+	for thing in _things:
+		if is_instance_valid(thing):
+			thing.queue_free()
+	_things.clear()
+	_set_bars(0.0)
+	for node: Control in [_black, _face, _hard, _memory, _title, _again]:
+		node.modulate.a = 0.0
+	if world and world.hero:
+		world.hud.visible = true
+		world.sky.color = Fight.DUSK
+		world.hero.figure.light(0.0)
+	Sound.stop_loop()
+
+
+func _set_bars(tall: float) -> void:
+	_bars[0].offset_bottom = tall
+	_bars[1].offset_top = -tall
+
+
+func _tween() -> Tween:
+	var tween := create_tween()
+	_tweens.append(tween)
+	return tween
+
+
+func _fade(node: CanvasItem, alpha: float, sec: float) -> void:
+	_tween().tween_property(node, "modulate:a", alpha, sec)
+
+
+## sec 초를 기다립니다. 그 사이 처음으로 돌아갔으면 false.
+func _wait(sec: float, run: int) -> bool:
+	await get_tree().create_timer(sec, false).timeout
+	return run == _run
+
+
+func play() -> void:
+	_run += 1
+	var run := _run
+	var hero := world.hero
+	visible = true
+	# 1. 조용해집니다. 주인공이 안쪽 문을 보며 마당 가운데로 걸어갑니다.
+	beat = "quiet"
+	world.hud.visible = false
+	_tween().tween_method(_set_bars, 0.0, 76.0, 0.8).set_trans(Tween.TRANS_CUBIC)
+	if not await _wait(0.9, run):
+		return
+	beat = "walk"
+	look = HERO_AT + Vector2(0, -130)
+	var spent := 0.0
+	while hero.position.distance_to(HERO_AT) > 12.0 and spent < 4.0:
+		walk = (HERO_AT - hero.position).normalized() * 0.62
+		await get_tree().process_frame
+		if run != _run:
+			return
+		if not get_tree().paused:
+			spent += get_process_delta_time()
+	walk = Vector2.ZERO
+	hero.facing = Vector2.UP
+	if not await _wait(0.8, run):
+		return
+	# 2. 불길 한 줄기가 문에서 주인공 앞까지 달려옵니다.
+	beat = "streak"
+	Sound.play("fire_rush", 0.0, 0.0)
+	world.shake(5.0)
+	_tween().tween_property(world.sky, "color", NIGHT, 0.6)
+	var ground := _fire(Flame.sheet(GROUND, Vector2(1640, 620), Vector2(-820, -420)), Vector2(DOOR.x, LINE_Y), world.floor_layer())
+	_tween().tween_property(ground, "run", LINE_Y - DOOR.y, 0.42)
+	var streak: Array[Flame] = []
+	var steps := 14
+	for i in steps:
+		var near := (i + 1) / float(steps)
+		var at := Vector2(DOOR.x + sin(lerpf(DOOR.y, LINE_Y, near) * 0.03) * 10.0, lerpf(DOOR.y, LINE_Y, near))
+		var column := _fire(Flame.column(at, lerpf(26.0, 46.0, near), lerpf(80.0, 150.0, near)), at)
+		streak.append(column)
+		var swell := _tween()
+		swell.tween_property(column, "power", 1.5, 0.07)
+		swell.tween_property(column, "power", 0.75, 0.35)
+		_sparks(at, 9, 260.0, 0.7)
+		world.shake(3.0 + 6.0 * near)
+		if not await _wait(0.03, run):
+			return
+	# 주인공 앞에서 터집니다. 주인공이 몸을 젖히며 물러섭니다.
+	hero.shove(Vector2.DOWN, 72.0)
+	hero.enter("hurt")
+	world.dust(hero.position, 14)
+	world.shake(17.0)
+	Sound.play("fire_burst", 0.0, 0.0)
+	Sound.loop("fire_loop", -6.0)
+	_tween().tween_method(hero.figure.light, 1.0, 0.55, 0.9)
+	_burst(Vector2(DOOR.x, LINE_Y), 90.0, 300.0, 900.0)
+	# 불이 양옆으로 갈라져 마당을 가릅니다.
+	beat = "split"
+	var back := _fire(Flame.wall(Vector2.ZERO, 1640, 205, 1.0), Vector2(DOOR.x, LINE_Y - 16.0))
+	var front := _fire(Flame.wall(Vector2.ZERO, 1640, 150, 0.0), Vector2(DOOR.x, LINE_Y + 6.0))
+	var smoke := _fire(Flame.sheet(SMOKE, Vector2(1640, 520), Vector2(-820, -540)), Vector2(DOOR.x, LINE_Y - 20.0))
+	var haze := _fire(Flame.sheet(HAZE, Vector2(1640, 420), Vector2(-820, -440)), Vector2(DOOR.x, LINE_Y))
+	haze.z_index = 1
+	var spread := _tween().set_parallel()
+	for wall: Flame in [back, front]:
+		wall.power = 1.0
+		spread.tween_property(wall, "reach", 900.0, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	spread.tween_property(ground, "reach", 900.0, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	spread.tween_property(smoke, "power", 1.0, 1.4).set_delay(0.3)
+	spread.tween_property(haze, "power", 1.0, 0.6)
+	for i in 8:
+		for side: float in [-1.0, 1.0]:
+			_sparks(Vector2(DOOR.x + side * (i + 1) * 88.0, LINE_Y), 12, 340.0, 0.9)
+		if not await _wait(0.05, run):
+			return
+	for i in streak.size():
+		_tween().tween_property(streak[i], "power", 0.0, 0.5 + 0.04 * i)
+	_tween().tween_property(ground, "cool", 1.0, 1.1)
+	_embers()
+	if not await _wait(0.8, run):
+		return
+	# 3. 가운데 불길이 낮아지며 우두머리의 그림자가 드러납니다.
+	beat = "chief"
+	look = Vector2(960, LINE_Y - 92.0)
+	var chief := _chief()
+	var picture: Sprite2D = chief.get_node("Picture")
+	_tween().tween_property(chief, "modulate:a", 1.0, 0.8)
+	for wall: Flame in [back, front]:
+		_tween().tween_property(wall, "part", 1.0, 1.1).set_trans(Tween.TRANS_SINE)
+	if not await _wait(1.5, run):
+		return
+	# 땅에 짚은 대검에 불이 붙고, 마당의 불이 모두 그 검에 답하듯 솟구칩니다.
+	beat = "ignite"
+	Sound.play("fire_burst", 1.0, 0.0)
+	world.shake(15.0)
+	var tip := CHIEF_AT + Vector2(-36, 2)
+	_burst(tip, 46.0, 230.0, 1100.0)
+	# 뒤에는 크게 치솟는 불, 앞에는 칼날을 핥는 불.
+	for spec: Array in [[Vector2(0, -7), 34.0, 185.0], [Vector2(0, 2), 17.0, 135.0]]:
+		var blade := _fire(Flame.column(Vector2.ZERO, spec[1], spec[2]), tip + spec[0])
+		var burn := _tween()
+		burn.tween_property(blade, "power", 1.9, 0.10)
+		burn.tween_property(blade, "power", 1.0, 0.9)
+	_tween().tween_property(self, "zoom", 1.2, 1.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	look = Vector2(957, LINE_Y - 80.0)
+	for wall: Flame in [back, front]:
+		var surge := _tween()
+		surge.tween_property(wall, "power", 1.75, 0.16).set_ease(Tween.EASE_OUT)
+		surge.tween_property(wall, "power", 1.0, 1.1).set_trans(Tween.TRANS_SINE)
+	var hot := _tween()
+	hot.tween_property(ground, "glow", 2.3, 0.12)
+	hot.tween_property(ground, "glow", 1.0, 1.2)
+	_tween().tween_property(picture, "self_modulate", FIRELIT, 0.3)
+	_tween().tween_method(func(v: float) -> void: (picture.material as ShaderMaterial).set_shader_parameter("lit", v), 0.35, 1.0, 0.2)
+	if not await _wait(2.6, run):
+		return
+	# 4. 웃음이 사라집니다.
+	beat = "face"
+	if _smile.texture and _hard.texture:
+		_face.scale = Vector2.ONE
+		_fade(_black, 0.72, 0.18)
+		_fade(_face, 1.0, 0.18)
+		if not await _wait(0.85, run):
+			return
+		_fade(_hard, 1.0, 0.7)
+		if not await _wait(1.7, run):
+			return
+	# 5. 다섯 살의 그 밤이 한순간 겹쳐 보입니다.
+	beat = "memory"
+	Sound.play("fire_burst", -5.0, 0.0)
+	if _memory.texture:
+		_memory.scale = Vector2.ONE * 1.06
+		_fade(_memory, 1.0, 0.16)
+		_tween().tween_property(_memory, "scale", Vector2.ONE, 1.9)
+		if not await _wait(1.45, run):
+			return
+	_black.modulate.a = 1.0
+	_fade(_memory, 0.0, 0.5)
+	_face.modulate.a = 0.0
+	Sound.stop_loop(1.4)
+	if not await _wait(1.3, run):
+		return
+	beat = "title"
+	_fade(_title, 1.0, 1.4)
+	if not await _wait(2.0, run):
+		return
+	_fade(_again, 1.0, 0.8)
+
+
+## 불 한 겹을 자리에 놓습니다. layer 를 주지 않으면 사람과 앞뒤로 정렬됩니다.
+func _fire(fire: Flame, at: Vector2, layer_ := world.people_layer()) -> Flame:
+	fire.position = at
+	layer_.add_child(fire)
+	_things.append(fire)
+	return fire
+
+
+## 한 번 크게 터지는 불: 섬광, 불기둥, 땅을 훑는 충격파, 튀는 불티.
+func _burst(at: Vector2, half_width: float, tall: float, wide: float) -> void:
+	var pillar := _fire(Flame.column(Vector2.ZERO, half_width, tall), at + Vector2(0, 8))
+	var rise := _tween()
+	rise.tween_property(pillar, "power", 1.35, 0.09).set_ease(Tween.EASE_OUT)
+	rise.tween_property(pillar, "power", 0.0, 0.65).set_trans(Tween.TRANS_SINE)
+	var area := Vector2(wide, wide * 0.77 * 0.62)
+	var ring := _fire(Flame.sheet(RING, area, -area * 0.5), at, world.floor_layer())
+	_tween().tween_property(ring, "k", 1.0, 0.85)
+	var flash_area := Vector2(wide, wide * 0.8)
+	var flash := _fire(Flame.sheet(GLOW, flash_area, -flash_area * 0.5 - Vector2(0, tall * 0.3)), at)
+	flash.z_index = 2
+	flash._put("gain", 1.5)
+	_tween().tween_method(func(v: float) -> void: flash._put("strength", v), 1.0, 0.0, 0.42)
+	_sparks(at, 90, 620.0, 1.5)
+
+
+## 한 번 튀는 불티.
+func _sparks(at: Vector2, count: int, speed: float, sec: float) -> void:
+	var sparks := _particles(at, count, sec)
+	sparks.one_shot = true
+	sparks.explosiveness = 0.95
+	sparks.spread = 70.0
+	sparks.gravity = Vector2(0, 420)
+	sparks.damping_min = 40.0
+	sparks.damping_max = 160.0
+	sparks.initial_velocity_min = speed * 0.2
+	sparks.initial_velocity_max = speed
+	sparks.scale_amount_min = 1.0
+	sparks.scale_amount_max = 3.5
+
+
+func _particles(at: Vector2, count: int, sec: float) -> CPUParticles2D:
+	var out := CPUParticles2D.new()
+	out.position = at
+	out.z_index = 1
+	out.amount = count
+	out.lifetime = sec
+	out.lifetime_randomness = 0.6
+	out.direction = Vector2.UP
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	add.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	out.material = add
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.3, 0.7, 1.0])
+	ramp.colors = PackedColorArray([Color(1, 0.95, 0.7), Color(1, 0.62, 0.15), Color(0.9, 0.2, 0.03, 0.9), Color(0.3, 0.02, 0, 0)])
+	out.color_ramp = ramp
+	world.people_layer().add_child(out)
+	_things.append(out)
+	return out
+
+
+func _chief() -> Node2D:
+	var chief := Node2D.new()
+	chief.position = CHIEF_AT
+	chief.modulate.a = 0.0
+	var picture := Sprite2D.new()
+	picture.name = "Picture"
+	picture.self_modulate = SHADE
+	var mat := ShaderMaterial.new()
+	mat.shader = LIT
+	mat.set_shader_parameter("from", Vector2(0, 3))
+	mat.set_shader_parameter("lit", 0.35)
+	picture.material = mat
+	picture.texture = load(CHIEF)
+	picture.centered = false
+	picture.offset = Vector2(-66, -188)
+	# 발밑 그림자와, 땅에 짚은 대검이 비추는 빛.
+	var shadow := Polygon2D.new()
+	var oval := PackedVector2Array()
+	for i in 20:
+		oval.append(Vector2(cos(TAU * i / 20.0) * 34.0, sin(TAU * i / 20.0) * 13.0))
+	shadow.polygon = oval
+	shadow.color = Color(0.03, 0.02, 0.05, 0.45)
+	chief.add_child(shadow)
+	chief.add_child(picture)
+	world.people_layer().add_child(chief)
+	_things.append(chief)
+	# 숨 쉬는 만큼만 아주 조금 움직입니다.
+	var breath := _tween().set_loops()
+	breath.tween_property(picture, "scale:y", 1.012, 1.3).set_trans(Tween.TRANS_SINE)
+	breath.tween_property(picture, "scale:y", 1.0, 1.5).set_trans(Tween.TRANS_SINE)
+	return chief
+
+
+## 불길 위로 계속 날리는 불티. 멀리 작은 것과, 화면 가까이 크게 흐린 것 두 겹입니다.
+func _embers() -> void:
+	for close in [false, true]:
+		var embers := _particles(Vector2(DOOR.x, LINE_Y + (60.0 if close else 0.0)), 18 if close else 220, 2.8)
+		embers.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+		embers.emission_rect_extents = Vector2(740, 14)
+		embers.spread = 30.0
+		embers.gravity = Vector2(26, -70)
+		embers.initial_velocity_min = 40.0
+		embers.initial_velocity_max = 190.0
+		embers.tangential_accel_min = -60.0
+		embers.tangential_accel_max = 60.0
+		embers.scale_amount_min = 4.0 if close else 1.5
+		embers.scale_amount_max = 7.0 if close else 4.0
+		if close:
+			embers.modulate.a = 0.45

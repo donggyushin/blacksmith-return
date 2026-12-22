@@ -79,6 +79,16 @@ func _ready() -> void:
 	await _tap(KEY_S)
 	await _tap(KEY_ENTER)
 	_check("처음부터를 고르면 처음 자리로 간다", not get_tree().paused and world.hero.position == Vector2(960, 2360))
+	world.over = true
+	world.ending.play()
+	await _frames(260)
+	_check("끝 장면이 나아간다 (%s)" % world.ending.beat, world.ending.beat not in ["", "quiet"])
+	await _tap(KEY_ESCAPE)
+	await _tap(KEY_S)
+	await _tap(KEY_ENTER)
+	await _frames(240)
+	_check("끝 장면 도중에도 처음부터 할 수 있다", world.ending.beat == "" and not world.over and world.hud.visible \
+		and world.hero.position == Vector2(960, 2360) and world.sky.color == Fight.DUSK)
 	print("INPUT OK" if _failed == 0 else "INPUT FAIL %d" % _failed)
 	get_tree().quit(_failed)
 

@@ -11,6 +11,9 @@ var _picture: Texture2D
 func _ready() -> void:
 	if ResourceLoader.exists(PICTURE):
 		_picture = load(PICTURE)
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://assets/shaders/dusk_ground.gdshader")
+	material = mat
 
 
 func _draw() -> void:
