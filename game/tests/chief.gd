@@ -272,6 +272,10 @@ func _look_at(chief: Chief) -> void:
 		_shot("prowl_%d" % int(world.clock * 4.0))      # 맴도는 모습을 0.25초마다
 	if chief.state == "ignite" and chief.t > Rules.CHIEF.ignite * 0.6:
 		_shot("ignite")
+	if world.hero.state == "hurt" and world.hero.t < 0.05:
+		_shot("hit_hero_%d" % int(world.hero.hp))
+	if chief._flash > 0.6:
+		_shot("hit_chief_%d" % (int(chief.hp) / 60))
 	if chief.state == "kneel" and chief.t > 0.8:
 		_shot("kneel")
 	if chief.state == "idle" and not world.fighting and world.clock > 0.5:

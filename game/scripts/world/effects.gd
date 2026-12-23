@@ -3,6 +3,8 @@ extends Node2D
 ## 불티, 먼지, 땅의 울림. 모두 코드로, 도트에 맞게 네모난 점으로 그립니다.
 
 var _bits: Array[Dictionary] = []
+## 맞은 자리의 칼자국: at 자리, way 길게 나는 방향, size 길이, color 색, t 지난 시간, life 남는 시간.
+var _cuts: Array[Dictionary] = []
 
 
 ## 무거운 한 방이 땅을 때린 자리. 칼자국은 인물의 그림 안에 있어 여기서 그리지 않습니다.
@@ -15,6 +17,11 @@ func slam(at: Vector2) -> void:
 		var way := Vector2.from_angle(randf() * TAU)
 		_bits.append({"at": at + Vector2(way.x * 18.0, way.y * 9.0), "v": Vector2(way.x * randf_range(60, 230), -randf_range(60, 260)),
 			"t": 0.0, "life": randf_range(0.25, 0.5), "size": randf_range(2.0, 6.0), "color": Color(0.36, 0.24, 0.20), "spark": false, "falls": true})
+
+
+## 맞은 자리에 번쩍이는 칼자국 하나. way 는 칼이 지나간 방향이고, 자국은 그쪽으로 길게 납니다.
+func cut(at: Vector2, way: Vector2, size: float, color: Color) -> void:
+	_cuts.append({"at": at.round(), "way": way.normalized().rotated(randf_range(-0.3, 0.3)), "size": size, "color": color, "t": 0.0, "life": 0.17})
 
 
 func sparks(at: Vector2, way: Vector2, count: int, power: float) -> void:
@@ -46,6 +53,7 @@ func glow(at: Vector2) -> void:
 ## slow 는 화면이 멈춘 동안 불티를 늦추는 정도.
 func step(dt: float, slow: float) -> void:
 	_age(_bits, dt * slow)
+	_age(_cuts, dt * slow)
 	for bit in _bits:
 		bit.at += bit.v * dt * slow
 		if bit.get("falls", false):
@@ -65,6 +73,14 @@ func _age(list: Array[Dictionary], dt: float) -> void:
 
 
 func _draw() -> void:
+	for mark in _cuts:
+		# 빠르게 길어지면서 가늘어지는 마름모. 가운데는 희고 가장자리에 색이 돕니다
+		var k: float = mark.t / mark.life
+		var along: Vector2 = mark.way * mark.size * (0.35 + 0.65 * sqrt(k))
+		var across: Vector2 = mark.way.orthogonal() * mark.size * 0.11 * (1.0 - k)
+		var center: Vector2 = mark.at
+		draw_colored_polygon(PackedVector2Array([center - along, center - across, center + along, center + across]), mark.color)
+		draw_colored_polygon(PackedVector2Array([center - along * 0.8, center - across * 0.45, center + along * 0.8, center + across * 0.45]), Color(1.0, 1.0, 0.96))
 	for bit in _bits:
 		var left: float = 1.0 - bit.t / bit.life
 		var color: Color = bit.color
