@@ -10,9 +10,10 @@
 시트:
 - idle: 서 있는 한 장(대검을 어깨에 걸침).
 - walk: 여덟 장.
-- sweep: 가로 베기. 칸의 뜻은 [젖히기 1, 2, 3(버티는 자세), 베기 1, 2, 벤 뒤 1, 2] 이고, 방향마다 쓸 장을 표에서 고릅니다.
-  PixelLab 이 몇 방향에서는 끝에 몸을 엉뚱한 쪽으로 돌리거나 빛을 덧그려서(그리지 말라고 적으면 더 그립니다),
-  그런 장은 빼고 앞의 장을 되풀이하거나, 맞은편 방향의 장을 좌우로 뒤집어 씁니다(("flip", 방향, 장)).
+- sweep(가로 베기), slam(내려찍기), thrust(돌진 찌르기): 칸의 뜻은 [젖히기 1, 2, 3(버티는 자세), 치기 1, 2, 친 뒤 1, 2] 이고,
+  방향마다 쓸 장을 표에서 고릅니다. PixelLab 이 몇 방향에서는 끝에 몸을 엉뚱한 쪽으로 돌리거나 빛을 덧그려서
+  (그리지 말라고 적으면 더 그립니다), 그런 장은 빼고 앞의 장을 되풀이하거나, 맞은편 방향을 좌우로 뒤집어 씁니다("flip").
+- back(되돌려 베기): 따로 뽑지 않고 가로 베기를 좌우로 뒤집어 만듭니다(반대쪽에서 베는 모습).
 """
 import sys
 from pathlib import Path
@@ -26,21 +27,32 @@ OUT = Path(__file__).resolve().parents[2] / "game/assets/characters/chief"
 DIRS = "south south-east east north-east north north-west west south-west".split()
 CELL = 256
 P = "sweep_plain"                                     # full 에서 빛을 그리지 말라고 적어 다시 뽑은 것. 숫자만 적으면 sweep 의 장입니다
+MIRROR = {"south": "south", "south-east": "south-west", "east": "west", "north-east": "north-west", "north": "north",
+          "north-west": "north-east", "west": "east", "south-west": "south-east"}
 SETS = {
     "half": {
-        "art": ROUND / "lowres/raw_chief/Idle", "sweep": "sweep_test",
-        "pick": {
+        "art": ROUND / "lowres/raw_chief/Idle", "folder": {"sweep": "sweep_test"},
+        "sweep": {
             "south": [4, 5, 6, 7, 7, 7, 7], "south-east": [2, 3, 3, 4, 7, 7, 7], "east": [2, 3, 3, 4, 5, 6, 6],
-            "north-east": [3, 4, 6, 7, 8, 8, 8], "north": [3, 4, 6, 7, 7, 7, 7],
-            "north-west": [("flip", "north-east", i) for i in [3, 4, 6, 7, 8, 8, 8]],
-            "west": [("flip", "east", i) for i in [2, 3, 3, 4, 5, 6, 6]], "south-west": [2, 3, 5, 8, 8, 8, 8],
+            "north-east": [3, 4, 6, 7, 8, 8, 8], "north": [3, 4, 6, 7, 7, 7, 7], "north-west": "flip", "west": "flip",
+            "south-west": [2, 3, 5, 8, 8, 8, 8],
+        },
+        "slam": {
+            "south": [2, 3, 4, 5, 6, 7, 8], "south-east": [2, 3, 4, 5, 6, 7, 8], "east": [2, 3, 4, 8, 8, 8, 8],
+            "north-east": [3, 4, 5, 6, 6, 7, 8], "north": [2, 3, 4, 5, 6, 7, 8], "north-west": "flip", "west": [2, 3, 4, 6, 7, 8, 8],
+            "south-west": "flip",
+        },
+        "thrust": {
+            "south": [5, 6, 7, 8, 8, 8, 8], "south-east": [4, 5, 7, 8, 8, 8, 8], "east": [4, 5, 6, 7, 8, 8, 8],
+            "north-east": [3, 5, 7, 8, 8, 8, 8], "north": [4, 5, 7, 8, 8, 8, 8], "north-west": "flip", "west": "flip",
+            "south-west": "flip",
         },
     },
     "full": {
-        "art": ROUND / "pixellab/raw_chief/Idle", "sweep": "sweep",
-        "pick": {
+        "art": ROUND / "pixellab/raw_chief/Idle", "folder": {},
+        "sweep": {
             "south": [5, 6, 7, 8, 8, 8, 8], "south-east": [4, 5, 5, 8, 8, 8, 8], "east": [4, 5, 5, 6, 7, 8, 8],
-            "north-east": [3, 4, 5, 6, 6, 6, 6], "north": [3, 4, 4, (P, "north", 8), (P, "north", 8), (P, "north", 8), (P, "north", 8)],
+            "north-east": [3, 4, 5, 6, 6, 6, 6], "north": [3, 4, 4, (P, 8), (P, 8), (P, 8), (P, 8)],
             "north-west": [4, 5, 6, 6, 6, 6, 6], "west": [2, 3, 4, 5, 6, 6, 6], "south-west": [3, 4, 5, 6, 7, 7, 7],
         },
     },
@@ -75,15 +87,19 @@ def frames(motion: str, direction: str) -> list[Image.Image]:
     return [Image.open(f) for f in sorted((ART / "animations" / motion / direction).glob("*.png"))]
 
 
-def pick(direction: str, i) -> Image.Image:
-    if not isinstance(i, tuple):
-        return frames(SET["sweep"], direction)[i]
-    if i[0] == "flip":
-        return frames(SET["sweep"], i[1])[i[2]].transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    return frames(i[0], i[1])[i[2]]
+def row(motion: str, direction: str) -> list[Image.Image]:
+    """그 공격의 그 방향에 쓸 일곱 장."""
+    picks = SET[motion][direction]
+    if picks == "flip":
+        return [f.transpose(Image.Transpose.FLIP_LEFT_RIGHT) for f in row(motion, MIRROR[direction])]
+    folder = SET["folder"].get(motion, motion)
+    return [frames(i[0], direction)[i[1]] if isinstance(i, tuple) else frames(folder, direction)[i] for i in picks]
 
 
 build("idle", [[Image.open(ART / "rotations" / f"{d}.png")] for d in DIRS])
 build("walk", [frames("walk", d) for d in DIRS])
-build("sweep", [[pick(d, i) for i in SET["pick"][d]] for d in DIRS])
+for motion in ("sweep", "slam", "thrust"):
+    if motion in SET:
+        build(motion, [row(motion, d) for d in DIRS])
+build("back", [[f.transpose(Image.Transpose.FLIP_LEFT_RIGHT) for f in row("sweep", MIRROR[d])] for d in DIRS])
 print("set:", sys.argv[1] if len(sys.argv) > 1 else "half")

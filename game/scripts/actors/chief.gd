@@ -14,6 +14,10 @@ const FOOT := Vector2(128, 194)  # 시트의 칸 안에서 발이 놓인 자리(
 const CHEST := Vector2(0, -92)   # 진짜 그림에서 대검을 휘두르는 높이(화면 px)
 const STEP := 15.0               # 걷는 그림 한 장에 걷는 거리(px)
 const TRAIL := 185.0             # 진짜 그림에서 칼끝이 지나는 거리(px)
+const TAIL := 2.6                # 벤 자국이 칼끝 뒤로 남는 각도(라디안)
+## 공격마다 쓰는 시트. 되돌려 베기는 가로 베기를 좌우로 뒤집은 것이고(chief_sheets.py), 회전 베기는 가로 베기의 벤 장을 방향을 돌려 가며 씁니다.
+## 늦은 내려찍기와 뛰어 내려찍기는 내려찍기의 장을 씁니다.
+const SHEET := {"sweep": "sweep", "back": "back", "spin": "sweep", "slam": "slam", "late": "slam", "leap": "slam", "thrust": "thrust"}
 
 ## 이 공격만 씁니다(시험과 그림 확인용: -- --only=sweep). 비어 있으면 평소대로 고릅니다.
 var only := ""
@@ -597,7 +601,7 @@ func _show(moved: float) -> void:
 
 ## 지금 하는 동작의 진짜 그림이 있는지.
 func _real() -> bool:
-	return Figure.sheet(kind, "idle") != null and (move == "" or Figure.sheet(kind, move) != null)
+	return Figure.sheet(kind, "idle") != null and (move == "" or Figure.sheet(kind, SHEET[move]) != null)
 
 
 ## 진짜 그림. 공격의 시트는 [젖히기 1, 2, 3(버팀), 베기 1, 2, 벤 뒤 1, 2] 입니다.
@@ -612,28 +616,53 @@ func _show_art(moved: float) -> void:
 			_swept.clear()
 	var motion := "idle"
 	var frame := 0
+	var way := facing
 	match state:
 		"warn":
-			motion = move
-			frame = mini(int(t / 0.1), 2)
+			var now: Dictionary = Rules.CHIEF_MOVES[move]
+			motion = SHEET[move]
+			# 젖히는 석 장. 늦은 내려찍기는 대검을 천천히 올립니다
+			frame = mini(int(t / (float(now.get("raise", 0.3)) / 3.0)), 2)
 			figure.position.x = sin(t * 70.0) * 1.5 * ripe()
+			if move == "late" and t > Rules.CHIEF_MOVES.slam.warn:
+				figure.position.x = sin(t * 95.0) * 3.0       # 한 박자 더 버티는 동안 크게 떱니다
+			elif move == "leap":
+				frame = 0 if t < now.crouch * 0.5 else (1 if t < now.crouch else 2)
+				if t >= now.crouch:
+					figure.position.x = 0.0
 		"strike":
 			var x := clampf(t / float(Rules.CHIEF_MOVES[move].strike), 0.0, 1.0)
-			motion = move
+			motion = SHEET[move]
 			frame = 3 if x < 0.4 else 4
-			_swept = [-1.5, lerpf(-1.5, 1.5, x), 1.0]
+			match move:
+				"sweep":
+					_swept = [-1.5, lerpf(-1.5, 1.5, x), 1.0]
+				"back":
+					_swept = [1.5, lerpf(1.5, -1.5, x), 1.0]
+				"spin":
+					# 벤 장을 방향을 돌려 가며 보여 한 바퀴를 돕니다
+					frame = 4
+					way = Rules.screen(Rules.ground(facing).normalized().rotated(TAU * x))
+					_swept = [-2.9, -2.9 + TAU * x, 1.0]
 		"rest":
 			# 이어 칠 때는 벤 자세로 버팁니다. 틈이 끝나기 조금 전에 대검을 거둡니다
 			var left: float = Rules.CHIEF_MOVES[move].rest - t if _link == "" else 9.0
 			if left > 0.14:
-				motion = move
+				motion = SHEET[move]
 				frame = 4 if _link != "" or t < 0.08 else (5 if t < 0.2 else 6)
+		"ignite":
+			# 대검을 머리 위로 들어 올립니다
+			motion = "slam" if Figure.sheet(kind, "slam") != null else "idle"
+			frame = mini(int(t / 0.13), 2)
+			figure.position.x = sin(t * 80.0) * 2.0 * (1.0 if not _burst else 0.3)
+		"hop", "kneel":
+			pass
 		_:
 			if moved > 0.2:
 				motion = "walk"
 				frame = stride(moved, STEP, Figure.frames(kind, "walk"))
 	figure.light(0.22 * _heat)
-	figure.show_frame(motion, frame, facing)
+	figure.show_frame(motion, frame, way)
 	_shine.position.x = figure.position.x
 	_shine.queue_redraw()
 
@@ -663,20 +692,20 @@ func _paint_trail(hot: Color) -> void:
 		return
 	var tint := hot.lerp(Color(1.0, 0.96, 0.86), 1.0 - _heat)
 	var middle := Rules.ground(facing).angle()
+	# 한 바퀴를 돌 때는 칼끝 뒤의 꼬리만 남깁니다
+	var from: float = _swept[0] if absf(_swept[1] - _swept[0]) < TAIL else _swept[1] - signf(_swept[1] - _swept[0]) * TAIL
 	for layer: Array in [[TRAIL, 46.0, 0.34], [TRAIL - 5.0, 20.0, 0.85]]:
 		var outer := PackedVector2Array()
 		var inner := PackedVector2Array()
 		var shades := PackedColorArray()
 		for i in 21:
 			var x := i / 20.0
-			var way := Rules.screen(Vector2.from_angle(middle + lerpf(_swept[0], _swept[1], x)))
+			var way := Rules.screen(Vector2.from_angle(middle + lerpf(from, _swept[1], x)))
 			outer.append(_hand + way * float(layer[0]))
-			inner.append(_hand + way * (float(layer[0]) - 1.0 - float(layer[1]) * x * x))
+			inner.append(_hand + way * (float(layer[0]) - 2.0 - float(layer[1]) * x * x))
 			shades.append(Color(tint, float(layer[2]) * x * _swept[2]))
-		inner.reverse()
-		var back := shades.duplicate()
-		back.reverse()
-		_shine.draw_polygon(outer + inner, shades + back)
+		for i in 20:      # 한 덩어리로 그리면 가는 꼬리에서 삼각형으로 나누지 못할 때가 있어 네모로 나눠 그립니다
+			_shine.draw_polygon([outer[i], outer[i + 1], inner[i + 1], inner[i]], [shades[i], shades[i + 1], shades[i + 1], shades[i]])
 
 
 ## 빛을 받지 않고 스스로 빛나는 것: 벤 자국, 달아오른 날, 방향을 굳히는 순간의 번쩍임.
