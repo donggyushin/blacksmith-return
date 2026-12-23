@@ -20,6 +20,7 @@ var bag_window := BagWindow.new()
 var ending := Ending.new()
 var cinema := Cinema.new()
 var speech := Speech.new()
+var dialog := Dialog.new()
 var passage := Passage.new()
 var fight := 0            # 지금(또는 다음) 싸움
 var fighting := false
@@ -154,6 +155,7 @@ func _ready() -> void:
 	menu.bag = bag_window
 	add_child(menu)
 	add_child(speech)
+	add_child(dialog)
 	cinema.world = self
 	add_child(cinema)
 	passage.world = self
@@ -331,7 +333,10 @@ func _process(delta: float) -> void:
 	if _bot:
 		move = _bot.call("think", dt)
 	elif not cinema.busy and not passage.busy:
-		if over:
+		if dialog.open:
+			if Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("roll"):
+				dialog.press()
+		elif over:
 			pass
 		elif Input.is_action_just_pressed("roll"):
 			hero.press("roll")
@@ -473,7 +478,7 @@ func _check() -> void:
 		_keep_items(left)
 		if chief() != null and _data.fights[fight].get("reveal", false):
 			chief().veil()
-			ending.reveal(chief())
+			ending.reveal(chief(), _data.fights[fight].get("talk", []))
 		elif chief() != null:
 			chief().appear()
 		_calm = CALM

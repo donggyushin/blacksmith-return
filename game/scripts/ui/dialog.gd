@@ -1,0 +1,127 @@
+class_name Dialog
+extends CanvasLayer
+## 화면 아래의 대화 창. 이름표와 큰 글씨로, 플레이어가 누를 때까지 기다립니다(기획서 4.9).
+## 말풍선(speech.gd)은 싸움을 멈추지 않는 짧은 외침에, 이 창은 이야기를 전하는 대화에 씁니다.
+## 글자가 나오는 중에 누르면 한 번에 다 나오고, 다 나온 뒤에 누르면 넘어갑니다(press).
+
+const SIZE := Vector2(920, 128)
+const FLOOR := 14.0          # 화면 아래 끝에서 띄우는 높이
+const TEXT := 29
+const NAME := 21
+const FAST := 34.0           # 1초에 나오는 글자 수
+const PAPER := Color("17110f")
+const EDGE := Color("8a6a3c")
+const INK := Color("f7efdf")
+const DIM := Color("a99b88")
+
+## 창이 떠 있는지.
+var open := false
+## 지금의 말이 넘어갔는지. 연출이 기다리며 읽습니다.
+var passed := true
+
+var _face := Control.new()
+var _who := {}
+var _text := ""
+var _shown := 0.0
+var _rise := 0.0
+var _clock := 0.0
+var _font: FontVariation
+var _strong: FontVariation
+## 넘기는 방법을 아직 알려 주지 않았으면 true. 처음 한 번만 적습니다.
+var _hint := true
+
+
+func _ready() -> void:
+	layer = 7
+	_font = Coach.font(600)
+	_strong = Coach.font(800)
+	_face.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_face.draw.connect(_paint)
+	add_child(_face)
+
+
+## who 는 Names.WHO 의 열쇠입니다.
+func say(who: String, text: String) -> void:
+	_who = Names.WHO[who]
+	_text = text
+	_shown = 0.0
+	open = true
+	passed = false
+
+
+func close() -> void:
+	open = false
+	passed = true
+
+
+## 글자가 다 나왔는지.
+func full() -> bool:
+	return _shown >= _text.length()
+
+
+func press() -> void:
+	if not open or passed:
+		return
+	if not full():
+		_shown = _text.length()
+	else:
+		passed = true
+		_hint = false
+
+
+## 지금 떠 있는 말. 시험이 읽습니다.
+func showing() -> String:
+	return _text if open else ""
+
+
+## 창이 놓이는 자리.
+func place() -> Rect2:
+	return Rect2(Vector2((_face.size.x - SIZE.x) * 0.5, _face.size.y - SIZE.y - FLOOR), SIZE)
+
+
+func _process(delta: float) -> void:
+	_clock += delta
+	_rise = move_toward(_rise, 1.0 if open else 0.0, delta * 6.0)
+	if open and not passed:
+		_shown = minf(_shown + delta * FAST, _text.length())
+	_face.queue_redraw()
+
+
+func _paint() -> void:
+	if _rise <= 0.0 or _who.is_empty():
+		return
+	var ease_ := 1.0 - pow(1.0 - _rise, 3.0)
+	var box := place()
+	box.position.y += roundf(16.0 * (1.0 - ease_))
+	var tint: Color = _who.color
+	# 모서리를 한 칸씩 깎은 네모. 도트 그림 옆에서 어울리게 둥글리지 않습니다
+	_slab(Rect2(box.position + Vector2(4, 6), box.size), Color(0.0, 0.0, 0.0, 0.45 * ease_))
+	_slab(box, Color(EDGE, ease_))
+	_slab(box.grow(-3.0), Color(PAPER, 0.94 * ease_))
+	_face.draw_rect(Rect2(box.position + Vector2(10, 9), Vector2(box.size.x - 20, 2)), Color(EDGE, 0.35 * ease_))
+	# 이름표. 주인공은 왼쪽, 상대는 오른쪽에 달아 누가 말하는지 자리로도 알게 합니다
+	var label: String = _who.name
+	var wide := roundf(_strong.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME).x) + 34.0
+	var tag := Rect2(Vector2(box.position.x + 26.0 if _who.left else box.end.x - 26.0 - wide, box.position.y - 20.0), Vector2(wide, 36.0))
+	_slab(tag, Color(EDGE, ease_))
+	_slab(tag.grow(-3.0), Color(tint.darkened(0.62), ease_))
+	_face.draw_string(_strong, tag.position + Vector2(17, 26), label, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME, Color(tint.lightened(0.35), ease_))
+	# 말. 창보다 길면 줄을 바꿉니다
+	var said := _text.substr(0, int(_shown))
+	_face.draw_multiline_string(_font, box.position + Vector2(40, 60), said, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 80.0, TEXT, 2, Color(INK, ease_))
+	if full() and not passed:
+		var blink := 0.5 + 0.5 * sin(_clock * 6.0)
+		var at := box.end + Vector2(-44, -28 + roundf(blink * 3.0))
+		for i in 4:      # 아래를 가리키는 세모
+			_face.draw_rect(Rect2(at + Vector2(i * 3, i * 3), Vector2(24 - i * 6, 3)), Color(EDGE.lightened(0.4), ease_))
+		if _hint:
+			var how := "Space 또는 클릭"
+			var w := _font.get_string_size(how, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+			_face.draw_string(_font, box.end + Vector2(-56 - w, -15), how, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(DIM, ease_))
+
+
+func _slab(box: Rect2, color: Color) -> void:
+	_face.draw_rect(Rect2(box.position + Vector2(3, 0), Vector2(box.size.x - 6.0, 3)), color)
+	_face.draw_rect(Rect2(box.position + Vector2(0, 3), box.size - Vector2(0, 6)), color)
+	_face.draw_rect(Rect2(box.position + Vector2(3, box.size.y - 3.0), Vector2(box.size.x - 6.0, 3)), color)

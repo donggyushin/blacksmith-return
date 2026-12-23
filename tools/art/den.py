@@ -34,6 +34,19 @@ BRAZIERS = [[1080, 700], [1520, 700], [470, 1220], [2130, 1220], [980, 1660], [1
 # 졸개 [종류, x, y]. 모닥불에 둘러앉아 있습니다. SIT 는 같은 차례로 앉아서 보는 쪽입니다(왼쪽은 그림을 뒤집음)
 FOES = [["sword", 745, 1050], ["sword", 1058, 1056], ["sword", 838, 912], ["bow", 992, 902], ["bow", 1190, 948]]
 SIT = [[1, 0], [-1, 0], [0, 1], [-1, 0], [-1, 0]]
+# 우두머리와의 첫 만남(기획서 4.7.1 의 초안. 문장은 기획자와 더 다듬습니다). [누가, 말, 함께 띄울 일러스트 컷]
+# 누가: scripts/story/names.gd 의 열쇠. 말이 비어 있으면 컷만 잠깐 보입니다.
+TALK = [
+    ["hero", "부하들은 다 재워 뒀어. 이불까지는 못 덮어 줬고."],
+    ["chief", "애송이 하나한테 이 꼴이라니."],
+    ["hero", "근데 그 검, 아저씨한테 영 안 어울린다. 어디서 났어?"],
+    ["chief", "12년 전, 불타는 대장간에서.", "chief"],
+    ["chief", "이걸 만든 자는 거기서 죽었지.", "that_night"],
+    ["", "", "child"],
+    ["hero", "……알아. 우리 아버지거든.", "now"],
+    ["chief", "아들이 살아 있었나. 그럼 아비의 검에 죽어라."],
+]
+
 FIGHTS = [{
     "name": "den", "enemies": FOES, "retry": MOUTH, "wake_y": 1590, "music": ["juggernaut", -7.0, 6.0],
     # 다시 할 때는 이미 일어나 있고, 다가가면 바로 덤빕니다
@@ -47,7 +60,7 @@ FIGHTS = [{
 }, {
     # 우두머리와의 첫 싸움(기획서 4.7.1). 졸개를 모두 물리치면 북쪽 길 앞에 나타나고, 다가가거나 베면 싸움이 시작됩니다.
     # 등장 연출과 대화는 아직 없습니다(4단계). 쓰러지면 이 싸움부터 다시 합니다
-    "name": "chief", "enemies": [["chief", *CHIEF]], "retry": CHIEF_RETRY, "wake_near": 460, "reveal": True, "music": ["goliath", -7.0, 6.0],
+    "name": "chief", "enemies": [["chief", *CHIEF]], "retry": CHIEF_RETRY, "wake_near": 460, "reveal": True, "talk": TALK, "music": ["goliath", -7.0, 6.0],
 }]
 # 소품 [그림, x, y, 뒤집기, 밝기]. 앉는 통나무는 앉은 사람보다 조금 뒤에 놓습니다
 PROPS = [["den_campfire", FIRE[0], FIRE[1], False, 1]] + [["den_log_seat", x, y - 6, i % 2 == 1, 1] for i, (_, x, y) in enumerate(FOES)] + [

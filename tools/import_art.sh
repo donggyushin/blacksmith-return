@@ -28,7 +28,8 @@ uv run -q --no-project --with pillow --with numpy python -I tools/art/cave_props
 uv run -q --no-project --with pillow --with numpy python -I tools/art/cave_props.py "$art/round-2026-12-23-den/codex" "$to/props" den
 cuts="$art/round-2026-12-22-memory-cuts"
 cp "$cuts/fix/5_smile.png" "$to/ending/cut_smile.png"
-cp "$cuts/fix/1_chief.png" "$to/ending/cut_chief.png"
+# 우두머리의 컷은 새 생김새(C1)로 다시 그린 것입니다. 대검에 아직 불이 붙지 않은 쪽(A)을 씁니다.
+cp "$art/round-2026-12-23-chief-cut/codex/A_embers.png" "$to/ending/cut_chief.png"
 cp "$cuts/codex/2_that_night.png" "$to/ending/cut_that_night.png"
 cp "$cuts/codex/3_child.png" "$to/ending/cut_child.png"
 cp "$cuts/fix/4_now.png" "$to/ending/cut_now.png"

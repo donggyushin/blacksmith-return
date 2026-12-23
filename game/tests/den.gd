@@ -1,10 +1,10 @@
 extends "res://tests/bot.gd"
 ## 큰 공터의 시험.  ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=cave --den [--lazy] [--shots=폴더]
-## 첫 방의 보초를 남기고 공터로 넘어가기 → 노닥거리는 졸개를 비추는 연출과 대사 → 한 번 쓰러져 어귀에서 연출 없이 다시 하기 → 이기기 → 불길이 갈라지며 우두머리가 드러나는 연출.
+## 첫 방의 보초를 남기고 공터로 넘어가기 → 노닥거리는 졸개를 비추는 연출과 대사 → 한 번 쓰러져 어귀에서 연출 없이 다시 하기 → 이기기 → 불길이 갈라지며 우두머리가 드러나는 연출 → 대화 창과 일러스트 → 싸움 시작.
 ## --lazy 는 대사를 눌러 넘기고 느리게 싸웁니다.
 ## 끝까지 가면 DEN OK, 어긋나면 DEN FAIL.
 
-const MOST := 170.0
+const MOST := 230.0
 
 var _part := "enter"
 var _said: Array[String] = []
@@ -14,6 +14,9 @@ var _fight_time := 0.0
 var _next := 0.0
 var _n := 0
 var _seen := false
+var _told: Array[String] = []
+var _shot_of: Array[String] = []
+var _reveal_time := 0.0
 
 
 func think(dt: float) -> Vector2:
@@ -107,18 +110,43 @@ func think(dt: float) -> Vector2:
 				_done = 0.0
 				_hits = 0
 		"reveal":
-			# 불길이 갈라지고 우두머리가 드러난 뒤, 불이 잦아들고 조작이 돌아옵니다
+			# 불길이 갈라지고 우두머리가 드러난 뒤 대화 창으로 말을 나누고, 대화가 끝나면 바로 싸움이 시작됩니다
 			var chief := world.chief()
+			var talk: Array = world._data.fights[1].get("talk", [])
 			if world.ending.beat == "chief":
 				_seen = true
-			if _hits > 0 or world.fighting and world.over:
+			var saying := world.dialog.showing()
+			if saying != "" and not _told.has(saying):
+				_told.append(saying)
+				_tap = 1.2 if _lazy else 0.5
+				if not Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).encloses(world.dialog.place()):
+					return _end("FAIL 대화 창이 화면 밖으로 나감", 1)
+			if saying != "" and world.dialog.full() and _tap <= 0.0:
+				if _shots != "" and not _shot_of.has(saying):
+					_shot_of.append(saying)
+					_shot("talk_%02d" % _shot_of.size())
+				else:
+					world.dialog.press()
+			if _hits > 0 or (world.fighting and world.over):
 				return _end("FAIL 등장 연출 중에 맞거나 싸움이 시작됨", 1)
-			if _done > 25.0:
+			if _done > 60.0:
 				return _end("FAIL 등장 연출이 끝나지 않음 (%s)" % world.ending.beat, 1)
 			if not world.over:
 				if not _seen or chief == null or chief.modulate.a < 0.95:
 					return _end("FAIL 우두머리가 드러나지 않은 채 끝남", 1)
-				return _end("OK scene=%.1f fight=%.1f reveal=%.1f hp=%d deaths=%d" % [_scene_time, _fight_time, _done, hero.hp, world.deaths], 0)
+				for line: Array in talk:
+					if line[1] != "" and not _told.has(line[1]):
+						return _end("FAIL 나오지 않은 말: " + line[1], 1)
+				if world.dialog.open:
+					return _end("FAIL 대화 창이 닫히지 않음", 1)
+				_reveal_time = _done
+				_part = "begin"
+				_done = 0.0
+		"begin":
+			if world.fighting and Sound.music_id == world._data.fights[1].music[0]:
+				return _end("OK scene=%.1f fight=%.1f reveal=%.1f lines=%d hp=%d deaths=%d" % [_scene_time, _fight_time, _reveal_time, _told.size(), hero.hp, world.deaths], 0)
+			if _done > 1.5:
+				return _end("FAIL 대화가 끝났는데 싸움이 시작되지 않음 (%s)" % Sound.music_id, 1)
 	return Vector2.ZERO
 
 

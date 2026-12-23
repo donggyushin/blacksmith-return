@@ -16,6 +16,15 @@ const LIT := preload("res://assets/shaders/firelit.gdshader")
 const CUTS := ["smile", "chief", "that_night", "child", "now"]
 ## 아이와 지금의 주인공의 두 눈 사이(화면에서 0~1).
 const EYES := Vector2(0.5, 0.29)
+## 대화에 맞춰 띄우는 컷의 움직임: [나타나는 초, 처음 크기, 끝 크기, 다가가는 자리]. 읽는 동안 떠 있어야 해서 아주 천천히 움직입니다.
+const HELD := {
+	"chief": [0.25, 1.0, 1.10, Vector2(0.30, 0.45)],
+	"that_night": [0.45, 1.10, 1.0, Vector2(0.72, 0.35)],
+	"child": [0.5, 1.0, 1.14, EYES],
+}
+const HOLD := 9.0
+## 말 없이 지나가는 컷이 떠 있는 시간.
+const SILENT := 2.4
 ## 불이 나타난 뒤의 하늘빛. 불이 도드라지도록 저녁보다 더 어둡습니다.
 const NIGHT := Color(0.30, 0.27, 0.42)
 ## 불빛을 받기 전 우두머리의 그림자.
@@ -109,6 +118,7 @@ func _reset() -> void:
 	for node: Control in [_black, _title, _again] + _cuts.values():
 		node.modulate.a = 0.0
 	if world and world.hero:
+		world.dialog.close()
 		world.cinema.stop()
 		world.sky.color = world.dusk
 		world.hero.figure.light(0.0)
@@ -308,8 +318,9 @@ func _fire_line(run: int) -> Array:
 
 
 ## 공터에서 우두머리가 처음 드러나는 연출(기획서 4.7.1 의 12). 불길이 달려와 공터를 가르고, 갈라진 불 사이로 우두머리가 보인 뒤 불이 잦아듭니다.
-## 끝나면 조작이 돌아오고, 싸움은 평소대로(다가가면) 시작됩니다.
-func reveal(chief: Chief) -> void:
+## talk 는 그 자리에서 나누는 대화입니다(맵 json 의 싸움의 talk: [[누가, 말, 함께 띄울 컷]]. 말이 비어 있으면 컷만 잠깐 보입니다).
+## 대화가 있으면 끝나자마자 싸움이 시작되고, 없으면 조작이 돌아온 뒤 평소대로(다가가면) 시작됩니다.
+func reveal(chief: Chief, talk: Array = []) -> void:
 	_run += 1
 	var run := _run
 	chief_at = chief.position
@@ -335,8 +346,15 @@ func reveal(chief: Chief) -> void:
 	chief.unveil()
 	for wall: Flame in [fires[1], fires[2]]:
 		_tween().tween_property(wall, "part", 1.0, 1.1).set_trans(Tween.TRANS_SINE)
-	if not await _wait(2.6, run):
+	if not await _wait(2.6 if talk.is_empty() else 1.9, run):
 		return
+	if not talk.is_empty():
+		beat = "talk"
+		# 대화 창이 화면 아래를 가리므로, 검은 띠와 대화 창 사이에 두 사람이 모두 들어오게 카메라를 내립니다
+		var clear := (Cinema.BAR + world.dialog.place().position.y) * 0.5
+		look = Vector2(chief_at.x, (chief.position.y - chief.head + world.hero.position.y) * 0.5 + get_viewport().get_visible_rect().size.y * 0.5 - clear)
+		if not await _talk(talk, run):
+			return
 	beat = "calm"
 	for fire: Flame in [fires[1], fires[2], fires[3], fires[4]]:
 		_tween().tween_property(fire, "power", 0.0, 1.3)
@@ -353,6 +371,67 @@ func reveal(chief: Chief) -> void:
 		return
 	_reset()
 	world.over = false
+	if not talk.is_empty():
+		chief.awake = true
+
+
+## 대화 창으로 말을 하나씩 보여 주고, 말에 딸린 컷을 그 뒤에 띄웁니다. 플레이어가 누르면 넘어갑니다.
+func _talk(lines: Array, run: int) -> bool:
+	var shown := ""
+	for line: Array in lines:
+		var cut: String = line[2] if line.size() > 2 else ""
+		if cut != shown:
+			if cut == "":
+				await _cuts_off(run)
+			elif cut == "now" and shown == "child":
+				# 같은 자리의 두 눈이 겹치며 아이가 자랍니다. 두 컷은 같은 빠르기로 다가갑니다.
+				var child: TextureRect = _cuts.child
+				var now: TextureRect = _cuts.now
+				now.pivot_offset = child.pivot_offset
+				now.scale = child.scale
+				_tween().tween_method(func(_v: float) -> void: now.scale = child.scale, 0.0, 1.0, HOLD)
+				_fade(now, 1.0, 1.1)
+			else:
+				var move: Array = HELD[cut]
+				if shown == "":
+					_sparkle.modulate.a = 1.0
+					_sparkle.visible = true
+					_sparkle.emitting = true
+					world.shake(6.0)
+				_cut(cut, move[0], HOLD, move[1], move[2], move[3])
+			shown = cut
+			if run != _run:
+				return false
+		if line[1] == "":
+			world.dialog.close()
+			if not await _wait(SILENT, run):
+				return false
+			continue
+		world.dialog.say(line[0], line[1])
+		while not world.dialog.passed:
+			await get_tree().process_frame
+			if run != _run:
+				return false
+	world.dialog.close()
+	if shown != "":
+		await _cuts_off(run)
+	return run == _run
+
+
+## 떠 있는 컷을 모두 걷고 게임 화면으로 돌아옵니다.
+func _cuts_off(run: int) -> void:
+	var top := ""
+	for id: String in CUTS:
+		if _cuts[id].modulate.a > 0.0:
+			top = id
+	for id: String in CUTS:
+		if id != top:
+			_cuts[id].modulate.a = 0.0
+	if top != "":
+		_fade(_cuts[top], 0.0, 0.6)
+		_fade(_sparkle, 0.0, 0.6)
+		await _wait(0.6, run)
+	_sparkle.emitting = false
 
 
 ## 컷 하나를 fade 초 동안 띄우고, sec 초 동안 크기를 from 에서 to 로 바꿉니다. at 은 다가가는 자리(0~1).
