@@ -748,7 +748,6 @@ func hero_strike(rules: Dictionary) -> void:
 		else:
 			foe.take(rules.damage, way, rules.push, heavy)
 		_effects.sparks(foe.position + Vector2(0, -70), way, 26 if unaware else (22 if heavy else 9), 1.6 if unaware else (1.5 if heavy else 1.0))
-		_effects.cut(foe.position + Vector2(0, -70 * foe.figure.zoom) * 0.6 + Vector2(0, -28), way.orthogonal(), 120.0 if heavy or unaware else 84.0, Color(1.0, 0.86, 0.5))
 		hits += 1
 	if hits > 0:
 		_stop = maxf(rules.stop, Rules.AMBUSH.stop if ambush else 0.0)
@@ -763,8 +762,6 @@ func hero_strike(rules: Dictionary) -> void:
 ## 크게 맞을수록(damage) 화면이 더 오래 멈추고 더 흔들립니다.
 func hero_hit(damage: float, way: Vector2, push := 46.0) -> void:
 	if hero.take(damage, way, push):
-		_effects.cut(hero.position + Vector2(0, -66), way.orthogonal(), 96.0 if damage < 20.0 else 136.0, Color(1.0, 0.3, 0.2))
-		_effects.sparks(hero.position + Vector2(0, -66), way, 8 if damage < 20.0 else 16, 1.2)
 		_stop = 0.06 if damage < 20.0 else 0.1
 		_shake = maxf(_shake, 7.0 if damage < 20.0 else 11.0)
 		hud.hurt()
