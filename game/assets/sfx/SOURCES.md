@@ -12,6 +12,11 @@
 | `fire_rush.ogg` | Freesound 244926 "fire-whoosh" (hnhnh). 자름 | CC0 1.0 | 2026-12-22 |
 | `fire_burst.ogg` | Freesound 412558 "Combust" (GrimGrum). 자름 | CC0 1.0 | 2026-12-22 |
 | `fire_loop.ogg` | Freesound 564621 "Ambiance_Fire_Bushes_Loop_Stereo" (Nox_Sound). 이음매를 다듬음 | CC0 1.0 | 2026-12-22 |
+| `chief_sweep.ogg` | Freesound 877977 "Whoosh Deep Heavy" (Qvantor) + 855844 (위와 같음. 낮춤). 자르고 높이를 바꿔 겹침 | 둘 다 CC0 1.0 | 2026-12-23 |
+| `chief_thrust.ogg` | Freesound 507466 "Clean fast Swoosh" (Danjocross) + 524215 "Schwing 1" (magnuswaker). 자르고 겹침 | 둘 다 CC0 1.0 | 2026-12-23 |
+| `chief_slam.ogg` | Freesound 733887 "Sword Impact" (velcronator) + 614062 "Heavy Metal Impact" (magnuswaker) + 868110 "rubble_explode" (canberries4) + 390771 "FX_013_sword_contact_stone_1" (d00121058). 자르고 낮춰 겹침 | 모두 CC0 1.0 | 2026-12-23 |
+| `chief_land.ogg` | Freesound 868110 + 614062 + 733887 (위와 같음) + 758582 "Rubble Trouble 3" (magnuswaker). 자르고 낮춰 겹침 | 모두 CC0 1.0 | 2026-12-23 |
+| `chief_kneel.ogg` | Freesound 384890 "Knight Right Footstep on Gravel 5 (With Chainmail)" (Ali_6868) + 733887 + 390771 (위와 같음) + 585575 "Metal Thud" (BennettFilmTeacher) + 616504 "weapon drop" (Empiremonkey). 자르고 차례로 놓음 | 모두 CC0 1.0 | 2026-12-23 |
 
 원본 주소: `https://freesound.org/s/<번호>/`
-다듬은 과정: 그림 폴더의 `round-2026-12-22-arrow-sound/pick.py` (후보 3번), `round-2026-12-22-sword-sound/pick.py` (4번), `round-2026-12-22-heavy-sound/pick.py` (2번)
+다듬은 과정: 그림 폴더의 `round-2026-12-22-arrow-sound/pick.py` (후보 3번), `round-2026-12-22-sword-sound/pick.py` (4번), `round-2026-12-22-heavy-sound/pick.py` (2번), `round-2026-12-23-chief-sound/pick.py` (우두머리)

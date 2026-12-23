@@ -339,21 +339,24 @@ func _strike(now: Dictionary) -> void:
 	match move:
 		"sweep", "back", "spin":
 			shove(facing, now.lunge)
-			Sound.play("swing_heavy", -1.0)
+			Sound.play("chief_sweep", 0.0)
+			if burning:
+				Sound.play("fire_rush", -9.0)
 		"slam", "late":
 			if Rules.in_lane(position, facing, hero.position, hero.radius * 0.5, 0.0, now.reach, now.wide):
 				world.hero_hit(now.damage, facing, now.push)
 			world.quake(_tip(now.reach * 0.85), 11.0)
 			# 금은 대검이 박힌 자리에서 판정의 끝까지 갈라집니다
 			world.scars.crack(_tip(now.reach * CRACK), facing, now.reach * (1.0 - CRACK), burning)
-			Sound.play("hit_heavy", -1.0)
-			Sound.play("fall", -3.0)
+			Sound.play("chief_slam", 0.0)
 			if burning:
 				for way in _fire_ways():
 					world.blaze.line(position, way)
 				Sound.play("fire_rush", -2.0)
 		"thrust":
-			Sound.play("swing_heavy", -1.0)
+			Sound.play("chief_thrust", 0.0)
+			if burning:
+				Sound.play("fire_rush", -9.0)
 			world.dust(position, 10)
 		"leap":
 			air = 0.0
@@ -363,8 +366,7 @@ func _strike(now: Dictionary) -> void:
 				world.hero_hit(now.damage, hero.position - target if hero.position != target else facing, now.push)
 			world.quake(position, 13.0)
 			world.scars.crack(position, facing, now.radius, burning)
-			Sound.play("hit_heavy", -1.0)
-			Sound.play("fall", -3.0)
+			Sound.play("chief_land", 0.0)
 			if burning:
 				world.blaze.ring(target, now.radius)
 				Sound.play("fire_rush", -2.0)
@@ -442,7 +444,7 @@ func take(damage: float, _way: Vector2, _push: float, _heavy: bool) -> void:
 		air = 0.0
 		air_speed = 0.0
 		enter("kneel")
-		Sound.play("fall", -2.0)
+		Sound.play("chief_kneel", 0.0, 0.0)
 
 
 ## 대검의 끝이 닿는 바닥의 자리.
