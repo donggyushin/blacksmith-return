@@ -30,6 +30,9 @@ var _next := 0.0
 var _n := 0
 var _killed := false
 var _seen := {}
+var _walked := 0.0        # 우두머리가 싸우는 동안 움직인 거리
+var _fought := 0.0
+var _was := Vector2.INF
 
 
 func _ready() -> void:
@@ -60,6 +63,13 @@ func think(dt: float) -> Vector2:
 			print("  맞음 -%d: %s %s t=%.2f 불=%s 불밟음=%s 읽음=%s 거리=%d" % [_last_hp - hero.hp, chief.move, chief.state, chief.t, chief.burning, world.blaze.hot(hero.position, 12.0), _reads, Rules.span(hero.position - chief.position)])
 	_last_hp = hero.hp
 	_fires = maxi(_fires, world.blaze.count())
+	if chief != null and world.fighting:
+		if _was != Vector2.INF and chief.position.distance_to(_was) < 200.0:
+			_walked += Rules.span(chief.position - _was)
+		_fought += dt
+		_was = chief.position
+	else:
+		_was = Vector2.INF
 	_look_at(chief)
 	if world.clock > MOST * maxi(_tries, 1):
 		return _end("FAIL %s 에서 멈춤 %s" % [_part, hero.position], 1)
@@ -146,7 +156,7 @@ func _measure(chief: Chief) -> Vector2:
 			var mean := 0.0
 			for time in _times:
 				mean += time / _times.size()
-			return _end("MEASURE wins=%d/%d time=%.1f slip=%.2f lag=%.2f mash=%s" % [_wins, _tries, mean, _slip, _lag, _mash], 0)
+			return _end("MEASURE wins=%d/%d time=%.1f slip=%.2f lag=%.2f mash=%s 우두머리의 움직임=%d px/초" % [_wins, _tries, mean, _slip, _lag, _mash, _walked / maxf(_fought, 1.0)], 0)
 		if not lost:
 			world.restart()
 		return Vector2.ZERO
@@ -256,6 +266,10 @@ func _look_at(chief: Chief) -> void:
 		_shot("%s_strike_%s" % ["hot" if chief.burning else "cold", chief.move])
 	if chief.state == "rest" and chief.t > 0.35:
 		_shot("%s_rest_%s" % ["hot" if chief.burning else "cold", chief.move])
+	if chief.state == "hop" and chief.t > 0.12:
+		_shot("hop_%s" % chief._last)
+	if chief.state == "idle" and world.fighting and chief._pause > 0.0:
+		_shot("prowl_%d" % int(world.clock * 4.0))      # 맴도는 모습을 0.25초마다
 	if chief.state == "ignite" and chief.t > Rules.CHIEF.ignite * 0.6:
 		_shot("ignite")
 	if chief.state == "kneel" and chief.t > 0.8:

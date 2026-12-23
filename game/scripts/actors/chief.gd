@@ -23,6 +23,7 @@ var _drawn := 0
 var _pause := 0.6
 var _circle := 1.0         # 숨을 고르며 맴도는 쪽
 var _chase := 0.0
+var _rush := false         # 물러난 뒤 바로 달려들지
 var _dash_far := 0.0
 var _fork := false         # 이번 내려찍기의 불길이 세 갈래인지
 var _burst := false
@@ -109,8 +110,13 @@ func step(dt: float) -> void:
 			if awake and hero.alive():
 				_think(dt, to)
 		"hop":
+			_turn_to(to)
 			if t >= rules.hop_time:
-				_begin("thrust" if randf() < 0.6 else "leap")
+				if _rush:
+					_begin("thrust" if randf() < 0.6 else "leap")
+				else:
+					_pause = 0.08
+					enter("idle")
 		"warn":
 			var now: Dictionary = Rules.CHIEF_MOVES[move]
 			if t < _warn - now.lock:
@@ -119,6 +125,8 @@ func step(dt: float) -> void:
 					_dash_far = clampf(Rules.span(to) + now.over, 200.0, now.reach)
 				elif move == "leap":
 					_aim(hero.position, now)
+				elif now.has("step") and Rules.span(to) > radius + hero.radius + 30.0:
+					_walk(dt, hero.position, now.step)
 			elif not locked:
 				locked = true
 				_glint = 1.0
@@ -183,17 +191,15 @@ func _think(dt: float, to: Vector2) -> void:
 	var d := Rules.span(to)
 	_pause -= dt * (float(rules.pressed) if rested < 0.4 else 1.0)
 	if _pause > 0.0:
-		if d > 230.0:
-			_walk(dt, world.hero.position, 0.7)
-		elif d > 110.0:
-			_walk(dt, position + Rules.screen(Rules.ground(to).normalized().orthogonal()) * _circle * 100.0, 0.6)
+		_prowl(dt, to, d)
 		return
 	if _next == "":
 		_next = _pick(d)
 		_chase = 0.0
-	if _next == "hop":
+	if _next in ["hop", "side"]:
+		var id := _next
 		_next = ""
-		_hop(to)
+		_hop(to, id == "side")
 		return
 	if d <= Rules.CHIEF_MOVES[_next].start:
 		_begin(_next)
@@ -205,6 +211,16 @@ func _think(dt: float, to: Vector2) -> void:
 	_walk(dt, world.hero.position)
 
 
+## 숨을 고르는 동안 주인공의 둘레를 돕니다. ring 보다 멀면 다가오고 가까우면 물러나며 돌고, 벽에 막히면 반대로 돕니다.
+func _prowl(dt: float, to: Vector2, d: float) -> void:
+	var out := Rules.ground(to).normalized()
+	var want := out.orthogonal() * _circle + out * clampf((d - float(rules.ring)) / 80.0, -1.0, 1.0)
+	var from := position
+	_walk(dt, position + Rules.screen(want.normalized()) * 100.0, rules.prowl)
+	if position.distance_to(from) < float(rules.speed) * float(rules.prowl) * dt * 0.4:
+		_circle = -_circle
+
+
 ## 거리에 맞는 공격을 고릅니다. 같은 자리에 머무는 사람이 같은 공격만 보지 않게 운을 섞습니다.
 func _pick(d: float) -> String:
 	if d > rules.far:
@@ -212,6 +228,9 @@ func _pick(d: float) -> String:
 	if not burning and _drawn < rules.first.size():
 		_drawn += 1
 		return rules.first[_drawn - 1]
+	# 공격하기 전에 옆으로 비켜설 때가 있습니다. 이어서 두 번 비켜서지는 않습니다
+	if not _last in ["side", "hop"] and randf() < (rules.hot_side if burning else rules.side):
+		return "side"
 	var luck := randf()
 	if d < rules.close and not _last in ["spin", "hop"]:
 		if luck < rules.spin:
@@ -246,11 +265,22 @@ func _begin(id: String, quick := 1.0) -> void:
 	Sound.play("warn", -5.0, 0.02)
 
 
-## 뒤로 훌쩍 물러납니다. 이어서 달려듭니다.
-func _hop(to: Vector2) -> void:
-	_last = "hop"
+## 뒤로 훌쩍 물러났다가 달려들거나(side 가 아닐 때), 옆으로 비켜서 다른 쪽에서 덤빕니다(side).
+func _hop(to: Vector2, side: bool) -> void:
+	_last = "side" if side else "hop"
+	_rush = not side
+	var away := -Rules.ground(to if to != Vector2.ZERO else Vector2.DOWN).normalized()
 	enter("hop")
-	shove(-to if to != Vector2.ZERO else Vector2.UP, rules.hop_far)
+	if side:
+		_circle = 1.0 if randf() < 0.5 else -1.0
+		# 벽 쪽으로는 비켜서지 않습니다
+		var way := Rules.screen((away.orthogonal() * _circle + away * 0.25).normalized())
+		if world.settle(position + way * float(rules.side_far)).distance_to(position + way * float(rules.side_far)) > 30.0:
+			_circle = -_circle
+			way = Rules.screen((away.orthogonal() * _circle + away * 0.25).normalized())
+		shove(way, rules.side_far)
+	else:
+		shove(Rules.screen(away), rules.hop_far)
 	air_speed = 170.0
 	Sound.play("roll", -4.0)
 	world.dust(position, 8)
