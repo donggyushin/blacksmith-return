@@ -10,10 +10,10 @@ trap '[ -n "${KEEP:-}" ] && echo "장면: $work/shots" || rm -rf "$work"' EXIT  
 
 size() { printf '[display]\nwindow/size/viewport_width=%s\nwindow/size/viewport_height=%s\nwindow/stretch/mode="viewport"\n' "$2" "$3" > "$1/override.cfg"; }
 view() { mkdir "$work/$1"; ln -s "$PWD"/game/* "$PWD/game/.godot" "$work/$1/"; size "$work/$1" "$2" "$3"; }
-film() { # film <장면> <폴더> <godot 의 사용자 인자...>
+film() { # film <장면> <폴더> <godot 의 사용자 인자...>   긴 장면은 앞에 FRAMES=<장 수> 를 붙입니다
   local scene="$1" from="$2"; shift 2
   mkdir -p "$work/shots/$scene"
-  ./game/tests/godot.sh --behind --path "$work/$from" --fixed-fps 60 --quit-after 310 --write-movie "$work/shots/$scene/f.png" -- "$@" > "$work/$scene.log" 2>&1 || { cat "$work/$scene.log"; return 1; }
+  ./game/tests/godot.sh --behind --path "$work/$from" --fixed-fps 60 --quit-after "${FRAMES:-310}" --write-movie "$work/shots/$scene/f.png" -- "$@" > "$work/$scene.log" 2>&1 || { cat "$work/$scene.log"; return 1; }
 }
 
 view tall 540 960
@@ -21,6 +21,7 @@ view big 1080 1920                                     # 가방 창은 세로 �
 case "$day" in
   1) first=9d95025 ;;                                  # "맨 처음" 장면에 쓰는, 처음 만든 판의 커밋
   2) first=da27cff ;;                                  # 동굴에 새 그림을 넣기 바로 전의 커밋
+  3) first=c41c78b ;;                                  # 우두머리와 임시 그림으로 처음 싸우던 판
   *) echo "모르는 일차: $day"; exit 1 ;;
 esac
 mkdir "$work/early"
@@ -47,6 +48,22 @@ if [ "$day" = 2 ]; then
   film first first --map=cave --promo --scene=first &
   film caught early --map=cave --promo --scene=caught &
   film hide early --map=cave --promo --scene=hide &
+  wait
+  uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
+  exit
+fi
+
+if [ "$day" = 3 ]; then
+  size "$work/early" 540 960
+  cp game/tests/promo.gd "$work/early/tests/promo.gd"
+  godot --headless --path "$work/early" --import > /dev/null 2>&1 || true
+  FRAMES=390 film brawl tall --map=den --promo --scene=brawl &
+  FRAMES=560 film temp early --map=den --fight=1 --promo --scene=temp &
+  FRAMES=620 film duel tall --map=den --fight=1 --promo --scene=duel &
+  FRAMES=860 film blaze tall --map=den --fight=1 --promo --scene=blaze &
+  wait
+  FRAMES=740 film unveil tall --map=den --promo --scene=unveil &
+  FRAMES=2780 film over tall --map=den --fight=1 --promo --scene=over &
   wait
   uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
   exit

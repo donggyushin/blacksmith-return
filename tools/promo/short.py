@@ -27,6 +27,12 @@ HIGH, LOW = 215, 1130                               # 일기 종이가 놓이는
 WHOLE, BUST = (0, 0, 1080), (0.665, 120, 640)       # 그림에서 쓸 자리: (왼쪽 0~1, 위 px, 높이 px). WHOLE 은 cover 로 자릅니다
 STYLES = [(ART / f"round-2026-12-23-title/codex/{n}.png", WHOLE) for n in ("1_oil", "2_anime", "3_watercolor", "4_ink", "5_comic", "6_pixel")]
 HAIR = [(ART / f"round-2026-12-23-title-final/codex/{n}.png", BUST) for n in ("1_short", "1_short", "2_crop", "2_crop", "3_buzz", "3_buzz")] + [(GAME / "assets/title/title.png", BUST)] * 2
+CHIEF, HAND = ART / "round-2026-12-23-chief-redesign/codex2", ART / "round-2026-12-23-chief-overpower"
+# 도트 시안은 ("sprite", 배율, 꼬리표), 일러스트는 ("band", 가운데에 둘 가로 자리, 꼬리표). 같은 그림을 여러 번 적으면 그만큼 오래 보입니다
+DESIGNS = [(ART / "round-2026-12-22-bandit-chief/codex/A3.png", ("sprite", 5, "처음 생김새"))] * 3 + [
+    (CHIEF / f"C{n}.png", ("sprite", 4, f"새 시안 {n}")) for n in (1, 1, 2, 2, 3, 3, 4, 4)] + [(CHIEF / "C1.png", ("sprite", 4, "이걸로"))] * 3
+HANDS = [(HAND / "codex/A_hand.png", ("band", 0.5, "1. 누워서 본 눈높이"))] * 3 + [(HAND / "codex/B_face.png", ("band", 0.47, "2. 손바닥이 뒤집힘"))] * 3 + [
+    (HAND / "codex2/A_standing.png", ("band", 0.47, "3. 서서 내려다본 손"))] * 3 + [(HAND / "codex2/B_front.png", ("band", 0.66, "4. 이걸로"))] * 5
 # music: 곡에서 쓸 자리(초)와 길이. gain: 곡의 크기. back: 마지막 컷의 그림과, 세로로 자를 때 가운데에 둘 가로 자리(0~1)
 # cuts: (장면, 길이(박), 시작할 장, 작은 글, 큰 글[, 글의 세로 자리]). 박을 모두 더하면 네 박자의 마디로 떨어져야 합니다
 # "title" 은 그림 위에 제목을 얹고, "plan" 은 굴의 지도 위로 숨어 갈 길을 그립니다. pages 에 적은 장면은 그림을 한 박에 하나씩 넘깁니다
@@ -66,9 +72,32 @@ DAYS = {
             (8, "밤 12:57", "머리도 짧게 잘라 봤는데\n역시 원본이 낫다.", LOW),
         ],
     },
+    # 곡은 일곱 박이 한 마디입니다(큰 북이 2.33초마다). 컷은 두 마디씩이라 북에 맞춰 바뀝니다.
+    # drop: 위아래에 검은 띠가 있는 장면을 그만큼 내려, 일기 종이가 인물을 가리지 않게 합니다
+    "3": {
+        "song": ART / "round-2026-12-22-bgm/original/Goliath.mp3", "music": (47.58, 56.0), "gain": 0.4,
+        "credit": "음악  Goliath  Scott Buckley (scottbuckley.com.au)  CC BY 4.0", "back": (GAME / "assets/ending/cut_chief.png", 0.66),
+        "pages": {"designs": DESIGNS, "hands": HANDS}, "drop": {"unveil": 150, "over": 150},
+        "cuts": [("blaze", 14, 550), ("brawl", 14, 12), ("temp", 14, 40), ("designs", 14, 0), ("duel", 14, 24), ("blaze", 14, 262), ("unveil", 14, 200),
+                 ("over", 14, 740), ("over", 14, 1100), ("over", 14, 1500), ("hands", 14, 0), ("title", 14, 0, "4일차에 계속", "Blacksmith Return")],
+        "head": (14, "AI로 게임 만들기", "3일차"),
+        "cards": [
+            (14, "오늘의 고민", "게임에서는 내가 이기는데\n이야기에서는 져야 한다.\n어떻게 보여 주지?", LOW),
+            (14, "12월 23일  새벽 1:50", "동굴 끝에 큰 공터를 만들고\n졸개들을 앉혀 두었다.\n보스가 나올 자리다.", HIGH),
+            (14, "저녁 6:03", "보스는 임시 그림으로\n먼저 싸워 봤다. 재미있다.\n더 돌아다니면 좋겠다.", HIGH),
+            (14, "저녁 6:47", "생김새도 다시 그렸다.\n더 크고 무섭게.\n넷 가운데 하나를 골랐다.", HIGH),
+            (14, "저녁 7:55", "대검을 휘두를 칸이 모자라\n절반 크기로 그려서\n두 배로 키워 넣었다.", HIGH),
+            (14, "밤 9:19", "체력이 절반 남으면\n대검에 불이 붙는다.\n내려찍은 자리가 탄다.", LOW),
+            (14, "밤 10:32", "불길이 공터를 가르고\n그 너머에 보스가 서 있다.", HIGH),
+            (14, "밤 11:06", "이겼다. 그런데 보스가\n무릎 꿇은 채 불을 다 푼다.", HIGH),
+            (14, "그리고", "막아도 소용없다.\n한 방에 날아간다.", HIGH),
+            (14, "밤 11:23", "너무 뜨거워 보스도 대검을\n놓친다. AI는 처음에\n주인공 칼을 떨어뜨렸다.", HIGH),
+            (14, "밤 11:32", "덴 손 그림은 네 장 그렸다.\n누워서 본 눈높이였고,\n손바닥이 뒤집혀 있었다.", HIGH),
+        ],
+    },
 }
 SONG, MUSIC, GAIN, CREDIT, CUTS = (DAYS[DAY][k] for k in ("song", "music", "gain", "credit", "cuts"))
-CARDS, PAGES = DAYS[DAY].get("cards", []), DAYS[DAY].get("pages", {})
+CARDS, PAGES, DROP = DAYS[DAY].get("cards", []), DAYS[DAY].get("pages", {}), DAYS[DAY].get("drop", {})
 
 
 def font(size, weight):
@@ -99,7 +128,32 @@ def cover(image, middle=0.5):
     return a.crop((x, 0, x + W, H))
 
 
+def tag(image, text, y):
+    """그림 위에 얹는 꼬리표."""
+    f = font(52, 700)
+    wide = round(f.getlength(text)) + 56
+    pen = ImageDraw.Draw(image)
+    pen.rectangle(((W - wide) // 2, y, (W + wide) // 2, y + 84), fill="#2a1c18", outline=GOLD, width=3)
+    pen.text((W / 2, y + 42), text, font=f, fill=GOLD, anchor="mm")
+    return image
+
+
 def page(path, spot):
+    if spot[0] == "sprite":     # 도트 시안: 정수배로 키워, 발을 같은 자리에 세웁니다
+        art = Image.open(path).convert("RGBA")
+        art = art.crop(art.getbbox())
+        art = art.resize((art.width * spot[1], art.height * spot[1]), Image.NEAREST)
+        out = Image.new("RGB", (W, H), "#241c22")
+        ImageDraw.Draw(out).ellipse((W // 2 - 330, 1596, W // 2 + 330, 1684), fill="#18121a")
+        out.paste(art, ((W - art.width) // 2, 1650 - art.height), art)
+        return tag(out, spot[2], 1716)
+    if spot[0] == "band":       # 일러스트: 종이 아래에 가로로 길게 놓습니다
+        art = Image.open(path).convert("RGB")
+        art = art.resize((round(art.width * 1100 / art.height), 1100), Image.LANCZOS)
+        x = min(max(round(art.width * spot[1] - W / 2), 0), art.width - W)
+        out = Image.new("RGB", (W, H), "#120c10")
+        out.paste(art.crop((x, 0, x + W, 1100)), (0, 620))
+        return tag(out, spot[2], 1628)
     image = Image.open(path).convert("RGB")
     if spot == WHOLE:
         return cover(image, 0.72)
@@ -257,6 +311,10 @@ def draw(index):
                               "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", part], stdin=subprocess.PIPE)
     for i in range(n):
         image = made(i, n) if made else (frames[i].copy() if scene in PAGES else cover(Image.open(frames[first + i]).convert("RGB")))
+        if scene in DROP:
+            lowered = Image.new("RGB", (W, H))
+            lowered.paste(image, (0, DROP[scene]))
+            image = lowered
         assert max(image.resize((9, 16)).convert("L").getdata()) > 12, f"{scene}: {first + i}번째 장이 검습니다. 다시 찍어야 합니다"
         t = min(1.0, (i + 1) / 7) if index else 1.0     # 글이 살짝 커졌다 제자리로 옵니다. 첫 장은 그대로 표지가 됩니다
         layer = text

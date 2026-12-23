@@ -20,6 +20,14 @@ static var SCENES := {
 	"room": {"sec": 4.9, "route": ["ghost", 312]},
 	"hide": {"sec": 3.0, "route": ["ghost", 120]},
 	"caught": {"sec": 3.4, "route": ["rush", 24]},
+	# 3일차. 모두 공터(den)에서 찍습니다. duel 은 우두머리와 싸우고(값은 처음 체력의 비율), finish 는 불이 붙으면 곧 이겨 그 뒤의 연출까지 갑니다.
+	# unveil 은 졸개를 모두 물리친 뒤의 등장 연출입니다. 대화 창은 세로 화면보다 넓어 숨기고, 말은 봇이 넘깁니다
+	"brawl": {"sec": 6.4, "at": Vector2(1010, 1010), "foes": [Vector2(-120, -50), Vector2(125, -60), Vector2(0, -160), Vector2(140, 70), Vector2(-130, 80), Vector2(20, 190), Vector2(-210, -150)]},
+	"temp": {"sec": 9.0, "duel": 1.0},
+	"duel": {"sec": 10.0, "duel": 1.0},
+	"blaze": {"sec": 14.0, "duel": 0.515},
+	"unveil": {"sec": 12.0, "unveil": Vector2(1300, 1120)},
+	"over": {"sec": 46.0, "duel": 0.515, "finish": true},
 }
 
 var world: Fight
@@ -28,6 +36,8 @@ var _id := ""
 var _time := -0.1
 var _leg := 1
 var _tap := 0.0
+var _pro: Node            # 우두머리와 싸우는 솜씨는 시험 봇(tests/chief.gd)의 것을 빌립니다
+var _read := 0.0
 
 
 func _ready() -> void:
@@ -59,6 +69,19 @@ func _begin() -> void:
 		hero.position = _scene.path[0]
 	elif _scene.has("stand"):
 		hero.position = _scene.stand
+	elif _scene.has("duel"):
+		_pro = load("res://tests/chief.gd").new()
+		_pro.set("world", world)
+		var boss = world.call("chief")
+		boss.hp = Rules.CHIEF.hp * _scene.duel
+		hero.position = boss.position + Vector2(0, 250)
+	elif _scene.has("unveil"):
+		for foe: Bandit in world.foes.duplicate():
+			world.remove(foe)       # 졸개를 모두 물리친 것으로 칩니다
+		world._data.fights[1].erase("talk")
+		world.fighting = true
+		hero.position = _scene.unveil
+		hero.facing = Vector2.UP
 	elif _scene.has("walk"):
 		for foe: Bandit in world.foes.duplicate():
 			world.remove(foe)       # 걷는 장면에는 보초와 카메라 연출이 없습니다
@@ -126,6 +149,10 @@ func think(dt: float) -> Vector2:
 	if _time > _scene.sec:
 		get_tree().quit()
 	var hero := world.hero
+	if _scene.has("unveil"):
+		return Vector2.ZERO
+	if _scene.has("duel"):
+		return _duel(dt)
 	match _id:
 		"strike", "stab":
 			var guard: Bandit
@@ -177,3 +204,27 @@ func think(dt: float) -> Vector2:
 			hero.press("attack")
 		return to.normalized() * 0.01
 	return to.normalized()
+
+
+## 우두머리와 싸웁니다. 예전 판에서도 찍으므로, 그때 없던 것(대화 창, 불)은 있는지 물어보고 씁니다.
+func _duel(dt: float) -> Vector2:
+	var hero := world.hero
+	var boss = world.call("chief")
+	var talk = world.get("dialog")
+	var tune = Sound.get("_music")
+	if tune != null:
+		tune.stream_paused = true       # 싸움의 곡은 영상의 음악과 겹치므로 끕니다
+	if talk != null:
+		talk.visible = false
+		_read = _read + dt if talk.showing() != "" and talk.full() else 0.0
+		if _read > 0.7:
+			_read = 0.0
+			talk.press()
+	if world.over or boss == null:
+		return Vector2.ZERO
+	if _scene.has("finish") and boss.burning and boss.state != "ignite" and boss.hp > 30.0:
+		boss.hp = 30.0
+	if not world.fighting:
+		return (boss.position - hero.position).normalized()
+	_pro.set("_tap", _pro.get("_tap") - dt)
+	return _pro.call("_play", boss)
