@@ -1,6 +1,6 @@
 extends "res://tests/bot.gd"
 ## 큰 공터의 시험.  ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=cave --den [--lazy] [--shots=폴더]
-## 첫 방의 보초를 남기고 공터로 넘어가기 → 노닥거리는 졸개를 비추는 연출과 대사 → 한 번 쓰러져 어귀에서 연출 없이 다시 하기 → 이기기.
+## 첫 방의 보초를 남기고 공터로 넘어가기 → 노닥거리는 졸개를 비추는 연출과 대사 → 한 번 쓰러져 어귀에서 연출 없이 다시 하기 → 이기기 → 불길이 갈라지며 우두머리가 드러나는 연출.
 ## --lazy 는 대사를 눌러 넘기고 느리게 싸웁니다.
 ## 끝까지 가면 DEN OK, 어긋나면 DEN FAIL.
 
@@ -13,6 +13,7 @@ var _scene_time := 0.0
 var _fight_time := 0.0
 var _next := 0.0
 var _n := 0
+var _seen := false
 
 
 func think(dt: float) -> Vector2:
@@ -100,7 +101,24 @@ func think(dt: float) -> Vector2:
 			if _done > 1.2:
 				if Sound.music_id != world._data.music[0]:
 					return _end("FAIL 이긴 뒤 음악이 돌아오지 않음", 1)
-				return _end("OK scene=%.1f fight=%.1f hits=%d hp=%d deaths=%d" % [_scene_time, _fight_time, _hits, hero.hp, world.deaths], 0)
+				if world.ending.beat == "" or not world.over:
+					return _end("FAIL 우두머리의 등장 연출이 시작되지 않음", 1)
+				_part = "reveal"
+				_done = 0.0
+				_hits = 0
+		"reveal":
+			# 불길이 갈라지고 우두머리가 드러난 뒤, 불이 잦아들고 조작이 돌아옵니다
+			var chief := world.chief()
+			if world.ending.beat == "chief":
+				_seen = true
+			if _hits > 0 or world.fighting and world.over:
+				return _end("FAIL 등장 연출 중에 맞거나 싸움이 시작됨", 1)
+			if _done > 25.0:
+				return _end("FAIL 등장 연출이 끝나지 않음 (%s)" % world.ending.beat, 1)
+			if not world.over:
+				if not _seen or chief == null or chief.modulate.a < 0.95:
+					return _end("FAIL 우두머리가 드러나지 않은 채 끝남", 1)
+				return _end("OK scene=%.1f fight=%.1f reveal=%.1f hp=%d deaths=%d" % [_scene_time, _fight_time, _done, hero.hp, world.deaths], 0)
 	return Vector2.ZERO
 
 

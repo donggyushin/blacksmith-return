@@ -471,7 +471,10 @@ func _check() -> void:
 		hero.bag = Bag.new()       # 가방은 다음 싸움으로 그대로 들고 갑니다
 		begin(fight + 1)
 		_keep_items(left)
-		if chief() != null:
+		if chief() != null and _data.fights[fight].get("reveal", false):
+			chief().veil()
+			ending.reveal(chief())
+		elif chief() != null:
 			chief().appear()
 		_calm = CALM
 		foes.append_array(dying)

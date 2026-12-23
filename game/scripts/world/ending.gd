@@ -6,11 +6,6 @@ extends CanvasLayer
 const DIR := "res://assets/ending/%s.png"
 const CHIEF := "res://assets/characters/chief/stand.png"
 const TITLE_FONT := "res://assets/fonts/Hahmlet-Variable.ttf"
-## 문 앞에서 불이 시작하는 자리, 불이 가로로 갈라지는 줄, 우두머리와 주인공이 서는 자리.
-const DOOR := Vector2(960, 470)
-const LINE_Y := 780.0
-const CHIEF_AT := Vector2(972, 668)
-const HERO_AT := Vector2(960, 872)
 const GROUND := preload("res://assets/shaders/fire_ground.gdshader")
 const SMOKE := preload("res://assets/shaders/smoke.gdshader")
 const HAZE := preload("res://assets/shaders/heat_haze.gdshader")
@@ -29,6 +24,11 @@ const SHADE := Color(0.06, 0.045, 0.09)
 const FIRELIT := Color(1.0, 0.8, 0.66)
 
 var world: Fight
+## 문 앞에서 불이 시작하는 자리, 불이 가로로 갈라지는 줄, 우두머리와 주인공이 서는 자리. 처음 값은 마당(hideout)의 것이고, reveal 은 우두머리가 선 자리에 맞춥니다.
+var door := Vector2(960, 470)
+var line_y := 780.0
+var chief_at := Vector2(972, 668)
+var hero_at := Vector2(960, 872)
 ## 지금의 마디. 시험과 다시 시작이 읽습니다. 비어 있으면 끝 장면이 아닙니다.
 var beat := ""
 ## 주인공을 걷게 하는 방향과, 카메라가 볼 자리(0 이면 주인공).
@@ -147,78 +147,15 @@ func play() -> void:
 	if not await _wait(1.7, run):
 		return
 	_fade(_cuts.smile, 0.0, 0.35)
-	beat = "walk"
-	look = HERO_AT + Vector2(0, -130)
-	var spent := 0.0
-	while hero.position.distance_to(HERO_AT) > 12.0 and spent < 4.0:
-		walk = (HERO_AT - hero.position).normalized() * 0.62
-		await get_tree().process_frame
-		if run != _run:
-			return
-		if not get_tree().paused:
-			spent += get_process_delta_time()
-	walk = Vector2.ZERO
-	hero.facing = Vector2.UP
-	if not await _wait(0.8, run):
+	var fires: Array = await _fire_line(run)
+	if fires.is_empty():
 		return
-	# 2. 불길 한 줄기가 문에서 주인공 앞까지 달려옵니다.
-	beat = "streak"
-	Sound.play("fire_rush", 0.0, 0.0)
-	world.shake(5.0)
-	_tween().tween_property(world.sky, "color", NIGHT, 0.6)
-	var ground := _fire(Flame.sheet(GROUND, Vector2(1640, 620), Vector2(-820, -420)), Vector2(DOOR.x, LINE_Y), world.floor_layer())
-	_tween().tween_property(ground, "run", LINE_Y - DOOR.y, 0.42)
-	var streak: Array[Flame] = []
-	var steps := 14
-	for i in steps:
-		var near := (i + 1) / float(steps)
-		var at := Vector2(DOOR.x + sin(lerpf(DOOR.y, LINE_Y, near) * 0.03) * 10.0, lerpf(DOOR.y, LINE_Y, near))
-		var column := _fire(Flame.column(at, lerpf(26.0, 46.0, near), lerpf(80.0, 150.0, near)), at)
-		streak.append(column)
-		var swell := _tween()
-		swell.tween_property(column, "power", 1.5, 0.07)
-		swell.tween_property(column, "power", 0.75, 0.35)
-		_sparks(at, 9, 260.0, 0.7)
-		world.shake(3.0 + 6.0 * near)
-		if not await _wait(0.03, run):
-			return
-	# 주인공 앞에서 터집니다. 주인공이 몸을 젖히며 물러섭니다.
-	hero.shove(Vector2.DOWN, 72.0)
-	hero.enter("hurt")
-	world.dust(hero.position, 14)
-	world.shake(17.0)
-	Sound.play("fire_burst", 0.0, 0.0)
-	Sound.loop("fire_loop", -6.0)
-	_tween().tween_method(hero.figure.light, 1.0, 0.55, 0.9)
-	_burst(Vector2(DOOR.x, LINE_Y), 90.0, 300.0, 900.0)
-	# 불이 양옆으로 갈라져 마당을 가릅니다.
-	beat = "split"
-	var back := _fire(Flame.wall(Vector2.ZERO, 1640, 205, 1.0), Vector2(DOOR.x, LINE_Y - 16.0))
-	var front := _fire(Flame.wall(Vector2.ZERO, 1640, 150, 0.0), Vector2(DOOR.x, LINE_Y + 6.0))
-	var smoke := _fire(Flame.sheet(SMOKE, Vector2(1640, 520), Vector2(-820, -540)), Vector2(DOOR.x, LINE_Y - 20.0))
-	var haze := _fire(Flame.sheet(HAZE, Vector2(1640, 420), Vector2(-820, -440)), Vector2(DOOR.x, LINE_Y))
-	haze.z_index = 1
-	var spread := _tween().set_parallel()
-	for wall: Flame in [back, front]:
-		wall.power = 1.0
-		spread.tween_property(wall, "reach", 900.0, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	spread.tween_property(ground, "reach", 900.0, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	spread.tween_property(smoke, "power", 1.0, 1.4).set_delay(0.3)
-	spread.tween_property(haze, "power", 1.0, 0.6)
-	for i in 8:
-		for side: float in [-1.0, 1.0]:
-			_sparks(Vector2(DOOR.x + side * (i + 1) * 88.0, LINE_Y), 12, 340.0, 0.9)
-		if not await _wait(0.05, run):
-			return
-	for i in streak.size():
-		_tween().tween_property(streak[i], "power", 0.0, 0.5 + 0.04 * i)
-	_tween().tween_property(ground, "cool", 1.0, 1.1)
-	_embers()
-	if not await _wait(0.8, run):
-		return
+	var ground: Flame = fires[0]
+	var back: Flame = fires[1]
+	var front: Flame = fires[2]
 	# 3. 가운데 불길이 낮아지며 우두머리의 그림자가 드러납니다.
 	beat = "chief"
-	look = Vector2(960, LINE_Y - 92.0)
+	look = Vector2(960, line_y - 92.0)
 	var chief := _chief()
 	var picture: Sprite2D = chief.get_node("Picture")
 	_tween().tween_property(chief, "modulate:a", 1.0, 0.8)
@@ -230,7 +167,7 @@ func play() -> void:
 	beat = "ignite"
 	Sound.play("fire_burst", 1.0, 0.0)
 	world.shake(15.0)
-	var tip := CHIEF_AT + Vector2(-36, 2)
+	var tip := chief_at + Vector2(-36, 2)
 	_burst(tip, 46.0, 230.0, 1100.0)
 	# 뒤에는 크게 치솟는 불, 앞에는 칼날을 핥는 불.
 	for spec: Array in [[Vector2(0, -7), 34.0, 185.0], [Vector2(0, 2), 17.0, 135.0]]:
@@ -239,7 +176,7 @@ func play() -> void:
 		burn.tween_property(blade, "power", 1.9, 0.10)
 		burn.tween_property(blade, "power", 1.0, 0.9)
 	_tween().tween_property(self, "zoom", 1.2, 1.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	look = Vector2(957, LINE_Y - 80.0)
+	look = Vector2(957, line_y - 80.0)
 	for wall: Flame in [back, front]:
 		var surge := _tween()
 		surge.tween_property(wall, "power", 1.75, 0.16).set_ease(Tween.EASE_OUT)
@@ -292,6 +229,130 @@ func play() -> void:
 	if not await _wait(2.0, run):
 		return
 	_fade(_again, 1.0, 0.8)
+
+
+## 주인공이 제자리로 걸어가고, 불길 한 줄기가 달려와 터진 뒤 양옆으로 갈라져 벽이 됩니다.
+## [땅의 불빛, 뒤쪽 불의 벽, 앞쪽 불의 벽, 연기, 아지랑이]를 돌려줍니다. 도중에 처음으로 돌아갔으면 빈 배열입니다.
+func _fire_line(run: int) -> Array:
+	var hero := world.hero
+	beat = "walk"
+	look = hero_at + Vector2(0, -130)
+	var spent := 0.0
+	while hero.position.distance_to(hero_at) > 12.0 and spent < 4.0:
+		walk = (hero_at - hero.position).normalized() * 0.62
+		await get_tree().process_frame
+		if run != _run:
+			return []
+		if not get_tree().paused:
+			spent += get_process_delta_time()
+	walk = Vector2.ZERO
+	hero.facing = Vector2.UP
+	if not await _wait(0.8, run):
+		return []
+	# 2. 불길 한 줄기가 문에서 주인공 앞까지 달려옵니다.
+	beat = "streak"
+	Sound.play("fire_rush", 0.0, 0.0)
+	world.shake(5.0)
+	_tween().tween_property(world.sky, "color", NIGHT, 0.6)
+	var ground := _fire(Flame.sheet(GROUND, Vector2(1640, 620), Vector2(-820, -420)), Vector2(door.x, line_y), world.floor_layer())
+	_tween().tween_property(ground, "run", line_y - door.y, 0.42)
+	var streak: Array[Flame] = []
+	var steps := 14
+	for i in steps:
+		var near := (i + 1) / float(steps)
+		var at := Vector2(door.x + sin(lerpf(door.y, line_y, near) * 0.03) * 10.0, lerpf(door.y, line_y, near))
+		var column := _fire(Flame.column(at, lerpf(26.0, 46.0, near), lerpf(80.0, 150.0, near)), at)
+		streak.append(column)
+		var swell := _tween()
+		swell.tween_property(column, "power", 1.5, 0.07)
+		swell.tween_property(column, "power", 0.75, 0.35)
+		_sparks(at, 9, 260.0, 0.7)
+		world.shake(3.0 + 6.0 * near)
+		if not await _wait(0.03, run):
+			return []
+	# 주인공 앞에서 터집니다. 주인공이 몸을 젖히며 물러섭니다.
+	hero.shove(Vector2.DOWN, 72.0)
+	hero.enter("hurt")
+	world.dust(hero.position, 14)
+	world.shake(17.0)
+	Sound.play("fire_burst", 0.0, 0.0)
+	Sound.loop("fire_loop", -6.0)
+	_tween().tween_method(hero.figure.light, 1.0, 0.55, 0.9)
+	_burst(Vector2(door.x, line_y), 90.0, 300.0, 900.0)
+	# 불이 양옆으로 갈라져 마당을 가릅니다.
+	beat = "split"
+	var back := _fire(Flame.wall(Vector2.ZERO, 1640, 205, 1.0), Vector2(door.x, line_y - 16.0))
+	var front := _fire(Flame.wall(Vector2.ZERO, 1640, 150, 0.0), Vector2(door.x, line_y + 6.0))
+	var smoke := _fire(Flame.sheet(SMOKE, Vector2(1640, 520), Vector2(-820, -540)), Vector2(door.x, line_y - 20.0))
+	var haze := _fire(Flame.sheet(HAZE, Vector2(1640, 420), Vector2(-820, -440)), Vector2(door.x, line_y))
+	haze.z_index = 1
+	var spread := _tween().set_parallel()
+	for wall: Flame in [back, front]:
+		wall.power = 1.0
+		spread.tween_property(wall, "reach", 900.0, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	spread.tween_property(ground, "reach", 900.0, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	spread.tween_property(smoke, "power", 1.0, 1.4).set_delay(0.3)
+	spread.tween_property(haze, "power", 1.0, 0.6)
+	for i in 8:
+		for side: float in [-1.0, 1.0]:
+			_sparks(Vector2(door.x + side * (i + 1) * 88.0, line_y), 12, 340.0, 0.9)
+		if not await _wait(0.05, run):
+			return []
+	for i in streak.size():
+		_tween().tween_property(streak[i], "power", 0.0, 0.5 + 0.04 * i)
+	_tween().tween_property(ground, "cool", 1.0, 1.1)
+	_embers()
+	if not await _wait(0.8, run):
+		return []
+	return [ground, back, front, smoke, haze]
+
+
+## 공터에서 우두머리가 처음 드러나는 연출(기획서 4.7.1 의 12). 불길이 달려와 공터를 가르고, 갈라진 불 사이로 우두머리가 보인 뒤 불이 잦아듭니다.
+## 끝나면 조작이 돌아오고, 싸움은 평소대로(다가가면) 시작됩니다.
+func reveal(chief: Chief) -> void:
+	_run += 1
+	var run := _run
+	chief_at = chief.position
+	door = chief_at + Vector2(0, -210)
+	line_y = chief_at.y + 112.0
+	hero_at = chief_at + Vector2(-12, 204)
+	visible = true
+	world.over = true
+	beat = "quiet"
+	world.cinema.open(0.8)
+	if not await _wait(1.3, run):
+		return
+	var lamp := Flame.light(1500.0, 0.0, Color("ff8a3a"))       # 어두운 굴에서는 불이 둘레와 사람을 함께 비춥니다
+	lamp.position = Vector2(door.x, line_y)
+	world.floor_layer().add_child(lamp)
+	_things.append(lamp)
+	var fires: Array = await _fire_line(run)
+	if fires.is_empty():
+		return
+	_tween().tween_property(lamp, "energy", 1.3, 0.5)
+	beat = "chief"
+	look = Vector2(chief_at.x, line_y - 92.0)
+	chief.unveil()
+	for wall: Flame in [fires[1], fires[2]]:
+		_tween().tween_property(wall, "part", 1.0, 1.1).set_trans(Tween.TRANS_SINE)
+	if not await _wait(2.6, run):
+		return
+	beat = "calm"
+	for fire: Flame in [fires[1], fires[2], fires[3], fires[4]]:
+		_tween().tween_property(fire, "power", 0.0, 1.3)
+	_tween().tween_property(fires[0], "modulate:a", 0.0, 1.3)
+	_tween().tween_property(lamp, "energy", 0.0, 1.3)
+	_tween().tween_property(world.sky, "color", world.dusk, 1.3)
+	_tween().tween_method(world.hero.figure.light, 0.55, 0.0, 1.1)
+	Sound.stop_loop(1.3)
+	if not await _wait(1.5, run):
+		return
+	look = Vector2.ZERO
+	world.cinema.close()
+	if not await _wait(0.7, run):
+		return
+	_reset()
+	world.over = false
 
 
 ## 컷 하나를 fade 초 동안 띄우고, sec 초 동안 크기를 from 에서 to 로 바꿉니다. at 은 다가가는 자리(0~1).
@@ -391,7 +452,7 @@ func _particles(at: Vector2, count: int, sec: float) -> CPUParticles2D:
 
 func _chief() -> Node2D:
 	var chief := Node2D.new()
-	chief.position = CHIEF_AT
+	chief.position = chief_at
 	chief.modulate.a = 0.0
 	var picture := Sprite2D.new()
 	picture.name = "Picture"
@@ -425,7 +486,7 @@ func _chief() -> Node2D:
 ## 불길 위로 계속 날리는 불티. 멀리 작은 것과, 화면 가까이 크게 흐린 것 두 겹입니다.
 func _embers() -> void:
 	for close in [false, true]:
-		var embers := _particles(Vector2(DOOR.x, LINE_Y + (60.0 if close else 0.0)), 18 if close else 220, 2.8)
+		var embers := _particles(Vector2(door.x, line_y + (60.0 if close else 0.0)), 18 if close else 220, 2.8)
 		embers.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
 		embers.emission_rect_extents = Vector2(740, 14)
 		embers.spread = 30.0

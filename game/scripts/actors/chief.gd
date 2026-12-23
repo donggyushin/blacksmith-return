@@ -52,6 +52,7 @@ var _glint := 0.0
 var _heat := 0.0           # 대검이 달아오른 정도 0~1
 var _lamp: PointLight2D
 var _shown := 1.0
+var _veiled := false
 
 ## 대검의 자세. _show 가 정하고 _paint_blade 가 그립니다.
 var _hand := Vector2.ZERO
@@ -95,6 +96,16 @@ func appear() -> void:
 	modulate.a = 0.0
 
 
+## 등장 연출이 드러낼 때까지 보이지 않게 둡니다.
+func veil() -> void:
+	appear()
+	_veiled = true
+
+
+func unveil() -> void:
+	_veiled = false
+
+
 func ambushable() -> bool:
 	return false
 
@@ -124,7 +135,7 @@ func step(dt: float) -> void:
 	_heat = move_toward(_heat, 1.0 if burning else 0.0, dt * 2.5)
 	if burning:
 		_shed(dt)
-	if _shown < 1.0:
+	if _shown < 1.0 and not _veiled:
 		_shown = minf(1.0, _shown + dt / 1.2)
 		modulate.a = _shown
 	var hero := world.hero
