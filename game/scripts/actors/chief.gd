@@ -3,10 +3,20 @@ extends Bandit
 ## 도적 우두머리. 불의 대검을 든 몰락한 기사입니다(기획서 4.7.1). 값은 Rules.CHIEF, CHIEF_MOVES, CHIEF_FIRE 에 있습니다.
 ## 공격은 모두 "예고(warn) → 판정(strike) → 틈(rest)"이고, 맞아도 움찔하지 않습니다.
 ## 다음에 무엇을 할지는 거리와 운으로 고릅니다(_pick). 가로 베기 뒤에는 틈 없이 이어 칠 때가 있습니다(_chain).
-## 그림은 아직 임시입니다: 몸은 주인공의 서 있는 그림에 색을 입혀 키운 것이고, 대검은 여기서 코드로 그립니다.
+## 그림은 시트가 있는 동작만 진짜 그림(assets/characters/chief/<동작>.png, tools/art/chief_sheets.py)이고,
+## 아직 시트가 없는 공격을 하는 동안은 임시 그림입니다: 몸은 주인공의 서 있는 그림에 색을 입혀 키운 것이고, 대검은 여기서 코드로 그립니다.
 
 const NAME := "도적 우두머리"      # 이름은 아직 정하지 않았습니다(기획서 5장)
 const BLADE := 130.0             # 대검의 길이(화면 px)
+## 진짜 그림은 절반 크기로 그려 두 배로 키워 씁니다(큰 대검을 크게 휘두를 자리가 256 칸에 없어서, 2026-12-23).
+const ZOOM := 2.0
+const FOOT := Vector2(128, 194)  # 시트의 칸 안에서 발이 놓인 자리(chief_sheets.py 와 같은 값)
+const CHEST := Vector2(0, -92)   # 진짜 그림에서 대검을 휘두르는 높이(화면 px)
+const STEP := 15.0               # 걷는 그림 한 장에 걷는 거리(px)
+const TRAIL := 185.0             # 진짜 그림에서 칼끝이 지나는 거리(px)
+
+## 이 공격만 씁니다(시험과 그림 확인용: -- --only=sweep). 비어 있으면 평소대로 고릅니다.
+var only := ""
 
 var move := ""             # 지금 하는 공격(Rules.CHIEF_MOVES 의 이름)
 var burning := false       # 대검에 불이 붙었는지
@@ -51,7 +61,9 @@ func setup(world_: Fight, kind_: String) -> void:
 	solid = true
 	add_child(figure)
 	figure.size = 1.18
-	figure.setup(kind, false)
+	figure.foot = FOOT
+	figure.zoom = ZOOM
+	figure.setup(kind, true)
 	_blade.draw.connect(_paint_blade)
 	add_child(_blade)
 	var clear := CanvasItemMaterial.new()
@@ -223,6 +235,8 @@ func _prowl(dt: float, to: Vector2, d: float) -> void:
 
 ## 거리에 맞는 공격을 고릅니다. 같은 자리에 머무는 사람이 같은 공격만 보지 않게 운을 섞습니다.
 func _pick(d: float) -> String:
+	if only != "":
+		return only
 	if d > rules.far:
 		return "thrust" if randf() < 0.55 else "leap"
 	if not burning and _drawn < rules.first.size():
@@ -361,6 +375,8 @@ func _dash(dt: float, now: Dictionary) -> void:
 
 ## 방금 한 공격에 틈 없이 이을 공격. 없으면 "". 처음 두 번의 공격에는 잇지 않습니다.
 func _chain() -> String:
+	if only != "":
+		return ""
 	if moves_done <= rules.first.size() or _chained >= (rules.hot_chains if burning else rules.chains):
 		return ""
 	if randf() >= (rules.hot_chain if burning else rules.chain):
@@ -447,6 +463,10 @@ static func _ease(x: float) -> float:
 
 
 func _show(moved: float) -> void:
+	_blade.visible = not _real()
+	if _real():
+		_show_art(moved)
+		return
 	figure.lean = 0.0
 	figure.squeeze = 1.0
 	figure.position.x = 0.0
@@ -562,7 +582,7 @@ func _show(moved: float) -> void:
 			else:
 				figure.squeeze = 1.0 + 0.01 * sin(_breath * 2.4)
 	figure.light(0.22 * _heat)
-	figure.show_frame("idle", 0, facing)
+	figure.show_frame("temp", 0, facing)
 	var along := Rules.ground(facing).normalized()
 	_hand = Vector2(facing.x * 22.0, -88.0 + facing.y * 10.0) + Rules.screen(along) * pull + Vector2(0, -34.0 * raise - air)
 	_way = Rules.screen(Vector2.from_angle(along.angle() + angle)).lerp(Vector2.UP, raise)
@@ -572,6 +592,49 @@ func _show(moved: float) -> void:
 	_blade.position.x = figure.position.x
 	_shine.position.x = figure.position.x
 	_blade.queue_redraw()
+	_shine.queue_redraw()
+
+
+## 지금 하는 동작의 진짜 그림이 있는지.
+func _real() -> bool:
+	return Figure.sheet(kind, "idle") != null and (move == "" or Figure.sheet(kind, move) != null)
+
+
+## 진짜 그림. 공격의 시트는 [젖히기 1, 2, 3(버팀), 베기 1, 2, 벤 뒤 1, 2] 입니다.
+func _show_art(moved: float) -> void:
+	figure.position.x = 0.0
+	_sunk = 0.0
+	_hand = CHEST
+	_way = Rules.screen(Rules.ground(facing).normalized())
+	if not _swept.is_empty():
+		_swept[2] -= get_process_delta_time() * 5.0
+		if _swept[2] <= 0.0:
+			_swept.clear()
+	var motion := "idle"
+	var frame := 0
+	match state:
+		"warn":
+			motion = move
+			frame = mini(int(t / 0.1), 2)
+			figure.position.x = sin(t * 70.0) * 1.5 * ripe()
+		"strike":
+			var x := clampf(t / float(Rules.CHIEF_MOVES[move].strike), 0.0, 1.0)
+			motion = move
+			frame = 3 if x < 0.4 else 4
+			_swept = [-1.5, lerpf(-1.5, 1.5, x), 1.0]
+		"rest":
+			# 이어 칠 때는 벤 자세로 버팁니다. 틈이 끝나기 조금 전에 대검을 거둡니다
+			var left: float = Rules.CHIEF_MOVES[move].rest - t if _link == "" else 9.0
+			if left > 0.14:
+				motion = move
+				frame = 4 if _link != "" or t < 0.08 else (5 if t < 0.2 else 6)
+		_:
+			if moved > 0.2:
+				motion = "walk"
+				frame = stride(moved, STEP, Figure.frames(kind, "walk"))
+	figure.light(0.22 * _heat)
+	figure.show_frame(motion, frame, facing)
+	_shine.position.x = figure.position.x
 	_shine.queue_redraw()
 
 
@@ -594,11 +657,36 @@ func _paint_blade() -> void:
 	_blade.draw_line(_hand + along * 6.0, tip - along * 8.0, Color("5a2a22"), 3.0)      # 식어 있는 불의 홈
 
 
+## 진짜 그림 위에 얹는 벤 자국. 칼끝이 지나간 자리에 초승달 모양으로 남고, 꼬리로 갈수록 가늘고 흐립니다.
+func _paint_trail(hot: Color) -> void:
+	if _swept.is_empty() or absf(_swept[1] - _swept[0]) < 0.2:
+		return
+	var tint := hot.lerp(Color(1.0, 0.96, 0.86), 1.0 - _heat)
+	var middle := Rules.ground(facing).angle()
+	for layer: Array in [[TRAIL, 46.0, 0.34], [TRAIL - 5.0, 20.0, 0.85]]:
+		var outer := PackedVector2Array()
+		var inner := PackedVector2Array()
+		var shades := PackedColorArray()
+		for i in 21:
+			var x := i / 20.0
+			var way := Rules.screen(Vector2.from_angle(middle + lerpf(_swept[0], _swept[1], x)))
+			outer.append(_hand + way * float(layer[0]))
+			inner.append(_hand + way * (float(layer[0]) - 1.0 - float(layer[1]) * x * x))
+			shades.append(Color(tint, float(layer[2]) * x * _swept[2]))
+		inner.reverse()
+		var back := shades.duplicate()
+		back.reverse()
+		_shine.draw_polygon(outer + inner, shades + back)
+
+
 ## 빛을 받지 않고 스스로 빛나는 것: 벤 자국, 달아오른 날, 방향을 굳히는 순간의 번쩍임.
 func _paint_shine() -> void:
 	var tip := _blade_tip()
 	var along := _way.normalized()
 	var hot := Color(1.0, 0.55, 0.16)
+	if _real():
+		_paint_trail(hot)
+		return
 	if not _swept.is_empty():
 		var points := PackedVector2Array()
 		var middle := Rules.ground(facing).angle()

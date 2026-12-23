@@ -299,6 +299,10 @@ func begin(index: int) -> void:
 		foe.position = Vector2(list[i][1], list[i][2])
 		_sorted.add_child(foe)
 		foe.setup(self, list[i][0])
+		if foe is Chief:
+			for arg in OS.get_cmdline_user_args():
+				if arg.begins_with("--only="):
+					(foe as Chief).only = arg.trim_prefix("--only=")
 		foe.sneaky = _data.fights[index].get("sneak", false)
 		foe.number = i
 		if list[i].size() > 3:

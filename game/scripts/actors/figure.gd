@@ -33,6 +33,10 @@ var spin := 0.0
 var squeeze := 1.0
 ## 임시 그림의 크기. 우두머리는 주인공보다 큽니다.
 var size := 1.0
+## 칸 안에서 발이 놓인 자리. 키가 큰 인물은 더 아래입니다.
+var foot := FOOT
+## 시트를 몇 배로 키워 그릴지. 낮은 해상도로 그린 인물은 2 입니다.
+var zoom := 1.0
 
 var _sprite := Sprite2D.new()
 var _facing := Vector2.DOWN
@@ -122,10 +126,10 @@ func show_frame(motion: String, frame: int, facing: Vector2) -> void:
 		var columns := int(texture.get_width() / float(CELL))
 		_sprite.region_rect = Rect2(clampi(frame, 0, columns - 1) * CELL, pick[0] * CELL, CELL, CELL)
 		_sprite.flip_h = pick[1]
-		_sprite.offset = -FOOT
+		_sprite.offset = -foot
 		_sprite.self_modulate = Color.WHITE
 		_sprite.rotation = 0.0
-		_sprite.scale = Vector2.ONE
+		_sprite.scale = Vector2.ONE * zoom
 		_sprite.position = Vector2.ZERO
 	queue_redraw()
 
