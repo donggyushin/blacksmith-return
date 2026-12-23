@@ -627,7 +627,7 @@ func overpower(chief: Chief, talk: Dictionary) -> void:
 	_sparkle.modulate.a = 1.0
 	_sparkle.visible = true
 	_sparkle.emitting = true
-	_cut("hand", 0.35, HOLD, 1.0, 1.08, Vector2(0.30, 0.42))       # 덴 손바닥 쪽으로 천천히 다가갑니다
+	_cut("hand", 0.35, HOLD, 1.0, 1.08, Vector2(0.70, 0.50))       # 덴 손 쪽으로 천천히 다가갑니다
 	if not await _wait(1.3, run):
 		return
 	if not await _say(talk.get("last", []), run):
