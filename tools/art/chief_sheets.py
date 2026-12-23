@@ -10,7 +10,8 @@
 시트:
 - idle: 서 있는 한 장(대검을 어깨에 걸침).
 - walk: 여덟 장.
-- sweep(가로 베기), slam(내려찍기), thrust(돌진 찌르기): 칸의 뜻은 [젖히기 1, 2, 3(버티는 자세), 치기 1, 2, 친 뒤 1, 2] 이고,
+- sweep(가로 베기), slam(내려찍기), thrust(돌진 찌르기): 칸의 뜻은 [젖히기 1, 2, 3(버티는 자세), 치는 장들, 친 뒤 1, 2] 이고
+  (치는 장의 수는 시트마다 달라도 됩니다. 게임은 칸 수에서 5를 빼 셉니다),
   방향마다 쓸 장을 표에서 고릅니다. PixelLab 이 몇 방향에서는 끝에 몸을 엉뚱한 쪽으로 돌리거나 빛을 덧그려서
   (그리지 말라고 적으면 더 그립니다), 그런 장은 빼고 앞의 장을 되풀이하거나, 맞은편 방향을 좌우로 뒤집어 씁니다("flip").
 - back(되돌려 베기): 따로 뽑지 않고 가로 베기를 좌우로 뒤집어 만듭니다(반대쪽에서 베는 모습).
@@ -29,23 +30,31 @@ CELL = 256
 P = "sweep_plain"                                     # full 에서 빛을 그리지 말라고 적어 다시 뽑은 것. 숫자만 적으면 sweep 의 장입니다
 MIRROR = {"south": "south", "south-east": "south-west", "east": "west", "north-east": "north-west", "north": "north",
           "north-west": "north-east", "west": "east", "south-west": "south-east"}
+B = "sweep_back_view"
 SETS = {
     "half": {
-        "art": ROUND / "lowres/raw_chief/Idle", "folder": {"sweep": "sweep_test"},
+        "art": ROUND / "lowres/raw_chief/Idle", "folder": {"sweep": "sweep_full", "slam": "slam_full", "thrust": "thrust_full"},
+        # 주인공과 같은 방법으로 뽑은 것입니다: pixminimax, 16장, 방향마다 따로 적은 주문 글(direction_prompts), "벨 때 옅은 회색 잔상 하나".
+        # 줄마다 아홉 장: 젖히는 석 장, 치는 넉 장, 친 뒤 두 장. 잔상이 그림 안에 있어 게임은 궤적을 따로 그리지 않습니다.
+        # 북쪽 세 방향의 가로 베기는 "뒤에서 본 모습"이라고 적어 따로 뽑은 것(sweep_back_view)입니다
         "sweep": {
-            "south": [4, 5, 6, 7, 7, 7, 7], "south-east": [2, 3, 3, 4, 7, 7, 7], "east": [2, 3, 3, 4, 5, 6, 6],
-            "north-east": [3, 4, 6, 7, 8, 8, 8], "north": [3, 4, 6, 7, 7, 7, 7], "north-west": "flip", "west": "flip",
-            "south-west": [2, 3, 5, 8, 8, 8, 8],
+            "south": [2, 4, 8, 9, 10, 11, 12, 14, 16], "south-east": [3, 5, 7, 8, 9, 10, 11, 13, 16],
+            "east": [5, 7, 9, 10, 11, 12, 13, 14, 16], "north-east": [(B, i) for i in [2, 4, 6, 7, 8, 9, 10, 12, 16]],
+            "north": [(B, i) for i in [3, 6, 10, 11, 12, 13, 14, 15, 16]], "north-west": [(B, i) for i in [5, 7, 8, 9, 10, 11, 12, 14, 16]],
+            "west": [4, 7, 10, 11, 12, 13, 14, 15, 16], "south-west": [2, 4, 7, 8, 9, 10, 11, 13, 16],
         },
         "slam": {
-            "south": [2, 3, 4, 5, 6, 7, 8], "south-east": [2, 3, 4, 5, 6, 7, 8], "east": [2, 3, 4, 8, 8, 8, 8],
-            "north-east": [3, 4, 5, 6, 6, 7, 8], "north": [2, 3, 4, 5, 6, 7, 8], "north-west": "flip", "west": [2, 3, 4, 6, 7, 8, 8],
-            "south-west": "flip",
+            "south": [2, 4, 5, 6, 7, 8, 9, 10, 16], "south-east": [2, 3, 4, 5, 6, 7, 8, 9, 16],
+            "east": [3, 5, 6, 7, 8, 9, 10, 11, 16], "north-east": [3, 5, 6, 7, 8, 9, 10, 11, 16],
+            "north": [2, 3, 6, 10, 11, 12, 13, 14, 16], "north-west": [7, 8, 9, 10, 11, 12, 13, 14, 16],
+            "west": [3, 5, 7, 8, 9, 10, 11, 12, 16], "south-west": [3, 6, 8, 10, 11, 12, 13, 14, 16],
         },
+        # 북동쪽은 웅크릴 때 몸이 앞으로 돌아가서 북서쪽을 뒤집어 씁니다
         "thrust": {
-            "south": [5, 6, 7, 8, 8, 8, 8], "south-east": [4, 5, 7, 8, 8, 8, 8], "east": [4, 5, 6, 7, 8, 8, 8],
-            "north-east": [3, 5, 7, 8, 8, 8, 8], "north": [4, 5, 7, 8, 8, 8, 8], "north-west": "flip", "west": "flip",
-            "south-west": "flip",
+            "south": [3, 5, 8, 10, 11, 12, 13, 14, 16], "south-east": [5, 7, 9, 10, 11, 12, 13, 14, 16],
+            "east": [6, 8, 11, 12, 13, 14, 15, 15, 16], "north-east": "flip",
+            "north": [3, 5, 8, 9, 10, 11, 12, 14, 16], "north-west": [3, 5, 8, 9, 10, 11, 12, 14, 16],
+            "west": [4, 7, 11, 12, 13, 14, 15, 15, 16], "south-west": [4, 6, 9, 10, 11, 12, 13, 14, 16],
         },
     },
     "full": {
@@ -88,7 +97,7 @@ def frames(motion: str, direction: str) -> list[Image.Image]:
 
 
 def row(motion: str, direction: str) -> list[Image.Image]:
-    """그 공격의 그 방향에 쓸 일곱 장."""
+    """그 공격의 그 방향에 쓸 장들."""
     picks = SET[motion][direction]
     if picks == "flip":
         return [f.transpose(Image.Transpose.FLIP_LEFT_RIGHT) for f in row(motion, MIRROR[direction])]

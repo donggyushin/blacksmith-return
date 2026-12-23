@@ -604,7 +604,7 @@ func _real() -> bool:
 	return Figure.sheet(kind, "idle") != null and (move == "" or Figure.sheet(kind, SHEET[move]) != null)
 
 
-## 진짜 그림. 공격의 시트는 [젖히기 1, 2, 3(버팀), 베기 1, 2, 벤 뒤 1, 2] 입니다.
+## 진짜 그림. 공격의 시트는 [젖히기 1, 2, 3(버팀), 치는 장들, 친 뒤 1, 2] 입니다. 치는 장의 수는 시트마다 다릅니다(칸 수 - 5).
 func _show_art(moved: float) -> void:
 	figure.position.x = 0.0
 	_sunk = 0.0
@@ -633,15 +633,12 @@ func _show_art(moved: float) -> void:
 		"strike":
 			var x := clampf(t / float(Rules.CHIEF_MOVES[move].strike), 0.0, 1.0)
 			motion = SHEET[move]
-			frame = 3 if x < 0.4 else 4
+			var hits := Figure.frames(kind, motion) - 5
+			frame = 3 + mini(int(x * hits), hits - 1)
 			match move:
-				"sweep":
-					_swept = [-1.5, lerpf(-1.5, 1.5, x), 1.0]
-				"back":
-					_swept = [1.5, lerpf(1.5, -1.5, x), 1.0]
 				"spin":
 					# 벤 장을 방향을 돌려 가며 보여 한 바퀴를 돕니다
-					frame = 4
+					frame = 3 + hits - 1
 					way = Rules.screen(Rules.ground(facing).normalized().rotated(TAU * x))
 					_swept = [-2.9, -2.9 + TAU * x, 1.0]
 		"rest":
@@ -649,7 +646,8 @@ func _show_art(moved: float) -> void:
 			var left: float = Rules.CHIEF_MOVES[move].rest - t if _link == "" else 9.0
 			if left > 0.14:
 				motion = SHEET[move]
-				frame = 4 if _link != "" or t < 0.08 else (5 if t < 0.2 else 6)
+				var last := Figure.frames(kind, motion) - 3       # 치는 장의 마지막
+				frame = last if _link != "" or t < 0.06 else (last + 1 if t < 0.2 else last + 2)
 		"ignite":
 			# 대검을 머리 위로 들어 올립니다
 			motion = "slam" if Figure.sheet(kind, "slam") != null else "idle"
