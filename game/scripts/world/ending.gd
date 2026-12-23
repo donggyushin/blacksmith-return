@@ -13,7 +13,7 @@ const RING := preload("res://assets/shaders/shock_ring.gdshader")
 const GLOW := preload("res://assets/shaders/fire_glow.gdshader")
 const LIT := preload("res://assets/shaders/firelit.gdshader")
 ## 일러스트 컷(assets/ending/cut_*.png). 그리는 순서대로 적습니다.
-const CUTS := ["smile", "chief", "that_night", "child", "now"]
+const CUTS := ["smile", "chief", "that_night", "child", "now", "hand"]
 ## 아이와 지금의 주인공의 두 눈 사이(화면에서 0~1).
 const EYES := Vector2(0.5, 0.29)
 ## 대화에 맞춰 띄우는 컷의 움직임: [나타나는 초, 처음 크기, 끝 크기, 다가가는 자리]. 읽는 동안 떠 있어야 해서 아주 천천히 움직입니다.
@@ -28,6 +28,8 @@ const SILENT := 2.4
 ## 불을 모두 풀었을 때 우두머리의 둘레에 솟는 불기둥의 수와 둘레의 크기.
 const RING_FIRES := 14
 const RING_WIDE := 175.0
+## 대검을 놓치는 시트(drop)에서 쳐들고 버티는 장의 수. 그다음 장에서 놓치고, 두 장 뒤부터 덴 손을 듭니다(chief_sheets.py 의 DROP).
+const DROP_HOLD := 5
 ## 불이 나타난 뒤의 하늘빛. 불이 도드라지도록 저녁보다 더 어둡습니다.
 const NIGHT := Color(0.30, 0.27, 0.42)
 ## 불빛을 받기 전 우두머리의 그림자.
@@ -561,44 +563,82 @@ func overpower(chief: Chief, talk: Dictionary) -> void:
 	_tween().tween_method(hero.figure.light, 0.55, 0.2, 1.2)
 	if not await _wait(1.3, run):
 		return
-	# 7. 불을 다 푼 대검이 달아올라 쥔 손이 뎁니다. 손을 내려다보고, 쓰러진 소년을 봅니다.
+	# 7. 대검을 뽑아 들고, 쓰러진 소년에게 걸어갑니다. 둘레의 불이 잦아듭니다.
 	beat = "burn"
 	look = chief.position + Vector2(0, -90)
-	_tween().tween_property(self, "zoom", 1.2, 0.8).set_trans(Tween.TRANS_SINE)
 	chief.act("slam", cells - 2)
-	if not await _wait(0.5, run):
+	if not await _wait(0.35, run):
 		return
 	chief.act("idle", 0)
-	chief.flash()
-	Sound.play("fire_rush", -9.0, 0.0)
-	_sparks(chief.position + Vector2(away.x * 34.0, -104.0), 16, 150.0, 0.8)
 	for column in ring:
 		_tween().tween_property(column, "power", 0.0, 1.8)
-	_tween().tween_property(lamp, "energy", 0.55, 1.8)
+	_tween().tween_property(lamp, "energy", 0.6, 1.8)
 	Sound.stop_loop(2.2)
-	if not await _wait(1.6, run):
+	if not await _wait(0.5, run):
 		return
-	var over_him := hero.position - away * 92.0
+	var over_him := hero.position - away * 172.0      # 떨어뜨린 대검이 소년의 몸과 겹치지 않을 만큼 떨어져 섭니다
 	sec = clampf(chief.position.distance_to(over_him) / 105.0, 0.5, 3.2)
 	chief.act("walk")
 	_tween().tween_property(chief, "position", over_him, sec)
 	_tween().tween_property(lamp, "position", over_him, sec)
-	look = hero.position - away * 40.0 + Vector2(0, -70)
-	if not await _wait(sec, run):
-		return
+	look = over_him + Vector2(0, -60)
+	walked = 0.0
+	while walked < sec:
+		world.shake(3.5)
+		Sound.play("chief_land", -16.0)
+		if not await _wait(minf(0.42, sec - walked), run):
+			return
+		walked += 0.42
 	chief.act("idle", 0)
-	# 8. 눈앞이 어두워지는 가운데 마지막 말을 듣습니다. 어둠 속에서 철창이 닫히고 제목이 뜹니다.
+	if not await _wait(0.6, run):
+		return
+	# 8. 불을 다 푼 대검이 너무 달아올라 쥐고 있을 수 없습니다. 쳐든 채 버티다 놓치고, 덴 손을 들어 봅니다.
+	beat = "drop"
+	if Figure.sheet(chief.kind, "drop") != null:
+		_tween().tween_property(self, "zoom", 1.3, 0.8).set_trans(Tween.TRANS_SINE)
+		look = chief.position + Vector2(0, -25)      # 발밑의 대검과 쓰러진 소년까지 함께 보입니다
+		Sound.play("fire_rush", -6.0, 0.0)
+		chief.flash()
+		_tween().tween_method(func(x: float) -> void: chief.act("drop", mini(int(x * DROP_HOLD), DROP_HOLD - 1)), 0.0, 1.0, 0.9)
+		for i in 6:
+			world.shake(2.0 + i)
+			_sparks(chief.position + Vector2(randf_range(10, 44), randf_range(-190, -130)), 5, 160.0, 0.5)
+			if not await _wait(0.15, run):
+				return
+		chief.act("drop", DROP_HOLD)
+		if not await _wait(0.09, run):
+			return
+		chief.act("drop", DROP_HOLD + 1)
+		Sound.play("chief_drop", 0.0, 0.0)
+		world.shake(9.0)
+		world.dust(chief.position + Vector2(0, 16), 8)
+		_sparks(chief.position + Vector2(0, 10), 14, 220.0, 0.6)
+		if not await _wait(0.12, run):
+			return
+		chief.act("drop", DROP_HOLD + 2)
+		if not await _wait(0.7, run):
+			return
+		var last := Figure.frames(chief.kind, "drop") - 1
+		_tween().tween_method(func(x: float) -> void: chief.act("drop", DROP_HOLD + 3 + int(x * (last - DROP_HOLD - 3))), 0.0, 1.0, 1.0)
+		if not await _wait(1.7, run):
+			return
+	# 9. 덴 손의 일러스트 위로 마지막 말이 나옵니다. 그대로 어두워지고, 어둠 속에서 철창이 닫히며 제목이 뜹니다.
+	beat = "hand"
+	_sparkle.modulate.a = 1.0
+	_sparkle.visible = true
+	_sparkle.emitting = true
+	_cut("hand", 0.35, HOLD, 1.0, 1.08, Vector2(0.45, 0.42))
+	if not await _wait(1.3, run):
+		return
+	if not await _say(talk.get("last", []), run):
+		return
 	beat = "dark"
-	var dim := _tween()
-	dim.tween_property(_black, "modulate:a", 0.8, 3.2)
-	if not await _wait(1.0, run):
+	_black.modulate.a = 1.0
+	_fade(_cuts.hand, 0.0, 1.1)
+	_fade(_sparkle, 0.0, 1.1)
+	if not await _wait(2.0, run):
 		return
-	if not await _talk(talk.get("last", []), run):
-		return
-	dim.kill()       # 말을 빨리 넘겨도 끝까지 어두워지게, 앞의 것을 멈추고 잇습니다
-	_fade(_black, 1.0, 0.9)
-	if not await _wait(1.9, run):
-		return
+	_sparkle.emitting = false
 	beat = "gate"
 	Sound.play("gate", 2.0, 0.0)
 	if not await _wait(1.9, run):
@@ -656,6 +696,18 @@ func _talk(lines: Array, run: int) -> bool:
 	world.dialog.close()
 	if shown != "":
 		await _cuts_off(run)
+	return run == _run
+
+
+## 컷이나 장면을 그대로 둔 채 대화 창으로 말만 합니다. 플레이어가 누르면 넘어갑니다.
+func _say(lines: Array, run: int) -> bool:
+	for line: Array in lines:
+		world.dialog.say(line[0], line[1])
+		while not world.dialog.passed:
+			await get_tree().process_frame
+			if run != _run:
+				return false
+	world.dialog.close()
 	return run == _run
 
 

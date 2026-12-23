@@ -15,6 +15,7 @@
   방향마다 쓸 장을 표에서 고릅니다. PixelLab 이 몇 방향에서는 끝에 몸을 엉뚱한 쪽으로 돌리거나 빛을 덧그려서
   (그리지 말라고 적으면 더 그립니다), 그런 장은 빼고 앞의 장을 되풀이하거나, 맞은편 방향을 좌우로 뒤집어 씁니다("flip").
 - back(되돌려 베기): 따로 뽑지 않고 가로 베기를 좌우로 뒤집어 만듭니다(반대쪽에서 베는 모습).
+- drop(대검을 놓침): 열여섯 장, 남쪽만. 불을 모두 푼 대검이 너무 뜨거워 떨어뜨리고 덴 손을 들어 봅니다(ending.gd 의 overpower).
 - kneel(무릎 꿇기): 여덟 장. 마지막 장에서 멈춥니다. 쓰러질 때는 늘 불이 붙어 있으므로 불붙은 모습으로만 뽑았습니다.
 - <이름>_hot: 불이 붙은 뒤의 시트. 같은 인물의 "Burning" 상태(PixelLab 의 create_character_state: 달아올라 불타는 대검)로
   같은 동작을 다시 뽑은 것이고, 칸의 뜻은 같습니다. 방향마다 쓸 장은 HOT 표에 따로 적습니다.
@@ -96,6 +97,8 @@ HOT = {
         "west": [1, 2, 3, 4, 5, 6, 7, 12], "south-west": [1, 2, 3, 4, 5, 6, 7, 12],
     },
 }
+## 대검을 놓치는 동작(drop)에 쓸 장: 달아오른 대검을 쳐들고 버팀(0~4) → 놓침(5) → 바닥에 떨어짐(6~7) → 덴 손을 들어 봄(8~15).
+DROP = list(range(1, 17))
 NAME = sys.argv[1] if len(sys.argv) > 1 else "half"
 SET = SETS[NAME]
 ART: Path = SET["art"]
@@ -171,7 +174,9 @@ if NAME == "half":
     hot = ROUND / "lowres/raw_chief/Burning"
     pack(hot, HOT, "_hot")
     build("kneel", [row(hot, HOT, "kneel", d) for d in DIRS])
-    names = sorted(p.stem for p in OUT.glob("*_hot.png")) + ["kneel"]
+    # 대검을 놓치는 동작은 남쪽(화면 앞)만 뽑았습니다. 연출에서 늘 주인공을 내려다보며 서기 때문입니다. 다른 줄에도 같은 장을 넣습니다.
+    build("drop", [[frames(hot, "drop", "south")[i] for i in DROP]] * len(DIRS))
+    names = sorted(p.stem for p in OUT.glob("*_hot.png")) + ["kneel", "drop"]
     (OUT / "blade.json").write_text(json.dumps({n: blade_points(n) for n in names}, separators=(",", ":")))
     print("blade.json", names)
 print("set:", NAME)

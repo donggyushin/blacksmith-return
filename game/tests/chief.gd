@@ -160,10 +160,10 @@ func think(dt: float) -> Vector2:
 			if _done > 70.0:
 				return _end("FAIL 무릎 꿇은 뒤의 연출이 끝나지 않음 (%s)" % now, 1)
 			if now == "title":
-				for beat: String in ["kneel", "unleash", "heat", "stalk", "clash", "fly", "burn", "dark", "gate"]:
+				for beat: String in ["kneel", "unleash", "heat", "stalk", "clash", "fly", "burn", "drop", "hand", "dark", "gate"]:
 					if not _beats.has(beat):
 						return _end("FAIL 지나가지 않은 마디: " + beat, 1)
-				if hero.state != "down" or chief.position.distance_to(hero.position) > 160.0:
+				if hero.state != "down" or chief.position.distance_to(hero.position) > 210.0:
 					return _end("FAIL 주인공이 쓰러지지 않았거나 우두머리가 곁에 서지 않음 (%s, %d)" % [hero.state, chief.position.distance_to(hero.position)], 1)
 				if world.ending._black.modulate.a < 0.99:
 					return _end("FAIL 제목이 뜰 때 화면이 다 어두워지지 않음", 1)
