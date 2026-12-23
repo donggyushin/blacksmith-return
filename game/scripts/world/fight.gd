@@ -54,6 +54,7 @@ var _sorted := Node2D.new()
 var _effects := Effects.new()
 ## 불붙은 대검이 바닥에 남긴 불.
 var blaze := Blaze.new()
+var scars := Scars.new()
 ## 처음 여는 싸움. `-- --map=den --fight=1` 처럼 뒤의 싸움부터 해 볼 수 있습니다.
 var _first := 0
 ## 앞의 싸움이 끝난 뒤 숨을 돌리는 시간. 그동안은 다음 적에게 다가가도 싸움이 시작되지 않습니다(베면 시작됩니다).
@@ -112,6 +113,8 @@ func _ready() -> void:
 		creek.material.shader = preload("res://assets/shaders/creek.gdshader")
 		add_child(creek)
 	add_child(_marks)
+	scars.material = clear
+	_marks.add_child(scars)
 	blaze.world = self
 	_marks.add_child(blaze)
 	add_child(_sorted)
@@ -277,6 +280,7 @@ func begin(index: int) -> void:
 		arrow.queue_free()
 	_arrows.clear()
 	blaze.clear()
+	scars.clear()
 	fight = index
 	fighting = false
 	over = false
@@ -359,6 +363,7 @@ func _process(delta: float) -> void:
 			foe.step(dt)
 		_fly(dt)
 		blaze.step(dt)
+		scars.step(dt)
 		_keep_apart()
 		_check()
 		if fight >= _data.fights.size() or _data.fights[fight].get("sneak", false):      # 몰래 지나가는 굴은 보초를 남기고 떠날 수 있습니다
@@ -505,6 +510,7 @@ func _chief_down() -> void:
 	_stop = 0.45
 	_shake = maxf(_shake, 14.0)
 	blaze.clear()
+	scars.clear()
 	hud.title("우두머리가 무릎을 꿇었습니다", 0.25)
 	get_tree().create_timer(3.2, false).timeout.connect(func() -> void:
 		if hero.alive() and fight >= _data.fights.size():

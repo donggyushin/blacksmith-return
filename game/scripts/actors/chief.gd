@@ -15,6 +15,7 @@ const CHEST := Vector2(0, -92)   # 진짜 그림에서 대검을 휘두르는 �
 const STEP := 15.0               # 걷는 그림 한 장에 걷는 거리(px)
 const TRAIL := 185.0             # 진짜 그림에서 칼끝이 지나는 거리(px)
 const TAIL := 2.6                # 벤 자국이 칼끝 뒤로 남는 각도(라디안)
+const CRACK := 0.4        # 내려찍은 대검이 땅에 닿는 자리(판정 길이에 대한 비율)
 const KNEEL := 0.11       # 무릎 꿇는 그림 한 장의 시간
 ## 공격마다 쓰는 시트. 되돌려 베기는 가로 베기를 좌우로 뒤집은 것이고(chief_sheets.py), 회전 베기는 가로 베기의 벤 장을 방향을 돌려 가며 씁니다.
 ## 늦은 내려찍기와 뛰어 내려찍기는 내려찍기의 장을 씁니다.
@@ -181,6 +182,7 @@ func step(dt: float) -> void:
 				_lamp.enabled = true
 				Sound.play("fire_burst", -1.0)
 				world.quake(position, 12.0)
+				world.scars.crack(position, facing, 90.0, true)
 				if hero.alive() and Rules.span(to) < rules.burst:
 					hero.shove(to if to != Vector2.ZERO else Vector2.DOWN, 190.0)
 			if t >= rules.ignite:
@@ -335,6 +337,8 @@ func _strike(now: Dictionary) -> void:
 			if Rules.in_lane(position, facing, hero.position, hero.radius * 0.5, 0.0, now.reach, now.wide):
 				world.hero_hit(now.damage, facing, now.push)
 			world.quake(_tip(now.reach * 0.85), 11.0)
+			# 금은 대검이 박힌 자리에서 판정의 끝까지 갈라집니다
+			world.scars.crack(_tip(now.reach * CRACK), facing, now.reach * (1.0 - CRACK), burning)
 			Sound.play("hit_heavy", -1.0)
 			Sound.play("fall", -3.0)
 			if burning:
@@ -351,6 +355,7 @@ func _strike(now: Dictionary) -> void:
 			if Rules.span(hero.position - target) <= now.radius + hero.radius * 0.5:
 				world.hero_hit(now.damage, hero.position - target if hero.position != target else facing, now.push)
 			world.quake(position, 13.0)
+			world.scars.crack(position, facing, now.radius, burning)
 			Sound.play("hit_heavy", -1.0)
 			Sound.play("fall", -3.0)
 			if burning:
