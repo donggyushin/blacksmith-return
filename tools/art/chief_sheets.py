@@ -19,6 +19,7 @@
 - <이름>_hot: 불이 붙은 뒤의 시트. 같은 인물의 "Burning" 상태(PixelLab 의 create_character_state: 달아올라 불타는 대검)로
   같은 동작을 다시 뽑은 것이고, 칸의 뜻은 같습니다. 방향마다 쓸 장은 HOT 표에 따로 적습니다.
 """
+import json
 import sys
 from pathlib import Path
 
@@ -144,9 +145,33 @@ def pack(art: Path, table: dict, tag: str) -> None:
     build("back" + tag, [[f.transpose(Image.Transpose.FLIP_LEFT_RIGHT) for f in row(art, table, "sweep", MIRROR[d])] for d in DIRS])
 
 
+def blade_points(name: str) -> list:
+    """시트의 칸마다 달아오른 칼날 위의 점 몇 개(칸 안의 자리). 게임이 그 자리에서 불티를 날립니다."""
+    a = np.array(Image.open(OUT / f"{name}.png").convert("RGBA")).astype(int)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    hot = (a[..., 3] > 128) & (r > 228) & (g > 130) & (b < 150) & (r - b > 100)
+    rows = []
+    for j in range(a.shape[0] // CELL):
+        cells = []
+        for i in range(a.shape[1] // CELL):
+            ys, xs = np.nonzero(hot[j * CELL:(j + 1) * CELL, i * CELL:(i + 1) * CELL])
+            if len(xs) < 12:
+                cells.append([])
+                continue
+            pts = np.stack([xs, ys], 1).astype(float)
+            along = (pts - pts.mean(0)) @ np.linalg.svd(pts - pts.mean(0), full_matrices=False)[2][0]
+            order = np.argsort(along)
+            cells.append([[int(v) for v in pts[order[int(q * (len(order) - 1))]]] for q in (0.08, 0.3, 0.5, 0.7, 0.92)])
+        rows.append(cells)
+    return rows
+
+
 pack(ART, SET, "")
 if NAME == "half":
     hot = ROUND / "lowres/raw_chief/Burning"
     pack(hot, HOT, "_hot")
     build("kneel", [row(hot, HOT, "kneel", d) for d in DIRS])
+    names = sorted(p.stem for p in OUT.glob("*_hot.png")) + ["kneel"]
+    (OUT / "blade.json").write_text(json.dumps({n: blade_points(n) for n in names}, separators=(",", ":")))
+    print("blade.json", names)
 print("set:", NAME)

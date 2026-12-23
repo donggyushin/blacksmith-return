@@ -31,6 +31,12 @@ func dust(at: Vector2, count: int) -> void:
 			"size": randf_range(5.0, 12.0), "color": Color(0.78, 0.68, 0.55, 0.45), "spark": false})
 
 
+## 달아오른 쇠에서 날리는 불티 하나. 위로 떠오르며 노랗다가 붉게 식습니다.
+func ember(at: Vector2, push := Vector2.ZERO) -> void:
+	_bits.append({"at": at, "v": push + Vector2(randf_range(-36, 36), randf_range(-130, -50)), "t": 0.0, "life": randf_range(0.45, 1.0),
+		"size": 4.0 if randf() < 0.45 else 2.0, "color": Color(1.0, 0.9, 0.5), "spark": false, "ember": true})
+
+
 func glow(at: Vector2) -> void:
 	for i in 18:
 		_bits.append({"at": at + Vector2(randf_range(-26, 26), randf_range(-90, 0)), "v": Vector2(0, randf_range(-120, -40)),
@@ -44,6 +50,8 @@ func step(dt: float, slow: float) -> void:
 		bit.at += bit.v * dt * slow
 		if bit.get("falls", false):
 			bit.v.y += 1100.0 * dt * slow
+		elif bit.get("ember", false):
+			bit.v = Vector2(bit.v.x * exp(-2.5 * dt * slow) + randf_range(-140, 140) * dt * slow, bit.v.y * exp(-0.9 * dt * slow))
 		else:
 			bit.v *= exp(-5.0 * dt * slow)
 	queue_redraw()
@@ -60,7 +68,13 @@ func _draw() -> void:
 	for bit in _bits:
 		var left: float = 1.0 - bit.t / bit.life
 		var color: Color = bit.color
-		if bit.spark:
+		if bit.get("ember", false):
+			# 도트에 맞춘 네모. 식을수록 붉고 작아집니다
+			var cool := Color(1.0, 0.9, 0.5).lerp(Color(0.85, 0.22, 0.08), clampf(1.4 - left * 1.6, 0.0, 1.0))
+			cool.a = minf(1.0, left * 3.0)
+			var small: float = bit.size if left > 0.4 else 2.0
+			draw_rect(Rect2((bit.at / 2.0).floor() * 2.0, Vector2(small, small)), cool)
+		elif bit.spark:
 			color.a = left
 			draw_line(bit.at, bit.at - bit.v * 0.035, color, bit.size * left + 1.0)
 		else:

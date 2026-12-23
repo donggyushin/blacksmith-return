@@ -16,6 +16,8 @@ const STEP := 15.0               # 걷는 그림 한 장에 걷는 거리(px)
 const TRAIL := 185.0             # 진짜 그림에서 칼끝이 지나는 거리(px)
 const TAIL := 2.6                # 벤 자국이 칼끝 뒤로 남는 각도(라디안)
 const CRACK := 0.4        # 내려찍은 대검이 땅에 닿는 자리(판정 길이에 대한 비율)
+const EMBER := 0.022      # 달아오른 대검에서 불티 하나가 날리는 간격
+const BLADE_POINTS := "res://assets/characters/chief/blade.json"   # 시트의 칸마다 칼날 위의 점들(chief_sheets.py 가 만듦)
 const KNEEL := 0.11       # 무릎 꿇는 그림 한 장의 시간
 ## 공격마다 쓰는 시트. 되돌려 베기는 가로 베기를 좌우로 뒤집은 것이고(chief_sheets.py), 회전 베기는 가로 베기의 벤 장을 방향을 돌려 가며 씁니다.
 ## 늦은 내려찍기와 뛰어 내려찍기는 내려찍기의 장을 씁니다.
@@ -26,6 +28,9 @@ var only := ""
 
 var move := ""             # 지금 하는 공격(Rules.CHIEF_MOVES 의 이름)
 var burning := false       # 대검에 불이 붙었는지
+static var _points: Dictionary = {}
+var _cell := ["", 0, 0]   # 지금 그린 시트, 줄, 칸
+var _ember := 0.0
 var moves_done := 0        # 지금까지 시작한 공격의 수
 var locked := false        # 예고 중에 방향을 굳혔는지
 var target := Vector2.ZERO # 뛰어 내려찍을 자리
@@ -117,6 +122,8 @@ func step(dt: float) -> void:
 	_breath += dt
 	_glint = maxf(0.0, _glint - dt * 4.0)
 	_heat = move_toward(_heat, 1.0 if burning else 0.0, dt * 2.5)
+	if burning:
+		_shed(dt)
 	if _shown < 1.0:
 		_shown = minf(1.0, _shown + dt / 1.2)
 		modulate.a = _shown
@@ -672,8 +679,27 @@ func _show_art(moved: float) -> void:
 				frame = stride(moved, STEP, Figure.frames(kind, "walk"))
 	figure.light(0.22 * _heat)
 	figure.show_frame(_hot(motion), frame, way)
+	_cell = [_hot(motion), figure.row(_hot(motion), way), frame]
 	_shine.position.x = figure.position.x
 	_shine.queue_redraw()
+
+
+## 달아오른 대검에서 불티가 날립니다. 지금 그린 칸의 칼날 위에서 나오고, 휘두르는 동안에는 더 많이 튑니다.
+func _shed(dt: float) -> void:
+	if _points.is_empty() and FileAccess.file_exists(BLADE_POINTS):
+		_points = JSON.parse_string(FileAccess.get_file_as_string(BLADE_POINTS))
+	var rows: Array = _points.get(_cell[0], [])
+	if _cell[1] < 0 or _cell[1] >= rows.size() or _cell[2] >= rows[_cell[1]].size():
+		return
+	var points: Array = rows[_cell[1]][_cell[2]]
+	if points.is_empty():
+		return
+	_ember -= dt * (3.0 if state == "strike" else 1.0)
+	while _ember < 0.0:
+		_ember += EMBER
+		var point: Array = points.pick_random()
+		var at := position + figure.position + (Vector2(point[0], point[1]) - FOOT) * ZOOM
+		world.ember(at)
 
 
 ## 불이 붙은 뒤에는 달아올라 불타는 대검의 시트(<이름>_hot)를 씁니다. 칸의 뜻은 보통 시트와 같습니다.

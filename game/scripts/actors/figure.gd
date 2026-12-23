@@ -69,6 +69,12 @@ static func frames(who_: String, motion: String) -> int:
 	return int(texture.get_width() / float(CELL)) if texture else 0
 
 
+## 그 방향이 시트의 몇째 줄인지. 시트가 없으면 -1. 그림 안의 자리를 찾을 때 씁니다.
+func row(motion: String, facing: Vector2) -> int:
+	var texture := sheet(who, motion)
+	return -1 if texture == null else int(_row(facing, _full(texture))[0])
+
+
 ## 그 방향의 줄에 실제로 그려진 장 수. 시트가 없으면 0.
 func row_frames(motion: String, facing: Vector2) -> int:
 	var texture := sheet(who, motion)

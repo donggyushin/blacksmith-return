@@ -852,6 +852,10 @@ func dust(at: Vector2, count: int) -> void:
 	_effects.dust(at, count)
 
 
+func ember(at: Vector2, push := Vector2.ZERO) -> void:
+	_effects.ember(at, push)
+
+
 func glow(at: Vector2) -> void:
 	_effects.glow(at)
 
