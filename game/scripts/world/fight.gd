@@ -519,6 +519,9 @@ func _chief_down() -> void:
 	_shake = maxf(_shake, 14.0)
 	blaze.clear()
 	scars.clear()
+	if _data.fights[fight].has("overpower"):
+		ending.overpower(chief(), _data.fights[fight].overpower)
+		return
 	hud.title("우두머리가 무릎을 꿇었습니다", 0.25)
 	get_tree().create_timer(3.2, false).timeout.connect(func() -> void:
 		if hero.alive() and fight >= _data.fights.size():
@@ -835,6 +838,16 @@ func turn_used() -> void:
 func remove(foe: Bandit) -> void:
 	foes.erase(foe)
 	foe.queue_free()
+
+
+## 카메라를 그 자리로 바로 옮깁니다(장면이 바뀔 때).
+func cut_to(at: Vector2) -> void:
+	_camera.position = at
+
+
+## 화면을 sec 초 동안 멈춥니다(크게 맞부딪친 순간).
+func freeze(sec: float) -> void:
+	_stop = maxf(_stop, sec)
 
 
 func shake(amount: float) -> void:

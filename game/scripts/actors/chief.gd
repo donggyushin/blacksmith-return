@@ -53,6 +53,8 @@ var _heat := 0.0           # 대검이 달아오른 정도 0~1
 var _lamp: PointLight2D
 var _shown := 1.0
 var _veiled := false
+## 연출이 고른 동작과 장(act).
+var _pose := ["idle", 0]
 
 ## 대검의 자세. _show 가 정하고 _paint_blade 가 그립니다.
 var _hand := Vector2.ZERO
@@ -104,6 +106,13 @@ func veil() -> void:
 
 func unveil() -> void:
 	_veiled = false
+
+
+## 연출(ending.gd)이 동작과 장을 직접 고릅니다. frame 이 -1 이면 그 동작을 되풀이합니다.
+func act(motion: String, frame := -1) -> void:
+	_pose = [motion, frame]
+	if state != "act":
+		enter("act")
 
 
 func ambushable() -> bool:
@@ -684,6 +693,9 @@ func _show_art(moved: float) -> void:
 			if Figure.sheet(kind, "kneel") != null:
 				motion = "kneel"
 				frame = mini(int(t / KNEEL), Figure.frames(kind, "kneel") - 1)
+		"act":
+			motion = _pose[0]
+			frame = _pose[1] if _pose[1] >= 0 else int(t * 7.0) % maxi(Figure.frames(kind, motion), 1)
 		"hop":
 			pass
 		_:

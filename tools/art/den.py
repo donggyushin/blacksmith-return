@@ -47,6 +47,16 @@ TALK = [
     ["chief", "아들이 살아 있었나. 그럼 아비의 검에 죽어라."],
 ]
 
+# 우두머리가 무릎을 꿇은 뒤의 연출에 나오는 말(초안. 문장은 기획자와 정합니다. last 는 기획서 4.7.1 의 것).
+# at: 장면을 펼칠 자리(우두머리가 서는 곳. 주인공은 그 아래에 서고, 아래쪽으로 날아갑니다. 그 길에 소품이 없어야 합니다).
+# win: 이긴 줄 안 주인공, unleash: 불을 모두 풀기 전의 우두머리, last: 정신을 잃는 주인공이 듣는 말.
+OVER = {
+    "at": [1320, 830],
+    "win": [["hero", "하아…… 끝났어. 그 검, 이제 돌려줘."]],
+    "unleash": [["chief", "……십이 년 만이군. 이 검을 끝까지 푸는 건."]],
+    "last": [["chief", "네 아비는 이걸 어떻게 쥐었지."]],
+}
+
 FIGHTS = [{
     "name": "den", "enemies": FOES, "retry": MOUTH, "wake_y": 1590, "music": ["juggernaut", -7.0, 6.0],
     # 다시 할 때는 이미 일어나 있고, 다가가면 바로 덤빕니다
@@ -60,7 +70,7 @@ FIGHTS = [{
 }, {
     # 우두머리와의 첫 싸움(기획서 4.7.1). 졸개를 모두 물리치면 북쪽 길 앞에 나타나고, 다가가거나 베면 싸움이 시작됩니다.
     # 등장 연출과 대화는 아직 없습니다(4단계). 쓰러지면 이 싸움부터 다시 합니다
-    "name": "chief", "enemies": [["chief", *CHIEF]], "retry": CHIEF_RETRY, "wake_near": 460, "reveal": True, "talk": TALK, "music": ["goliath", -7.0, 6.0],
+    "name": "chief", "enemies": [["chief", *CHIEF]], "retry": CHIEF_RETRY, "wake_near": 460, "reveal": True, "talk": TALK, "overpower": OVER, "music": ["goliath", -7.0, 6.0],
 }]
 # 소품 [그림, x, y, 뒤집기, 밝기]. 앉는 통나무는 앉은 사람보다 조금 뒤에 놓습니다
 PROPS = [["den_campfire", FIRE[0], FIRE[1], False, 1]] + [["den_log_seat", x, y - 6, i % 2 == 1, 1] for i, (_, x, y) in enumerate(FOES)] + [

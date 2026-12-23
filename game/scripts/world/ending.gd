@@ -25,6 +25,9 @@ const HELD := {
 const HOLD := 9.0
 ## 말 없이 지나가는 컷이 떠 있는 시간.
 const SILENT := 2.4
+## 불을 모두 풀었을 때 우두머리의 둘레에 솟는 불기둥의 수와 둘레의 크기.
+const RING_FIRES := 14
+const RING_WIDE := 175.0
 ## 불이 나타난 뒤의 하늘빛. 불이 도드라지도록 저녁보다 더 어둡습니다.
 const NIGHT := Color(0.30, 0.27, 0.42)
 ## 불빛을 받기 전 우두머리의 그림자.
@@ -49,6 +52,7 @@ var _run := 0
 var _things: Array[Node] = []
 var _tweens: Array[Tween] = []
 var _black := ColorRect.new()
+var _white := ColorRect.new()
 ## 일러스트 컷들(이름 → 그림). 뒤의 것이 위에 그려집니다.
 var _cuts := {}
 var _sparkle := CPUParticles2D.new()
@@ -61,6 +65,11 @@ func _ready() -> void:
 	_black.color = Color.BLACK
 	_black.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_black)
+	_white.color = Color(1.0, 0.93, 0.8)
+	_white.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_white.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_white.offset_top = Cinema.BAR          # 검은 띠는 번쩍이지 않습니다
+	_white.offset_bottom = -Cinema.BAR
 	for id: String in CUTS:
 		var cut := TextureRect.new()
 		cut.texture = load(DIR % ("cut_" + id))
@@ -88,6 +97,7 @@ func _ready() -> void:
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		add_child(label)
 	_again.offset_top = 250.0
+	add_child(_white)
 	for node: Control in [_black, _title, _again]:
 		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_reset()
@@ -115,7 +125,7 @@ func _reset() -> void:
 	_things.clear()
 	_sparkle.emitting = false
 	_sparkle.visible = false
-	for node: Control in [_black, _title, _again] + _cuts.values():
+	for node: Control in [_black, _white, _title, _again] + _cuts.values():
 		node.modulate.a = 0.0
 	if world and world.hero:
 		world.dialog.close()
@@ -373,6 +383,237 @@ func reveal(chief: Chief, talk: Array = []) -> void:
 	world.over = false
 	if not talk.is_empty():
 		chief.awake = true
+
+
+## 우두머리가 무릎을 꿇은 뒤의 연출(기획서 4.7.1 의 7과 "압도하는 연출"). 그제야 대검의 불을 모두 풀어 놓고, 주인공은 다가가지 못하며,
+## 한 번 막지만 날아가 정신을 잃습니다. 어두워진 뒤 철창 닫히는 소리가 나고 제목이 뜹니다.
+## talk 는 맵 json 의 싸움의 overpower 입니다: at(장면을 펼칠 자리. 우두머리가 서는 곳), win(이긴 줄 안 주인공), unleash(불을 풀기 전의 우두머리), last(정신을 잃는 주인공이 듣는 말).
+func overpower(chief: Chief, talk: Dictionary) -> void:
+	_run += 1
+	var run := _run
+	var hero := world.hero
+	visible = true
+	world.over = true
+	# 우두머리에게서 주인공 쪽. 겹쳐 서 있었으면 화면 아래쪽으로 봅니다.
+	var away := hero.position - chief.position
+	away = away.normalized() if away.length() > 24.0 else Vector2.DOWN
+	# 1. 무릎을 꿇습니다. 조용해지고, 이긴 줄 압니다.
+	beat = "kneel"
+	world.cinema.open(0.8)
+	Sound.stop_music(1.8)
+	hero.facing = -away
+	chief.burning = true
+	look = (chief.position + hero.position) * 0.5 + Vector2(0, -70)
+	if not await _wait(1.5, run):
+		return
+	if talk.has("at"):
+		# 싸움이 어디서 끝났든, 잠깐 어두워졌다가 공터 가운데에서 이어집니다. 우두머리가 위, 주인공이 아래에 섭니다(첫 만남과 같은 자리).
+		_fade(_black, 1.0, 0.35)
+		if not await _wait(0.5, run):
+			return
+		away = Vector2.DOWN
+		chief.position = Vector2(talk.at[0], talk.at[1])
+		chief.facing = away
+		chief.act("kneel", Figure.frames(chief.kind, "kneel") - 1)
+		hero.position = chief.position + away * 150.0
+		hero.slide = Vector2.ZERO
+		hero.enter("idle")
+		hero.facing = -away
+		look = (chief.position + hero.position) * 0.5 + Vector2(0, -70)
+		world.cut_to(look)
+		_fade(_black, 0.0, 0.6)
+	_tween().tween_property(self, "zoom", 1.15, 1.8).set_trans(Tween.TRANS_SINE)
+	if not await _wait(1.3, run):
+		return
+	if not await _talk(talk.get("win", []), run):
+		return
+	# 2. 무릎 꿇은 채 대검의 불을 모두 풉니다. 땅이 달아오르며 떨리다가 터집니다.
+	beat = "unleash"
+	look = chief.position + Vector2(0, -80)
+	if not await _wait(0.6, run):
+		return
+	if not await _talk(talk.get("unleash", []), run):
+		return
+	Sound.play("fire_rush", -4.0, 0.0)
+	world.scars.crack(chief.position, away, 170.0, true)
+	for i in 12:
+		world.shake(2.0 + i * 1.3)
+		_sparks(chief.position + Vector2(randf_range(-60, 60), randf_range(-20, 24)), 7, 230.0, 0.6)
+		if not await _wait(0.085, run):
+			return
+	Sound.play("fire_burst", 2.0, 0.0)
+	Sound.loop("fire_loop", -3.0)
+	world.shake(24.0)
+	world.freeze(0.1)
+	_flash(0.75, 0.5)
+	_tween().tween_property(world.sky, "color", NIGHT, 0.4)
+	_tween().tween_property(self, "zoom", 1.0, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)      # 불이 터지며 화면이 물러납니다
+	var lamp := Flame.light(1700.0, 0.0, Color("ff8a3a"))
+	lamp.position = chief.position
+	world.floor_layer().add_child(lamp)
+	_things.append(lamp)
+	_tween().tween_property(lamp, "energy", 1.5, 0.25)
+	_burst(chief.position, 80.0, 380.0, 1500.0)
+	# 우두머리의 둘레에 불기둥이 둥글게 솟습니다
+	var ring: Array[Flame] = []
+	for i in RING_FIRES:
+		var turn := TAU * i / RING_FIRES
+		var at := chief.position + Vector2(cos(turn), sin(turn) * Rules.SQUASH) * RING_WIDE
+		var column := _fire(Flame.column(Vector2.ZERO, 34.0, randf_range(150.0, 215.0)), at)
+		ring.append(column)
+		var swell := _tween()
+		swell.tween_property(column, "power", 1.8, 0.1).set_delay(0.02 * i)
+		swell.tween_property(column, "power", 0.95, 0.6)
+	door = chief.position
+	line_y = chief.position.y
+	_embers()
+	var far := hero.position.distance_to(chief.position)
+	hero.shove(away, maxf(130.0, RING_WIDE + 150.0 - far))
+	hero.enter("hurt")
+	world.dust(hero.position, 14)
+	_tween().tween_method(hero.figure.light, 1.0, 0.55, 0.9)
+	# 대검을 짚고 천천히 일어섭니다
+	var bent := Figure.frames(chief.kind, "kneel") - 1
+	_tween().tween_method(func(x: float) -> void: chief.act("kneel", bent - int(x * bent)), 0.0, 1.0, 0.9).set_delay(0.5)
+	if not await _wait(1.7, run):
+		return
+	chief.act("idle", 0)
+	chief.facing = away
+	# 3. 주인공은 다가가지 못합니다. 한 걸음 내딛자 열기가 다시 밀어냅니다.
+	beat = "heat"
+	look = (chief.position + hero.position) * 0.5 + Vector2(0, -100)      # 두 사람이 위아래의 검은 띠 사이에 모두 들어옵니다
+	walk = -away * 0.4
+	if not await _wait(0.7, run):
+		return
+	walk = Vector2.ZERO
+	Sound.play("fire_burst", -3.0, 0.0)
+	world.shake(13.0)
+	_burst(chief.position, 46.0, 240.0, 1200.0)
+	for column in ring:
+		var surge := _tween()
+		surge.tween_property(column, "power", 1.7, 0.12)
+		surge.tween_property(column, "power", 0.9, 0.7)
+	hero.facing = -away
+	hero.shove(away, 105.0)
+	hero.enter("hurt")
+	world.dust(hero.position, 10)
+	if not await _wait(1.1, run):
+		return
+	# 4. 우두머리가 제 불을 헤치고 걸어옵니다
+	beat = "stalk"
+	var reach := hero.position - away * 122.0
+	var sec := clampf(chief.position.distance_to(reach) / 105.0, 1.0, 2.6)
+	chief.act("walk")
+	_tween().tween_property(chief, "position", reach, sec)
+	_tween().tween_property(self, "zoom", 1.25, sec).set_trans(Tween.TRANS_SINE)
+	_tween().tween_property(lamp, "position", reach, sec)
+	look = hero.position - away * 60.0 + Vector2(0, -80)
+	for column in ring:
+		_tween().tween_property(column, "power", 0.6, sec)
+	var walked := 0.0
+	while walked < sec:
+		world.shake(4.5)
+		Sound.play("chief_land", -14.0)
+		world.dust(chief.position, 4)
+		if not await _wait(0.42, run):
+			return
+		walked += 0.42
+	# 5. 내려찍기와, 평범한 칼로 한 번의 막기
+	beat = "clash"
+	var cells := Figure.frames(chief.kind, "slam")
+	Sound.play("warn", -2.0, 0.02)
+	_tween().tween_method(func(x: float) -> void: chief.act("slam", mini(int(x * 3.0), 2)), 0.0, 1.0, 0.42)
+	if not await _wait(0.78, run):
+		return
+	hero.facing = -away
+	hero.press("attack")
+	if not await _wait(maxf(0.0, Rules.SWORD[0].hit - 0.06), run):
+		return
+	_tween().tween_method(func(x: float) -> void: chief.act("slam", 3 + mini(int(x * (cells - 5)), cells - 6)), 0.0, 1.0, 0.1)
+	if not await _wait(0.1, run):
+		return
+	var met := hero.position - away * 46.0
+	Sound.play("chief_slam", 2.0, 0.0)
+	Sound.play("hit_heavy", 0.0, 0.0)
+	world.freeze(0.3)
+	world.shake(28.0)
+	_flash(0.9, 0.4)
+	_sparks(met + Vector2(0, -62), 52, 580.0, 0.9)
+	_burst(met, 40.0, 210.0, 1000.0)
+	world.scars.crack(met, away, 210.0, true)
+	if not await _wait(0.32, run):
+		return
+	# 6. 날아가 정신을 잃습니다
+	beat = "fly"
+	hero.shove(away, 330.0)
+	hero.enter("hurt")
+	Sound.play("hurt")
+	world.dust(hero.position, 12)
+	look = Vector2.ZERO
+	_tween().tween_property(self, "zoom", 1.0, 0.5)
+	chief.act("slam", cells - 3)
+	if not await _wait(0.5, run):
+		return
+	hero.enter("down")
+	Sound.play("fall", -2.0)
+	world.dust(hero.position, 16)
+	world.shake(8.0)
+	_tween().tween_method(hero.figure.light, 0.55, 0.2, 1.2)
+	if not await _wait(1.3, run):
+		return
+	# 7. 불을 다 푼 대검이 달아올라 쥔 손이 뎁니다. 손을 내려다보고, 쓰러진 소년을 봅니다.
+	beat = "burn"
+	look = chief.position + Vector2(0, -90)
+	_tween().tween_property(self, "zoom", 1.2, 0.8).set_trans(Tween.TRANS_SINE)
+	chief.act("slam", cells - 2)
+	if not await _wait(0.5, run):
+		return
+	chief.act("idle", 0)
+	chief.flash()
+	Sound.play("fire_rush", -9.0, 0.0)
+	_sparks(chief.position + Vector2(away.x * 34.0, -104.0), 16, 150.0, 0.8)
+	for column in ring:
+		_tween().tween_property(column, "power", 0.0, 1.8)
+	_tween().tween_property(lamp, "energy", 0.55, 1.8)
+	Sound.stop_loop(2.2)
+	if not await _wait(1.6, run):
+		return
+	var over_him := hero.position - away * 92.0
+	sec = clampf(chief.position.distance_to(over_him) / 105.0, 0.5, 3.2)
+	chief.act("walk")
+	_tween().tween_property(chief, "position", over_him, sec)
+	_tween().tween_property(lamp, "position", over_him, sec)
+	look = hero.position - away * 40.0 + Vector2(0, -70)
+	if not await _wait(sec, run):
+		return
+	chief.act("idle", 0)
+	# 8. 눈앞이 어두워지는 가운데 마지막 말을 듣습니다. 어둠 속에서 철창이 닫히고 제목이 뜹니다.
+	beat = "dark"
+	var dim := _tween()
+	dim.tween_property(_black, "modulate:a", 0.8, 3.2)
+	if not await _wait(1.0, run):
+		return
+	if not await _talk(talk.get("last", []), run):
+		return
+	dim.kill()       # 말을 빨리 넘겨도 끝까지 어두워지게, 앞의 것을 멈추고 잇습니다
+	_fade(_black, 1.0, 0.9)
+	if not await _wait(1.9, run):
+		return
+	beat = "gate"
+	Sound.play("gate", 2.0, 0.0)
+	if not await _wait(1.9, run):
+		return
+	beat = "title"
+	_fade(_title, 1.0, 1.4)
+	if not await _wait(2.0, run):
+		return
+	_fade(_again, 1.0, 0.8)
+
+
+## 화면이 하얗게 번쩍입니다.
+func _flash(alpha: float, sec: float) -> void:
+	_white.modulate.a = alpha
+	_fade(_white, 0.0, sec)
 
 
 ## 대화 창으로 말을 하나씩 보여 주고, 말에 딸린 컷을 그 뒤에 띄웁니다. 플레이어가 누르면 넘어갑니다.

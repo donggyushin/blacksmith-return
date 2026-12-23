@@ -9,7 +9,7 @@ extends "res://tests/bot.gd"
 ##   --mash     피하지 않고 베기만 합니다. 이기면 안 됩니다.
 ##   --why      맞을 때마다 무엇에 맞았는지 적습니다.
 
-const MOST := 200.0
+const MOST := 280.0
 
 var _part := "wake"
 var _tries := 0
@@ -18,6 +18,10 @@ var _lag := 0.0
 var _mash := false
 var _why := false
 var _wins := 0
+var _beats: Array[String] = []
+var _next_shot := 0.0
+var _read_for := 0.0
+var _told := 0
 var _games := 0
 var _times: Array[float] = []
 var _began := 0.0
@@ -131,7 +135,41 @@ func think(dt: float) -> Vector2:
 			if _done > 1.5:
 				if world.fighting or world.blaze.count() > 0:
 					return _end("FAIL 이긴 뒤에도 싸움이나 불이 남음", 1)
-				return _end("OK", 0)
+				if not world._data.fights[1].has("overpower"):
+					return _end("OK", 0)
+				if world.ending.beat == "" or not world.over:
+					return _end("FAIL 무릎 꿇은 뒤의 연출이 시작되지 않음", 1)
+				_part = "over"
+				_done = 0.0
+		"over":
+			# 우두머리가 불을 모두 풀고 주인공을 제압합니다. 말을 넘기며 제목이 뜰 때까지 봅니다
+			var now: String = world.ending.beat
+			if not _beats.has(now):
+				_beats.append(now)
+				_next_shot = 0.0
+			_next_shot -= dt
+			if _shots != "" and _next_shot <= 0.0:
+				_next_shot = 0.3
+				_shot("over_%03d_%s" % [int(_done * 10.0), now])
+			if world.dialog.showing() != "" and world.dialog.full():
+				_read_for += dt
+				if _read_for > 0.7:
+					_read_for = 0.0
+					_told += 1
+					world.dialog.press()
+			if _done > 70.0:
+				return _end("FAIL 무릎 꿇은 뒤의 연출이 끝나지 않음 (%s)" % now, 1)
+			if now == "title":
+				for beat: String in ["kneel", "unleash", "heat", "stalk", "clash", "fly", "burn", "dark", "gate"]:
+					if not _beats.has(beat):
+						return _end("FAIL 지나가지 않은 마디: " + beat, 1)
+				if hero.state != "down" or chief.position.distance_to(hero.position) > 160.0:
+					return _end("FAIL 주인공이 쓰러지지 않았거나 우두머리가 곁에 서지 않음 (%s, %d)" % [hero.state, chief.position.distance_to(hero.position)], 1)
+				if world.ending._black.modulate.a < 0.99:
+					return _end("FAIL 제목이 뜰 때 화면이 다 어두워지지 않음", 1)
+				if _told < 3:
+					return _end("FAIL 말이 모두 나오지 않음 (%d)" % _told, 1)
+				return _end("OK over=%.1f" % _done, 0)
 	return Vector2.ZERO
 
 
