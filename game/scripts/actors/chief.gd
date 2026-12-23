@@ -15,6 +15,7 @@ const CHEST := Vector2(0, -92)   # 진짜 그림에서 대검을 휘두르는 �
 const STEP := 15.0               # 걷는 그림 한 장에 걷는 거리(px)
 const TRAIL := 185.0             # 진짜 그림에서 칼끝이 지나는 거리(px)
 const TAIL := 2.6                # 벤 자국이 칼끝 뒤로 남는 각도(라디안)
+const KNEEL := 0.11       # 무릎 꿇는 그림 한 장의 시간
 ## 공격마다 쓰는 시트. 되돌려 베기는 가로 베기를 좌우로 뒤집은 것이고(chief_sheets.py), 회전 베기는 가로 베기의 벤 장을 방향을 돌려 가며 씁니다.
 ## 늦은 내려찍기와 뛰어 내려찍기는 내려찍기의 장을 씁니다.
 const SHEET := {"sweep": "sweep", "back": "back", "spin": "sweep", "slam": "slam", "late": "slam", "leap": "slam", "thrust": "thrust"}
@@ -653,16 +654,26 @@ func _show_art(moved: float) -> void:
 			motion = "slam" if Figure.sheet(kind, "slam") != null else "idle"
 			frame = mini(int(t / 0.13), 2)
 			figure.position.x = sin(t * 80.0) * 2.0 * (1.0 if not _burst else 0.3)
-		"hop", "kneel":
+		"kneel":
+			# 비틀거리다 대검을 짚고 한쪽 무릎을 꿇습니다. 마지막 장에서 멈춥니다
+			if Figure.sheet(kind, "kneel") != null:
+				motion = "kneel"
+				frame = mini(int(t / KNEEL), Figure.frames(kind, "kneel") - 1)
+		"hop":
 			pass
 		_:
 			if moved > 0.2:
 				motion = "walk"
 				frame = stride(moved, STEP, Figure.frames(kind, "walk"))
 	figure.light(0.22 * _heat)
-	figure.show_frame(motion, frame, way)
+	figure.show_frame(_hot(motion), frame, way)
 	_shine.position.x = figure.position.x
 	_shine.queue_redraw()
+
+
+## 불이 붙은 뒤에는 달아올라 불타는 대검의 시트(<이름>_hot)를 씁니다. 칸의 뜻은 보통 시트와 같습니다.
+func _hot(motion: String) -> String:
+	return motion + "_hot" if burning and Figure.sheet(kind, motion + "_hot") != null else motion
 
 
 func _blade_tip() -> Vector2:

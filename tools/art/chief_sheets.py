@@ -15,6 +15,9 @@
   방향마다 쓸 장을 표에서 고릅니다. PixelLab 이 몇 방향에서는 끝에 몸을 엉뚱한 쪽으로 돌리거나 빛을 덧그려서
   (그리지 말라고 적으면 더 그립니다), 그런 장은 빼고 앞의 장을 되풀이하거나, 맞은편 방향을 좌우로 뒤집어 씁니다("flip").
 - back(되돌려 베기): 따로 뽑지 않고 가로 베기를 좌우로 뒤집어 만듭니다(반대쪽에서 베는 모습).
+- kneel(무릎 꿇기): 여덟 장. 마지막 장에서 멈춥니다. 쓰러질 때는 늘 불이 붙어 있으므로 불붙은 모습으로만 뽑았습니다.
+- <이름>_hot: 불이 붙은 뒤의 시트. 같은 인물의 "Burning" 상태(PixelLab 의 create_character_state: 달아올라 불타는 대검)로
+  같은 동작을 다시 뽑은 것이고, 칸의 뜻은 같습니다. 방향마다 쓸 장은 HOT 표에 따로 적습니다.
 """
 import sys
 from pathlib import Path
@@ -66,7 +69,34 @@ SETS = {
         },
     },
 }
-SET = SETS[sys.argv[1] if len(sys.argv) > 1 else "half"]
+# 불이 붙은 뒤(half 만). 폴더 이름은 보통 모습과 같고, 자리는 lowres/raw_chief/Burning 입니다
+HOT = {
+    "sweep": {
+        "south": [5, 6, 8, 9, 10, 11, 12, 13, 16], "south-east": [3, 5, 6, 7, 8, 9, 10, 12, 16],
+        "east": [5, 7, 8, 9, 10, 11, 12, 14, 16], "north-east": [4, 6, 8, 9, 10, 11, 12, 14, 16],
+        "north": [5, 7, 9, 10, 11, 12, 13, 14, 16], "north-west": [4, 8, 10, 11, 12, 13, 14, 15, 16],
+        "west": [5, 7, 8, 9, 10, 11, 12, 13, 14], "south-west": [4, 6, 8, 10, 11, 12, 13, 14, 16],
+    },
+    "slam": {
+        "south": [2, 3, 4, 5, 6, 7, 8, 9, 16], "south-east": [2, 4, 6, 7, 8, 9, 10, 11, 16],
+        "east": [4, 5, 6, 7, 8, 9, 10, 11, 16], "north-east": [3, 5, 6, 7, 8, 9, 10, 11, 16],
+        "north": [5, 6, 7, 8, 9, 10, 11, 12, 16], "north-west": [5, 6, 7, 8, 9, 10, 11, 12, 16],
+        "west": [2, 3, 4, 6, 7, 8, 9, 10, 16], "south-west": [5, 6, 8, 9, 10, 11, 12, 13, 16],
+    },
+    "thrust": {
+        "south": [4, 6, 8, 9, 10, 11, 12, 14, 16], "south-east": [4, 6, 9, 10, 11, 12, 13, 14, 16],
+        "east": [6, 7, 9, 10, 11, 12, 13, 14, 16], "north-east": [3, 6, 10, 12, 13, 14, 15, 15, 16],
+        "north": [4, 6, 8, 9, 10, 11, 12, 14, 16], "north-west": [3, 7, 12, 13, 14, 15, 16, 16, 16],
+        "west": [3, 7, 11, 12, 13, 14, 15, 15, 16], "south-west": [4, 6, 9, 10, 11, 12, 13, 14, 16],
+    },
+    "kneel": {
+        "south": [1, 2, 3, 5, 6, 7, 8, 12], "south-east": [1, 3, 4, 5, 6, 7, 8, 12], "east": [1, 3, 4, 5, 6, 7, 8, 12],
+        "north-east": [1, 2, 3, 5, 6, 7, 8, 12], "north": [1, 2, 3, 6, 8, 9, 10, 12], "north-west": [1, 2, 3, 4, 5, 6, 7, 12],
+        "west": [1, 2, 3, 4, 5, 6, 7, 12], "south-west": [1, 2, 3, 4, 5, 6, 7, 12],
+    },
+}
+NAME = sys.argv[1] if len(sys.argv) > 1 else "half"
+SET = SETS[NAME]
 ART: Path = SET["art"]
 
 
@@ -92,23 +122,31 @@ def build(name: str, rows: list[list[Image.Image]]) -> None:
     print(name, sheet.size)
 
 
-def frames(motion: str, direction: str) -> list[Image.Image]:
-    return [Image.open(f) for f in sorted((ART / "animations" / motion / direction).glob("*.png"))]
+def frames(art: Path, motion: str, direction: str) -> list[Image.Image]:
+    return [Image.open(f) for f in sorted((art / "animations" / motion / direction).glob("*.png"))]
 
 
-def row(motion: str, direction: str) -> list[Image.Image]:
+def row(art: Path, table: dict, motion: str, direction: str) -> list[Image.Image]:
     """그 공격의 그 방향에 쓸 장들."""
-    picks = SET[motion][direction]
+    picks = table[motion][direction]
     if picks == "flip":
-        return [f.transpose(Image.Transpose.FLIP_LEFT_RIGHT) for f in row(motion, MIRROR[direction])]
+        return [f.transpose(Image.Transpose.FLIP_LEFT_RIGHT) for f in row(art, table, motion, MIRROR[direction])]
     folder = SET["folder"].get(motion, motion)
-    return [frames(i[0], direction)[i[1]] if isinstance(i, tuple) else frames(folder, direction)[i] for i in picks]
+    return [frames(art, i[0], direction)[i[1]] if isinstance(i, tuple) else frames(art, folder, direction)[i] for i in picks]
 
 
-build("idle", [[Image.open(ART / "rotations" / f"{d}.png")] for d in DIRS])
-build("walk", [frames("walk", d) for d in DIRS])
-for motion in ("sweep", "slam", "thrust"):
-    if motion in SET:
-        build(motion, [row(motion, d) for d in DIRS])
-build("back", [[f.transpose(Image.Transpose.FLIP_LEFT_RIGHT) for f in row("sweep", MIRROR[d])] for d in DIRS])
-print("set:", sys.argv[1] if len(sys.argv) > 1 else "half")
+def pack(art: Path, table: dict, tag: str) -> None:
+    build("idle" + tag, [[Image.open(art / "rotations" / f"{d}.png")] for d in DIRS])
+    build("walk" + tag, [frames(art, "walk", d) for d in DIRS])
+    for motion in ("sweep", "slam", "thrust"):
+        if motion in table:
+            build(motion + tag, [row(art, table, motion, d) for d in DIRS])
+    build("back" + tag, [[f.transpose(Image.Transpose.FLIP_LEFT_RIGHT) for f in row(art, table, "sweep", MIRROR[d])] for d in DIRS])
+
+
+pack(ART, SET, "")
+if NAME == "half":
+    hot = ROUND / "lowres/raw_chief/Burning"
+    pack(hot, HOT, "_hot")
+    build("kneel", [row(hot, HOT, "kneel", d) for d in DIRS])
+print("set:", NAME)
