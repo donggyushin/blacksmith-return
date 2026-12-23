@@ -11,7 +11,7 @@ const FOOT := Vector2(128, 200)
 const ROWS_ALL := ["S", "SE", "E", "NE", "N", "NW", "W", "SW"]
 const ROWS_8 := ["S", "SE", "E", "NE", "N"]
 const ROWS_4 := ["S", "E", "N"]
-const TINT := {"hero": Color.WHITE, "sword": Color(1.0, 0.45, 0.4), "bow": Color(0.5, 0.95, 0.55)}
+const TINT := {"hero": Color.WHITE, "sword": Color(1.0, 0.45, 0.4), "bow": Color(0.5, 0.95, 0.55), "chief": Color(0.40, 0.70, 0.80)}
 
 const FLASH := "shader_type canvas_item;
 uniform float flash = 0.0;
@@ -31,6 +31,8 @@ var blade := 0.9
 var lean := 0.0
 var spin := 0.0
 var squeeze := 1.0
+## 임시 그림의 크기. 우두머리는 주인공보다 큽니다.
+var size := 1.0
 
 var _sprite := Sprite2D.new()
 var _facing := Vector2.DOWN
@@ -111,7 +113,7 @@ func show_frame(motion: String, frame: int, facing: Vector2) -> void:
 		_sprite.flip_h = facing.x < -0.05
 		_sprite.self_modulate = TINT[who]
 		_sprite.rotation = spin + lean * (signf(facing.x) if absf(facing.x) > 0.2 else 0.0)
-		_sprite.scale = Vector2(1.0 / squeeze, squeeze)
+		_sprite.scale = Vector2(1.0 / squeeze, squeeze) * size
 		_sprite.position = Vector2(0, -80) + Vector2(0, 80).rotated(_sprite.rotation) if spin != 0.0 else Vector2.ZERO
 	else:
 		_sprite.texture = texture
@@ -144,7 +146,7 @@ func _row(facing: Vector2, full: bool) -> Array:
 
 
 func _draw() -> void:
-	if not _temp or spin != 0.0:
+	if not _temp or spin != 0.0 or who == "chief":      # 우두머리의 대검은 chief.gd 가 그립니다
 		return
 	var hand := Vector2(_facing.x * 16.0, -72.0 + _facing.y * 8.0)
 	var way := Vector2.from_angle(_facing.angle() + blade)

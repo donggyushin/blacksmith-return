@@ -11,6 +11,9 @@ func _draw() -> void:
 			_draw_sight(foe)
 		if not foe.warning():
 			continue
+		if foe is Chief:
+			_draw_chief(foe)
+			continue
 		var ripe := foe.ripe()
 		if foe.kind == "sword":
 			_draw_fan(foe, ripe)
@@ -57,6 +60,42 @@ func _draw_fan(foe: Bandit, ripe: float) -> void:
 		if layer[0] == 1.0:
 			points.append(center)
 			draw_polyline(points, Color(1.0, 0.45, 0.3, 0.6), 2.0)
+
+
+## 우두머리의 예고. 모양과 크기는 판정과 같은 값(Chief.marks)이고, 안쪽이 다 차는 순간에 내려칩니다.
+## 방향을 굳히면 테두리가 밝아집니다. 불이 뻗어 갈 자리(hot)는 주황 테두리로만 알립니다.
+func _draw_chief(chief: Chief) -> void:
+	var ripe := chief.ripe()
+	for mark: Dictionary in chief.marks():
+		var hot: bool = mark.get("hot", false)
+		var whole := _shape(mark, 1.0)
+		if hot:
+			draw_colored_polygon(whole, Color(1.0, 0.5, 0.1, 0.10))
+			whole.append(whole[0])
+			draw_polyline(whole, Color(1.0, 0.62, 0.2, 0.5 + 0.3 * ripe), 2.0)
+			continue
+		draw_colored_polygon(whole, Color(0.95, 0.22, 0.12, 0.2))
+		draw_colored_polygon(_shape(mark, maxf(ripe, 0.05)), Color(0.95, 0.22, 0.12, 0.3))
+		whole.append(whole[0])
+		draw_polyline(whole, Color(1.0, 0.8, 0.6, 0.95) if chief.locked else Color(1.0, 0.45, 0.3, 0.6), 3.0 if chief.locked else 2.0)
+
+
+## 예고의 테두리. part 는 가까운 쪽부터 채운 정도(0~1)입니다.
+func _shape(mark: Dictionary, part: float) -> PackedVector2Array:
+	var from: Vector2 = mark.from
+	var along := Rules.ground(mark.facing).normalized()
+	var points := PackedVector2Array()
+	if mark.shape == "fan":
+		var half := deg_to_rad(mark.arc * 0.5)
+		points.append(from)
+		for i in 21:
+			points.append(from + Rules.screen(Vector2.from_angle(along.angle() - half + half * 2.0 * i / 20.0)) * float(mark.reach) * part)
+		return points
+	var side := Vector2(-along.y, along.x) * float(mark.wide) * 0.5
+	var far: float = lerpf(mark.near, mark.far, part)
+	for corner: Vector2 in [along * float(mark.near) - side, along * far - side, along * far + side, along * float(mark.near) + side]:
+		points.append(from + Rules.screen(corner))
+	return points
 
 
 func _draw_line(foe: Bandit, ripe: float) -> void:

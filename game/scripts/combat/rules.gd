@@ -55,6 +55,58 @@ const ARCHER := {
 	"warn": 0.95, "lock": 0.28,    # 쏘기 lock 초 전부터는 겨눔을 바꾸지 않아 옆으로 피할 수 있습니다
 	"rest": 1.1, "arrow_speed": 720.0, "damage": 12, "stagger": 0.4,
 }
+## 도적 우두머리(기획서 4.7.1). "읽고 파고들기": 공격을 보고 피한 뒤, 대검이 땅에 박힌 틈에 벱니다.
+## 맞아도 움찔하지 않습니다. 그래서 읽지 않고 베기만 하면 아픈 한 방을 그대로 맞습니다.
+## 난이도는 체력과 피해보다 "다음에 무엇이 올지 모르는 것"으로 올립니다(기획자, 2026-12-23):
+## 공격을 섞어 쓰고, 이어 치고, 맴돌고, 물러났다가 달려듭니다. 그래도 모든 공격은 예고와 바닥 표시가 있습니다.
+const CHIEF := {
+	"hp": 860, "speed": 150.0, "radius": 30.0,   # 주인공(300)의 절반 빠르기. 걸어서 떼어 낼 수 있지만 멀어지면 달려듭니다
+	"gap": [0.5, 0.9],    # 공격과 공격 사이에 숨을 고르는 시간. 이 틈에도 벨 수 있습니다. 그동안 주인공의 둘레를 맴돕니다
+	"pressed": 2.0,       # 베이고 있으면 숨 고르기가 이 배로 빨리 끝납니다. 붙어서 베기만 하면 공격이 잦아집니다
+	"far": 360.0,         # 이보다 멀면 돌진 찌르기나 뛰어 내려찍기로 거리를 좁힙니다. 도망만 다니지 못하게 합니다
+	"close": 125.0,       # 이보다 붙어 있으면 회전 베기나 뒷걸음질을 섞습니다. 붙어서 베기만 하지 못하게 합니다
+	"chase": 1.5,         # 이만큼 걸어도 닿지 않으면 달려듭니다
+	"first": ["sweep", "slam"],                          # 처음 두 번은 늘 같습니다. 쉬운 것부터 보여 줍니다
+	"deck": ["sweep", "slam", "sweep", "late", "slam"],  # 그 뒤로는 이 묶음을 섞어 차례로 씁니다
+	"spin": 0.3, "hop": 0.22, "leap": 0.25,              # 붙었을 때 회전 베기·뒷걸음질, 떨어졌을 때 뛰어 내려찍기를 고를 확률
+	"hop_far": 170.0, "hop_time": 0.32,                  # 뒷걸음질의 거리와 시간. 물러난 뒤 바로 달려듭니다
+	# 이어 치기: 가로 베기 뒤에 틈 없이(link) 되돌려 베기나 내려찍기로 잇습니다. 이은 공격의 예고는 quick 배로 짧습니다
+	"chain": 0.35, "chains": 1, "link": 0.22, "quick": 0.7,
+	# 체력이 half 아래가 되면 대검에 불이 붙습니다
+	"half": 0.5, "ignite": 1.3,
+	"burst": 280.0,       # 불이 붙는 순간 이 안의 주인공을 밀어냅니다(다치지 않음)
+	"hot_gap": [0.3, 0.55],
+	"hot_deck": ["slam", "sweep", "late", "slam", "sweep", "late"],
+	"hot_chain": 0.55, "hot_chains": 2,
+	"fork": 0.4, "fork_angle": 26.0,                     # 불붙은 내려찍기의 불길이 세 갈래로 갈라질 확률과 벌어지는 각도(도)
+}
+## 우두머리의 공격. warn 예고([가장 짧게, 가장 길게]면 그 사이에서 고름), lock 내려치기 이만큼 전부터는 방향을 바꾸지 않음,
+## strike 휘두르는 시간, rest 그 뒤의 틈, start 이만큼 다가오면 시작, reach 닿는 거리, arc 각도(도)·wide 폭·radius 반지름,
+## damage, push 주인공이 밀리는 거리.
+const CHIEF_MOVES := {
+	# 가로 베기: 앞을 넓게 벱니다. 뒤로 물러나거나 품으로 굴러 피합니다. 틈이 짧고, 이어 칠 때가 있습니다
+	"sweep": {"warn": 0.75, "lock": 0.25, "strike": 0.18, "rest": 0.7, "start": 150.0, "reach": 185.0, "arc": 150.0, "lunge": 30.0, "damage": 25, "push": 90.0},
+	# 되돌려 베기: 가로 베기에 이어서만 나옵니다. 벤 쪽에서 되돌아옵니다
+	"back": {"warn": 0.64, "lock": 0.15, "strike": 0.18, "rest": 0.8, "start": 9999.0, "reach": 185.0, "arc": 150.0, "lunge": 40.0, "damage": 24, "push": 90.0},
+	# 회전 베기: 둘레를 모두 벱니다. 등 뒤로 굴러도 맞으므로 물러나거나 때를 맞춰 구릅니다
+	"spin": {"warn": 0.7, "lock": 0.0, "strike": 0.3, "rest": 0.9, "start": 140.0, "reach": 172.0, "arc": 360.0, "lunge": 0.0, "damage": 26, "push": 120.0},
+	# 내려찍기: 좁고 깁니다. 방향을 일찍 굳혀 옆으로 걸어도 피합니다. 대검이 땅에 박혀 가장 큰 틈이 생깁니다
+	"slam": {"warn": 0.9, "lock": 0.35, "strike": 0.1, "rest": 1.5, "start": 175.0, "reach": 240.0, "wide": 84.0, "damage": 34, "push": 110.0},
+	# 늦은 내려찍기: 대검을 천천히 올리고 한 박자 더 버팁니다. 버티는 길이가 매번 다르고 끝까지 따라 돌므로, 내려치는 순간에 맞춰 굴러야 합니다
+	"late": {"warn": [1.3, 1.7], "lock": 0.1, "strike": 0.1, "rest": 1.5, "start": 175.0, "reach": 240.0, "wide": 96.0, "damage": 34, "push": 110.0, "raise": 0.6},
+	# 돌진 찌르기: 멀리 있으면 over 만큼 지나치도록 달려듭니다(가장 멀리 reach). 옆으로 피합니다
+	"thrust": {"warn": 0.7, "lock": 0.22, "strike": 0.26, "rest": 0.95, "start": 9999.0, "reach": 600.0, "over": 130.0, "wide": 96.0, "damage": 27, "push": 120.0},
+	# 뛰어 내려찍기: 웅크렸다가(crouch) 뛰어올라 주인공이 선 자리에 떨어집니다. 떨어질 자리의 동그라미 밖으로 나갑니다
+	"leap": {"warn": 0.95, "lock": 0.4, "crouch": 0.35, "strike": 0.1, "rest": 1.25, "start": 9999.0, "reach": 520.0, "radius": 118.0, "damage": 32, "push": 100.0},
+}
+## 불붙은 대검이 바닥에 남기는 불. 내려찍으면 from 에서 reach 까지 한 줄로 뻗고(speed), 가로로 베면 벤 자리(arc_at)에,
+## 뛰어 내려찍으면 떨어진 자리의 둘레에 남습니다(ring_life). 불이 닿는 순간은 flare, 타는 불을 밟고 있으면 burn 만큼 뎁니다.
+## 구르는 동안에는 지나갈 수 있습니다.
+const CHIEF_FIRE := {
+	"from": 120.0, "reach": 640.0, "speed": 1200.0, "every": 54.0, "radius": 38.0, "life": 2.8,
+	"arc_at": 150.0, "arc_life": 2.2, "ring_life": 1.6,
+	"flare": 18, "flare_time": 0.2, "burn": 9,
+}
 ## 값을 바꾸면 tools/art/cave.py 의 같은 값도 바꾸고 다시 돌립니다. 숨어 갈 길이 남는지와 난이도(--plan)를 거기서 잽니다.
 ## 눈치채지 못한 적의 시야. 바닥의 노란 부채꼴과 판정이 같은 값을 읽습니다. 벽 너머는 보지 못합니다.
 const SIGHT := {
@@ -89,3 +141,16 @@ static func in_arc(from: Vector2, facing: Vector2, at: Vector2, radius: float, r
 
 static func ground(v: Vector2) -> Vector2:
 	return Vector2(v.x, v.y / SQUASH)
+
+
+## 바닥에서 잰 벡터를 화면의 벡터로.
+static func screen(v: Vector2) -> Vector2:
+	return Vector2(v.x, v.y * SQUASH)
+
+
+## from 에서 facing 쪽으로 near~far, 폭 wide 인 곧은 줄 안에 radius 크기의 몸이 닿는지.
+static func in_lane(from: Vector2, facing: Vector2, at: Vector2, radius: float, near: float, far: float, wide: float) -> bool:
+	var along := ground(facing).normalized()
+	var to := ground(at - from)
+	var ahead := to.dot(along)
+	return ahead >= near - radius and ahead <= far + radius and absf(to.cross(along)) <= wide * 0.5 + radius

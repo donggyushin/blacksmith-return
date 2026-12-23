@@ -22,6 +22,7 @@ one "지름길과 회복약" "STROLL OK" 5400 -- --stroll --side & pids+=($!)
 one "동굴 첫 방의 잠입" "SNEAK OK" 6000 -- --sneak & pids+=($!)
 one "큰 공터" "DEN OK" 10800 -- --map=cave --den & pids+=($!)
 one "큰 공터(서툰 봇)" "DEN OK" 10800 -- --map=cave --den --lazy & pids+=($!)
+one "우두머리와의 싸움" "CHIEF OK" 12000 -- --map=den --fight=1 --chief & pids+=($!)
 one "시작 화면" "TITLE OK" 1200 -- --title & pids+=($!)
 failed=0
 for pid in "${pids[@]}"; do wait "$pid" || failed=1; done

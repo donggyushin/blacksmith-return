@@ -6,6 +6,8 @@ var kind := "sword"
 var rules: Dictionary
 var seat := 0.0          # 둘러설 때의 자리(각도)
 var awake := false
+## 밀리지 않는 큰 몸. 부딪히면 주인공이 비켜납니다.
+var solid := false
 ## 몰래 지나갈 수 있는 방의 적. 시야(Rules.SIGHT)로만 알아차립니다.
 var sneaky := false
 var noticed := 0.0       # 0 모름 ~ 1 들킴
@@ -92,6 +94,11 @@ func rise(at: Vector2) -> void:
 
 func warning() -> bool:
 	return state == "warn"
+
+
+## 눈치채지 못한 채 베이면 한 번에 쓰러지는지.
+func ambushable() -> bool:
+	return not awake
 
 
 ## 예고가 얼마나 찼는지 0~1.

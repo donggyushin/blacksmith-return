@@ -26,6 +26,8 @@ var _title := Label.new()
 var _shade := ColorRect.new()
 var _lag := 1.0
 var _red := 0.0
+var _boss_lag := 1.0
+var _boss_in := 0.0       # 우두머리의 체력 칸이 나타난 정도(0~1)
 var _toasts: Array[Dictionary] = []
 var _press := {}          # 행동 이름 → 눌린 느낌(1 → 0)
 var _art := {}
@@ -96,6 +98,13 @@ func _process(delta: float) -> void:
 	var now: float = world.hero.hp / Rules.HERO.hp
 	_lag = maxf(now, move_toward(_lag, now, delta * 0.5))
 	_red = maxf(0.0, _red - delta * 2.5)
+	var chief := world.chief()
+	_boss_in = move_toward(_boss_in, 1.0 if chief != null and world.fighting else 0.0, delta * 2.5)
+	if chief != null and _boss_in > 0.0:
+		var left: float = chief.hp / Rules.CHIEF.hp
+		_boss_lag = maxf(left, move_toward(_boss_lag, left, delta * 0.3))
+	else:
+		_boss_lag = 1.0
 	for id: String in _press:
 		_press[id] = maxf(0.0, _press[id] - delta * 6.0)
 	_face.queue_redraw()
@@ -103,6 +112,7 @@ func _process(delta: float) -> void:
 
 func _paint() -> void:
 	_health()
+	_boss()
 	for slot: Dictionary in SLOTS:
 		_slot(slot)
 	_notes()
@@ -129,6 +139,30 @@ func _health() -> void:
 	var wide := _strong.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 	var center := HEALTH_AT + GROOVE.get_center()
 	_text((center + Vector2(-wide * 0.5 - 6.0, 5.0)).round(), text, 14, INK)
+
+
+## 우두머리의 체력. 싸우는 동안 화면 위 가운데에 보입니다. 아직 임시 그림이라 네모로 그립니다.
+## 가운데의 눈금은 대검에 불이 붙는 절반입니다.
+func _boss() -> void:
+	var chief := world.chief()
+	if chief == null or _boss_in <= 0.0:
+		return
+	var wide := 440.0
+	var at := Vector2(roundf((_face.size.x - wide) * 0.5), 46.0 - roundf(10.0 * (1.0 - _boss_in)))
+	var part: float = clampf(chief.hp / Rules.CHIEF.hp, 0.0, 1.0)
+	var name_wide := _strong.get_string_size(Chief.NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	var name_at := Vector2(roundf(_face.size.x * 0.5 - name_wide * 0.5), at.y - 9.0)
+	_face.draw_string_outline(_strong, name_at, Chief.NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(0.05, 0.03, 0.04, 0.85 * _boss_in))
+	_face.draw_string(_strong, name_at, Chief.NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(INK, _boss_in))
+	_face.draw_rect(Rect2(at + Vector2(-1, 3), Vector2(wide + 8, 22)), Color(SHADOW, SHADOW.a * _boss_in))
+	_face.draw_rect(Rect2(at - Vector2(4, 4), Vector2(wide + 8, 22)), Color(Color("2a1c18"), _boss_in))
+	_face.draw_rect(Rect2(at - Vector2(2, 2), Vector2(wide + 4, 18)), Color(GOLD.darkened(0.35), _boss_in))
+	_face.draw_rect(Rect2(at, Vector2(wide, 14)), Color(Color("1a1216"), _boss_in))
+	_face.draw_rect(Rect2(at, Vector2(roundf(wide * _boss_lag), 14)), Color(Color("f3e6cb"), 0.85 * _boss_in))
+	var fill := Color("ff8a2a") if chief.burning else Color("c2382c")
+	_face.draw_rect(Rect2(at, Vector2(roundf(wide * part), 14)), Color(fill, _boss_in))
+	_face.draw_rect(Rect2(at, Vector2(roundf(wide * part), 4)), Color(fill.lightened(0.3), _boss_in))
+	_face.draw_rect(Rect2(at + Vector2(roundf(wide * Rules.CHIEF.half) - 1.0, -2.0), Vector2(2, 18)), Color(GOLD, 0.9 * _boss_in))
 
 
 ## 체력 틀의 홈을 왼쪽부터 part 만큼 채웁니다. 그림은 틀과 같은 크기입니다.

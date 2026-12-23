@@ -27,6 +27,8 @@ ROOMS = [
 START = [1300, 2090]
 MOUTH = [1300, 1700]                                  # 공터의 어귀. 쓰러지면 여기서 다시 합니다
 FIRE = [900, 1010]
+CHIEF = [1300, 730]                                  # 우두머리가 나타나는 자리. 북쪽 길의 어귀입니다
+CHIEF_RETRY = [1300, 1420]                           # 우두머리에게 쓰러지면 공터 한가운데에서 다시 합니다
 # 한가운데는 천장 틈으로 드는 달빛(아래의 lamps)이 비춥니다
 BRAZIERS = [[1080, 700], [1520, 700], [470, 1220], [2130, 1220], [980, 1660], [1620, 1660]]
 # 졸개 [종류, x, y]. 모닥불에 둘러앉아 있습니다. SIT 는 같은 차례로 앉아서 보는 쪽입니다(왼쪽은 그림을 뒤집음)
@@ -42,6 +44,10 @@ FIGHTS = [{
         "reply": [["이거 귀찮게 됐네.", 1.6, [-0.7, 0.7]], ["조용히 지나가려고 했는데.", 1.8, [-1, 0]]],
     },
     "lines": [[1, "뭘 중얼거리는 거야! 잡아!", 0.9]],
+}, {
+    # 우두머리와의 첫 싸움(기획서 4.7.1). 졸개를 모두 물리치면 북쪽 길 앞에 나타나고, 다가가거나 베면 싸움이 시작됩니다.
+    # 등장 연출과 대화는 아직 없습니다(4단계). 쓰러지면 이 싸움부터 다시 합니다
+    "name": "chief", "enemies": [["chief", *CHIEF]], "retry": CHIEF_RETRY, "wake_near": 460, "music": ["goliath", -7.0, 6.0],
 }]
 # 소품 [그림, x, y, 뒤집기, 밝기]. 앉는 통나무는 앉은 사람보다 조금 뒤에 놓습니다
 PROPS = [["den_campfire", FIRE[0], FIRE[1], False, 1]] + [["den_log_seat", x, y - 6, i % 2 == 1, 1] for i, (_, x, y) in enumerate(FOES)] + [
@@ -67,6 +73,6 @@ json.dump({"picture": "den.png", "walk": "den_walk.png", "sky": "464058", "lit":
            "braziers": BRAZIERS, "campfires": [FIRE], "lamps": [[1300, 2230, 700, 0.45, "8c93c0"], [1330, 1210, 1500, 0.62, "a9b8ea"], [1300, 330, 620, 0.55, "ff7a3a"]],
            "music": ["drums_of_the_deep", -1.0, 8.0], "fights": FIGHTS, "items": ITEMS, "props": PROPS},
           open(OUT / "den.json", "w"), ensure_ascii=False, separators=(",", ":"))
-spots = {"start": START, "mouth": MOUTH, **{f"foe{i}": f[1:] for i, f in enumerate(FOES)}, **{f"item{i}": g[1:] for i, g in enumerate(ITEMS)}}
+spots = {"start": START, "mouth": MOUTH, "chief": CHIEF, "chief_retry": CHIEF_RETRY, **{f"foe{i}": f[1:] for i, f in enumerate(FOES)}, **{f"item{i}": g[1:] for i, g in enumerate(ITEMS)}}
 bad = [k for k, (x, y) in spots.items() if not walk[y, x]]
 sys.exit(f"걸을 수 없는 자리: {bad}" if bad else 0)

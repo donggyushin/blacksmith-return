@@ -52,6 +52,13 @@ var _ground := Ground.new()
 var _marks := FloorMarks.new()
 var _sorted := Node2D.new()
 var _effects := Effects.new()
+## 불붙은 대검이 바닥에 남긴 불.
+var blaze := Blaze.new()
+## 처음 여는 싸움. `-- --map=den --fight=1` 처럼 뒤의 싸움부터 해 볼 수 있습니다.
+var _first := 0
+## 앞의 싸움이 끝난 뒤 숨을 돌리는 시간. 그동안은 다음 적에게 다가가도 싸움이 시작되지 않습니다(베면 시작됩니다).
+var _calm := 0.0
+const CALM := 2.5
 var _gate: Node2D
 var _bot: Node
 var _drop := 0.0
@@ -105,6 +112,8 @@ func _ready() -> void:
 		creek.material.shader = preload("res://assets/shaders/creek.gdshader")
 		add_child(creek)
 	add_child(_marks)
+	blaze.world = self
+	_marks.add_child(blaze)
 	add_child(_sorted)
 	add_child(_effects)
 	if _data.has("gate"):
@@ -150,7 +159,10 @@ func _ready() -> void:
 	add_child(ending)
 	menu.restart.connect(restart)
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den"]:
+		if arg.begins_with("--fight="):
+			_first = clampi(int(arg.trim_prefix("--fight=")), 0, _data.fights.size() - 1)
+	for arg in OS.get_cmdline_user_args():
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -225,7 +237,10 @@ func restart() -> void:
 	_seen.clear()
 	_heard.clear()
 	_camp = Vector2.INF
-	begin(0)
+	begin(_first)
+	if _first > 0:
+		hero.position = _point(_data.fights[_first].retry)
+		_camera.position = hero.position
 	passage.unpack(hero)
 
 
@@ -248,10 +263,7 @@ func _retry() -> void:
 		while bag.count(id) < Items.START[id]:
 			bag.add(id)
 	hero.bag = bag
-	for pickup: Pickup in _pickups.duplicate():
-		if not left.has(pickup.position):
-			_pickups.erase(pickup)
-			pickup.queue_free()
+	_keep_items(left)
 	hero.position = _point(rules.retry) if _camp == Vector2.INF else _camp
 	_camera.position = hero.position
 
@@ -264,6 +276,7 @@ func begin(index: int) -> void:
 	for arrow in _arrows:
 		arrow.queue_free()
 	_arrows.clear()
+	blaze.clear()
 	fight = index
 	fighting = false
 	over = false
@@ -277,12 +290,12 @@ func begin(index: int) -> void:
 	hero.slide = Vector2.ZERO
 	hero.safe = 0.5
 	hero.facing = Vector2.UP
-	hero.position = _point(_data.start) if index == 0 else _point(_data.gate.at)
+	hero.position = _point(_data.gate.at) if index > 0 and _data.has("gate") else _point(_data.start)
 	hero.enter("idle")
 	_camera.position = hero.position
 	var list: Array = _data.fights[index].enemies if index < _data.fights.size() else []
 	for i in list.size():
-		var foe := Bandit.new()
+		var foe: Bandit = Chief.new() if list[i][0] == "chief" else Bandit.new()
 		foe.position = Vector2(list[i][1], list[i][2])
 		_sorted.add_child(foe)
 		foe.setup(self, list[i][0])
@@ -337,9 +350,11 @@ func _process(delta: float) -> void:
 	else:
 		hero.step(dt, move if not over else ending.walk, aim)
 		_turn_wait -= dt
+		_calm -= dt
 		for foe: Bandit in foes.duplicate():
 			foe.step(dt)
 		_fly(dt)
+		blaze.step(dt)
 		_keep_apart()
 		_check()
 		if fight >= _data.fights.size() or _data.fights[fight].get("sneak", false):      # 몰래 지나가는 굴은 보초를 남기고 떠날 수 있습니다
@@ -376,6 +391,14 @@ func _lay_items() -> void:
 		pickup.setup(row[0], Vector2(row[1], row[2]))
 		_sorted.add_child(pickup)
 		_pickups.append(pickup)
+
+
+## left 에 없는 자리의 물건은 이미 주운 것이므로 다시 놓지 않습니다.
+func _keep_items(left: Array) -> void:
+	for pickup: Pickup in _pickups.duplicate():
+		if not left.has(pickup.position):
+			_pickups.erase(pickup)
+			pickup.queue_free()
 
 
 func _pick_up() -> void:
@@ -416,7 +439,8 @@ func _check() -> void:
 		return
 	if not fighting:
 		_present(_data.fights[fight])
-		if foes.size() > 0 and (hero.position.y < _data.fights[fight].get("wake_y", -INF) or foes.any(func(f: Bandit) -> bool: return f.awake and f.alive())):
+		if foes.size() > 0 and (hero.position.y < _data.fights[fight].get("wake_y", -INF) or foes.any(func(f: Bandit) -> bool: return f.awake and f.alive())
+				or (_calm <= 0.0 and Rules.span(hero.position - foes[0].position) < _data.fights[fight].get("wake_near", -INF))):
 			fighting = true
 			for foe in foes:
 				foe.awake = true
@@ -433,10 +457,17 @@ func _check() -> void:
 	if fight + 1 < _data.fights.size():
 		var kept := [hero.position, hero.hp, hero.bag, hero.state, hero.t, hero.stage, _camera.position, hero.facing]
 		var dying := foes.duplicate()
+		var left := _pickups.map(func(p: Pickup) -> Vector2: return p.position)
 		foes.clear()
 		hero.bag = Bag.new()       # 가방은 다음 싸움으로 그대로 들고 갑니다
 		begin(fight + 1)
+		_keep_items(left)
+		if chief() != null:
+			chief().appear()
+		_calm = CALM
 		foes.append_array(dying)
+		if _data.has("music") and not _data.has("gate"):      # 다음 싸움이 시작될 때까지는 맵의 곡으로 돌아갑니다
+			Sound.music(_data.music[0], _data.music[1], _data.music[2], 4.0)
 		hero.position = kept[0]
 		hero.hp = kept[1]
 		hero.bag = kept[2]
@@ -447,12 +478,33 @@ func _check() -> void:
 		hero.facing = kept[7]
 		Sound.play("gate")
 	elif not _data.has("gate"):
+		if chief() != null:
+			_chief_down()
 		fight += 1       # 끝 장면이 없는 맵은 이긴 뒤에도 그대로 돌아다닙니다
 		if _data.has("music"):
 			Sound.music(_data.music[0], _data.music[1], _data.music[2], 4.0)
 	else:
 		over = true
 		ending.play()
+
+
+## 이 싸움의 우두머리. 없으면 null.
+func chief() -> Chief:
+	for foe in foes:
+		if foe is Chief:
+			return foe
+	return null
+
+
+## 우두머리가 무릎을 꿇었습니다. 이어지는 연출(기획서 4.7.1 의 5단계)을 만들기 전까지의 임시 끝입니다.
+func _chief_down() -> void:
+	_stop = 0.45
+	_shake = maxf(_shake, 14.0)
+	blaze.clear()
+	hud.title("우두머리가 무릎을 꿇었습니다", 0.25)
+	get_tree().create_timer(3.2, false).timeout.connect(func() -> void:
+		if hero.alive() and fight >= _data.fights.size():
+			hud.title("", 0.0))
 
 
 ## 몰래 지나가는 굴. 들킨 무리만 덤비고, 다른 무리는 제 눈으로 볼 때까지 모릅니다.
@@ -625,13 +677,13 @@ func apart(me: Bandit) -> Vector2:
 ## 서 있는 몸끼리 겹치지 않게 밉니다. 구르는 동안에는 적 사이를 빠져나갑니다.
 func _keep_apart() -> void:
 	for foe in foes:
-		if not foe.alive() or foe.state in ["flung", "lie"]:
+		if not foe.alive() or foe.state in ["flung", "lie"] or (foe.solid and foe.air > 0.0):      # 뛰어오른 우두머리는 머리 위를 지나갑니다
 			continue
 		if hero.state != "roll":
 			var gap := foe.position - hero.position
 			var need := hero.radius + foe.radius
 			if gap.length() < need and gap != Vector2.ZERO:
-				if not foe.awake:      # 모르고 서 있는 적은 밀리지 않습니다. 주인공이 멈춥니다
+				if not foe.awake or foe.solid:      # 모르고 서 있는 적과 큰 몸은 밀리지 않습니다. 주인공이 비켜납니다
 					hero.position = settle(hero.position - gap.normalized() * (need - gap.length()))
 					continue
 				foe.position = settle(foe.position + gap.normalized() * (need - gap.length()))
@@ -665,7 +717,7 @@ func lunge_room(from: Vector2, facing: Vector2, wish: float) -> float:
 	var room := wish
 	for foe in foes:
 		if foe.can_be_hit() and Rules.in_arc(from, facing, foe.position, foe.radius, wish + 60.0, 50.0):
-			room = minf(room, maxf(0.0, from.distance_to(foe.position) - 62.0))
+			room = minf(room, maxf(0.0, from.distance_to(foe.position) - 42.0 - foe.radius))
 	return room
 
 
@@ -679,7 +731,7 @@ func hero_strike(rules: Dictionary) -> void:
 		var way := (foe.position - hero.position).normalized()
 		if way == Vector2.ZERO:
 			way = hero.facing
-		var unaware := not foe.awake
+		var unaware := foe.ambushable()
 		if unaware:
 			ambush = true
 			foe.take(foe.hp, way, maxf(rules.push, Rules.AMBUSH.push), true)
@@ -697,10 +749,11 @@ func hero_strike(rules: Dictionary) -> void:
 		_shake = maxf(_shake, 4.0)
 
 
-func hero_hit(damage: float, way: Vector2) -> void:
-	if hero.take(damage, way):
-		_stop = 0.06
-		_shake = maxf(_shake, 7.0)
+## 크게 맞을수록(damage) 화면이 더 오래 멈추고 더 흔들립니다.
+func hero_hit(damage: float, way: Vector2, push := 46.0) -> void:
+	if hero.take(damage, way, push):
+		_stop = 0.06 if damage < 20.0 else 0.1
+		_shake = maxf(_shake, 7.0 if damage < 20.0 else 11.0)
 		hud.hurt()
 
 
@@ -776,6 +829,13 @@ func floor_layer() -> Node2D:
 
 func people_layer() -> Node2D:
 	return _sorted
+
+
+## 땅을 크게 때린 자리.
+func quake(at: Vector2, amount: float) -> void:
+	_effects.slam(at)
+	_effects.dust(at, 14)
+	_shake = maxf(_shake, amount)
 
 
 func dust(at: Vector2, count: int) -> void:

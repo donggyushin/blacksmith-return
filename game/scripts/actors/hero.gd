@@ -143,15 +143,15 @@ func use(id: String) -> bool:
 	return true
 
 
-## 맞으면 true, 피했으면 false.
-func take(damage: float, way: Vector2) -> bool:
+## 맞으면 true, 피했으면 false. push 는 밀려나는 거리입니다.
+func take(damage: float, way: Vector2, push := 46.0) -> bool:
 	if safe > 0.0 or not alive():
 		return false
 	hp = maxf(0.0, hp - damage)
 	safe = Rules.HERO.hurt_safe
 	flash()
 	_grace = 0.0
-	shove(way, 46.0)
+	shove(way, push)
 	Sound.play("hurt")
 	if alive():
 		facing = -way.normalized()
