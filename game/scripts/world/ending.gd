@@ -29,7 +29,7 @@ const SILENT := 2.4
 const RING_FIRES := 14
 const RING_WIDE := 175.0
 ## 대검을 놓치는 시트(drop)에서 쳐들고 버티는 장의 수. 그다음 장에서 놓치고, 두 장 뒤부터 덴 손을 듭니다(chief_sheets.py 의 DROP).
-const DROP_HOLD := 5
+const DROP_HOLD := 6
 ## 불이 나타난 뒤의 하늘빛. 불이 도드라지도록 저녁보다 더 어둡습니다.
 const NIGHT := Color(0.30, 0.27, 0.42)
 ## 불빛을 받기 전 우두머리의 그림자.
@@ -627,7 +627,7 @@ func overpower(chief: Chief, talk: Dictionary) -> void:
 	_sparkle.modulate.a = 1.0
 	_sparkle.visible = true
 	_sparkle.emitting = true
-	_cut("hand", 0.35, HOLD, 1.0, 1.08, Vector2(0.45, 0.42))
+	_cut("hand", 0.35, HOLD, 1.0, 1.08, Vector2(0.30, 0.42))       # 덴 손바닥 쪽으로 천천히 다가갑니다
 	if not await _wait(1.3, run):
 		return
 	if not await _say(talk.get("last", []), run):
