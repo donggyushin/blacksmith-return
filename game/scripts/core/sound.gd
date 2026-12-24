@@ -64,6 +64,8 @@ var music_id := ""
 var _music: AudioStreamPlayer
 var _music_db := 0.0
 var _duck := 0.0
+var _soft := 0.0
+var _soft_want := 0.0
 
 
 ## id 는 assets/music 의 이름, 또는 mp3 파일의 절대 경로(후보를 들어 볼 때).
@@ -105,7 +107,7 @@ func music_playing() -> bool:
 
 
 func _fade_in(x: float, player: AudioStreamPlayer) -> void:
-	player.volume_db = _music_db + linear_to_db(maxf(x, 0.001)) + _duck
+	player.volume_db = _music_db + linear_to_db(maxf(x, 0.001)) + _duck + _soft
 
 
 func _process(delta: float) -> void:
@@ -114,3 +116,17 @@ func _process(delta: float) -> void:
 		var before := _duck
 		_duck = move_toward(_duck, want, delta * 40.0)
 		_music.volume_db += _duck - before
+	if _music and not is_equal_approx(_soft, _soft_want):
+		var was := _soft
+		_soft = move_toward(_soft, _soft_want, delta * 9.0)
+		_music.volume_db += _soft - was
+
+
+## 대화의 한 대목에서 배경음악을 db 만큼 낮춥니다(음수). 0 을 주면 천천히 돌아옵니다.
+func soften(db: float) -> void:
+	_soft_want = db
+
+
+## 그 이름의 효과음이 있는지.
+func has(id: String) -> bool:
+	return ResourceLoader.exists(DIR % id)

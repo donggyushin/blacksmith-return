@@ -1,8 +1,9 @@
 class_name Names
 ## 인물의 이름표. 대화 창에 뜨는 이름은 여기에만 적습니다(기획서 14장의 주의: 주인공의 이름은 가칭이고, 공개하기 전에 다시 정합니다).
-## 대사에는 이 표의 열쇠("hero", "chief")를 적습니다.
+## 대사에는 이 표의 열쇠("hero", "chief", "reed")를 적습니다.
 
 const WHO := {
 	"hero": {"name": "후치", "color": Color("f0a35a"), "left": true},
 	"chief": {"name": "도적 우두머리", "color": Color("c9584a"), "left": false},
+	"reed": {"name": "리드", "color": Color("7fb8c9"), "left": false},
 }

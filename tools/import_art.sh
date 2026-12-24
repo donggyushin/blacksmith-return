@@ -19,6 +19,9 @@ cp "$art/round-2026-12-22-bandit-chief/codex/A3.png" "$to/characters/chief/stand
 uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python -I tools/art/terrain.py "$art/round-2026-12-22-mountain-trail" "$to/map"
 uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python -I tools/art/cave.py "$art/round-2026-12-23-cave/codex" "$to/map"
 uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python -I tools/art/den.py "$art/round-2026-12-23-cave/codex" "$to/map"
+uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python -I tools/art/jail.py "$art/round-2026-12-23-cave/codex" "$to/map"
+# 동행 리드는 아직 서 있는 그림 한 장입니다(시안 R2. 기획자가 R1~R4 가운데 고르면 바꿉니다)
+uv run -q --no-project --with pillow --with numpy python -I tools/art/reed_sheet.py "$art/round-2026-12-24-companion/codex2/R2.png" "$to/characters"
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/sit_sheets.py "$art/round-2026-12-23-den" "$to/characters"
 cp "$art/round-2026-12-22-brazier/codex/brazier.png" "$to/map/brazier.png"
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/hud_art.py "$art/round-2026-12-22-hud-frames" "$to/ui"

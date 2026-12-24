@@ -17,6 +17,9 @@ var _want := ""         # 미리 누른 행동
 var _want_left := 0.0
 var _lap := 0.0
 var _roll_way := Vector2.DOWN
+## 연출이 직접 고른 동작과 장(감옥에서 누워 있다가 일어나는 모습). 비어 있지 않으면 조작을 받지 않고 그대로 그립니다.
+var staged := ""
+var staged_frame := 0
 
 
 func setup(world_: Fight) -> void:
@@ -49,6 +52,10 @@ func step(dt: float, move: Vector2, aim: Vector2) -> void:
 	_want_left -= dt
 	if _want_left <= 0.0:
 		_want = ""
+	if staged != "":
+		figure.modulate.a = 1.0
+		figure.show_frame(staged, staged_frame, facing)
+		return
 	if state == "down":
 		_show(move)
 		return

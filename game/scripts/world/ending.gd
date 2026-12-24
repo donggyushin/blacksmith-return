@@ -30,6 +30,10 @@ const RING_FIRES := 14
 const RING_WIDE := 175.0
 ## 대검을 놓치는 시트(drop)에서 쳐들고 버티는 장의 수. 그다음 장에서 놓치고, 두 장 뒤부터 덴 손을 듭니다(chief_sheets.py 의 DROP).
 const DROP_HOLD := 6
+## 감옥에서 눈을 뜰 때 누운 방향, 가까이 볼 때와 물러나 볼 때의 카메라 크기.
+const LIE := Vector2(1.0, 0.0)
+const WAKE_NEAR := 1.45
+const WAKE_FAR := 1.3
 ## 불이 나타난 뒤의 하늘빛. 불이 도드라지도록 저녁보다 더 어둡습니다.
 const NIGHT := Color(0.30, 0.27, 0.42)
 ## 불빛을 받기 전 우두머리의 그림자.
@@ -385,6 +389,109 @@ func reveal(chief: Chief, talk: Array = []) -> void:
 	world.over = false
 	if not talk.is_empty():
 		chief.awake = true
+
+
+## 감옥에서 눈을 뜨는 장면(기획서 4.7.2). 어둠이 걷히면 주인공이 누워 있고, 철창 밖의 동행과 대화 창으로 말을 나눕니다.
+## scene 은 맵 json 의 wake 입니다: come(일어나 다가설 자리), key(동행이 문을 열러 서는 자리), talk [[누가, 말, 말하기 전에 일어나는 일]].
+## 일어나는 일: rise(주인공이 일어남), come(철창 앞으로 다가섬), unlock(동행이 문을 엶), hush(배경음악이 잦아들고 다가감), loud(돌아옴).
+func wake(scene: Dictionary) -> void:
+	_run += 1
+	var run := _run
+	var hero := world.hero
+	var guest := world.guest
+	var come := Vector2(scene.come[0], scene.come[1])
+	var home := guest.position
+	var lying := maxi(Figure.frames("hero", "down"), 1) - 1
+	visible = true
+	world.over = true
+	beat = "wake"
+	_black.modulate.a = 1.0
+	world.cinema.open(0.0)
+	hero.facing = LIE
+	hero.staged = "down"
+	hero.staged_frame = lying
+	# 검은 띠와 대화 창 사이에 누운 자리, 다가설 자리, 동행이 모두 들어오게 잡습니다
+	var top := minf(hero.position.y, come.y) - 170.0
+	var bottom := maxf(home.y, scene.key[1]) + 16.0
+	var clear := (Cinema.BAR + world.dialog.place().position.y) * 0.5
+	var frame := func(size: float) -> Vector2:
+		return Vector2((minf(hero.position.x, come.x) + home.x) * 0.5, (top + bottom) * 0.5 + (get_viewport().get_visible_rect().size.y * 0.5 - clear) / size)
+	zoom = WAKE_NEAR
+	look = frame.call(zoom)
+	world.cut_to(look)
+	if not await _wait(1.2, run):
+		return
+	_fade(_black, 0.0, 2.6)
+	if not await _wait(3.0, run):
+		return
+	beat = "talk"
+	for line: Array in scene.talk:
+		match line[2] if line.size() > 2 else "":
+			"rise":
+				world.dialog.close()
+				_tween().tween_method(func(x: float) -> void: hero.staged_frame = roundi(lying * (1.0 - x)), 0.0, 1.0, 0.75)
+				_tween().tween_method(_zoom_to.bind(frame), zoom, WAKE_FAR, 1.2).set_trans(Tween.TRANS_SINE)
+				if not await _wait(0.8, run):
+					return
+				hero.staged = ""
+				hero.facing = (home - hero.position).normalized()
+				hero.enter("idle")
+				if not await _wait(0.5, run):
+					return
+			"come":
+				world.dialog.close()
+				var left := 3.0
+				while hero.position.distance_to(come) > 9.0 and left > 0.0:
+					walk = (come - hero.position).normalized()
+					left -= get_process_delta_time()
+					await get_tree().process_frame
+					if run != _run:
+						return
+				walk = Vector2.ZERO
+				hero.facing = (home - hero.position).normalized()
+			"unlock":
+				world.dialog.close()
+				_tween().tween_property(guest, "position", Vector2(scene.key[0], scene.key[1]), 0.5).set_trans(Tween.TRANS_SINE)
+				if not await _wait(0.7, run):
+					return
+				Sound.play("jail_unlock" if Sound.has("jail_unlock") else "gate", 0.0, 0.0)
+				world.shake(3.0)
+				if not await _wait(0.55, run):
+					return
+				world.set_door(true)
+				if Sound.has("jail_door"):
+					Sound.play("jail_door", 5.0, 0.0)      # 녹음이 작아 올려 틉니다
+				if not await _wait(0.9, run):
+					return
+				_tween().tween_property(guest, "position", home, 0.5).set_trans(Tween.TRANS_SINE)
+				if not await _wait(0.6, run):
+					return
+			"hush":
+				Sound.soften(-10.0)
+				_tween().tween_method(_zoom_to.bind(frame), zoom, WAKE_NEAR, 1.4).set_trans(Tween.TRANS_SINE)
+			"loud":
+				Sound.soften(0.0)
+				_tween().tween_method(_zoom_to.bind(frame), zoom, WAKE_FAR, 1.0).set_trans(Tween.TRANS_SINE)
+		world.dialog.say(line[0], line[1])
+		while not world.dialog.passed:
+			await get_tree().process_frame
+			if run != _run:
+				return
+	world.dialog.close()
+	beat = "free"
+	_tween().tween_property(self, "zoom", 1.0, 0.8).set_trans(Tween.TRANS_SINE)
+	look = Vector2.ZERO
+	world.cinema.close()
+	if not await _wait(0.8, run):
+		return
+	_reset()
+	world.over = false
+
+
+## 눈을 뜨는 장면의 카메라 크기를 바꾸며, 대화 창 위에 사람들이 그대로 들어오게 볼 자리를 함께 옮깁니다.
+func _zoom_to(size: float, frame: Callable) -> void:
+	zoom = size
+	look = frame.call(size)
 
 
 ## 우두머리가 무릎을 꿇은 뒤의 연출(기획서 4.7.1 의 7과 "압도하는 연출"). 그제야 대검의 불을 모두 풀어 놓고, 주인공은 다가가지 못하며,

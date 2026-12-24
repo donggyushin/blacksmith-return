@@ -36,6 +36,9 @@ var _turn: Bandit
 var _turn_wait := 0.0
 var _arrows: Array[Arrow] = []
 var props: Array[Prop] = []
+## 싸우지 않고 곁에 있는 동행(맵 json 의 guest). 없으면 null.
+var guest: Companion
+var _ajar: Prop
 var _stands: Array[Vector2] = []      # 굴 안에 세운 화로. 몸이 지나가지 못합니다
 ## 걸을 자리를 칠한 그림(맵 json 의 walk). 흰 곳만 걸을 수 있습니다. 없으면 zones 의 다각형을 씁니다.
 var _walk: BitMap
@@ -128,6 +131,10 @@ func _ready() -> void:
 		prop.setup(row[0], Vector2(row[1], row[2]), row.size() > 3 and row[3], row[4] if row.size() > 4 else 1.0)
 		_sorted.add_child(prop)
 		props.append(prop)
+	if _data.has("guest"):
+		guest = Companion.new()
+		_sorted.add_child(guest)
+		guest.setup(_data.guest[0])
 	_make_view()
 	hero = Hero.new()
 	_sorted.add_child(hero)
@@ -167,7 +174,7 @@ func _ready() -> void:
 		if arg.begins_with("--fight="):
 			_first = clampi(int(arg.trim_prefix("--fight=")), 0, _data.fights.size() - 1)
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -247,6 +254,8 @@ func restart() -> void:
 		hero.position = _point(_data.fights[_first].retry)
 		_camera.position = hero.position
 	passage.unpack(hero)
+	if _data.has("wake"):
+		ending.wake(_data.wake)
 
 
 ## 쓰러진 싸움 앞에서 다시 합니다. 맵 json 의 싸움에 retry 자리가 있으면 거기서, 주운 물건을 그대로 들고 일어납니다.
@@ -298,6 +307,12 @@ func begin(index: int) -> void:
 	hero.facing = Vector2.UP
 	hero.position = _point(_data.gate.at) if index > 0 and _data.has("gate") else _point(_data.start)
 	hero.enter("idle")
+	hero.staged = ""
+	Sound.soften(0.0)
+	if guest:
+		guest.position = Vector2(_data.guest[1], _data.guest[2])
+	if _data.has("door"):
+		set_door(false)
 	_camera.position = hero.position
 	var list: Array = _data.fights[index].enemies if index < _data.fights.size() else []
 	for i in list.size():
@@ -340,6 +355,8 @@ func _process(delta: float) -> void:
 			pass
 		elif Input.is_action_just_pressed("roll"):
 			hero.press("roll")
+		elif _data.get("unarmed", false):
+			pass      # 칼을 빼앗긴 맵에서는 공격하지 못합니다
 		elif Input.is_action_just_pressed("attack"):
 			hero.press("attack")
 		elif Input.is_action_pressed("attack"):
@@ -384,6 +401,28 @@ func _process(delta: float) -> void:
 		if _drop > 1.8:
 			_drop = 0.0
 			_retry()
+
+
+## 잠긴 문(맵 json 의 door: 닫힌 문의 소품 shut, 열린 문의 소품과 자리 ajar, 트이는 길 gap)을 열거나 닫습니다.
+func set_door(open: bool) -> void:
+	var door: Dictionary = _data.door
+	if _ajar == null:
+		_ajar = Prop.new()
+		_ajar.setup(door.ajar[0], Vector2(door.ajar[1], door.ajar[2]), false)
+		_sorted.add_child(_ajar)
+		props.append(_ajar)
+	_ajar.visible = open
+	for prop in props:
+		if prop.kind == door.shut:
+			prop.visible = not open
+	var one := map_size / Vector2(_walk.get_size())
+	var from := Vector2i(Vector2(door.gap[0], door.gap[1]) / one)
+	_walk.set_bit_rect(Rect2i(from, Vector2i(Vector2(door.gap[2], door.gap[3]) / one) - from), open)
+
+
+## 문이 열려 있는지.
+func door_open() -> bool:
+	return _ajar != null and _ajar.visible
 
 
 ## 주인공과 깨어 있는 적을 가리는 물건을 비치게 합니다. 숨어 있는 적은 비추지 않습니다.

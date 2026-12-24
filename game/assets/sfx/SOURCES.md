@@ -18,6 +18,8 @@
 | `chief_land.ogg` | Freesound 868110 + 614062 + 733887 (위와 같음) + 758582 "Rubble Trouble 3" (magnuswaker). 자르고 낮춰 겹침 | 모두 CC0 1.0 | 2026-12-23 |
 | `chief_kneel.ogg` | Freesound 384890 "Knight Right Footstep on Gravel 5 (With Chainmail)" (Ali_6868) + 733887 + 390771 (위와 같음) + 585575 "Metal Thud" (BennettFilmTeacher) + 616504 "weapon drop" (Empiremonkey). 자르고 차례로 놓음 | 모두 CC0 1.0 | 2026-12-23 |
 | `chief_drop.ogg` | Freesound 616504 + 614062 + 390771 (위와 같음). 자르고 낮춰 겹침. 그림 폴더의 `round-2026-12-23-chief-overpower/chief_drop.py game` | 모두 CC0 1.0 | 2026-12-23 |
+| `jail_unlock.ogg` | Freesound 187341 "Unlocking Door with Key.wav" (baidonovan) + 450359 "key in antique lock unlock with handle in wood shutter door turn twists squeaks clicks latch slide unlock mechanism various on offmic.flac" (kyles) + 661641 "locking cell's door1 .wav" (bruno.auzet) + 675871 "S12-27 Jail door squeak; could be other large door.wav" (craigsmith). 자르고 낮춰 차례로 놓음 | 모두 CC0 1.0 | 2026-12-24 |
+| `jail_door.ogg` | Freesound 675871 (위와 같음) + 637583 "gate big rusty metal door garage open heavy creak rattle.flac" (kyles) + 566398 "Foley_Gate_Metal_Squeak_Stereo.wav" (Nox_Sound). 자르고 낮춰 겹침 | 모두 CC0 1.0 | 2026-12-24 |
 
 원본 주소: `https://freesound.org/s/<번호>/`
-다듬은 과정: 그림 폴더의 `round-2026-12-22-arrow-sound/pick.py` (후보 3번), `round-2026-12-22-sword-sound/pick.py` (4번), `round-2026-12-22-heavy-sound/pick.py` (2번), `round-2026-12-23-chief-sound/pick.py` (우두머리)
+다듬은 과정: 그림 폴더의 `round-2026-12-22-arrow-sound/pick.py` (후보 3번), `round-2026-12-22-sword-sound/pick.py` (4번), `round-2026-12-22-heavy-sound/pick.py` (2번), `round-2026-12-23-chief-sound/pick.py` (우두머리), `round-2026-12-24-jail-sound/pick.py game` (감옥)

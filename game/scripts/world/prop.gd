@@ -18,6 +18,8 @@ var radius := 0.0
 var flip := false
 ## 뒤에 숨을 수 있는 큰 물건. 적의 시야를 막습니다.
 var cover := false
+## 창살처럼 틈으로 뒤가 보이는 것. 사람이 뒤에 있어도 비치게 하지 않고, 둥근 그림자도 깔지 않습니다(props.json 의 see).
+var see := false
 
 var _sprite := Sprite2D.new()
 var _foot := Vector2.ZERO
@@ -35,6 +37,7 @@ func setup(kind_: String, at: Vector2, flip_: bool, bright := 1.0) -> void:
 	var row: Dictionary = _table[kind]
 	radius = row.radius
 	cover = row.get("cover", false)
+	see = row.get("see", false)
 	_foot = Vector2(row.foot[0], row.foot[1])
 	_sprite.texture = load(DIR % (kind + ".png"))
 	if not _images.has(kind):
@@ -52,7 +55,7 @@ func setup(kind_: String, at: Vector2, flip_: bool, bright := 1.0) -> void:
 
 ## 이 물건이 그 자리에 선 사람을 가리는지.
 func hides(at: Vector2) -> bool:
-	if at.y >= position.y or at.y < position.y - _foot.y or absf(at.x - position.x) > _image.get_width():
+	if see or at.y >= position.y or at.y < position.y - _foot.y or absf(at.x - position.x) > _image.get_width():
 		return false
 	var covered := 0
 	for point in BODY:
@@ -82,6 +85,8 @@ func push_out(at: Vector2, body: float) -> Vector2:
 
 
 func _draw() -> void:
+	if see:
+		return
 	var wide := _wide
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.4))
 	draw_circle(Vector2(wide * 0.15, 0), wide, Color(0.03, 0.02, 0.06, 0.30))
