@@ -15,10 +15,11 @@ const SLOTS := [
 	{"id": "slot_2", "key": "2", "at": Vector2(-116, -214), "frame": "button_small", "hole": 17.0, "quick": 1},
 	{"id": "bag", "key": "I", "at": Vector2(-54, -662), "frame": "button_small", "hole": 17.0},
 ]
-## 체력 틀을 놓을 자리와, 그 안의 홈과 둥근 자리(tools/art/hud_art.py 가 재서 알려 줍니다).
-const HEALTH_AT := Vector2(14, 8)
-const GROOVE := Rect2(123, 52, 222, 22)
-const BADGE := Vector2(62.5, 62.5)
+## 왼쪽 위의 체력: 초상화 판(tools/art/hud_art.py 의 plate)을 놓을 자리, 그 오른쪽으로 뻗는 막대의 크기, 그 밑의 동행의 판.
+const HEALTH_AT := Vector2(16, 14)
+const BAR := Vector2(168, 10)
+const MATE_AT := Vector2(22, 70)
+const DARK := Color("1a1216")
 
 var world: Fight
 var _face := Control.new()
@@ -40,7 +41,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS      # 가방에서 쓴 것이 뒤의 체력과 칸에도 바로 보이게
 	_body = Coach.font(500)
 	_strong = Coach.font(700)
-	for id: String in ["health_frame", "health_fill", "health_lag", "button_big", "button_small", "icon_portrait", "icon_attack", "icon_roll", "icon_bag"]:
+	for id: String in ["plate_hero", "plate_reed", "button_big", "button_small", "icon_attack", "icon_roll", "icon_bag"]:
 		_art[id] = load(ART % id)
 	_cap_box = key_box("key_small", 8, 7, 11)
 	_shade.color = Color(0.03, 0.02, 0.03, 0.0)
@@ -131,20 +132,38 @@ func _paint() -> void:
 func _health() -> void:
 	var hero := world.hero
 	var part: float = clampf(hero.hp / Rules.HERO.hp, 0.0, 1.0)
-	_face.draw_texture(_art.health_frame, HEALTH_AT + Vector2(3, 5), SHADOW)
-	_face.draw_texture(_art.health_frame, HEALTH_AT)
-	_groove("health_lag", _lag, Color.WHITE)
+	var plate: Texture2D = _art.plate_hero
+	# 막대는 판의 뒤에서 나와 오른쪽으로 뻗습니다
+	var at := HEALTH_AT + Vector2(plate.get_width() - 5.0, roundf((plate.get_height() - BAR.y) * 0.5))
+	_face.draw_rect(Rect2(at + Vector2(1, 3), BAR + Vector2(1, 1)), SHADOW)
+	_face.draw_rect(Rect2(at + Vector2(0, -1), BAR + Vector2(0, 2)), DARK)
+	_face.draw_rect(Rect2(at + Vector2(-1, 0), BAR + Vector2(2, 0)), DARK)
+	_face.draw_rect(Rect2(at, BAR), Color("33222a"))
+	_face.draw_rect(Rect2(at, Vector2(roundf(BAR.x * _lag), BAR.y)), Color("f3e6cb", 0.85))
 	# 체력이 적으면 천천히 깜빡입니다.
 	var low := 0.5 * (0.5 + 0.5 * sin(world.clock * 6.0)) if part < 0.3 else 0.0
-	_groove("health_fill", part, Color(1.0 + low, 1.0 + low, 1.0 + low))
+	var tint := Color(1.0 + low, 1.0 + low, 1.0 + low)
+	var wide := roundf(BAR.x * part)
+	_face.draw_rect(Rect2(at, Vector2(wide, BAR.y)), Color("c8372f") * tint)
+	_face.draw_rect(Rect2(at, Vector2(wide, 4)), Color("e25a44") * tint)
+	_face.draw_rect(Rect2(at + Vector2(0, 1), Vector2(wide, 1)), Color("f6a184") * tint)
+	_face.draw_rect(Rect2(at + Vector2(0, BAR.y - 2.0), Vector2(wide, 2)), Color("98262b") * tint)
 	if part > 0.0 and part < 1.0:
-		var x := roundf(HEALTH_AT.x + GROOVE.position.x + GROOVE.size.x * part)
-		_face.draw_rect(Rect2(x - 2.0, HEALTH_AT.y + GROOVE.position.y + 2.0, 2.0, GROOVE.size.y - 4.0), Color("ffd2a0"))
-	_middle("icon_portrait", HEALTH_AT + BADGE, Color.WHITE)
-	var text := "%d / %d" % [ceili(hero.hp), Rules.HERO.hp]
-	var wide := _strong.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-	var center := HEALTH_AT + GROOVE.get_center()
-	_text((center + Vector2(-wide * 0.5 - 6.0, 5.0)).round(), text, 14, INK)
+		_face.draw_rect(Rect2(at + Vector2(wide - 1.0, 0), Vector2(1, BAR.y)), Color("ffd2a0"))
+	_face.draw_texture(plate, HEALTH_AT + Vector2(1, 2), SHADOW)
+	_face.draw_texture(plate, HEALTH_AT)
+	_text(at + Vector2(BAR.x + 9.0, BAR.y), "%d" % ceili(hero.hp), 13, Color(INK, 0.9))
+	if world.guest:
+		_mate()
+
+
+## 동행의 작은 칸: 초상화와 이름. 아직 체력이 없어 막대는 없습니다.
+func _mate() -> void:
+	var plate: Texture2D = _art.plate_reed
+	_face.draw_texture(plate, MATE_AT + Vector2(1, 2), SHADOW)
+	_face.draw_texture(plate, MATE_AT)
+	var who: Dictionary = Names.WHO[world.guest.figure.who]
+	_text(MATE_AT + Vector2(plate.get_width() + 7.0, plate.get_height() * 0.5 + 5.0).round(), who.name, 14, Color(INK, 0.92))
 
 
 ## 우두머리의 체력. 싸우는 동안 화면 위 가운데에 보입니다. 아직 임시 그림이라 네모로 그립니다.
@@ -169,15 +188,6 @@ func _boss() -> void:
 	_face.draw_rect(Rect2(at, Vector2(roundf(wide * part), 14)), Color(fill, _boss_in))
 	_face.draw_rect(Rect2(at, Vector2(roundf(wide * part), 4)), Color(fill.lightened(0.3), _boss_in))
 	_face.draw_rect(Rect2(at + Vector2(roundf(wide * Rules.CHIEF.half) - 1.0, -2.0), Vector2(2, 18)), Color(GOLD, 0.9 * _boss_in))
-
-
-## 체력 틀의 홈을 왼쪽부터 part 만큼 채웁니다. 그림은 틀과 같은 크기입니다.
-func _groove(art: String, part: float, tint: Color) -> void:
-	if part <= 0.0:
-		return
-	var texture: Texture2D = _art[art]
-	var piece := Rect2(0, 0, roundf(GROOVE.position.x + GROOVE.size.x * part), texture.get_height())
-	_face.draw_texture_rect_region(texture, Rect2(HEALTH_AT, piece.size), piece, tint)
 
 
 func _slot(slot: Dictionary) -> void:

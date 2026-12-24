@@ -66,23 +66,40 @@ def emblem():
     image.crop(image.getbbox()).save(OUT / "icon_emblem.png")
 
 
-def portrait():
-    """체력 칸의 둥근 자리에 넣는 주인공의 초상화. 게임의 주인공 그림(PixelLab, 남동쪽을 보는 선 모습)의 머리와 어깨를
-    크기를 바꾸지 않고 둥글게 오려, 화덕의 불빛 같은 어두운 바탕 위에 놓습니다(문양 icon_emblem 과 같은 크기)."""
-    hero = Image.open(Path.home() / "Documents/blacksmith-return-art/round-2026-12-22-hero-pixellab/raw/s7/Longsword/rotations/south-east.png").convert("RGBA")
-    size, at = 53, (131, 79)                          # 둥근 자리의 지름, 그 한가운데에 올 주인공 그림의 자리(코끝쯤)
+CHARS = Path.home() / "Documents/blacksmith-return-art"
+# 초상화: (게임의 인물 그림, 둥근 자리의 한가운데에 올 그림의 자리, 바깥 지름, 테의 밝은 색과 어두운 색, 바탕의 어두운 색과 밝은 색)
+PLATES = {
+    "hero": (CHARS / "round-2026-12-22-hero-pixellab/raw/s7/Longsword/rotations/south-east.png", (131, 77), 50,
+             (236, 200, 128), (150, 104, 52), (40, 26, 34), (150, 78, 38)),
+    "reed": (CHARS / "round-2026-12-24-companion/pixellab/raw/Idle/rotations/south.png", (134, 65), 42,
+             (160, 204, 216), (76, 120, 138), (26, 32, 42), (62, 96, 110)),
+}
+
+
+def plate(name):
+    """체력 칸의 초상화. 게임의 인물 그림의 머리와 어깨를 크기 그대로 둥글게 오려 얇은 테를 두릅니다.
+    테는 바깥의 어두운 선 1px, 빛깔 2px(위가 밝고 아래가 어두움), 안쪽의 어두운 선 1px 입니다."""
+    source, at, size, light, dark, low, high = PLATES[name]
+    body = Image.open(source).convert("RGBA")
+    c = (size - 1) / 2
     y, x = np.mgrid[:size, :size]
-    far = np.hypot(x - 26, y - 26)
-    glow = np.clip(1.0 - np.hypot(x - 26, y - 40) / 40.0, 0.0, 1.0)
-    glow = np.round(glow * 5) / 5                     # 층이 지게 해서 도트 그림처럼 보이게 합니다
-    back = np.array([40, 26, 34]) + glow[..., None] * (np.array([150, 78, 38]) - np.array([40, 26, 34]))
-    disc = np.dstack([back, np.full((size, size), 255.0)]).astype(np.uint8)
-    image = Image.fromarray(disc)
-    image.alpha_composite(hero.crop((at[0] - 26, at[1] - 26, at[0] + 27, at[1] + 27)))
+    far = np.hypot(x - c, y - c)
+    glow = np.round(np.clip(1.0 - np.hypot(x - c, y - size * 0.78) / (size * 0.75), 0.0, 1.0) * 5) / 5      # 층이 지게 해서 도트 그림처럼
+    back = np.array(low) + glow[..., None] * (np.array(high) - np.array(low))
+    image = Image.fromarray(np.dstack([back, np.full((size, size), 255.0)]).astype(np.uint8))
+    half = size // 2
+    image.alpha_composite(body.crop((at[0] - half, at[1] - half, at[0] - half + size, at[1] - half + size)))
     a = np.array(image)
-    a[far > 26.5] = 0
-    Image.fromarray(a).save(OUT / "icon_portrait.png")
-    print("icon_portrait", (size, size))
+    r = size / 2
+    ink = [26, 18, 22, 255]
+    a[far > r - 4.5] = ink
+    ring = (far > r - 3.5) & (far <= r - 1.5)
+    tone = np.clip((y - c) / r * 0.9 + (x - c) / r * 0.35, -1, 1)[..., None]       # 왼쪽 위에서 빛이 듭니다
+    shade = np.where(tone < -0.3, np.array(light), np.where(tone > 0.45, np.array(dark), (np.array(light) * 0.55 + np.array(dark) * 0.45)))
+    a[ring, :3] = shade[ring].astype(np.uint8)
+    a[far > r - 0.5] = 0
+    Image.fromarray(a).save(OUT / f"plate_{name}.png")
+    print(f"plate_{name}", (size, size))
 
 
 def plaque():
@@ -119,7 +136,8 @@ def crop(name, out):
 OUT.mkdir(parents=True, exist_ok=True)
 health()
 emblem()
-portrait()
+for who in PLATES:
+    plate(who)
 plaque()
 crop("ring_0", "button_big")
 crop("slot_1", "button_small")

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bbpfqp8g7rpft"
-path="res://.godot/imported/icon_portrait.png-c9a4f8c6f5f6ddd98e52be46fbc9fc89.ctex"
+uid="uid://coocqgsu8478y"
+path="res://.godot/imported/plate_reed.png-04c1ba4625d7e6ed55e18248a1f1eb8f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/icon_portrait.png"
-dest_files=["res://.godot/imported/icon_portrait.png-c9a4f8c6f5f6ddd98e52be46fbc9fc89.ctex"]
+source_file="res://assets/ui/plate_reed.png"
+dest_files=["res://.godot/imported/plate_reed.png-04c1ba4625d7e6ed55e18248a1f1eb8f.ctex"]
 
 [params]
 
