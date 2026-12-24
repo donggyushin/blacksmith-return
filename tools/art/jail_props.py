@@ -28,10 +28,13 @@ def load(name: str) -> Image.Image:
 def hinge(image: Image.Image) -> list[int]:
     """열린 문의 경첩 기둥의 밑동. 기둥은 그림의 왼쪽 끝에 곧게 서 있고, 문짝은 거기서 오른쪽 아래로 뻗습니다."""
     a = np.array(image.getchannel("A")) > 0
-    left = int(np.where(a.any(0))[0].min())
-    # 기둥: 왼쪽 끝에서부터, 위에서 아래까지 거의 다 채워진 열들
+    # 기둥: 왼쪽에서 처음 만나는, 위에서 아래까지 꽉 찬 열들의 한 묶음(그 오른쪽의 꽉 찬 열은 문짝의 창살입니다)
     tall = a.sum(0)
-    post = [x for x in range(left, min(left + 24, a.shape[1])) if tall[x] > tall[left:left + 24].max() * 0.8]
+    full = tall >= tall[:24].max() * 0.9
+    first = int(np.argmax(full))
+    post = [first]
+    while full[post[-1] + 1]:
+        post.append(post[-1] + 1)
     low = max(int(np.where(a[:, x])[0].max()) for x in post)
     return [int(round((post[0] + post[-1]) / 2)), low + 1 - GROUND]
 

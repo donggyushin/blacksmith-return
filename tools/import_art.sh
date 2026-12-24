@@ -29,6 +29,7 @@ mkdir -p "$to/props" && cp "$art/round-2026-12-22-forest-props/out/"{pine,spruce
 cp "$art/round-2026-12-22-forest-props/out/props.json" "$to/props/props.json"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/cave_props.py "$art/round-2026-12-23-cave/codex" "$to/props"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/cave_props.py "$art/round-2026-12-23-den/codex" "$to/props" den
+uv run -q --no-project --with pillow --with numpy python -I tools/art/jail_props.py "$art/round-2026-12-24-jail/codex" "$to/props"
 cuts="$art/round-2026-12-22-memory-cuts"
 cp "$cuts/fix/5_smile.png" "$to/ending/cut_smile.png"
 # 우두머리의 컷은 새 생김새(C1)로 다시 그린 것입니다. 대검에 아직 불이 붙지 않은 쪽(A)을 씁니다.
