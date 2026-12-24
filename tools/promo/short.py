@@ -33,6 +33,16 @@ DESIGNS = [(ART / "round-2026-12-22-bandit-chief/codex/A3.png", ("sprite", 5, "�
     (CHIEF / f"C{n}.png", ("sprite", 4, f"새 시안 {n}")) for n in (1, 1, 2, 2, 3, 3, 4, 4)] + [(CHIEF / "C1.png", ("sprite", 4, "이걸로"))] * 3
 HANDS = [(HAND / "codex/A_hand.png", ("band", 0.5, "1. 누워서 본 눈높이"))] * 3 + [(HAND / "codex/B_face.png", ("band", 0.47, "2. 손바닥이 뒤집힘"))] * 3 + [
     (HAND / "codex2/A_standing.png", ("band", 0.47, "3. 서서 내려다본 손"))] * 3 + [(HAND / "codex2/B_front.png", ("band", 0.66, "4. 이걸로"))] * 5
+# 4일차: 동행의 시안 다섯 → 머리를 키운 넷 → 칼을 펴고 눕힘 → PixelLab 이 돌려 그린 여덟 방향(붙인 이름이 한 칸씩 밀림) → 체력 칸의 전후
+MATE, DAY4 = ART / "round-2026-12-24-companion", ART / "shorts/day4"
+MATES = [(MATE / f"codex/D{n}.png", ("sprite", 5, f"시안 {n}")) for n in (1, 1, 2, 2, 3, 3, 4, 4, 5, 5)] + [(MATE / "codex/D2.png", ("sprite", 5, "둘째로"))] * 2
+HEADS = [(MATE / "codex/D2.png", ("sprite", 5, "머리가 작다"))] * 2 + [(MATE / f"codex2/R{n}.png", ("sprite", 5, f"다시 {n}")) for n in (1, 2, 3, 4)] + [
+    (MATE / "codex2/R4.png", ("sprite", 5, "이걸로"))] * 2
+SWORD = [(DAY4 / "sword_bent.png", ("sprite", 9, "칼이 휘었다"))] * 3 + [(DAY4 / "sword_vertical.png", ("sprite", 9, "폈더니 꼿꼿하다"))] * 2 + [
+    (DAY4 / "sword_leaning.png", ("sprite", 9, "비스듬히"))] * 3
+TURN = [(MATE / f"pixellab/raw/Idle/rotations/{d}.png", ("sprite", 5, f"AI: “{k}”")) for d, k in (
+    ("south", "남"), ("south-east", "남동"), ("east", "동"), ("north-east", "북동"), ("north", "북"), ("north-west", "북서"), ("west", "서"), ("south-west", "남서"))]
+PLATE = [(DAY4 / "hud_before.png", ("band", 0.5, "크고 무겁다"))] * 4 + [(DAY4 / "hud_after.png", ("band", 0.5, "작고 가볍게"))] * 4
 # music: 곡에서 쓸 자리(초)와 길이. gain: 곡의 크기. back: 마지막 컷의 그림과, 세로로 자를 때 가운데에 둘 가로 자리(0~1)
 # cuts: (장면, 길이(박), 시작할 장, 작은 글, 큰 글[, 글의 세로 자리]). 박을 모두 더하면 네 박자의 마디로 떨어져야 합니다
 # "title" 은 그림 위에 제목을 얹고, "plan" 은 굴의 지도 위로 숨어 갈 길을 그립니다. pages 에 적은 장면은 그림을 한 박에 하나씩 넘깁니다
@@ -93,6 +103,27 @@ DAYS = {
             (14, "그리고", "막아도 소용없다.\n한 방에 날아간다.", HIGH),
             (14, "밤 11:23", "너무 뜨거워 보스도 대검을\n놓친다. AI는 처음에\n주인공 칼을 떨어뜨렸다.", HIGH),
             (14, "밤 11:32", "덴 손 그림은 네 장 그렸다.\n누워서 본 눈높이였고,\n손바닥이 뒤집혀 있었다.", HIGH),
+        ],
+    },
+    # 곡은 한 박이 0.652초인 네 박자입니다. 컷은 두 마디(여덟 박)씩 바뀝니다.
+    # wake 는 jail 과 같은 장면(감옥)의 앞부분입니다. 위아래에 검은 띠가 있어 내려서 씁니다(make.sh 가 같은 폴더를 두 이름으로 잇습니다)
+    "4": {
+        "song": ART / "round-2026-12-22-bgm/original/Peritune_Whistling_Winds.ogg", "music": (5.18, 54.78), "gain": 0.42,
+        "credit": "음악  Whistling_Winds  PeriTune (peritune.com)  CC BY 4.0", "back": (GAME / "assets/title/title.png", 0.755),
+        "pages": {"mates": MATES, "heads": HEADS, "sword": SWORD, "turn": TURN, "plate": PLATE}, "drop": {"wake": 120},
+        "cuts": [("wake", 8, 170), ("mates", 12, 0), ("heads", 8, 0), ("wake", 8, 640), ("sword", 8, 0), ("turn", 8, 0), ("jail", 8, 1195), ("jail", 8, 1508),
+                 ("plate", 8, 0), ("title", 8, 0, "5일차에 계속", "Blacksmith Return")],
+        "head": (8, "AI로 게임 만들기", "4일차"),
+        "cards": [
+            (8, "오늘의 고민", "졌다. 눈을 뜨면 감옥이다.\n철창 밖의 저 사람은\n어떻게 생겼을까?", 1240),
+            (12, "12월 24일  밤 11:11", "동그란 안경, 묶은 긴 머리,\n긴 코트, 얇고 긴 칼.\n말로 묘사해 다섯을 그렸다.", HIGH),
+            (8, "밤 11:21", "둘째를 골랐는데 머리가 작다.\n주인공과 등신을 맞춰\n넷을 더 그렸다.", HIGH),
+            (8, "밤 11:31", "감옥과 철창을 만들었다.\n말을 주고받다가\n철컥, 문이 열린다.", 1240),
+            (8, "밤 11:42", "칼이 휘어 있어서 폈다.\n이번엔 땅과 수직이라\n어색하다. 비스듬히 눕혔다.", HIGH),
+            (8, "밤 11:50", "여덟 방향으로 돌려 그렸다.\nAI가 붙인 방향 이름이\n전부 한 칸씩 밀려 있었다.", HIGH),
+            (8, "밤 11:55", "이제 리드가 따라다닌다.\n가방을 두고 떠나려 하면\n불러 세운다.", HIGH),
+            (8, "그래서", "가방을 주워야\n가방이 열린다.\n약도 그때부터 쓴다.", HIGH),
+            (8, "12월 25일  밤 12:35", "체력 칸이 크고 무거웠다.\n작게 줄이고, 그 밑에\n리드의 칸을 달았다.", HIGH),
         ],
     },
 }

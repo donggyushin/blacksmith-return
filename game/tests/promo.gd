@@ -28,6 +28,9 @@ static var SCENES := {
 	"blaze": {"sec": 14.0, "duel": 0.515},
 	"unveil": {"sec": 12.0, "unveil": Vector2(1300, 1120)},
 	"over": {"sec": 46.0, "duel": 0.515, "finish": true},
+	# 4일차. 감옥에서 눈을 떠 리드가 문을 열어 주고, 가방 없이 떠나려다 불려 세워져 가방을 챙겨 다시 떠납니다.
+	# 대화 창은 세로 화면보다 넓어 숨기고, 말은 봇이 넘깁니다. 단계가 바뀔 때마다 몇째 장인지 적어 둡니다(PROMO ...)
+	"jail": {"sec": 44.0, "jail": true},
 }
 
 var world: Fight
@@ -38,6 +41,10 @@ var _leg := 1
 var _tap := 0.0
 var _pro: Node            # 우두머리와 싸우는 솜씨는 시험 봇(tests/chief.gd)의 것을 빌립니다
 var _read := 0.0
+var _stage := ""
+var _route: Array[Vector2] = []
+var _rest := 0.0
+var _frame := 0
 
 
 func _ready() -> void:
@@ -51,6 +58,10 @@ func _ready() -> void:
 
 func _begin() -> void:
 	Sound.music("")
+	if _scene.has("jail"):      # 눈을 뜨는 연출이 화면 틀을 숨기고 끝나면 다시 보입니다
+		world.coach.visible = false
+		world.coach.done = {"walk": true, "roll": true, "bag": true}
+		return
 	world.hud.visible = _scene.has("hud")
 	world.coach.visible = false
 	world.coach.done = {"walk": true, "roll": true, "bag": true}
@@ -149,6 +160,9 @@ func think(dt: float) -> Vector2:
 	if _time > _scene.sec:
 		get_tree().quit()
 	var hero := world.hero
+	_frame += 1
+	if _scene.has("jail"):
+		return _jail(dt)
 	if _scene.has("unveil"):
 		return Vector2.ZERO
 	if _scene.has("duel"):
@@ -228,3 +242,51 @@ func _duel(dt: float) -> Vector2:
 		return (boss.position - hero.position).normalized()
 	_pro.set("_tap", _pro.get("_tap") - dt)
 	return _pro.call("_play", boss)
+
+
+## 감옥: 말을 넘기며 눈을 뜨는 연출을 보고, 문으로 나가 서쪽으로 가다 불려 세워지고, 돌아가 가방을 챙겨 다시 떠납니다.
+func _jail(dt: float) -> Vector2:
+	var hero := world.hero
+	var talk := world.dialog
+	talk.visible = false
+	if talk.open and not talk.passed:
+		_read += dt
+		if _read > 0.34:
+			_read = 0.0
+			talk.press()
+	if world.over or world.ending.beat != "":
+		return Vector2.ZERO
+	var data: Dictionary = world._data
+	var gap: Array = data.door.gap
+	var door := Vector2((gap[0] + gap[2]) * 0.5, (gap[1] + gap[3]) * 0.5)
+	var edge := Vector2(data.pack.edge[0], data.pack.edge[1])
+	var out: Array[Vector2] = [door + Vector2(0, -34), door + Vector2(0, 66), Vector2(700, 900), Vector2(390, 920), edge + Vector2(20, 0)]
+	_rest -= dt
+	match _stage:
+		"":
+			_to("free", [], 0.7)
+		"free":
+			if _rest <= 0.0:
+				_to("leave", out, 0.0)
+		"leave":
+			if world.speech.showing().has(data.pack.ask):
+				_to("asked", [], 1.5)
+		"asked":
+			if _rest <= 0.0:
+				_to("fetch", [Vector2(700, 900), door + Vector2(0, 66), door + Vector2(0, -34), Vector2(data.pack.at[0], data.pack.at[1])], 0.0)
+		"fetch":
+			if world.packed:
+				_to("packed", [], 1.0)
+		"packed":
+			if _rest <= 0.0:
+				_to("go", out, 0.0)
+	while _route.size() > 1 and hero.position.distance_to(_route[0]) < 16.0:
+		_route.remove_at(0)
+	return (_route[0] - hero.position).normalized() if not _route.is_empty() and hero.position.distance_to(_route[0]) > 4.0 else Vector2.ZERO
+
+
+func _to(stage: String, route: Array, rest: float) -> void:
+	_stage = stage
+	_rest = rest
+	_route.assign(route)
+	print("PROMO %s %d" % [stage, _frame])

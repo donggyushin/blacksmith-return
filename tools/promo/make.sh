@@ -22,6 +22,11 @@ case "$day" in
   1) first=9d95025 ;;                                  # "맨 처음" 장면에 쓰는, 처음 만든 판의 커밋
   2) first=da27cff ;;                                  # 동굴에 새 그림을 넣기 바로 전의 커밋
   3) first=c41c78b ;;                                  # 우두머리와 임시 그림으로 처음 싸우던 판
+  4)                                                   # 예전 판을 찍지 않습니다. 감옥의 한 장면을 길게 찍어 두 이름(wake 는 눈뜨는 연출)으로 씁니다
+    FRAMES=2700 film jail tall --map=jail --promo --scene=jail
+    ln -s jail "$work/shots/wake"
+    uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
+    exit ;;
   *) echo "모르는 일차: $day"; exit 1 ;;
 esac
 mkdir "$work/early"
