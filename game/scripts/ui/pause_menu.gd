@@ -1,6 +1,6 @@
 class_name PauseMenu
 extends CanvasLayer
-## Esc 로 여닫는 멈춤 화면. 마우스로도, 화살표·W·S 와 Enter 로도 고를 수 있습니다.
+## Esc 로 여닫는 멈춤 화면. 마우스로도, 화살표와 Enter 로도 고를 수 있습니다.
 
 signal restart
 

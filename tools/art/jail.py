@@ -49,13 +49,14 @@ TALK = [
     ["hero", "……그 검, 우리 아버지 거야.", "hush"],
     ["reed", "들었어. 그러니까 찾으러 가자고."],
     ["hero", "도둑질은 처음인데. 잘 가르쳐 줘, 선배.", "loud"],
-    ["reed", "선배 소리 좋네. 따라와, 후배."],
 ]
 WAKE = {"come": COME, "key": KEY, "talk": TALK}
+# 주인공의 가방: 놓인 자리(at), 챙기지 않고 다가가면 리드가 묻는 자리(edge: x, y, 반지름. 그 안으로는 들어가지 못함)와 묻는 말
+PACK = {"at": [884, 596], "edge": [215, 920, 130], "ask": "어이, 가방 안 챙겨?"}
 BRAZIERS = [[1215, 800], [455, 850]]
 # 소품 [그림, x, y, 뒤집기, 밝기]
 PROPS = [[name, x, y, False, 1] for name, x, y in BARRED] + [
-    ["cave_bedroll", 800, 578, False, 1], ["cave_rock2", 1010, 520, True, 1],
+    ["jail_bedroll", 800, 578, False, 1], ["cave_rock2", 1010, 520, True, 1],
     ["den_table", 1330, 905, False, 1], ["cave_barrel", 1400, 810, False, 1], ["cave_crates", 330, 770, False, 1], ["cave_barrel", 560, 760, True, 1],
     ["cave_stalagmite1", 1445, 1010, True, 1], ["cave_rock1", 420, 1085, False, 1], ["cave_rock4", 1230, 1095, True, 1], ["cave_stalagmite2", 285, 1050, False, 1]]
 
@@ -72,10 +73,10 @@ Image.fromarray((walk[2::4, 2::4] > 0).astype(np.uint8) * 255).save(OUT / "jail_
 json.dump({"picture": "jail.png", "walk": "jail_walk.png", "sky": "464058", "lit": True, "size": [W, H], "start": START, "zones": {},
            "braziers": BRAZIERS, "lamps": [[850, 560, 560, 0.42, "8c93c0"]],
            # 곡은 기획자가 아직 고르지 않았습니다. 굴의 곡을 낮춰 임시로 씁니다
-           "music": ["drums_of_the_deep", -9.0, 8.0], "unarmed": True, "guest": ["reed", *REED], "door": DOOR, "wake": WAKE,
+           "music": ["drums_of_the_deep", -9.0, 8.0], "unarmed": True, "guest": ["reed", *REED], "door": DOOR, "wake": WAKE, "pack": PACK,
            "fights": [], "items": [], "props": PROPS},
           open(OUT / "jail.json", "w"), ensure_ascii=False, separators=(",", ":"))
-spots = {"start": START, "come": COME, "reed": REED, "key": KEY}
+spots = {"start": START, "come": COME, "reed": REED, "key": KEY, "pack": PACK["at"]}
 bad = [k for k, (x, y) in spots.items() if not walk[y, x]]
 x0, y0, x1, y1 = DOOR["gap"]
 if walk[BARS - 10:BARS + 10, x0:x1].any():

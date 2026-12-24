@@ -9,10 +9,10 @@ const INK := Color("f7efdf")
 const SHADOW := Color(0.02, 0.01, 0.03, 0.42)
 ## at 은 오른쪽 아래 모서리에서 잰 버튼의 가운데, frame 은 틀, hole 은 틀 안쪽 빈 자리의 반지름.
 const SLOTS := [
-	{"id": "attack", "key": "J", "at": Vector2(-98, -104), "frame": "button_big", "hole": 34.0},
+	{"id": "attack", "key": "Q", "at": Vector2(-98, -104), "frame": "button_big", "hole": 34.0},
 	{"id": "roll", "key": "Space", "at": Vector2(-196, -74), "frame": "button_small", "hole": 17.0},
-	{"id": "slot_1", "key": "Q", "at": Vector2(-184, -164), "frame": "button_small", "hole": 17.0, "quick": 0},
-	{"id": "slot_2", "key": "E", "at": Vector2(-116, -214), "frame": "button_small", "hole": 17.0, "quick": 1},
+	{"id": "slot_1", "key": "1", "at": Vector2(-184, -164), "frame": "button_small", "hole": 17.0, "quick": 0},
+	{"id": "slot_2", "key": "2", "at": Vector2(-116, -214), "frame": "button_small", "hole": 17.0, "quick": 1},
 	{"id": "bag", "key": "I", "at": Vector2(-54, -662), "frame": "button_small", "hole": 17.0},
 ]
 ## 체력 틀을 놓을 자리와, 그 안의 홈과 둥근 자리(tools/art/hud_art.py 가 재서 알려 줍니다).
@@ -40,7 +40,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS      # 가방에서 쓴 것이 뒤의 체력과 칸에도 바로 보이게
 	_body = Coach.font(500)
 	_strong = Coach.font(700)
-	for id: String in ["health_frame", "health_fill", "health_lag", "button_big", "button_small", "icon_emblem", "icon_attack", "icon_roll", "icon_bag"]:
+	for id: String in ["health_frame", "health_fill", "health_lag", "button_big", "button_small", "icon_portrait", "icon_attack", "icon_roll", "icon_bag"]:
 		_art[id] = load(ART % id)
 	_cap_box = key_box("key_small", 8, 7, 11)
 	_shade.color = Color(0.03, 0.02, 0.03, 0.0)
@@ -87,7 +87,12 @@ func pressed(id: String) -> void:
 
 ## 주운 것을 잠깐 알립니다.
 func toast(id: String, amount: int) -> void:
-	_toasts.append({"id": id, "text": "%s +%d" % [Items.label(id), amount], "t": 0.0})
+	_toasts.append({"icon": Items.icon(id), "text": "%s +%d" % [Items.label(id), amount], "t": 0.0})
+
+
+## 화면 가운데 위에 잠깐 뜨는 알림. art 는 화면 틀의 그림 이름입니다.
+func notice(art: String, text: String) -> void:
+	_toasts.append({"icon": _art[art], "text": text, "t": 0.0})
 
 
 func _process(delta: float) -> void:
@@ -114,7 +119,8 @@ func _paint() -> void:
 	_health()
 	_boss()
 	for slot: Dictionary in SLOTS:
-		_slot(slot)
+		if world.packed or not (slot.id == "bag" or slot.has("quick")):      # 가방을 빼앗긴 동안에는 가방과 단축 칸이 없습니다
+			_slot(slot)
 	_notes()
 	if _red > 0.0:
 		var size := _face.size
@@ -134,7 +140,7 @@ func _health() -> void:
 	if part > 0.0 and part < 1.0:
 		var x := roundf(HEALTH_AT.x + GROOVE.position.x + GROOVE.size.x * part)
 		_face.draw_rect(Rect2(x - 2.0, HEALTH_AT.y + GROOVE.position.y + 2.0, 2.0, GROOVE.size.y - 4.0), Color("ffd2a0"))
-	_middle("icon_emblem", HEALTH_AT + BADGE, Color.WHITE)
+	_middle("icon_portrait", HEALTH_AT + BADGE, Color.WHITE)
 	var text := "%d / %d" % [ceili(hero.hp), Rules.HERO.hp]
 	var wide := _strong.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 	var center := HEALTH_AT + GROOVE.get_center()
@@ -208,7 +214,7 @@ func _notes() -> void:
 	for i in _toasts.size():
 		var note := _toasts[_toasts.size() - 1 - i]
 		var alpha := minf(note.t * 6.0, 1.0) * clampf((2.4 - note.t) * 2.5, 0.0, 1.0)
-		var icon := Items.icon(note.id)
+		var icon: Texture2D = note.icon
 		var wide := _strong.get_string_size(note.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
 		var at := Vector2(_face.size.x * 0.5 - wide * 0.5, _face.size.y * 0.30 - i * 40.0 - 10.0 * minf(note.t, 1.0)).round()
 		_face.draw_texture(icon, (at + Vector2(-26, -7) - icon.get_size() * 0.5).round(), Color(1, 1, 1, alpha))

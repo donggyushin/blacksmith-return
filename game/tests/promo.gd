@@ -118,14 +118,14 @@ func _begin() -> void:
 	world._camera.position = hero.position + Vector2(0, -50)
 
 
-## 가방을 열고, 한 병을 마시고, E 칸에 넣습니다.
+## 가방을 열고, 한 병을 마시고, 2 칸에 넣습니다.
 func _play_bag() -> void:
 	await get_tree().create_timer(0.15).timeout
 	world.bag_window.open()
 	await get_tree().create_timer(0.55).timeout
 	world.bag_window._use()
 	await get_tree().create_timer(0.55).timeout
-	_press(KEY_E)
+	_press(KEY_2)
 	await get_tree().create_timer(1.0).timeout
 	get_tree().quit()
 

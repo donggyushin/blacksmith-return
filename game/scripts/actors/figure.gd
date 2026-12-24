@@ -25,6 +25,8 @@ static var _counts := {}
 static var _shader: Shader
 
 var who := "hero"
+## who 에게 그 동작의 시트가 없을 때 대신 쓸 사람. 맨손 주인공(hero_bare)에게 아직 없는 동작은 칼 든 주인공의 것으로 그립니다.
+var spare := ""
 var eight := true
 ## 임시 그림에서 쓸 칼의 각도(facing 기준, 라디안)와 몸짓.
 var blade := 0.9
@@ -69,18 +71,28 @@ static func frames(who_: String, motion: String) -> int:
 	return int(texture.get_width() / float(CELL)) if texture else 0
 
 
+## 그 동작을 누구의 시트로 그릴지.
+func _whose(motion: String) -> String:
+	return spare if spare != "" and sheet(who, motion) == null else who
+
+
+## 그 동작의 시트의 한 줄의 칸 수. 시트가 없으면 0.
+func columns(motion: String) -> int:
+	return frames(_whose(motion), motion)
+
+
 ## 그 방향이 시트의 몇째 줄인지. 시트가 없으면 -1. 그림 안의 자리를 찾을 때 씁니다.
 func row(motion: String, facing: Vector2) -> int:
-	var texture := sheet(who, motion)
+	var texture := sheet(_whose(motion), motion)
 	return -1 if texture == null else int(_row(facing, _full(texture))[0])
 
 
 ## 그 방향의 줄에 실제로 그려진 장 수. 시트가 없으면 0.
 func row_frames(motion: String, facing: Vector2) -> int:
-	var texture := sheet(who, motion)
+	var texture := sheet(_whose(motion), motion)
 	if texture == null:
 		return 0
-	var key := DIR % [who, motion]
+	var key := DIR % [_whose(motion), motion]
 	if not _counts.has(key):
 		_counts[key] = _count(texture)
 	return _counts[key][_row(facing, _full(texture))[0]]
@@ -113,7 +125,7 @@ func light(amount: float) -> void:
 
 func show_frame(motion: String, frame: int, facing: Vector2) -> void:
 	_facing = facing
-	var texture := sheet(who, motion)
+	var texture := sheet(_whose(motion), motion)
 	_temp = texture == null
 	if _temp:
 		var still := sheet("hero", "still")
@@ -121,7 +133,7 @@ func show_frame(motion: String, frame: int, facing: Vector2) -> void:
 		_sprite.region_enabled = false
 		_sprite.offset = Vector2(-still.get_width() * 0.5, -still.get_height() + 6)
 		_sprite.flip_h = facing.x < -0.05
-		_sprite.self_modulate = TINT[who]
+		_sprite.self_modulate = TINT.get(who, Color.WHITE)
 		_sprite.rotation = spin + lean * (signf(facing.x) if absf(facing.x) > 0.2 else 0.0)
 		_sprite.scale = Vector2(1.0 / squeeze, squeeze) * size
 		_sprite.position = Vector2(0, -80) + Vector2(0, 80).rotated(_sprite.rotation) if spin != 0.0 else Vector2.ZERO

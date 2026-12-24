@@ -26,7 +26,8 @@ func _ready() -> void:
 	add_child(_face)
 
 
-func say(who: Actor, text: String, after := 0.0, stay := STAY) -> void:
+## who 는 머리의 높이(head)를 아는 사람입니다(Actor 또는 Companion).
+func say(who: Node2D, text: String, after := 0.0, stay := STAY) -> void:
 	_said.append({"who": who, "text": text, "t": -after, "stay": stay})
 
 

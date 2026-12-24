@@ -6,6 +6,7 @@ art="$HOME/Documents/blacksmith-return-art"
 bandits="$art/round-2026-12-22-bandits/codex"
 to=game/assets
 uv run -q --no-project --with pillow --with numpy --with scipy python tools/art/hero_sheets.py
+uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/hero_bare_sheets.py
 for who in sword bow; do
   for motion in walk idle atk hurt down; do
     [ -f "$bandits/${who}_$motion.png" ] && cp "$bandits/${who}_$motion.png" "$to/characters/$who/$motion.png"
@@ -21,7 +22,7 @@ uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-pyt
 uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python -I tools/art/den.py "$art/round-2026-12-23-cave/codex" "$to/map"
 uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python -I tools/art/jail.py "$art/round-2026-12-23-cave/codex" "$to/map"
 # 동행 리드는 아직 서 있는 그림 한 장입니다(기획자가 고른 시안 R4 의 칼집을 곧게 고친 것. 그 폴더의 straighten.py)
-uv run -q --no-project --with pillow --with numpy python -I tools/art/reed_sheet.py "$art/round-2026-12-24-companion/codex2/R4_straight.png" "$to/characters"
+uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/reed_sheets.py
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/sit_sheets.py "$art/round-2026-12-23-den" "$to/characters"
 cp "$art/round-2026-12-22-brazier/codex/brazier.png" "$to/map/brazier.png"
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/hud_art.py "$art/round-2026-12-22-hud-frames" "$to/ui"
@@ -29,7 +30,7 @@ mkdir -p "$to/props" && cp "$art/round-2026-12-22-forest-props/out/"{pine,spruce
 cp "$art/round-2026-12-22-forest-props/out/props.json" "$to/props/props.json"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/cave_props.py "$art/round-2026-12-23-cave/codex" "$to/props"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/cave_props.py "$art/round-2026-12-23-den/codex" "$to/props" den
-uv run -q --no-project --with pillow --with numpy python -I tools/art/jail_props.py "$art/round-2026-12-24-jail/codex" "$to/props"
+uv run -q --no-project --with pillow --with numpy python -I tools/art/jail_props.py "$art/round-2026-12-24-jail/codex" "$to/props" "$art/round-2026-12-24-pack/codex"
 cuts="$art/round-2026-12-22-memory-cuts"
 cp "$cuts/fix/5_smile.png" "$to/ending/cut_smile.png"
 # 우두머리의 컷은 새 생김새(C1)로 다시 그린 것입니다. 대검에 아직 불이 붙지 않은 쪽(A)을 씁니다.

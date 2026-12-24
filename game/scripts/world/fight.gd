@@ -38,6 +38,9 @@ var _arrows: Array[Arrow] = []
 var props: Array[Prop] = []
 ## 싸우지 않고 곁에 있는 동행(맵 json 의 guest). 없으면 null.
 var guest: Companion
+## 주인공이 가방을 지니고 있는지. 맵 json 에 pack 이 있으면 땅에 놓인 가방을 주워야 가방 창과 단축 칸을 씁니다.
+var packed := true
+var _asked := 0.0
 var _ajar: Prop
 var _stands: Array[Vector2] = []      # 굴 안에 세운 화로. 몸이 지나가지 못합니다
 ## 걸을 자리를 칠한 그림(맵 json 의 walk). 흰 곳만 걸을 수 있습니다. 없으면 zones 의 다각형을 씁니다.
@@ -134,11 +137,14 @@ func _ready() -> void:
 	if _data.has("guest"):
 		guest = Companion.new()
 		_sorted.add_child(guest)
-		guest.setup(_data.guest[0])
+		guest.setup(self, _data.guest[0])
 	_make_view()
 	hero = Hero.new()
 	_sorted.add_child(hero)
 	hero.setup(self)
+	if _data.get("unarmed", false):      # 칼을 빼앗긴 맵. 맨손 그림에 아직 없는 동작은 칼 든 그림으로 그립니다
+		hero.figure.who = "hero_bare"
+		hero.figure.spare = "hero"
 	if _data.get("lit", false):
 		var near := Flame.light(460.0, 0.50, Color("9fb0d8"))      # 캄캄한 데서도 주인공의 몸은 보입니다
 		near.position = Vector2(0, -50)
@@ -309,8 +315,11 @@ func begin(index: int) -> void:
 	hero.enter("idle")
 	hero.staged = ""
 	Sound.soften(0.0)
+	packed = not _data.has("pack")
+	_asked = 0.0
 	if guest:
-		guest.position = Vector2(_data.guest[1], _data.guest[2])
+		guest.place(Vector2(_data.guest[1], _data.guest[2]), Vector2.LEFT)
+		guest.following = not _data.has("wake")
 	if _data.has("door"):
 		set_door(false)
 	_camera.position = hero.position
@@ -362,7 +371,7 @@ func _process(delta: float) -> void:
 		elif Input.is_action_pressed("attack"):
 			hero.hold_attack()
 		for i in 2:
-			if not over and Input.is_action_just_pressed("slot_%d" % (i + 1)):
+			if not over and packed and Input.is_action_just_pressed("slot_%d" % (i + 1)):
 				hero.use_quick(i)
 		# 싸우다 잘못 누르지 않게, 끝난 화면에서만 듣습니다. 도중에는 멈춤 화면에서 고릅니다.
 		if ending.beat == "title" and Input.is_action_just_pressed("restart"):
@@ -390,10 +399,13 @@ func _process(delta: float) -> void:
 		_check()
 		if fight >= _data.fights.size() or _data.fights[fight].get("sneak", false):      # 몰래 지나가는 굴은 보초를 남기고 떠날 수 있습니다
 			passage.step(_data.get("exits", []))
+	if guest:
+		guest.step(dt)
 	_marks.queue_redraw()
 	_follow(dt)
 	_see_through(real)
 	_pick_up()
+	_mind_pack(dt)
 	coach.step(real)
 	speech.step(real)
 	if not hero.alive():
@@ -420,6 +432,19 @@ func set_door(open: bool) -> void:
 	_walk.set_bit_rect(Rect2i(from, Vector2i(Vector2(door.gap[2], door.gap[3]) / one) - from), open)
 
 
+## 두 자리 사이를 곧장 걸어갈 수 있는지(걸을 자리의 그림만 봅니다. 소품은 settle 이 밀어냅니다).
+func open_line(from: Vector2, to: Vector2) -> bool:
+	if _walk == null:
+		return true
+	var one := map_size / Vector2(_walk.get_size())
+	var steps := maxi(int(from.distance_to(to) / 8.0), 1)
+	for i in steps + 1:
+		var spot := Vector2i(from.lerp(to, float(i) / steps) / one)
+		if not Rect2i(Vector2i.ZERO, _walk.get_size()).has_point(spot) or not _walk.get_bitv(spot):
+			return false
+	return true
+
+
 ## 문이 열려 있는지.
 func door_open() -> bool:
 	return _ajar != null and _ajar.visible
@@ -444,6 +469,11 @@ func _lay_items() -> void:
 		pickup.setup(row[0], Vector2(row[1], row[2]))
 		_sorted.add_child(pickup)
 		_pickups.append(pickup)
+	if _data.has("pack"):
+		var pack := Pickup.new()
+		pack.setup("pack", _point(_data.pack.at))
+		_sorted.add_child(pack)
+		_pickups.append(pack)
 
 
 ## left 에 없는 자리의 물건은 이미 주운 것이므로 다시 놓지 않습니다.
@@ -456,12 +486,36 @@ func _keep_items(left: Array) -> void:
 
 func _pick_up() -> void:
 	for pickup: Pickup in _pickups.duplicate():
+		if pickup.id == "pack":
+			if hero.alive() and not over and Rules.span(pickup.position - hero.position) < Pickup.NEAR:
+				packed = true
+				hud.notice("icon_bag", "가방을 챙겼습니다")
+				hud.pressed("bag")
+				Sound.play("potion", -9.0)
+				_pickups.erase(pickup)
+				pickup.queue_free()
+			continue
 		if hero.alive() and Rules.span(pickup.position - hero.position) < Pickup.NEAR and hero.bag.add(pickup.id):
 			hud.toast(pickup.id, 1)
 			coach.found()
 			Sound.play("potion", -9.0)
 			_pickups.erase(pickup)
 			pickup.queue_free()
+
+
+## 가방을 챙기지 않고 떠나려 하면 동행이 묻고, 더 가지 못합니다(맵 json 의 pack.edge: x, y, 반지름).
+func _mind_pack(dt: float) -> void:
+	_asked -= dt
+	if packed or over or not _data.has("pack"):
+		return
+	var edge: Array = _data.pack.edge
+	var off := hero.position - Vector2(edge[0], edge[1])
+	if off.length() >= edge[2]:
+		return
+	hero.position = settle(Vector2(edge[0], edge[1]) + (off.normalized() if off != Vector2.ZERO else Vector2.RIGHT) * edge[2])
+	if _asked <= 0.0 and guest:
+		_asked = 3.2
+		speech.say(guest, _data.pack.ask, 0.0, 2.2)
 
 
 ## 주인공을 따라갈 때 카메라가 볼 자리.

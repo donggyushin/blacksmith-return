@@ -1,6 +1,8 @@
 """감옥의 철창 그림을 게임에 넣고 assets/props/props.json 에 더합니다.
 
-    uv run --no-project --with pillow --with numpy python tools/art/jail_props.py <그림 폴더> <게임의 props 폴더>
+    uv run --no-project --with pillow --with numpy python tools/art/jail_props.py <그림 폴더> <게임의 props 폴더> [가방의 그림 폴더]
+
+가방의 그림 폴더를 주면, 가방을 뺀 이불(jail_bedroll)과 주울 수 있는 가방(pack)도 넣습니다(굴의 이불 cave_bedroll 에서 가방을 따로 뗀 것).
 
 굴의 소품(cave_props.py)과 달리 그림의 가장자리를 잘라 내지 않습니다. 고정 창살과 문 세 장은 폭이 정해져 있어
 (160 + 150 + 160) 나란히 놓으면 한 줄이 되고, 자르면 이음매가 어긋납니다. 놓는 자리는 jail.py 의 BARRED, DOOR 입니다.
@@ -51,4 +53,14 @@ image = load("jail_door_open")
 image.save(TO / "jail_door_open.png", optimize=True)
 table["jail_door_open"] = {"foot": hinge(image), "radius": 0, "cover": False, "see": True}
 print("jail_door_open", image.size, table["jail_door_open"])
+if len(sys.argv) > 3:
+    PACK = Path(sys.argv[3])
+    bed = Image.open(PACK / "bedroll_bare.png").convert("RGBA")
+    assert bed.size == (150, 70), "굴의 이불(cave_bedroll)과 같은 크기여야 같은 자리에 놓입니다"
+    bed.save(TO / "jail_bedroll.png", optimize=True)
+    table["jail_bedroll"] = dict(table["cave_bedroll"])
+    pack = Image.open(PACK / "pack.png").convert("RGBA")
+    pack = pack.crop(pack.getbbox())
+    pack.save(TO / "pack.png", optimize=True)
+    print("jail_bedroll", bed.size, table["jail_bedroll"], "pack", pack.size)
 (TO / "props.json").write_text(json.dumps(table))

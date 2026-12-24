@@ -134,7 +134,7 @@ func roll_wait() -> float:
 	return _roll_wait
 
 
-## 단축 칸(0 은 Q, 1 은 E)에 넣어 둔 아이템을 씁니다.
+## 단축 칸(0 은 1, 1 은 2)에 넣어 둔 아이템을 씁니다.
 func use_quick(slot: int) -> void:
 	if bag.quick[slot] != "" and use(bag.quick[slot]):
 		world.hud.pressed("slot_%d" % (slot + 1))

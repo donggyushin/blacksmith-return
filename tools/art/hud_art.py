@@ -66,6 +66,25 @@ def emblem():
     image.crop(image.getbbox()).save(OUT / "icon_emblem.png")
 
 
+def portrait():
+    """체력 칸의 둥근 자리에 넣는 주인공의 초상화. 게임의 주인공 그림(PixelLab, 남동쪽을 보는 선 모습)의 머리와 어깨를
+    크기를 바꾸지 않고 둥글게 오려, 화덕의 불빛 같은 어두운 바탕 위에 놓습니다(문양 icon_emblem 과 같은 크기)."""
+    hero = Image.open(Path.home() / "Documents/blacksmith-return-art/round-2026-12-22-hero-pixellab/raw/s7/Longsword/rotations/south-east.png").convert("RGBA")
+    size, at = 53, (131, 79)                          # 둥근 자리의 지름, 그 한가운데에 올 주인공 그림의 자리(코끝쯤)
+    y, x = np.mgrid[:size, :size]
+    far = np.hypot(x - 26, y - 26)
+    glow = np.clip(1.0 - np.hypot(x - 26, y - 40) / 40.0, 0.0, 1.0)
+    glow = np.round(glow * 5) / 5                     # 층이 지게 해서 도트 그림처럼 보이게 합니다
+    back = np.array([40, 26, 34]) + glow[..., None] * (np.array([150, 78, 38]) - np.array([40, 26, 34]))
+    disc = np.dstack([back, np.full((size, size), 255.0)]).astype(np.uint8)
+    image = Image.fromarray(disc)
+    image.alpha_composite(hero.crop((at[0] - 26, at[1] - 26, at[0] + 27, at[1] + 27)))
+    a = np.array(image)
+    a[far > 26.5] = 0
+    Image.fromarray(a).save(OUT / "icon_portrait.png")
+    print("icon_portrait", (size, size))
+
+
 def plaque():
     """안내 창. 위아래의 마름모는 늘어나지 않게 따로 떼어 냅니다."""
     image = load("plaque_0")
@@ -100,6 +119,7 @@ def crop(name, out):
 OUT.mkdir(parents=True, exist_ok=True)
 health()
 emblem()
+portrait()
 plaque()
 crop("ring_0", "button_big")
 crop("slot_1", "button_small")

@@ -401,7 +401,7 @@ func wake(scene: Dictionary) -> void:
 	var guest := world.guest
 	var come := Vector2(scene.come[0], scene.come[1])
 	var home := guest.position
-	var lying := maxi(Figure.frames("hero", "down"), 1) - 1
+	var lying := maxi(hero.figure.columns("down"), 1) - 1
 	visible = true
 	world.over = true
 	beat = "wake"
@@ -451,8 +451,8 @@ func wake(scene: Dictionary) -> void:
 				hero.facing = (home - hero.position).normalized()
 			"unlock":
 				world.dialog.close()
-				_tween().tween_property(guest, "position", Vector2(scene.key[0], scene.key[1]), 0.5).set_trans(Tween.TRANS_SINE)
-				if not await _wait(0.7, run):
+				guest.go(Vector2(scene.key[0], scene.key[1]))
+				if not await _wait(0.8, run):
 					return
 				Sound.play("jail_unlock" if Sound.has("jail_unlock") else "gate", 0.0, 0.0)
 				world.shake(3.0)
@@ -463,8 +463,8 @@ func wake(scene: Dictionary) -> void:
 					Sound.play("jail_door", 5.0, 0.0)      # 녹음이 작아 올려 틉니다
 				if not await _wait(0.9, run):
 					return
-				_tween().tween_property(guest, "position", home, 0.5).set_trans(Tween.TRANS_SINE)
-				if not await _wait(0.6, run):
+				guest.go(home, Vector2.LEFT)
+				if not await _wait(0.8, run):
 					return
 			"hush":
 				Sound.soften(-10.0)
@@ -486,6 +486,7 @@ func wake(scene: Dictionary) -> void:
 		return
 	_reset()
 	world.over = false
+	guest.following = true
 
 
 ## 눈을 뜨는 장면의 카메라 크기를 바꾸며, 대화 창 위에 사람들이 그대로 들어오게 볼 자리를 함께 옮깁니다.

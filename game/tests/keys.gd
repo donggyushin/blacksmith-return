@@ -19,17 +19,25 @@ func _ready() -> void:
 	if _shots != "":
 		await _shot("coach_walk")
 	var before := world.hero.position
-	_key(KEY_W, true)
+	_key(KEY_UP, true)
 	await _frames(20)
-	_key(KEY_W, false)
-	_check("W 로 위로 걷는다", world.hero.position.y < before.y - 60.0)
+	_key(KEY_UP, false)
+	_check("위 화살표로 위로 걷는다", world.hero.position.y < before.y - 60.0)
 	_check("걸으면 안내가 사라진다", world.coach.now == "")
 	await _frames(5)
+	var where := world.hero.position
+	_key(KEY_W, true)
+	_key(KEY_J, true)
+	await _frames(10)
+	_key(KEY_W, false)
+	_key(KEY_J, false)
+	_check("옛 키(W, J)로는 걷지도 베지도 않는다", world.hero.position.distance_to(where) < 1.0 and world.hero.state == "idle")
+	_check("기술 키(W, E, R)의 자리가 잡혀 있다", InputMap.has_action("skill_1") and InputMap.has_action("skill_2") and InputMap.has_action("skill_3"))
 	for stage in Rules.SWORD.size():
-		_key(KEY_J, true)
-		_key(KEY_J, false)
+		_key(KEY_Q, true)
+		_key(KEY_Q, false)
 		await _frames(4)
-		_check("J %d번째는 %d단" % [stage + 1, stage + 1], world.hero.state == "attack" and world.hero.stage == stage)
+		_check("Q %d번째는 %d단" % [stage + 1, stage + 1], world.hero.state == "attack" and world.hero.stage == stage)
 		await _frames(int(Rules.SWORD[stage].next * 60.0) - 2)
 	await _frames(60)
 	_check("쉬면 idle 로 돌아온다", world.hero.state == "idle")
@@ -51,19 +59,19 @@ func _ready() -> void:
 	await _frames(40)
 	var here := world.hero.position
 	var seen: Array[int] = []
-	_key(KEY_J, true)
+	_key(KEY_Q, true)
 	for i in 110:
 		await _frames(1)
 		if world.hero.state == "attack" and (seen.is_empty() or seen[-1] != world.hero.stage):
 			seen.append(world.hero.stage)
-	_check("J 를 누르고 있으면 1~4단을 되풀이한다 %s" % [seen], seen.slice(0, 5) == [0, 1, 2, 3, 0])
+	_check("Q 를 누르고 있으면 1~4단을 되풀이한다 %s" % [seen], seen.slice(0, 5) == [0, 1, 2, 3, 0])
 	_key(KEY_SPACE, true)
 	await _frames(3)
 	_key(KEY_SPACE, false)
 	_check("누른 채로도 구를 수 있다", world.hero.state == "roll")
 	await _frames(40)
 	_check("구른 뒤 누르고 있으면 다시 벤다", world.hero.state == "attack")
-	_key(KEY_J, false)
+	_key(KEY_Q, false)
 	await _frames(70)
 	_check("떼면 멈춘다", world.hero.state == "idle")
 	here = world.hero.position
@@ -85,7 +93,7 @@ func _ready() -> void:
 	await _tap(KEY_ESCAPE)
 	_check("Esc 를 다시 누르면 이어진다", not get_tree().paused and not world.menu.visible)
 	await _tap(KEY_ESCAPE)
-	await _tap(KEY_S)
+	await _tap(KEY_DOWN)
 	await _tap(KEY_ENTER)
 	_check("처음부터를 고르면 처음 자리로 간다", not get_tree().paused and world.hero.position == Vector2(960, 2360))
 	await _assist()
@@ -94,7 +102,7 @@ func _ready() -> void:
 	await _frames(360)
 	_check("끝 장면이 나아간다 (%s)" % world.ending.beat, world.ending.beat not in ["", "quiet", "smile"])
 	await _tap(KEY_ESCAPE)
-	await _tap(KEY_S)
+	await _tap(KEY_DOWN)
 	await _tap(KEY_ENTER)
 	await _frames(240)
 	_check("끝 장면 도중에도 처음부터 할 수 있다", world.ending.beat == "" and not world.over and world.hud.visible \
@@ -107,8 +115,8 @@ func _ready() -> void:
 func _assist() -> void:
 	var hero := world.hero
 	var foe := world.foes[0]
-	for round: Array in [["가만히 서서 누르면 뒤의 적에게 돌아서서 벤다", 0, true], ["적과 반대쪽을 누르고 있으면 누른 쪽으로 벤다", KEY_D, false],
-			["옆(아래)을 누르고 있으면 가까운 적에게 돌아선다", KEY_S, true]]:
+	for round: Array in [["가만히 서서 누르면 뒤의 적에게 돌아서서 벤다", 0, true], ["적과 반대쪽을 누르고 있으면 누른 쪽으로 벤다", KEY_RIGHT, false],
+			["옆(아래)을 누르고 있으면 가까운 적에게 돌아선다", KEY_DOWN, true]]:
 		await _frames(50)
 		hero.position = Vector2(960, 2200)
 		hero.facing = Vector2.RIGHT
@@ -117,8 +125,8 @@ func _assist() -> void:
 		foe.hp = 60.0
 		if round[1] != 0:
 			_key(round[1], true)
-		_key(KEY_J, true)
-		_key(KEY_J, false)
+		_key(KEY_Q, true)
+		_key(KEY_Q, false)
 		await _frames(8)
 		if round[1] != 0:
 			_key(round[1], false)
@@ -127,18 +135,18 @@ func _assist() -> void:
 
 func _bag() -> void:
 	var bag := world.hero.bag
-	_check("회복약 세 개를 들고 시작하고 Q 칸에 들어 있다", bag.count("potion") == 3 and bag.quick[0] == "potion")
+	_check("회복약 세 개를 들고 시작하고 1 칸에 들어 있다", bag.count("potion") == 3 and bag.quick[0] == "potion")
 	world.hero.hp = 100.0
-	await _tap(KEY_Q)
+	await _tap(KEY_1)
 	_check("체력이 가득하면 회복약이 줄지 않는다", bag.count("potion") == 3)
 	world.hero.hp = 30.0
 	world.hero.safe = 5.0
-	await _tap(KEY_Q)
-	_check("Q 로 마시면 체력이 차고 하나 줄어든다", world.hero.hp == 75.0 and bag.count("potion") == 2)
+	await _tap(KEY_1)
+	_check("1 로 마시면 체력이 차고 하나 줄어든다", world.hero.hp == 75.0 and bag.count("potion") == 2)
 	await _tap(KEY_I)
 	_check("I 로 가방이 열리고 게임이 멈춘다", world.bag_window.visible and get_tree().paused)
-	await _tap(KEY_E)
-	_check("E 를 누르면 E 칸으로 옮겨진다", bag.quick[1] == "potion" and bag.quick[0] == "")
+	await _tap(KEY_2)
+	_check("2 를 누르면 2 칸으로 옮겨진다", bag.quick[1] == "potion" and bag.quick[0] == "")
 	if _shots != "":
 		await _shot("bag")
 	await _tap(KEY_ENTER)
@@ -150,10 +158,10 @@ func _bag() -> void:
 	_check("Esc 는 가방만 닫는다", not world.bag_window.visible and not world.menu.visible and not get_tree().paused)
 	world.hero.hp = 30.0
 	world.hero.safe = 5.0
-	await _tap(KEY_E)
-	_check("옮긴 E 칸으로 마신다. 다 쓰면 0 개", world.hero.hp == 75.0 and bag.count("potion") == 0)
+	await _tap(KEY_2)
+	_check("옮긴 2 칸으로 마신다. 다 쓰면 0 개", world.hero.hp == 75.0 and bag.count("potion") == 0)
 	bag.add("potion")
-	_check("다시 얻으면 같은 E 칸에서 쓸 수 있다", bag.quick == (["", "potion"] as Array[String]) and bag.count("potion") == 1)
+	_check("다시 얻으면 같은 2 칸에서 쓸 수 있다", bag.quick == (["", "potion"] as Array[String]) and bag.count("potion") == 1)
 	world.hero.hp = 100.0
 
 

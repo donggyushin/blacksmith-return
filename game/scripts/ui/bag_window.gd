@@ -40,7 +40,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if Input.is_action_just_pressed("bag"):
+	if Input.is_action_just_pressed("bag") and (visible or world.packed):      # 가방을 챙기기 전에는 열리지 않습니다
 		if visible:
 			close()
 		elif not get_tree().paused and not world.over and not world.cinema.busy and world.hero.alive():
@@ -66,7 +66,7 @@ func _process(delta: float) -> void:
 	for i in 2:
 		if Input.is_action_just_pressed("slot_%d" % (i + 1)) and not _here().is_empty():
 			world.hero.bag.assign(i, _here().id)
-			_said = "%s 칸에 넣었습니다." % ["Q", "E"][i]
+			_said = "%s 칸에 넣었습니다." % ["1", "2"][i]
 			_press = 1.0
 			Sound.play("roll", -14.0)
 	_face.queue_redraw()
@@ -144,7 +144,7 @@ func _paint() -> void:
 			_number(at + Vector2(CELL - 12, CELL - 11), str(cell.count))
 			var slot := bag.quick.find(cell.id)
 			if slot >= 0:
-				_key(at + Vector2(14, 12), ["Q", "E"][slot])
+				_key(at + Vector2(14, 12), ["1", "2"][slot])
 		if i == chosen:
 			_face.draw_rect(Rect2(at, Vector2.ONE * CELL).grow(2.0), Color(GOLD, 0.75 + 0.25 * _press), false, 3.0)
 	# 오른쪽: 고른 것의 설명
@@ -160,7 +160,7 @@ func _paint() -> void:
 		_write(_body, Vector2(x + 76, corner.y + 138), "%d개" % here.count, 17, DIM)
 		_write(_body, Vector2(x + 6, corner.y + 190), Items.TABLE[here.id].about, 18, INK)
 		_hint(Vector2(x + 6, corner.y + 246), ["Enter"], "마시기")
-		_hint(Vector2(x + 6, corner.y + 286), ["Q", "E"], "단축 칸에 넣기")
+		_hint(Vector2(x + 6, corner.y + 286), ["1", "2"], "단축 칸에 넣기")
 	if _said != "":
 		_write(_body, Vector2(x + 6, corner.y + PANEL.y - 74), _said, 17, GOLD)
 	_hint(Vector2(corner.x + PANEL.x - 128, corner.y + 58), ["I"], "닫기")
