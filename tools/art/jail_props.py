@@ -1,0 +1,51 @@
+"""감옥의 철창 그림을 게임에 넣고 assets/props/props.json 에 더합니다.
+
+    uv run --no-project --with pillow --with numpy python tools/art/jail_props.py <그림 폴더> <게임의 props 폴더>
+
+굴의 소품(cave_props.py)과 달리 그림의 가장자리를 잘라 내지 않습니다. 고정 창살과 문 세 장은 폭이 정해져 있어
+(160 + 150 + 160) 나란히 놓으면 한 줄이 되고, 자르면 이음매가 어긋납니다. 놓는 자리는 jail.py 의 BARRED, DOOR 입니다.
+"""
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+ART, TO = Path(sys.argv[1]), Path(sys.argv[2])
+# 이름: 그림의 크기. 발(foot)은 밑변의 한가운데입니다
+ROW = {"jail_bars_l": (160, 210), "jail_door": (150, 210), "jail_bars_r": (160, 210)}
+GROUND = 2                                            # 발은 밑변에서 이만큼 위(창살의 밑동이 땅에 닿는 줄)
+
+
+def load(name: str) -> Image.Image:
+    a = np.array(Image.open(ART / f"{name}.png").convert("RGBA"))
+    a[..., 3] = np.where(a[..., 3] > 127, 255, 0)      # 반투명한 테두리는 어두운 굴에서 뿌옇게 보입니다
+    a[a[..., 3] == 0] = 0
+    return Image.fromarray(a)
+
+
+def hinge(image: Image.Image) -> list[int]:
+    """열린 문의 경첩 기둥의 밑동. 기둥은 그림의 왼쪽 끝에 곧게 서 있고, 문짝은 거기서 오른쪽 아래로 뻗습니다."""
+    a = np.array(image.getchannel("A")) > 0
+    left = int(np.where(a.any(0))[0].min())
+    # 기둥: 왼쪽 끝에서부터, 위에서 아래까지 거의 다 채워진 열들
+    tall = a.sum(0)
+    post = [x for x in range(left, min(left + 24, a.shape[1])) if tall[x] > tall[left:left + 24].max() * 0.8]
+    low = max(int(np.where(a[:, x])[0].max()) for x in post)
+    return [int(round((post[0] + post[-1]) / 2)), low + 1 - GROUND]
+
+
+table = json.loads((TO / "props.json").read_text())
+for name, size in ROW.items():
+    image = load(name)
+    assert image.size == size, f"{name}: {image.size}, {size} 이어야 세 장이 한 줄로 이어집니다"
+    image.save(TO / f"{name}.png", optimize=True)
+    # see: 창살 사이로 뒤가 보이는 소품. 사람이 뒤에 있어도 반투명하게 하지 않고 둥근 그림자도 깔지 않습니다(prop.gd)
+    table[name] = {"foot": [size[0] // 2, size[1] - GROUND], "radius": 0, "cover": False, "see": True}
+    print(name, image.size, table[name])
+image = load("jail_door_open")
+image.save(TO / "jail_door_open.png", optimize=True)
+table["jail_door_open"] = {"foot": hinge(image), "radius": 0, "cover": False, "see": True}
+print("jail_door_open", image.size, table["jail_door_open"])
+(TO / "props.json").write_text(json.dumps(table))
