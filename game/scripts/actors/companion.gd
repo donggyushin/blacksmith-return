@@ -24,6 +24,7 @@ var following := false
 var goal := Vector2.INF
 ## 앞장서 걷는 길 [[x, y, 멈춤], ...](맵 json 의 lead). 멈춤이 1 인 자리에서는 주인공을 기다립니다. 비어 있으면 앞장서지 않습니다.
 var route: Array = []
+var _pace := LEAD
 var _next := 0
 ## 막힌 곳을 돌아가는 길(Fight.way_to). 다 걸으면 앞장서던 길로 돌아갑니다.
 var _detour: Array[Vector2] = []
@@ -58,9 +59,10 @@ func place(at: Vector2, face: Vector2) -> void:
 	_show()
 
 
-## 길을 앞장서 걷습니다. 보초는 한패로 알아 본체만체합니다.
-func lead(points: Array) -> void:
+## 길을 pace 의 빠르기로 앞장서 걷습니다. 보초는 한패로 알아 본체만체합니다.
+func lead(points: Array, pace := LEAD) -> void:
 	route = points
+	_pace = pace
 	_next = 0
 
 
@@ -83,7 +85,18 @@ func dashing() -> bool:
 ## 앞장서던 길로 돌아갑니다.
 func resume() -> void:
 	if not arrived():
-		dash(Vector2(route[_next][0], route[_next][1]), LEAD)
+		dash(Vector2(route[_next][0], route[_next][1]), _pace)
+
+
+## 앞장서기를 그만두고 주인공에게 돌아와, 그때부터 따라다닙니다.
+func fetch() -> void:
+	if following:
+		return
+	following = true
+	_met = true
+	route = []
+	_trail.assign([world.hero.position])
+	dash(world.hero.position, Rules.HERO.speed)
 
 
 ## at 까지 걸어갑니다(연출). 다 가면 face 쪽을 봅니다.
@@ -98,6 +111,10 @@ func step(dt: float) -> void:
 	var wish := 0.0
 	while not _detour.is_empty() and position.distance_to(_detour[0]) < 14.0:
 		_detour.remove_at(0)
+	if following and not _detour.is_empty():      # 되돌아가는 동안에도 발자취를 남겨, 주인공이 그새 옮겨 가도 이어서 따라갑니다
+		_drop_crumb(hero)
+		if Rules.span(hero.position - position) < NEAR:
+			_detour.clear()
 	if not _detour.is_empty():
 		way = (_detour[0] - position).normalized()
 		wish = _hurry
@@ -122,7 +139,7 @@ func step(dt: float) -> void:
 				wish = Rules.HERO.speed * clampf(0.5 + (gap - NEAR) / 120.0, 0.5, 1.12)
 	elif not route.is_empty() and not world.over and not world.cinema.busy and hero.alive():
 		way = _ahead(hero)
-		wish = LEAD if way != Vector2.ZERO else 0.0
+		wish = _pace if way != Vector2.ZERO else 0.0
 	_speed = move_toward(_speed, wish, PUSH * dt)
 	if way != Vector2.ZERO and _speed > 1.0:
 		var before := position
@@ -160,8 +177,7 @@ func _ahead(hero: Hero) -> Vector2:
 
 ## 발자취를 따라 다음에 갈 쪽. 서 있을 때는 ZERO.
 func _chase(hero: Hero, gap: float) -> Vector2:
-	if _trail.is_empty() or _trail[-1].distance_to(hero.position) > CRUMB:
-		_trail.append(hero.position)
+	_drop_crumb(hero)
 	if _moving and gap < NEAR:
 		_moving = false
 	elif not _moving and gap > FAR:
@@ -181,6 +197,11 @@ func _chase(hero: Hero, gap: float) -> Vector2:
 		_trail.remove_at(0)
 	var to := _trail[0] - position
 	return to.normalized() if to.length() > 2.0 else Vector2.ZERO
+
+
+func _drop_crumb(hero: Hero) -> void:
+	if _trail.is_empty() or _trail[-1].distance_to(hero.position) > CRUMB:
+		_trail.append(hero.position)
 
 
 func _show() -> void:

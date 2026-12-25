@@ -189,7 +189,7 @@ func _ready() -> void:
 		if arg.begins_with("--fight=") and given == "":      # 길을 지나 넘어온 맵에는 쓰지 않습니다
 			_first = clampi(int(arg.trim_prefix("--fight=")), 0, _data.fights.size() - 1)
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -332,7 +332,7 @@ func begin(index: int) -> void:
 	if guest:
 		guest.place(Vector2(_data.guest[1], _data.guest[2]), Vector2.LEFT)
 		guest.following = not _data.has("wake") and not _data.has("lead")
-		guest.lead(_data.get("lead", []))
+		guest.lead(_data.get("lead", []), _data.get("pace", Companion.LEAD))
 	if _data.has("door"):
 		set_door(false)
 	_camera.position = hero.position
@@ -420,7 +420,7 @@ func _process(delta: float) -> void:
 	_follow(dt)
 	_see_through(real)
 	_pick_up()
-	_mind_pack(dt)
+	_mind_edges(dt)
 	coach.step(real)
 	speech.step(real)
 	if not hero.alive():
@@ -529,19 +529,28 @@ func _pick_up() -> void:
 			pickup.queue_free()
 
 
-## 가방을 챙기지 않고 떠나려 하면 동행이 묻고, 더 가지 못합니다(맵 json 의 pack.edge: x, y, 반지름).
-func _mind_pack(dt: float) -> void:
+## 가방을 챙기지 않고 떠나려 하거나(맵 json 의 pack) 가면 안 되는 길로 가려 하면(barred) 동행이 말하고, 더 가지 못합니다.
+func _mind_edges(dt: float) -> void:
 	_asked -= dt
-	if packed or over or not _data.has("pack"):
+	if over:
 		return
-	var edge: Array = _data.pack.edge
+	if not packed and _data.has("pack"):
+		_hold_back(_data.pack)
+	if _data.has("barred") and _hold_back(_data.barred) and guest:
+		guest.fetch()
+
+
+## 주인공을 rule.edge([x, y, 반지름]) 밖으로 세우고 동행이 rule.ask 를 말합니다. 막았으면 true.
+func _hold_back(rule: Dictionary) -> bool:
+	var edge: Array = rule.edge
 	var off := hero.position - Vector2(edge[0], edge[1])
 	if off.length() >= edge[2]:
-		return
+		return false
 	hero.position = settle(Vector2(edge[0], edge[1]) + (off.normalized() if off != Vector2.ZERO else Vector2.RIGHT) * edge[2])
 	if _asked <= 0.0 and guest:
 		_asked = 3.2
-		speech.say(guest, _data.pack.ask, 0.0, 2.2)
+		speech.say(guest, rule.ask, 0.0, 2.2)
+	return true
 
 
 ## 주인공을 따라갈 때 카메라가 볼 자리.

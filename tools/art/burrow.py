@@ -18,7 +18,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 from cave_ground import paint, smooth  # noqa: E402
-from sneak_plan import STEP, Plan, save_half  # noqa: E402
+from sneak_plan import SQUASH, STEP, Plan, save_half  # noqa: E402
 
 ART, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 W, H = 2400, 1500
@@ -32,6 +32,7 @@ ROOMS = [
 START = [2240, 505]                                   # 주인공이 나타나는 자리. 들켜서 다시 할 때도 여기입니다
 REED = [2130, 510]                                    # 앞에 선 리드
 GOAL = (150, 1150)                                    # 서쪽 끝. T자 굴의 동쪽 팔로 이어집니다
+EXITS = [{"at": [105, y], "near": 42, "to": "fork"} for y in (1075, 1125, 1175, 1225)]     # 길의 폭을 덮게 세로로 늘어놓음. T자 굴은 fork.py
 REST = (1270, 1030)                                   # 두 방 사이의 비탈. 아무도 보지 않아 난이도를 여기서 나눠 잽니다
 BRAZIERS = [[2060, 960], [1510, 925], [1000, 400], [500, 540]]
 # 보초: [종류, x, y, 무리, 두리번거리는 차례 [[볼 쪽(도. 0 오른쪽, 90 아래, 180 왼쪽, 270 위), 머무는 초], ...]]
@@ -66,7 +67,7 @@ BUSTED = "너 아까도 그랬잖아!"                          # 변명이 바�
 
 image, walk = paint(ART, (W, H), ROOMS)
 X, Y = np.meshgrid(np.arange(W, dtype=np.float32), np.arange(H, dtype=np.float32))
-# 두 끝은 안으로 들어갈수록 어둠에 잠깁니다. 서쪽 끝은 아직 막다른 길입니다
+# 두 끝은 안으로 들어갈수록 어둠에 잠깁니다. 서쪽 끝은 T자 굴로 이어집니다
 west, east = (X < 330) & (Y > 780), X > W - 160
 image = np.where(west[..., None], image * (0.06 + 0.94 * smooth(X, 40, 320))[..., None], image)
 image = np.where(east[..., None], image * (0.06 + 0.94 * smooth(W - X, 10, 160))[..., None], image)
@@ -102,11 +103,11 @@ for turn in np.radians(np.arange(0, 360, 45)):          # 나타난 자리에서
     if seen:
         wrong.append(f"시작하는 자리가 보초 {seen} 에게 보입니다")
         break
-for a, b in zip([REED] + LEAD, LEAD):
-    steps = int(np.hypot(b[0] - a[0], b[1] - a[1]) // 4) + 1
-    hit = next((h for t in np.linspace(0, 1, steps + 1) if (h := plan.touches((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)))), None)
-    if hit:
-        wrong.append(f"리드의 길 {a[:2]} → {b[:2]} 이 {hit} 에 닿습니다")
+wrong += plan.trip([REED] + LEAD)
+for y in np.where(walk[:, 101])[0]:                     # 위아래 어느 벽에 붙어 걸어도 넘어가야 합니다
+    if all(np.hypot(101 - e["at"][0], (y - e["at"][1]) / SQUASH) >= e["near"] for e in EXITS):
+        wrong.append(f"서쪽 끝의 y {y} 에서는 다음 굴로 넘어가지 못합니다")
+        break
 if wrong:
     sys.exit("\n".join(wrong))
 
@@ -120,7 +121,7 @@ Image.fromarray((cv2.resize(walk, (W // 4, H // 4), interpolation=cv2.INTER_AREA
 json.dump({"picture": "burrow.png", "walk": "burrow_walk.png", "sky": "464058", "lit": True, "size": [W, H], "start": START, "zones": {},
            "braziers": BRAZIERS, "lamps": [],
            # 곡은 기획자가 아직 고르지 않았습니다. 굴의 곡을 낮춰 임시로 씁니다
-           "music": ["drums_of_the_deep", -4.0, 8.0], "unarmed": True, "guest": ["reed", *REED], "lead": LEAD, "exits": [], "ghost": route, "rush": rush,
+           "music": ["drums_of_the_deep", -4.0, 8.0], "unarmed": True, "guest": ["reed", *REED], "lead": LEAD, "exits": EXITS, "ghost": route, "rush": rush,
            "fights": [{"name": "burrow", "sneak": True, "caught": True, "enemies": GUARDS, "retry": START, "excuses": EXCUSES, "busted": BUSTED}],
            "items": [], "props": [["cave_" + row[0], *row[1:]] for row in COVERS] + OTHERS},
           open(OUT / "burrow.json", "w"), ensure_ascii=False, separators=(",", ":"))

@@ -149,6 +149,16 @@ class Plan:
             return "화로"
         return next((f"보초 {i}" for i, g in enumerate(self.guards) if np.hypot(x - g[1], y - g[2]) < 60), None)
 
+    def trip(self, points):
+        """점과 점 사이를 곧게 걷는 사람(리드)이 무엇에 닿는지 적은 글들. 비어 있으면 걸을 수 있습니다."""
+        out = []
+        for a, b in zip(points, points[1:]):
+            steps = int(np.hypot(b[0] - a[0], b[1] - a[1]) // 4) + 1
+            hit = next((h for t in np.linspace(0, 1, steps + 1) if (h := self.touches((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)))), None)
+            if hit:
+                out.append(f"리드의 길 {a[:2]} → {b[:2]} 이 {hit} 에 닿습니다")
+        return out
+
     def picture(self, route, stuck):
         """배치를 고칠 때 보는 그림. 길이 없으면 닿은 자리를 칠합니다."""
         h, w = self.walk.shape
