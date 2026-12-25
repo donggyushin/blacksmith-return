@@ -33,16 +33,19 @@ def head_x(state: str, direction: str) -> float:
     return float(np.where((a[:85, :, 3] > 128) & ~grey[:85])[1].mean())
 
 
-def build(name: str, state: str, rows: dict) -> None:
+def build(name: str, state: str, rows: dict, flip: dict = {}) -> None:
+    """flip 은 {방향: 맞은편 방향}. rows 에 적은 맞은편의 장을 좌우로 뒤집어 씁니다."""
     sheet = Image.new("RGBA", (max(map(len, rows.values())) * CELL, len(DIRS) * CELL))
     for j, d in enumerate(DIRS):
-        dx = round(128 - head_x(state, d))
+        dx = round(128 - head_x(state, flip.get(d, d)))
         for i, path in enumerate(rows[d]):
             frame = Image.open(ART / path)
             assert frame.size == (256 + PAD * 2,) * 2
             edge = (CELL - 256) // 2 - PAD
             cell = Image.new("RGBA", (CELL, CELL))
             cell.paste(frame, (edge + dx, edge + DOWN))
+            if d in flip:
+                cell = cell.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
             rim = np.array(cell)[..., 3]
             if rim[0].any() or rim[-1].any() or rim[:, 0].any() or rim[:, -1].any():
                 raise SystemExit(f"{name} {d} {i} 의 그림이 칸 밖으로 잘립니다. CELL 을 키우십시오")
@@ -56,7 +59,13 @@ SHOULDER, SWORD = "shoulder/Sword_on_shoulder", "raw/Longsword"
 build("idle", SHOULDER, {d: [f"carry19/idle_shoulder_{d}_{i:02d}.png" for i in range(8)] for d in DIRS})
 build("run", SHOULDER, {d: [f"carry19/run_shoulder{'_east_b' if d == 'east' else ''}_{d}_{a + (first - a + i) % n:02d}.png" for i in range(n)]
                         for d, (a, n, first) in RUN.items()})
-build("sweep", SWORD, {d: [f"fierce/{d}_{i}.png" for i in range(9)] for d in DIRS})
-build("sweep_back", SWORD, {d: [f"back/{d}_{i}.png" for i in range(9)] for d in DIRS})
+# 남서의 가로 베기와 되돌려 베기는 PixelLab 이 몸을 남동으로 돌려 그려 쓰지 못합니다. 남동의 그림을 뒤집되,
+# 뒤집으면 휘두르는 쪽도 바뀌므로 가로 베기에는 되돌려 베기를, 되돌려 베기에는 가로 베기를 씁니다
+def swing(own: str, other: str) -> dict:
+    return {d: [f"{other}/south-east_{i}.png" if d == "south-west" else f"{own}/{d}_{i}.png" for i in range(9)] for d in DIRS}
+
+
+build("sweep", SWORD, swing("fierce", "back"), {"south-west": "south-east"})
+build("sweep_back", SWORD, swing("back", "fierce"), {"south-west": "south-east"})
 build("whirl", SWORD, {d: [f"whirl/{d}_{i}.png" for i in range(13)] for d in DIRS})
 build("slam", SWORD, {d: [f"slam/{d}_{i}.png" for i in range(10)] for d in DIRS})
