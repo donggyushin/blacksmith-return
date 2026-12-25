@@ -7,10 +7,12 @@ signal died
 const LAP := 215.0      # 달리기 한 바퀴(두 걸음)에 가는 거리. 짧으면 종종걸음, 길면 미끄러져 보입니다
 const BREATH := 6.0     # 서 있을 때 1초에 넘기는 장
 
+var blows := Rules.SWORD    # 든 무기의 공격표. wield 로 바꿉니다
 var stage := 0          # 지금(또는 방금) 친 단, 0 부터
 var bag := Bag.new()
 var safe := 0.0
 var _struck := false
+var _stepped := false
 var _roll_wait := 0.0
 var _grace := 0.0       # 다음 단으로 이을 수 있는 남은 시간
 var _want := ""         # 미리 누른 행동
@@ -28,6 +30,13 @@ func setup(world_: Fight) -> void:
 	hp = Rules.HERO.hp
 	add_child(figure)
 	figure.setup("hero", true)
+
+
+## 불의 대검을 듭니다. 대검 그림에 아직 없는 동작(구르기, 맞기, 쓰러지기)은 칼 든 그림으로 그립니다.
+func wield_great() -> void:
+	blows = Rules.GREATSWORD
+	figure.who = "hero_great"
+	figure.spare = "hero"
 
 
 ## 누른 것은 화면이 멈춘 동안에도 받아 둡니다.
@@ -62,7 +71,7 @@ func step(dt: float, move: Vector2, aim: Vector2) -> void:
 	# 구르기는 공격 도중 언제든 끊고 나갑니다.
 	if _want == "roll" and _roll_wait <= 0.0 and state in ["idle", "attack"]:
 		_start_roll(move)
-	elif _want == "attack" and (state == "idle" or (state == "attack" and t >= Rules.SWORD[stage].next)):
+	elif _want == "attack" and (state == "idle" or (state == "attack" and t >= blows[stage].next)):
 		_start_attack(move, aim)
 	match state:
 		"idle":
@@ -71,9 +80,13 @@ func step(dt: float, move: Vector2, aim: Vector2) -> void:
 				position = world.settle(position + move * Rules.HERO.speed * dt)
 				world.coach.did("walk")
 		"attack":
-			var now: Dictionary = Rules.SWORD[stage]
+			var now: Dictionary = blows[stage]
+			if not _stepped and t >= now.get("step_at", 0.0):
+				_step_in(now)
 			if not _struck and t >= now.hit:
 				_struck = true
+				if now.has("sound"):
+					Sound.play(now.sound, -2.0)
 				world.hero_strike(now)
 			if t >= now.end:
 				_grace = Rules.HERO.combo_grace
@@ -91,7 +104,7 @@ func step(dt: float, move: Vector2, aim: Vector2) -> void:
 
 func _start_attack(move: Vector2, aim: Vector2) -> void:
 	var follows := state == "attack" or _grace > 0.0
-	stage = stage + 1 if follows and stage + 1 < Rules.SWORD.size() else 0
+	stage = stage + 1 if follows and stage + 1 < blows.size() else 0
 	_want = ""
 	_struck = false
 	world.hud.pressed("attack")
@@ -99,16 +112,23 @@ func _start_attack(move: Vector2, aim: Vector2) -> void:
 		facing = aim.normalized()
 	elif move != Vector2.ZERO:
 		facing = move.normalized()
-	facing = world.assist(position, facing, aim != Vector2.ZERO or move != Vector2.ZERO)
+	var now: Dictionary = blows[stage]
+	facing = world.assist(position, facing, aim != Vector2.ZERO or move != Vector2.ZERO, now.get("seek", Rules.ASSIST.reach))
 	enter("attack")
-	var now: Dictionary = Rules.SWORD[stage]
-	# 적의 몸을 뚫고 지나가지 않을 만큼만 내딛습니다.
-	shove(facing, world.lunge_room(position, facing, now.lunge))
+	_stepped = false
+	if not now.has("step_at"):
+		_step_in(now)
 	if now.get("heavy", false):
 		air_speed = 200.0
 		Sound.play("swing_heavy")
-	else:
+	elif not now.has("sound"):
 		Sound.play("swing%d" % (stage + 1))
+
+
+## 적의 몸을 뚫고 지나가지 않을 만큼만 내딛습니다.
+func _step_in(now: Dictionary) -> void:
+	_stepped = true
+	shove(facing, world.lunge_room(position, facing, now.lunge))
 
 
 func _start_roll(move: Vector2) -> void:
@@ -177,7 +197,7 @@ func _show(move: Vector2) -> void:
 	figure.modulate.a = 0.55 if safe > 0.0 and state != "roll" and fmod(safe, 0.14) > 0.07 else 1.0
 	match state:
 		"attack":
-			var now: Dictionary = Rules.SWORD[stage]
+			var now: Dictionary = blows[stage]
 			figure.blade = _temp_blade(now)
 			figure.lean = 0.16 if t >= now.hit else -0.08
 			figure.squeeze = 1.05 if t < now.hit else 0.95
@@ -206,12 +226,10 @@ func _show(move: Vector2) -> void:
 				figure.show_frame("idle", int(t * BREATH) % breath, facing)
 
 
-## 맞는 순간(hit)에 베는 장이 보이게 장을 나눕니다. 그림과 판정이 같은 표(Rules.SWORD)를 읽습니다.
+## 맞는 순간(hit)에 베는 장이 보이게 장을 나눕니다. 그림과 판정이 같은 표(blows)를 읽습니다.
 func _attack_frame(now: Dictionary) -> int:
-	var count := maxi(Figure.frames("hero", now.motion), 4)
-	var strike := count - 3      # 끝의 세 장: 베는 중, 다 벤 자세, 거두기
-	if now.get("heavy", false):
-		strike = count - 4       # 내려치기는 착지 뒤에 버티는 장이 하나 더 있습니다
+	var count := maxi(figure.columns(now.motion), 4)
+	var strike: int = count - now.get("tail", 3)      # 끝의 세 장: 베는 중, 다 벤 자세, 거두기. 무거운 공격은 버티는 장이 하나 더 있습니다
 	if t < now.hit - 0.03:
 		return int(t / (now.hit - 0.03) * strike)
 	if t < now.hit + 0.03:

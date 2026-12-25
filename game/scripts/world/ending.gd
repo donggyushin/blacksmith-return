@@ -639,7 +639,7 @@ func overpower(chief: Chief, talk: Dictionary) -> void:
 		return
 	hero.facing = -away
 	hero.press("attack")
-	if not await _wait(maxf(0.0, Rules.SWORD[0].hit - 0.06), run):
+	if not await _wait(maxf(0.0, hero.blows[0].hit - 0.06), run):
 		return
 	_tween().tween_method(func(x: float) -> void: chief.act("slam", 3 + mini(int(x * (cells - 5)), cells - 6)), 0.0, 1.0, 0.1)
 	if not await _wait(0.1, run):

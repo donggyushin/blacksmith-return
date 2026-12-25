@@ -93,7 +93,7 @@ func _look() -> void:
 			_shot("02_warn" if foe.kind == "sword" else "06_aim")
 		if foe.state == "flung" and foe.t > 0.12:
 			_shot("04_flung" if world.fight == 0 else "07_flung_yard")
-	if hero.state == "attack" and hero.t > Rules.SWORD[hero.stage].hit:
+	if hero.state == "attack" and hero.t > hero.blows[hero.stage].hit:
 		_shot("03_atk%d" % (hero.stage + 1))
 	if hero.state == "roll" and hero.t > 0.12:
 		_shot("05_roll")

@@ -7,6 +7,7 @@ bandits="$art/round-2026-12-22-bandits/codex"
 to=game/assets
 uv run -q --no-project --with pillow --with numpy --with scipy python tools/art/hero_sheets.py
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/hero_bare_sheets.py
+uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/hero_great_sheets.py
 for who in sword bow; do
   for motion in walk idle atk hurt down; do
     [ -f "$bandits/${who}_$motion.png" ] && cp "$bandits/${who}_$motion.png" "$to/characters/$who/$motion.png"

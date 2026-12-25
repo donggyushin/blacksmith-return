@@ -154,6 +154,8 @@ func _ready() -> void:
 	if unarmed():      # 칼을 빼앗긴 맵. 맨손 그림에 아직 없는 동작은 칼 든 그림으로 그립니다
 		hero.figure.who = "hero_bare"
 		hero.figure.spare = "hero"
+	elif "--great" in OS.get_cmdline_user_args():      # 이야기에서 대검을 집는 장면이 생기기 전에 들어 보기
+		hero.wield_great()
 	if _data.get("lit", false):
 		var near := Flame.light(460.0, 0.50, Color("9fb0d8"))      # 캄캄한 데서도 주인공의 몸은 보입니다
 		near.position = Vector2(0, -50)
@@ -949,7 +951,7 @@ func _keep_apart() -> void:
 
 ## 보는 쪽에서 조금 벗어난 가까운 적 쪽으로 방향을 맞춰 줍니다.
 ## 벨 방향. 가까운 적이 있으면 그쪽, 없으면 toward 그대로입니다. firm 은 사람이 방향키나 마우스로 쪽을 정했는지입니다.
-func assist(from: Vector2, toward: Vector2, firm: bool) -> Vector2:
+func assist(from: Vector2, toward: Vector2, firm: bool, reach: float) -> Vector2:
 	var best := toward
 	var least := INF
 	for foe in foes:
@@ -957,7 +959,7 @@ func assist(from: Vector2, toward: Vector2, firm: bool) -> Vector2:
 			continue
 		var to := foe.position - from
 		var d := Rules.span(to)
-		if d > Rules.ASSIST.reach or d < 1.0 or d > clear_way(from, to / d, Rules.ASSIST.reach):
+		if d > reach or d < 1.0 or d > clear_way(from, to / d, reach):
 			continue
 		var off := absf(Rules.ground(toward).angle_to(Rules.ground(to)))
 		if firm and off > deg_to_rad(Rules.ASSIST.limit):
@@ -978,7 +980,8 @@ func lunge_room(from: Vector2, facing: Vector2, wish: float) -> float:
 
 
 func hero_strike(rules: Dictionary) -> void:
-	var heavy: bool = rules.get("heavy", false)
+	var slam: bool = rules.get("heavy", false)
+	var heavy: bool = slam or rules.get("fling", false)
 	var hits := 0
 	var ambush := false
 	for foe: Bandit in foes.duplicate():
@@ -999,7 +1002,7 @@ func hero_strike(rules: Dictionary) -> void:
 		_stop = maxf(rules.stop, Rules.AMBUSH.stop if ambush else 0.0)
 		_shake = maxf(_shake, maxf(rules.shake, Rules.AMBUSH.shake if ambush else 0.0))
 		Sound.play("hit_heavy" if heavy or ambush else "hit")
-	if heavy:
+	if slam:
 		_effects.slam(hero.position + hero.facing * 70.0)
 		_effects.dust(hero.position + hero.facing * 70.0, 14)
 		_shake = maxf(_shake, 4.0)

@@ -1,12 +1,14 @@
 class_name Figure
 extends Node2D
-## 인물의 그림. assets/characters/<이름>/<동작>.png(칸 256, 발 (128,200))을 읽습니다.
+## 인물의 그림. assets/characters/<이름>/<동작>.png(칸 256, 발 (128,200). 큰 무기를 든 시트는 CELLS)을 읽습니다.
 ## 그 동작의 시트가 아직 없으면 임시 그림(주인공의 서 있는 그림에 색을 입히고 칼을 그린 것)을 씁니다.
 ## 시트가 그 이름의 자리에 들어오면 코드를 고치지 않아도 바뀝니다.
 
 const DIR := "res://assets/characters/%s/%s.png"
 const CELL := 256
 const FOOT := Vector2(128, 200)
+## 칸이 256 이 아닌 시트. 사방으로 똑같이 넓힌 것이라 발은 그만큼 안쪽에 있습니다(tools/art/hero_great_sheets.py).
+const CELLS := {"hero_great": 448}
 ## 줄의 방향. 여덟 줄이면 뒤집지 않습니다(주인공은 장갑이 오른손에만 있음). 그보다 적으면 왼쪽을 뒤집어 씁니다.
 const ROWS_ALL := ["S", "SE", "E", "NE", "N", "NW", "W", "SW"]
 const ROWS_8 := ["S", "SE", "E", "NE", "N"]
@@ -68,7 +70,11 @@ static func sheet(who_: String, motion: String) -> Texture2D:
 
 static func frames(who_: String, motion: String) -> int:
 	var texture := sheet(who_, motion)
-	return int(texture.get_width() / float(CELL)) if texture else 0
+	return int(texture.get_width() / float(cell(who_))) if texture else 0
+
+
+static func cell(who_: String) -> int:
+	return CELLS.get(who_, CELL)
 
 
 ## 그 동작을 누구의 시트로 그릴지.
@@ -84,7 +90,7 @@ func columns(motion: String) -> int:
 ## 그 방향이 시트의 몇째 줄인지. 시트가 없으면 -1. 그림 안의 자리를 찾을 때 씁니다.
 func row(motion: String, facing: Vector2) -> int:
 	var texture := sheet(_whose(motion), motion)
-	return -1 if texture == null else int(_row(facing, _full(texture))[0])
+	return -1 if texture == null else int(_row(facing, _full(texture, cell(_whose(motion))))[0])
 
 
 ## 그 방향의 줄에 실제로 그려진 장 수. 시트가 없으면 0.
@@ -94,24 +100,24 @@ func row_frames(motion: String, facing: Vector2) -> int:
 		return 0
 	var key := DIR % [_whose(motion), motion]
 	if not _counts.has(key):
-		_counts[key] = _count(texture)
-	return _counts[key][_row(facing, _full(texture))[0]]
+		_counts[key] = _count(texture, cell(_whose(motion)))
+	return _counts[key][_row(facing, _full(texture, cell(_whose(motion))))[0]]
 
 
-static func _count(texture: Texture2D) -> Array[int]:
+static func _count(texture: Texture2D, side: int) -> Array[int]:
 	var out: Array[int] = []
 	var image := texture.get_image()
-	var columns := int(image.get_width() / float(CELL))
-	for row in int(image.get_height() / float(CELL)):
+	var columns := int(image.get_width() / float(side))
+	for row in int(image.get_height() / float(side)):
 		var count := columns
-		while count > 1 and image.get_region(Rect2i((count - 1) * CELL, row * CELL, CELL, CELL)).is_invisible():
+		while count > 1 and image.get_region(Rect2i((count - 1) * side, row * side, side, side)).is_invisible():
 			count -= 1
 		out.append(count)
 	return out
 
 
-static func _full(texture: Texture2D) -> bool:
-	return texture.get_height() >= ROWS_ALL.size() * CELL
+static func _full(texture: Texture2D, side: int) -> bool:
+	return texture.get_height() >= ROWS_ALL.size() * side
 
 
 func flash(amount: float) -> void:
@@ -140,11 +146,12 @@ func show_frame(motion: String, frame: int, facing: Vector2) -> void:
 	else:
 		_sprite.texture = texture
 		_sprite.region_enabled = true
-		var pick := _row(facing, _full(texture))
-		var columns := int(texture.get_width() / float(CELL))
-		_sprite.region_rect = Rect2(clampi(frame, 0, columns - 1) * CELL, pick[0] * CELL, CELL, CELL)
+		var side := cell(_whose(motion))
+		var pick := _row(facing, _full(texture, cell(_whose(motion))))
+		var columns := int(texture.get_width() / float(side))
+		_sprite.region_rect = Rect2(clampi(frame, 0, columns - 1) * side, pick[0] * side, side, side)
 		_sprite.flip_h = pick[1]
-		_sprite.offset = -foot
+		_sprite.offset = -foot - Vector2.ONE * (side - CELL) * 0.5
 		_sprite.self_modulate = Color.WHITE
 		_sprite.rotation = 0.0
 		_sprite.scale = Vector2.ONE * zoom
