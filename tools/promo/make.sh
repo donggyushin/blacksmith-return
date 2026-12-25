@@ -27,8 +27,33 @@ case "$day" in
     ln -s jail "$work/shots/wake"
     uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
     exit ;;
+  5) ;;                                                # 옛 판 셋을 아래에서 꺼냅니다
   *) echo "모르는 일차: $day"; exit 1 ;;
 esac
+if [ "$day" = 5 ]; then
+  for old in narrow:887bd7a whirl:405ca88 small:4954c4d; do     # 팔만 돌던 첫 휘두르기, 몸까지 돌던 셋째, 구르면 작은 칼로 바뀌던 판
+    { from="${old%:*}"
+      mkdir "$work/$from"
+      git archive -o "$work/$from.tar" "${old#*:}" game
+      tar -xf "$work/$from.tar" --strip-components 1 -C "$work/$from"
+      size "$work/$from" 540 960
+      cp game/tests/promo.gd "$work/$from/tests/promo.gd"
+      godot --headless --path "$work/$from" --import > /dev/null 2>&1 || true; } &
+  done
+  FRAMES=1100 film vouch tall --map=burrow --promo --scene=vouch &
+  FRAMES=1400 film creep tall --map=burrow --promo --scene=creep &
+  wait
+  FRAMES=620 film narrow narrow --map=den --great --promo --scene=great &
+  FRAMES=860 film whirl whirl --map=den --great --promo --scene=great &
+  FRAMES=860 film great tall --map=den --great --promo --scene=great &
+  FRAMES=620 film duel tall --map=den --fight=1 --great --promo --scene=duel &
+  wait
+  FRAMES=430 film small small --map=den --great --promo --scene=tumble &
+  FRAMES=430 film tumble tall --map=den --great --promo --scene=tumble &
+  wait
+  uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
+  exit
+fi
 mkdir "$work/early"
 git archive -o "$work/early.tar" "$first" game
 tar -xf "$work/early.tar" --strip-components 1 -C "$work/early"

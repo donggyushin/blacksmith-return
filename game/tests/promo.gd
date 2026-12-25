@@ -31,6 +31,12 @@ static var SCENES := {
 	# 4일차. 감옥에서 눈을 떠 리드가 문을 열어 주고, 가방 없이 떠나려다 불려 세워져 가방을 챙겨 다시 떠납니다.
 	# 대화 창은 세로 화면보다 넓어 숨기고, 말은 봇이 넘깁니다. 단계가 바뀔 때마다 몇째 장인지 적어 둡니다(PROMO ...)
 	"jail": {"sec": 44.0, "jail": true},
+	# 5일차. creep 은 맨손으로 새 굴을 숨어 가고, vouch 는 그냥 뛰다 들켜 리드가 둘러댑니다. great 는 대검(--great)으로 네 단을 이어 치고,
+	# tumble 은 대검을 든 채 이쪽저쪽으로 구릅니다. 졸개는 쓰러지지 않고 주인공은 맞지 않습니다(tough)
+	"creep": {"sec": 23.0, "route": ["ghost", 0]},
+	"vouch": {"sec": 18.0, "route": ["rush", 0]},
+	"great": {"sec": 14.0, "tough": true, "at": Vector2(1010, 1010), "foes": [Vector2(-130, -50), Vector2(135, -60), Vector2(0, -150), Vector2(140, 80), Vector2(-140, 80), Vector2(10, 150)]},
+	"tumble": {"sec": 7.0, "tough": true, "at": Vector2(960, 1010), "foes": [Vector2(190, -80), Vector2(-190, 90)]},
 }
 
 var world: Fight
@@ -161,6 +167,11 @@ func think(dt: float) -> Vector2:
 		get_tree().quit()
 	var hero := world.hero
 	_frame += 1
+	if _scene.has("tough"):
+		hero.hp = Rules.HERO.hp
+		hero.safe = 1.0
+		for foe in world.foes:
+			foe.hp = 9000.0
 	if _scene.has("jail"):
 		return _jail(dt)
 	if _scene.has("unveil"):
@@ -168,6 +179,12 @@ func think(dt: float) -> Vector2:
 	if _scene.has("duel"):
 		return _duel(dt)
 	match _id:
+		"tumble":
+			if hero.roll_wait() <= 0.0 and hero.state == "idle" and _time > 0.4:
+				_leg += 1
+				hero.press("roll")
+				return Vector2.from_angle([0.0, PI, PI / 4.0, PI * 1.25, PI / 2.0, -PI / 2.0, PI * 0.75, -PI / 4.0][_leg % 8])
+			return Vector2.ZERO
 		"strike", "stab":
 			var guard: Bandit
 			for foe in world.foes:
@@ -180,7 +197,7 @@ func think(dt: float) -> Vector2:
 				hero.press("attack")
 				return way.normalized() * 0.01
 			return way.normalized()
-		"room", "hide", "caught":
+		"room", "hide", "caught", "creep", "vouch":
 			var route: Array = world._data[_scene.route[0]]
 			var at: float = _scene.route[1] + _time * 10.0
 			var next := Fight._point(route[mini(int(at), route.size() - 1)]).lerp(Fight._point(route[mini(int(at) + 1, route.size() - 1)]), at - int(at))
