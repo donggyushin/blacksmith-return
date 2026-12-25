@@ -164,6 +164,15 @@ func _mate() -> void:
 	_face.draw_texture(plate, MATE_AT)
 	var who: Dictionary = Names.WHO[world.guest.figure.who]
 	_text(MATE_AT + Vector2(plate.get_width() + 7.0, plate.get_height() * 0.5 + 5.0).round(), who.name, 14, Color(INK, 0.92))
+	# 둘러대 줄 수 있는 횟수만큼의 작은 말풍선. 쓴 것은 어둡습니다
+	var x := MATE_AT.x + plate.get_width() + 7.0 + _strong.get_string_size(who.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 10.0
+	for i in world.excuses():
+		var spot := Vector2(x + i * 21.0, MATE_AT.y + plate.get_height() * 0.5 - 6.0).round()
+		var fresh := i < world.excuses_left()
+		for part: Array in [[Rect2(0, 0, 16, 11), DARK], [Rect2(3, 11, 5, 3), DARK], [Rect2(1, 1, 14, 9), Color("f3e6cb") if fresh else Color("4a3a40")], [Rect2(4, 10, 3, 2), Color("f3e6cb") if fresh else Color("4a3a40")]]:
+			_face.draw_rect(Rect2(spot + part[0].position, part[0].size), part[1])
+		for dot in 3:
+			_face.draw_rect(Rect2(spot + Vector2(4 + dot * 3, 5), Vector2(2, 2)), DARK)
 
 
 ## 우두머리의 체력. 싸우는 동안 화면 위 가운데에 보입니다. 아직 임시 그림이라 네모로 그립니다.

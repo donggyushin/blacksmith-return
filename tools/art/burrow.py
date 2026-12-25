@@ -56,6 +56,14 @@ OTHERS = [
 LEAD = [[2030, 590, 0], [2030, 860, 1], [1915, 1000, 0], [1915, 1090, 0], [1885, 1190, 0], [1830, 1290, 1], [1780, 1130, 0], [1540, 1130, 0], [1400, 1050, 0], [1280, 1010, 1],
         [1200, 890, 0], [1160, 720, 0], [1152, 560, 0], [1130, 490, 0], [1040, 475, 1], [940, 560, 0], [710, 565, 0], [600, 555, 0], [565, 690, 0], [550, 880, 1], [440, 1120, 0], [210, 1150, 1]]
 
+# 들켰을 때 리드가 둘러대는 말. 한 묶음이 한 번이고, 묶음의 수가 통하는 횟수입니다. [누가(guard 보초, guest 리드), 말, 초]
+# 문장과 횟수는 초안입니다(기획서 4.7 의 4번). 갈수록 궁색해집니다
+EXCUSES = [
+    [["guard", "거기, 그놈! 갇혀 있던 놈 아니냐?", 1.6], ["guest", "우두머리가 불러서 제가 옮기는 중입니다.", 2.0], ["guard", "……그래? 얼른 데려가.", 1.4]],
+    [["guard", "어이, 그놈이 왜 여기 있어?", 1.5], ["guest", "그게…… 길을 잃었습니다. 둘이서요.", 2.0], ["guard", "……길치가 둘이군. 빨리 꺼져.", 1.5]],
+]
+BUSTED = "너 아까도 그랬잖아!"                          # 변명이 바닥난 뒤에 들키면 보초가 하는 말
+
 image, walk = paint(ART, (W, H), ROOMS)
 X, Y = np.meshgrid(np.arange(W, dtype=np.float32), np.arange(H, dtype=np.float32))
 # 두 끝은 안으로 들어갈수록 어둠에 잠깁니다. 서쪽 끝은 아직 막다른 길입니다
@@ -113,6 +121,6 @@ json.dump({"picture": "burrow.png", "walk": "burrow_walk.png", "sky": "464058", 
            "braziers": BRAZIERS, "lamps": [],
            # 곡은 기획자가 아직 고르지 않았습니다. 굴의 곡을 낮춰 임시로 씁니다
            "music": ["drums_of_the_deep", -4.0, 8.0], "unarmed": True, "guest": ["reed", *REED], "lead": LEAD, "exits": [], "ghost": route, "rush": rush,
-           "fights": [{"name": "burrow", "sneak": True, "caught": True, "enemies": GUARDS, "retry": START}],
+           "fights": [{"name": "burrow", "sneak": True, "caught": True, "enemies": GUARDS, "retry": START, "excuses": EXCUSES, "busted": BUSTED}],
            "items": [], "props": [["cave_" + row[0], *row[1:]] for row in COVERS] + OTHERS},
           open(OUT / "burrow.json", "w"), ensure_ascii=False, separators=(",", ":"))

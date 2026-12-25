@@ -11,6 +11,7 @@ var solid := false
 ## 몰래 지나갈 수 있는 방의 적. 시야(Rules.SIGHT)로만 알아차립니다.
 var sneaky := false
 var noticed := 0.0       # 0 모름 ~ 1 들킴
+var fooled := 0.0        # 동행의 변명에 넘어가 주인공을 보아도 모르는 남은 시간
 var number := 0          # 맵 json 에 적힌 차례
 var group := 0           # 한 명이 알아차리면 같은 무리가 함께 덤빕니다
 ## 두리번거리는 차례 [[볼 쪽(도. 0 오른쪽, 90 아래), 머무는 초], ...]. 되풀이합니다.
@@ -222,7 +223,18 @@ func _head() -> int:
 	return (6 if far else 3) if off * signf(facing.x) > 0.0 else -1
 
 
+## 동행의 변명에 넘어갑니다. 하던 대로 다시 두리번거립니다.
+func fool(sec: float) -> void:
+	awake = false
+	noticed = 0.0
+	fooled = sec
+	facing = Vector2.from_angle(roundf(gaze / (PI / 2.0)) * PI / 2.0)
+
+
 func _watch(dt: float) -> void:
+	if world.cinema.busy:       # 연출 동안에는 보초도 멈춥니다
+		return
+	fooled = maxf(0.0, fooled - dt)
 	if not watch.is_empty() and state == "idle":
 		if noticed <= 0.0:       # 무언가 보이면 고개를 멈추고 그쪽을 살핍니다
 			_watch_t += dt
@@ -230,7 +242,7 @@ func _watch(dt: float) -> void:
 		_look_along()
 	if alive() and world.sees_fallen(self):
 		noticed = 1.0
-	if alive() and world.hero.alive() and world.sees(self, world.hero.position):
+	if alive() and fooled <= 0.0 and world.hero.alive() and world.sees(self, world.hero.position):
 		noticed = minf(1.0, noticed + dt / Rules.SIGHT.notice)
 	else:
 		noticed = maxf(0.0, noticed - dt / Rules.SIGHT.forget)

@@ -7,7 +7,7 @@ var world: Fight
 
 func _draw() -> void:
 	for foe in world.foes:
-		if foe.sneaky and not foe.awake and foe.alive():
+		if foe.sneaky and not foe.awake and foe.alive() and not world.cinema.busy:
 			_draw_sight(foe)
 		if not foe.warning():
 			continue
@@ -24,6 +24,7 @@ func _draw() -> void:
 ## 눈치채지 못한 적의 시야. 안에 머무는 동안 눈에서부터 차오릅니다.
 func _draw_sight(foe: Bandit) -> void:
 	var near := clampf((Rules.SIGHT.show - Rules.span(world.hero.position - foe.position)) / 120.0, 0.0, 1.0)
+	near *= 1.0 - clampf(foe.fooled / Rules.EXCUSE.back, 0.0, 1.0)      # 변명에 넘어간 동안에는 보지 않습니다
 	if near <= 0.0:
 		return
 	var edge := PackedVector2Array()

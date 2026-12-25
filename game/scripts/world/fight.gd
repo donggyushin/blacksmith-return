@@ -72,7 +72,13 @@ var _bot: Node
 var _drop := 0.0
 ## 숨어 가는 맵(싸움의 caught)에서 들킨 뒤 지난 시간. 음수면 들키지 않았습니다.
 var _caught := -1.0
-const CAUGHT := 1.9        # 들킨 뒤 이만큼 지나면 어귀에서 다시 합니다
+const BUSTED := 1.5        # 잡힌 뒤 보초의 말을 듣고 화면이 어두워지기까지
+const CAUGHT := 3.2        # 잡힌 뒤 이만큼 지나면 어귀에서 다시 합니다
+## 동행이 둘러댄 횟수.
+var _excused := 0
+## 걸을 자리를 칸으로 나눈 것. 앞장서던 동행이 제 길을 벗어났을 때 돌아갈 길을 찾습니다(way_to).
+var _grid: AStarGrid2D
+const CELL := 20
 ## 적을 비추는 연출을 이미 본 싸움과, 적의 첫마디를 이미 들은 싸움. 쓰러져 다시 할 때는 되풀이하지 않습니다.
 var _seen := {}
 var _heard := {}
@@ -321,6 +327,7 @@ func begin(index: int) -> void:
 	packed = not _data.has("pack")
 	_asked = 0.0
 	_caught = -1.0
+	_excused = 0
 	_turn_wait = 0.0
 	if guest:
 		guest.place(Vector2(_data.guest[1], _data.guest[2]), Vector2.LEFT)
@@ -352,6 +359,8 @@ func begin(index: int) -> void:
 	cinema.stop()
 	speech.clear()
 	hud.title("", 0.0)
+	if excuses() > 0 and _grid == null:      # 들킨 순간에 화면이 멈칫하지 않게 미리 만들어 둡니다
+		_make_grid()
 
 
 func _process(delta: float) -> void:
@@ -420,6 +429,8 @@ func _process(delta: float) -> void:
 			_drop = 0.0
 			_retry()
 	elif _caught >= 0.0:
+		if _caught < BUSTED and _caught + dt >= BUSTED:
+			hud.title("잡혔습니다", 0.7)
 		_caught += dt
 		if _caught > CAUGHT:
 			_retry()
@@ -639,8 +650,10 @@ func _chief_down() -> void:
 ## 몰래 지나가는 굴. 들킨 무리만 덤비고, 다른 무리는 제 눈으로 볼 때까지 모릅니다.
 func _check_sneak() -> void:
 	if _data.fights[fight].get("caught", false):      # 맨손으로 숨어 가는 굴. 들키면 싸우지 않고 끝납니다
-		if foes.any(func(f: Bandit) -> bool: return f.awake and f.alive()):
-			_be_caught()
+		for foe in foes:
+			if foe.awake and foe.alive():
+				_be_caught(foe)
+				return
 		return
 	for foe in foes:
 		if foe.awake and foe.alive():
@@ -657,17 +670,105 @@ func _check_sneak() -> void:
 			_camp = _point(pair)
 
 
-## 맨손으로 들켰습니다. 보초들이 달려와 둘러싸고, 잠깐 뒤에 어귀에서 다시 합니다(기획서 4.7 의 4번. 리드가 둘러대 주는 것은 아직 없습니다).
-func _be_caught() -> void:
+## 맨손으로 foe 에게 들켰습니다. 정해진 횟수까지는 동행이 둘러대 주고, 그 뒤에는 잡혀서 어귀에서 다시 합니다(기획서 4.7 의 4번).
+func _be_caught(foe: Bandit) -> void:
+	hero.slide = Vector2.ZERO
+	hero.enter("idle")
+	hero.facing = (foe.position - hero.position).normalized()
+	foe.facing = -hero.facing
+	if excuses_left() > 0:
+		var lines: Array = _data.fights[fight].excuses[_excused]
+		_excused += 1
+		for other in foes:
+			other.awake = false
+			other.noticed = 0.0
+		cinema.vouch(foe, lines, _camera.position)
+		return
 	_caught = 0.0
 	over = true
 	_turn_wait = INF            # 둘러서기만 하고 베지 않습니다
-	hero.slide = Vector2.ZERO
-	hero.enter("idle")
-	for foe in foes:
-		if foes.any(func(f: Bandit) -> bool: return f.awake and f.group == foe.group):
-			foe.awake = true
-	hud.title("들켰습니다", 0.7)
+	for other in foes:
+		if other.group == foe.group:
+			other.awake = true
+	if _data.fights[fight].has("busted"):
+		speech.say(foe, _data.fights[fight].busted, 0.45, CAUGHT)
+
+
+## 동행이 앞으로 둘러대 줄 수 있는 횟수. 둘러대 주는 맵이 아니면 0 입니다.
+func excuses_left() -> int:
+	return excuses() - _excused
+
+
+func excuses() -> int:
+	return _data.fights[fight].get("excuses", []).size() if guest and fight < _data.fights.size() else 0
+
+
+## 보초가 변명에 넘어갔습니다. 같은 무리가 잠깐 눈감아 주는 동안 숨을 곳을 찾습니다.
+func vouched(foe: Bandit) -> void:
+	for other in foes:
+		if other.group == foe.group:
+			other.fool(Rules.EXCUSE.fooled)
+	guest.resume()
+	hud.notice("plate_reed", "리드의 변명이 %d번 남았습니다" % excuses_left() if excuses_left() > 0 else "리드의 변명이 바닥났습니다")
+
+
+## 동행이 끼어들 자리. 주인공의 곁에서 보초 쪽에 가깝고, 보초의 몸과 겹치지 않는 곳입니다.
+func beside_hero(foe: Bandit) -> Vector2:
+	var best := hero.position
+	var least := INF
+	for i in 16:
+		var at := hero.position + Rules.screen(Vector2.from_angle(TAU * i / 16.0)) * float(Rules.EXCUSE.beside)
+		if settle(at).distance_to(at) > 2.0 or at.distance_to(foe.position) < 62.0:
+			continue
+		# 앞이나 뒤에 서면 두 사람이 겹쳐 보이므로 옆자리를 먼저 고릅니다
+		var worth := at.distance_to(foe.position) + 130.0 * (1.0 - absf(cos(TAU * i / 16.0)))
+		if worth < least:
+			least = worth
+			best = at
+	return best
+
+
+## from 에서 to 까지 벽과 물건과 보초를 돌아가는 길. 마지막 점은 to 입니다.
+func way_to(from: Vector2, to: Vector2) -> Array[Vector2]:
+	if _grid == null:
+		_make_grid()
+	var out: Array[Vector2] = []
+	out.assign(_grid.get_point_path(_open_cell(from), _open_cell(to), true))
+	if not out.is_empty():
+		out.remove_at(0)      # 지금 선 칸의 가운데로 되돌아가지 않습니다
+	out.append(to)
+	return out
+
+
+func _make_grid() -> void:
+	_grid = AStarGrid2D.new()
+	_grid.region = Rect2i(Vector2i.ZERO, Vector2i(map_size / CELL))
+	_grid.cell_size = Vector2(CELL, CELL)
+	_grid.offset = Vector2(CELL, CELL) * 0.5
+	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_grid.update()
+	var one := map_size / Vector2(_walk.get_size())
+	for y in _grid.region.size.y:
+		for x in _grid.region.size.x:
+			var middle := _grid.get_point_position(Vector2i(x, y))
+			var shut := not _walk.get_bitv(Vector2i(middle / one))
+			if not shut:
+				shut = settle(middle).distance_to(middle) > 1.0 or foes.any(func(f: Bandit) -> bool: return Rules.span(f.position - middle) < 48.0)
+			_grid.set_point_solid(Vector2i(x, y), shut)
+
+
+## at 에서 가장 가까운 빈 칸.
+func _open_cell(at: Vector2) -> Vector2i:
+	var here := Vector2i(at / CELL).clamp(Vector2i.ZERO, _grid.region.size - Vector2i.ONE)
+	var best := here
+	var least := INF
+	for y in range(-4, 5):
+		for x in range(-4, 5):
+			var cell := here + Vector2i(x, y)
+			if _grid.region.has_point(cell) and not _grid.is_point_solid(cell) and _grid.get_point_position(cell).distance_to(at) < least:
+				least = _grid.get_point_position(cell).distance_to(at)
+				best = cell
+	return best
 
 
 ## 싸움에 scene 이 있으면, 주인공이 그 자리에 처음 다가갈 때 카메라가 적을 비추고 돌아옵니다.

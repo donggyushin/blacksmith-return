@@ -25,6 +25,9 @@ var goal := Vector2.INF
 ## 앞장서 걷는 길 [[x, y, 멈춤], ...](맵 json 의 lead). 멈춤이 1 인 자리에서는 주인공을 기다립니다. 비어 있으면 앞장서지 않습니다.
 var route: Array = []
 var _next := 0
+## 막힌 곳을 돌아가는 길(Fight.way_to). 다 걸으면 앞장서던 길로 돌아갑니다.
+var _detour: Array[Vector2] = []
+var _hurry := 0.0
 var _then := Vector2.ZERO
 var _met := false
 var _moving := false
@@ -51,6 +54,7 @@ func place(at: Vector2, face: Vector2) -> void:
 	_speed = 0.0
 	_still = 0.0
 	_trail.clear()
+	_detour.clear()
 	_show()
 
 
@@ -65,6 +69,23 @@ func arrived() -> bool:
 	return _next >= route.size()
 
 
+## 길을 찾아 at 까지 hurry 의 빠르기로 달려갑니다.
+func dash(at: Vector2, hurry: float) -> void:
+	_detour = world.way_to(position, at)
+	_hurry = hurry
+
+
+## 달려가는 중인지.
+func dashing() -> bool:
+	return not _detour.is_empty()
+
+
+## 앞장서던 길로 돌아갑니다.
+func resume() -> void:
+	if not arrived():
+		dash(Vector2(route[_next][0], route[_next][1]), LEAD)
+
+
 ## at 까지 걸어갑니다(연출). 다 가면 face 쪽을 봅니다.
 func go(at: Vector2, face := Vector2.ZERO) -> void:
 	goal = at
@@ -75,7 +96,12 @@ func step(dt: float) -> void:
 	var hero := world.hero
 	var way := Vector2.ZERO
 	var wish := 0.0
-	if goal != Vector2.INF:
+	while not _detour.is_empty() and position.distance_to(_detour[0]) < 14.0:
+		_detour.remove_at(0)
+	if not _detour.is_empty():
+		way = (_detour[0] - position).normalized()
+		wish = _hurry
+	elif goal != Vector2.INF:
 		if position.distance_to(goal) < 5.0:
 			goal = Vector2.INF
 			if _then != Vector2.ZERO:
@@ -94,7 +120,7 @@ func step(dt: float) -> void:
 			if way != Vector2.ZERO:
 				# 멀수록 서둘러 따라붙고, 다 오면 주인공의 걸음에 맞춥니다
 				wish = Rules.HERO.speed * clampf(0.5 + (gap - NEAR) / 120.0, 0.5, 1.12)
-	elif not route.is_empty() and not world.over and hero.alive():
+	elif not route.is_empty() and not world.over and not world.cinema.busy and hero.alive():
 		way = _ahead(hero)
 		wish = LEAD if way != Vector2.ZERO else 0.0
 	_speed = move_toward(_speed, wish, PUSH * dt)
@@ -109,7 +135,7 @@ func step(dt: float) -> void:
 	else:
 		_speed = 0.0
 		_still += dt
-		if _still > 0.35 and (following or not route.is_empty()):      # 멈춰 서면 잠깐 뒤에 주인공 쪽을 봅니다
+		if _still > 0.35 and (following or not route.is_empty()) and not world.cinema.busy:      # 멈춰 서면 잠깐 뒤에 주인공 쪽을 봅니다
 			var to := hero.position - position
 			if to.length() > 20.0:
 				facing = facing.slerp(to.normalized(), 1.0 - exp(-9.0 * dt)).normalized() if facing.dot(to) > -0.9 * to.length() else to.normalized()

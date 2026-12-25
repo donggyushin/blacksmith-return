@@ -143,12 +143,51 @@ func overhear(scene: Dictionary, from: Vector2, back: Vector2) -> void:
 	close(0.35)
 
 
+## 맨손으로 들켰을 때, 동행이 달려와 끼어들어 둘러댑니다. foe 는 알아본 보초이고, lines 는 [["guard" 또는 "guest", 말, 초], ...] 입니다.
+func vouch(foe: Bandit, lines: Array, from: Vector2) -> void:
+	_run += 1
+	var run := _run
+	var hero := world.hero
+	var guest := world.guest
+	busy = true
+	eye = from
+	zoom = 1.0
+	open(0.3)
+	guest.dash(world.beside_hero(foe), Rules.EXCUSE.rush)
+	var middle := (hero.position + foe.position) * 0.5 + Vector2(0, -60)
+	var near := _tween().set_parallel()
+	near.tween_property(self, "eye", middle, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	near.tween_property(self, "zoom", 1.2, 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if not await _wait(0.55, run):
+		return
+	for line: Array in lines:
+		if line[0] == "guest":
+			var left := 3.0
+			while guest.dashing() and left > 0.0:      # 곁에 다 와서 말합니다
+				await get_tree().process_frame
+				if run != _run:
+					return
+				if not get_tree().paused:
+					left -= get_process_delta_time()
+			guest.facing = (foe.position - guest.position).normalized()
+			foe.facing = (guest.position - foe.position).normalized()
+		if not await _line(guest if line[0] == "guest" else foe, line[1], line[2], run):
+			return
+	world.speech.clear()
+	_tween().tween_property(self, "zoom", 1.0, 0.3).set_trans(Tween.TRANS_SINE)
+	if not await _wait(0.3, run):
+		return
+	busy = false
+	close(0.3)
+	world.vouched(foe)
+
+
 ## 지금 하는 말을 넘깁니다.
 func skip() -> void:
 	_skip = true
 
 
-func _line(who: Actor, text: String, sec: float, run: int) -> bool:
+func _line(who: Node2D, text: String, sec: float, run: int) -> bool:
 	world.speech.clear()
 	world.speech.say(who, text, 0.0, sec)
 	_skip = false
