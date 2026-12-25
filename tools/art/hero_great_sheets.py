@@ -5,6 +5,7 @@
   python -I build2.py 1.9 19 back sweep3.json  (되돌려 베기. mk3.py 가 적음. 첫 공격의 끝 자세에서 이어짐)
   python -I build2.py 1.9 19 overhead sweep6.json  (머리 위로 크게 휘돌려 베기. mk6.py 가 적음)
   python -I build2.py 1.9 19 slam sweep5.json  (뛰어 내려치기. mk4.py 가 적음)
+  남·북·북동·북서는 mk7.py 가 네 json 의 해당 방향을 새로 뽑은 장으로 바꿈(mk2~mk6 을 다시 돌렸으면 mk7 도 다시)
   python -I carry.py 1.9 19 carry19  (서 있기, 달리기)
 대검이 길어 칸이 448 입니다(다른 인물은 256). 발은 칸의 (224, 296) 이고, 줄은 S SE E NE N NW W SW 입니다. figure.gd 의 CELLS 와 같은 값이어야 합니다.
 """
@@ -59,14 +60,16 @@ SHOULDER, SWORD = "shoulder/Sword_on_shoulder", "raw/Longsword"
 build("idle", SHOULDER, {d: [f"carry19/idle_shoulder_{d}_{i:02d}.png" for i in range(8)] for d in DIRS})
 build("run", SHOULDER, {d: [f"carry19/run_shoulder{'_east_b' if d == 'east' else ''}_{d}_{a + (first - a + i) % n:02d}.png" for i in range(n)]
                         for d, (a, n, first) in RUN.items()})
-# 남서의 가로 베기와 되돌려 베기는 PixelLab 이 몸을 남동으로 돌려 그려 쓰지 못합니다. 남동의 그림을 뒤집되,
-# 뒤집으면 휘두르는 쪽도 바뀌므로 가로 베기에는 되돌려 베기를, 되돌려 베기에는 가로 베기를 씁니다
-def swing(own: str, other: str) -> dict:
-    return {d: [f"{other}/south-east_{i}.png" if d == "south-west" else f"{own}/{d}_{i}.png" for i in range(9)] for d in DIRS}
+# PixelLab 이 몸을 엉뚱한 쪽으로 돌려 그린 방향은 맞은편을 뒤집어 씁니다
+def turned(folder: str, count: int, flip: dict) -> dict:
+    return {d: [f"{folder}/{flip.get(d, d)}_{i}.png" for i in range(count)] for d in DIRS}
 
 
-build("sweep", SWORD, swing("fierce", "back"), {"south-west": "south-east"})
-build("sweep_back", SWORD, swing("back", "fierce"), {"south-west": "south-east"})
-build("overhead", SWORD, {d: [f"overhead/{d}_{i}.png" for i in range(12)] for d in DIRS})
-# 남서의 내려치기는 검을 앞으로 든 채 뛰어, 셋째 공격의 끝(검이 등 뒤)과 이어지지 않습니다. 남동의 그림을 뒤집습니다
-build("slam", SWORD, {d: [f"slam/{'south-east' if d == 'south-west' else d}_{i}.png" for i in range(10)] for d in DIRS}, {"south-west": "south-east"})
+# 뒤집으면 휘두르는 쪽도 바뀌므로, 뒤집은 가로 베기에는 되돌려 베기를, 되돌려 베기에는 가로 베기를 씁니다
+SIDES = {"south-west": "south-east", "north-east": "north-west"}
+own, back = turned("fierce", 9, SIDES), turned("back", 9, SIDES)
+build("sweep", SWORD, {d: (back if d in SIDES else own)[d] for d in DIRS}, SIDES)
+build("sweep_back", SWORD, {d: (own if d in SIDES else back)[d] for d in DIRS}, SIDES)
+build("overhead", SWORD, turned("overhead", 12, {}))
+DROPS = {"south-west": "south-east", "north-west": "north-east"}
+build("slam", SWORD, turned("slam", 10, DROPS), DROPS)
