@@ -84,12 +84,14 @@ def body(image: Image.Image) -> tuple[float, int]:
     return float(np.where(mask)[1].mean()), int(rows.max())
 
 
-def pick(name: str, rows: dict, ground: bool = False) -> None:
+def pick(name: str, rows: dict, ground: bool = False, flips: dict = {}) -> None:
     """방향마다 고른 장을 그 순서대로 묶습니다. 장은 번호, 또는 (다른 동작, 번호).
-    ground 이면 장마다 몸을 가운데에 두고 땅에 붙입니다(구르기가 공중에 떠서 나오므로)."""
+    ground 이면 장마다 몸을 가운데에 두고 땅에 붙입니다(구르기가 공중에 떠서 나오므로).
+    flips 에 있는 방향은 적힌 방향의 줄을 뒤집어 씁니다."""
     columns = max(len(frames) for _, frames in rows.values())
     sheet = Image.new("RGBA", (columns * CELL, len(DIRS) * CELL))
-    for j, d in enumerate(DIRS):
+    for j, row in enumerate(DIRS):
+        d = flips.get(row, row)
         folder, frames = rows[d]
         for i, frame in enumerate(frames):
             source, n = frame if isinstance(frame, tuple) else (folder, frame)
@@ -100,6 +102,8 @@ def pick(name: str, rows: dict, ground: bool = False) -> None:
                 x, low = body(image)
                 at = (round(128 - x), 206 - low)
             cell.paste(image, at)
+            if d != row:
+                cell = cell.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
             sheet.paste(cell, (i * CELL, j * CELL))
     sheet.save(OUT / f"{name}.png", optimize=True)
     print(name, sheet.size)
@@ -143,9 +147,11 @@ ROLL = {
     "west": ("roll_b", [3, 5, 6, 7, 8, 9, 10, 12]), "south-west": ("roll_b", [4, 5, 6, 7, 8, 9, 10, 12]),
 }
 pick("roll", ROLL, ground=True)
-HURT = {"south": 5, "south-east": 6, "east": 4, "north-east": 4, "north": 4, "north-west": 4, "west": 2, "south-west": 3}
-pick("hurt", {d: ("fall", [n]) for d, n in HURT.items()})
-DOWN_FRAMES = {"south": [4, 8, 9, 10, 12], "south-east": [6, 8, 9, 10, 12], "east": [4, 6, 7, 8, 12], "south-west": [3, 7, 8, 9, 12]}
-pick("down", {d: ("fall", DOWN_FRAMES.get(d, [4, 7, 8, 9, 12])) for d in DIRS})
+# 서와 남서의 원본은 맞을 때 몸이 오른쪽을 봐서, 동과 남동을 뒤집어 씁니다(hero_great_sheets.py 의 FALLS 와 같음)
+FALLS = {"west": "east", "south-west": "south-east"}
+HURT = {"south": 5, "south-east": 6, "east": 4, "north-east": 4, "north": 4, "north-west": 4}
+pick("hurt", {d: ("fall", [n]) for d, n in HURT.items()}, flips=FALLS)
+DOWN_FRAMES = {"south": [4, 8, 9, 10, 12], "south-east": [6, 8, 9, 10, 12], "east": [4, 6, 7, 8, 12]}
+pick("down", {d: ("fall", DOWN_FRAMES.get(d, [4, 7, 8, 9, 12])) for d in DIRS}, flips=FALLS)
 build("idle", {d: ("idle_sword", 0, 8) for d in DIRS})
 build("run", RUN)
