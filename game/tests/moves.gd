@@ -1,12 +1,12 @@
 extends Node
 ## 주인공의 공격 네 단과 구르기, 맞기, 쓰러지기를 여덟 방향으로 해 보고, 주인공 둘레만 잘라 동작마다 한 장에 모읍니다.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --moves --shots=폴더
-## --great 를 더하면 대검을 들고 대검의 네 단만 합니다.
+## --great 를 더하면 대검을 들고 대검의 네 단으로 합니다.
 ## 줄은 S SE E NE N NW W SW, 칸은 프레임 순서(STEP 프레임마다 하나)입니다.
 
 const STEP := 3
 var VIEW := Vector2i(440, 360) if "--great" in OS.get_cmdline_user_args() else Vector2i(300, 260)
-var ACTS := ["sweep", "sweep_back", "overhead", "slam"] if "--great" in OS.get_cmdline_user_args() else ["atk1", "atk2", "atk3", "atk4", "roll", "hurt", "down"]
+var ACTS := ["sweep", "sweep_back", "overhead", "slam", "roll", "hurt", "down"] if "--great" in OS.get_cmdline_user_args() else ["atk1", "atk2", "atk3", "atk4", "roll", "hurt", "down"]
 const SPAN := {"sweep": 51, "sweep_back": 48, "overhead": 54, "slam": 63, "atk1": 21, "atk2": 21, "atk3": 24, "atk4": 36, "roll": 24, "hurt": 18, "down": 42}
 
 var world: Fight
