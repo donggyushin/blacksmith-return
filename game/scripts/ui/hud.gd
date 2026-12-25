@@ -208,7 +208,7 @@ func _slot(slot: Dictionary) -> void:
 	if item != "":
 		var icon := Items.icon(item)
 		_face.draw_texture(icon, (at - icon.get_size() * 0.5).round(), tint)
-	elif not slot.has("quick"):
+	elif not slot.has("quick") and not (id == "attack" and world.unarmed()):      # 칼을 빼앗긴 동안에는 공격 칸이 비어 있습니다
 		_middle("icon_" + id, at, tint)
 	if id == "roll":
 		_wait(at, hole, clampf(hero.roll_wait() / Rules.ROLL.every, 0.0, 1.0))

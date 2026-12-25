@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image
 
 ART, TO = Path(sys.argv[1]), Path(sys.argv[2])
-# 이름: (게임에서의 높이 px, 밑동의 반지름, 뒤에 숨을 수 있는지). 숨는 것의 반지름은 cave.py 의 RADIUS 와 같아야 합니다
+# 이름: (게임에서의 높이 px, 밑동의 반지름, 뒤에 숨을 수 있는지). 숨는 것의 반지름은 sneak_plan.py 의 RADIUS 와 같아야 합니다
 CAVE = {
     "pillar1": (235, 58, True), "pillar2": (225, 58, True), "boulder1": (165, 84, True), "boulder2": (160, 84, True), "crates_big": (175, 84, True), "cart": (160, 90, True),
     "rock1": (88, 40, False), "rock2": (92, 40, False), "rock3": (84, 40, False), "rock4": (90, 40, False), "stalagmite1": (150, 26, False), "stalagmite2": (135, 26, False),

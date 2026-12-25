@@ -49,6 +49,8 @@ var chief_at := Vector2(972, 668)
 var hero_at := Vector2(960, 872)
 ## 지금의 마디. 시험과 다시 시작이 읽습니다. 비어 있으면 끝 장면이 아닙니다.
 var beat := ""
+## 제목이 게임의 끝인지. 아니면 제목 뒤에 다음 맵이 열립니다.
+var last := true
 ## 주인공을 걷게 하는 방향과, 카메라가 볼 자리(0 이면 주인공).
 var walk := Vector2.ZERO
 var look := Vector2.ZERO
@@ -497,7 +499,7 @@ func _zoom_to(size: float, frame: Callable) -> void:
 
 ## 우두머리가 무릎을 꿇은 뒤의 연출(기획서 4.7.1 의 7과 "압도하는 연출"). 그제야 대검의 불을 모두 풀어 놓고, 주인공은 다가가지 못하며,
 ## 한 번 막지만 날아가 정신을 잃습니다. 어두워진 뒤 철창 닫히는 소리가 나고 제목이 뜹니다.
-## talk 는 맵 json 의 싸움의 overpower 입니다: at(장면을 펼칠 자리. 우두머리가 서는 곳), win(이긴 줄 안 주인공), unleash(불을 풀기 전의 우두머리), last(정신을 잃는 주인공이 듣는 말).
+## talk 는 맵 json 의 싸움의 overpower 입니다: at(장면을 펼칠 자리. 우두머리가 서는 곳), win(이긴 줄 안 주인공), unleash(불을 풀기 전의 우두머리), last(정신을 잃는 주인공이 듣는 말), to(제목 뒤에 이어질 맵. 없으면 제목에서 끝남).
 func overpower(chief: Chief, talk: Dictionary) -> void:
 	_run += 1
 	var run := _run
@@ -751,9 +753,17 @@ func overpower(chief: Chief, talk: Dictionary) -> void:
 	Sound.play("gate", 2.0, 0.0)
 	if not await _wait(1.9, run):
 		return
+	last = not talk.has("to")
 	beat = "title"
 	_fade(_title, 1.0, 1.4)
-	if not await _wait(2.0, run):
+	if not await _wait(2.0 if last else 4.0, run):
+		return
+	if not last:
+		# 제목이 사라진 어둠 속에서 다음 맵(지하감옥)이 이어집니다. 짐은 그대로이고 체력은 채워 줍니다
+		_fade(_title, 0.0, 1.2)
+		if not await _wait(1.8, run):
+			return
+		world.passage.carry(talk.to, Rules.HERO.hp)
 		return
 	_fade(_again, 1.0, 0.8)
 

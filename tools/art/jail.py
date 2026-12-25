@@ -22,7 +22,7 @@ BARS = 702                                            # 철창이 선 줄
 ROOMS = [
     [(640, 470), (1060, 470), (1070, BARS + 3), (630, BARS + 3)],                                  # 감방
     [(240, BARS - 2), (1460, BARS - 2), (1500, 960), (1330, 1130), (380, 1130), (210, 960)],      # 감방 앞의 굴
-    [(-60, 850), (260, 830), (260, 1000), (-60, 1010)],                                           # 소굴로 이어지는 서쪽 길(아직 막혀 있음)
+    [(-60, 850), (260, 830), (260, 1000), (-60, 1010)],                                           # 소굴로 이어지는 서쪽 길
 ]
 START = [800, 584]                                    # 주인공이 누워서 눈을 뜨는 자리
 COME = [850, 668]                                     # 일어나 철창 앞으로 다가서는 자리
@@ -53,6 +53,7 @@ TALK = [
 WAKE = {"come": COME, "key": KEY, "talk": TALK}
 # 주인공의 가방: 놓인 자리(at), 챙기지 않고 다가가면 리드가 묻는 자리(edge: x, y, 반지름. 그 안으로는 들어가지 못함)와 묻는 말
 PACK = {"at": [884, 596], "edge": [215, 920, 130], "ask": "어이, 가방 안 챙겨?"}
+EXITS = [{"at": [96, 925], "near": 60, "to": "burrow"}]     # 공터의 옆으로 돌아가는 짧은 굴(burrow.py)
 BRAZIERS = [[1215, 800], [455, 850]]
 # 소품 [그림, x, y, 뒤집기, 밝기]
 PROPS = [[name, x, y, False, 1] for name, x, y in BARRED] + [
@@ -64,7 +65,6 @@ image, walk = paint(ART, (W, H), ROOMS)
 X, Y = np.meshgrid(np.arange(W, dtype=np.float32), np.arange(H, dtype=np.float32))
 deep = (X < 300) & (Y > 560)                          # 서쪽 길은 안으로 들어갈수록 어둠에 잠깁니다
 image = np.where(deep[..., None], image * (0.06 + 0.94 * smooth(X, 30, 290))[..., None], image)
-walk[(X < 235) & (Y > 560)] = 0                       # 아직 나가지 못합니다
 walk[(abs(Y - BARS) < 18) & (X > 560) & (X < 1140)] = 0   # 철창. 문이 열리면 게임이 DOOR 의 gap 만큼 틉니다
 
 OUT.mkdir(exist_ok=True)
@@ -74,9 +74,9 @@ json.dump({"picture": "jail.png", "walk": "jail_walk.png", "sky": "464058", "lit
            "braziers": BRAZIERS, "lamps": [[850, 560, 560, 0.42, "8c93c0"]],
            # 곡은 기획자가 아직 고르지 않았습니다. 굴의 곡을 낮춰 임시로 씁니다
            "music": ["drums_of_the_deep", -9.0, 8.0], "unarmed": True, "guest": ["reed", *REED], "door": DOOR, "wake": WAKE, "pack": PACK,
-           "fights": [], "items": [], "props": PROPS},
+           "exits": EXITS, "fights": [], "items": [], "props": PROPS},
           open(OUT / "jail.json", "w"), ensure_ascii=False, separators=(",", ":"))
-spots = {"start": START, "come": COME, "reed": REED, "key": KEY, "pack": PACK["at"]}
+spots = {"start": START, "come": COME, "reed": REED, "key": KEY, "pack": PACK["at"], "exit": EXITS[0]["at"]}
 bad = [k for k, (x, y) in spots.items() if not walk[y, x]]
 x0, y0, x1, y1 = DOOR["gap"]
 if walk[BARS - 10:BARS + 10, x0:x1].any():

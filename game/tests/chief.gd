@@ -19,6 +19,7 @@ var _mash := false
 var _why := false
 var _wins := 0
 var _beats: Array[String] = []
+static var _carried := -1      # 제목 뒤에 감옥으로 들고 가야 할 회복약의 수. 음수면 아직 넘어가지 않았습니다
 var _next_shot := 0.0
 var _read_for := 0.0
 var _told := 0
@@ -58,6 +59,11 @@ func _ready() -> void:
 
 func think(dt: float) -> Vector2:
 	var hero := world.hero
+	if _carried >= 0 and _part == "wake":
+		# 제목이 사라지고 감옥에서 눈을 뜹니다. 짐은 그대로이고 체력은 차 있어야 합니다
+		if not world._data.has("wake") or world.ending.beat != "wake" or hero.hp != Rules.HERO.hp or hero.bag.count("potion") != _carried:
+			return _end("FAIL 감옥으로 이어지지 않음 (%s, 체력 %d, 회복약 %d/%d)" % [world.ending.beat, hero.hp, hero.bag.count("potion"), _carried], 1)
+		return _end("OK 제목 뒤에 감옥에서 눈을 뜸", 0)
 	var chief := world.chief()
 	_tap -= dt
 	_done += dt
@@ -169,7 +175,19 @@ func think(dt: float) -> Vector2:
 					return _end("FAIL 제목이 뜰 때 화면이 다 어두워지지 않음", 1)
 				if _told < 3:
 					return _end("FAIL 말이 모두 나오지 않음 (%d)" % _told, 1)
-				return _end("OK over=%.1f" % _done, 0)
+				if not world._data.fights[1].overpower.has("to"):
+					return _end("OK over=%.1f" % _done, 0)
+				print("연출 %.1f초" % _done)
+				_carried = hero.bag.count("potion")
+				_part = "title"
+				_done = 0.0
+		"title":
+			_next_shot -= dt
+			if _shots != "" and _next_shot <= 0.0:
+				_next_shot = 0.3
+				_shot("title_%03d" % int(_done * 10.0))
+			if _done > 12.0:
+				return _end("FAIL 제목 뒤에 감옥이 열리지 않음", 1)
 	return Vector2.ZERO
 
 

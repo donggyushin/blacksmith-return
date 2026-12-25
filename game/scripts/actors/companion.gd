@@ -10,6 +10,8 @@ const CRUMB := 22.0     # 발자취를 남기는 간격
 const LAP := 205.0      # 달리기 한 바퀴(두 걸음)에 가는 거리
 const BREATH := 6.0     # 서 있을 때 1초에 넘기는 장
 const PUSH := 1100.0    # 속도가 붙고 줄어드는 빠르기
+const LEAD := 205.0      # 앞장서 걷는 빠르기. 주인공(300)보다 느려, 숨어 가는 주인공이 뒤처지지 않습니다
+const CALL := 250.0     # 앞장서다 멈춘 자리에서, 주인공이 이만큼 다가오면 다시 걷습니다
 const JUMP := 900.0     # 이보다 멀어지면 걸어서 따라잡지 않고 곁으로 옮깁니다
 
 var world: Fight
@@ -20,6 +22,9 @@ var head := 176.0       # 발에서 말풍선 꼬리 끝까지
 var following := false
 ## 연출이 보낸 자리. INF 가 아니면 그리로 걸어갑니다.
 var goal := Vector2.INF
+## 앞장서 걷는 길 [[x, y, 멈춤], ...](맵 json 의 lead). 멈춤이 1 인 자리에서는 주인공을 기다립니다. 비어 있으면 앞장서지 않습니다.
+var route: Array = []
+var _next := 0
 var _then := Vector2.ZERO
 var _met := false
 var _moving := false
@@ -47,6 +52,17 @@ func place(at: Vector2, face: Vector2) -> void:
 	_still = 0.0
 	_trail.clear()
 	_show()
+
+
+## 길을 앞장서 걷습니다. 보초는 한패로 알아 본체만체합니다.
+func lead(points: Array) -> void:
+	route = points
+	_next = 0
+
+
+## 앞장선 길을 끝까지 걸었는지.
+func arrived() -> bool:
+	return _next >= route.size()
 
 
 ## at 까지 걸어갑니다(연출). 다 가면 face 쪽을 봅니다.
@@ -78,6 +94,9 @@ func step(dt: float) -> void:
 			if way != Vector2.ZERO:
 				# 멀수록 서둘러 따라붙고, 다 오면 주인공의 걸음에 맞춥니다
 				wish = Rules.HERO.speed * clampf(0.5 + (gap - NEAR) / 120.0, 0.5, 1.12)
+	elif not route.is_empty() and not world.over and hero.alive():
+		way = _ahead(hero)
+		wish = LEAD if way != Vector2.ZERO else 0.0
 	_speed = move_toward(_speed, wish, PUSH * dt)
 	if way != Vector2.ZERO and _speed > 1.0:
 		var before := position
@@ -90,11 +109,27 @@ func step(dt: float) -> void:
 	else:
 		_speed = 0.0
 		_still += dt
-		if _still > 0.35 and following:      # 멈춰 서면 잠깐 뒤에 주인공 쪽을 봅니다
+		if _still > 0.35 and (following or not route.is_empty()):      # 멈춰 서면 잠깐 뒤에 주인공 쪽을 봅니다
 			var to := hero.position - position
 			if to.length() > 20.0:
 				facing = facing.slerp(to.normalized(), 1.0 - exp(-9.0 * dt)).normalized() if facing.dot(to) > -0.9 * to.length() else to.normalized()
 	_show()
+
+
+## 앞장선 길에서 다음에 갈 쪽. 멈추는 자리에서 주인공을 기다리거나 다 왔으면 ZERO.
+func _ahead(hero: Hero) -> Vector2:
+	while not arrived():
+		var here := Vector2(route[_next][0], route[_next][1])
+		if position.distance_to(here) > 9.0:
+			return (here - position).normalized()
+		if route[_next][2] == 1:
+			var last := _next == route.size() - 1
+			var after := here if last else Vector2(route[_next + 1][0], route[_next + 1][1])
+			# 주인공이 다른 길로 앞질러 갔으면 기다리지 않습니다
+			if Rules.span(hero.position - position) > CALL and (last or hero.position.distance_to(after) > position.distance_to(after)):
+				return Vector2.ZERO
+		_next += 1
+	return Vector2.ZERO
 
 
 ## 발자취를 따라 다음에 갈 쪽. 서 있을 때는 ZERO.

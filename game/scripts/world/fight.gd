@@ -70,6 +70,9 @@ const CALM := 2.5
 var _gate: Node2D
 var _bot: Node
 var _drop := 0.0
+## 숨어 가는 맵(싸움의 caught)에서 들킨 뒤 지난 시간. 음수면 들키지 않았습니다.
+var _caught := -1.0
+const CAUGHT := 1.9        # 들킨 뒤 이만큼 지나면 어귀에서 다시 합니다
 ## 적을 비추는 연출을 이미 본 싸움과, 적의 첫마디를 이미 들은 싸움. 쓰러져 다시 할 때는 되풀이하지 않습니다.
 var _seen := {}
 var _heard := {}
@@ -142,7 +145,7 @@ func _ready() -> void:
 	hero = Hero.new()
 	_sorted.add_child(hero)
 	hero.setup(self)
-	if _data.get("unarmed", false):      # 칼을 빼앗긴 맵. 맨손 그림에 아직 없는 동작은 칼 든 그림으로 그립니다
+	if unarmed():      # 칼을 빼앗긴 맵. 맨손 그림에 아직 없는 동작은 칼 든 그림으로 그립니다
 		hero.figure.who = "hero_bare"
 		hero.figure.spare = "hero"
 	if _data.get("lit", false):
@@ -177,10 +180,10 @@ func _ready() -> void:
 	add_child(ending)
 	menu.restart.connect(restart)
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--fight="):
+		if arg.begins_with("--fight=") and given == "":      # 길을 지나 넘어온 맵에는 쓰지 않습니다
 			_first = clampi(int(arg.trim_prefix("--fight=")), 0, _data.fights.size() - 1)
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -317,9 +320,12 @@ func begin(index: int) -> void:
 	Sound.soften(0.0)
 	packed = not _data.has("pack")
 	_asked = 0.0
+	_caught = -1.0
+	_turn_wait = 0.0
 	if guest:
 		guest.place(Vector2(_data.guest[1], _data.guest[2]), Vector2.LEFT)
-		guest.following = not _data.has("wake")
+		guest.following = not _data.has("wake") and not _data.has("lead")
+		guest.lead(_data.get("lead", []))
 	if _data.has("door"):
 		set_door(false)
 	_camera.position = hero.position
@@ -364,7 +370,7 @@ func _process(delta: float) -> void:
 			pass
 		elif Input.is_action_just_pressed("roll"):
 			hero.press("roll")
-		elif _data.get("unarmed", false):
+		elif unarmed():
 			pass      # 칼을 빼앗긴 맵에서는 공격하지 못합니다
 		elif Input.is_action_just_pressed("attack"):
 			hero.press("attack")
@@ -374,7 +380,7 @@ func _process(delta: float) -> void:
 			if not over and packed and Input.is_action_just_pressed("slot_%d" % (i + 1)):
 				hero.use_quick(i)
 		# 싸우다 잘못 누르지 않게, 끝난 화면에서만 듣습니다. 도중에는 멈춤 화면에서 고릅니다.
-		if ending.beat == "title" and Input.is_action_just_pressed("restart"):
+		if ending.beat == "title" and ending.last and Input.is_action_just_pressed("restart"):
 			restart()
 			return
 		if Controls.pointing:
@@ -413,6 +419,10 @@ func _process(delta: float) -> void:
 		if _drop > 1.8:
 			_drop = 0.0
 			_retry()
+	elif _caught >= 0.0:
+		_caught += dt
+		if _caught > CAUGHT:
+			_retry()
 
 
 ## 잠긴 문(맵 json 의 door: 닫힌 문의 소품 shut, 열린 문의 소품과 자리 ajar, 트이는 길 gap)을 열거나 닫습니다.
@@ -443,6 +453,11 @@ func open_line(from: Vector2, to: Vector2) -> bool:
 		if not Rect2i(Vector2i.ZERO, _walk.get_size()).has_point(spot) or not _walk.get_bitv(spot):
 			return false
 	return true
+
+
+## 칼을 빼앗겨 맨손인 맵인지(맵 json 의 unarmed).
+func unarmed() -> bool:
+	return _data.get("unarmed", false)
 
 
 ## 문이 열려 있는지.
@@ -623,6 +638,10 @@ func _chief_down() -> void:
 
 ## 몰래 지나가는 굴. 들킨 무리만 덤비고, 다른 무리는 제 눈으로 볼 때까지 모릅니다.
 func _check_sneak() -> void:
+	if _data.fights[fight].get("caught", false):      # 맨손으로 숨어 가는 굴. 들키면 싸우지 않고 끝납니다
+		if foes.any(func(f: Bandit) -> bool: return f.awake and f.alive()):
+			_be_caught()
+		return
 	for foe in foes:
 		if foe.awake and foe.alive():
 			for other in foes:
@@ -636,6 +655,19 @@ func _check_sneak() -> void:
 	for pair: Array in _data.get("camps", []):
 		if Rules.span(hero.position - _point(pair)) < 150.0:
 			_camp = _point(pair)
+
+
+## 맨손으로 들켰습니다. 보초들이 달려와 둘러싸고, 잠깐 뒤에 어귀에서 다시 합니다(기획서 4.7 의 4번. 리드가 둘러대 주는 것은 아직 없습니다).
+func _be_caught() -> void:
+	_caught = 0.0
+	over = true
+	_turn_wait = INF            # 둘러서기만 하고 베지 않습니다
+	hero.slide = Vector2.ZERO
+	hero.enter("idle")
+	for foe in foes:
+		if foes.any(func(f: Bandit) -> bool: return f.awake and f.group == foe.group):
+			foe.awake = true
+	hud.title("들켰습니다", 0.7)
 
 
 ## 싸움에 scene 이 있으면, 주인공이 그 자리에 처음 다가갈 때 카메라가 적을 비추고 돌아옵니다.

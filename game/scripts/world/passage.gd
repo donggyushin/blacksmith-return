@@ -38,9 +38,14 @@ func _go(to: String) -> void:
 	busy = true
 	var tween := create_tween()
 	tween.tween_property(_black, "modulate:a", 1.0, DARK)
-	tween.tween_callback(func() -> void:
-		brought = {"map": to, "hp": world.hero.hp, "cells": world.hero.bag.cells.duplicate(true), "quick": world.hero.bag.quick.duplicate(), "done": world.coach.done}
-		get_tree().reload_current_scene())
+	tween.tween_callback(carry.bind(to, world.hero.hp))
+
+
+## 짐과 hp 만큼의 체력을 들고 바로 to 맵을 엽니다. 화면은 이미 어두워져 있어야 합니다.
+func carry(to: String, hp: float) -> void:
+	busy = true
+	brought = {"map": to, "hp": hp, "cells": world.hero.bag.cells.duplicate(true), "quick": world.hero.bag.quick.duplicate(), "done": world.coach.done}
+	get_tree().reload_current_scene()
 
 
 ## 들고 온 짐을 주인공에게 돌려줍니다.

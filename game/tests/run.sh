@@ -24,6 +24,7 @@ one "큰 공터" "DEN OK" 10800 -- --map=cave --den & pids+=($!)
 one "큰 공터(서툰 봇)" "DEN OK" 10800 -- --map=cave --den --lazy & pids+=($!)
 one "우두머리와의 싸움" "CHIEF OK" 12000 -- --map=den --fight=1 --chief & pids+=($!)
 one "감옥에서 눈뜨기" "JAIL OK" 4800 -- --map=jail --jail & pids+=($!)
+one "새 굴의 잠입" "BURROW OK" 9600 -- --map=jail --burrow & pids+=($!)
 one "시작 화면" "TITLE OK" 1200 -- --title & pids+=($!)
 failed=0
 for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
