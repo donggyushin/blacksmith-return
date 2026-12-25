@@ -40,6 +40,9 @@ const SWORD: Array[Dictionary] = [
 const GREATSWORD: Array[Dictionary] = [
 	{"motion": "sweep", "hit": 0.32, "next": 0.66, "end": 0.82, "step_at": 0.24, "lunge": 84.0, "reach": 180.0, "arc": 210.0, "damage": 34, "push": 250.0, "stop": 0.14, "shake": 13.0,
 		"seek": 235.0, "fling": true, "sound": "chief_sweep", "tail": 5},
+	# 되돌려 베기: 첫 공격이 끝난 자세에서 그대로 되돌아와, 젖히는 시간이 짧습니다. 계속 누르면 다시 첫 공격으로 이어집니다
+	{"motion": "sweep_back", "hit": 0.26, "next": 0.62, "end": 0.80, "step_at": 0.18, "lunge": 84.0, "reach": 180.0, "arc": 210.0, "damage": 34, "push": 250.0, "stop": 0.14, "shake": 13.0,
+		"seek": 235.0, "fling": true, "sound": "chief_sweep", "tail": 5},
 ]
 
 ## 무거운 한 방에 날아간 적이 다른 적에 부딪히면 그 적도 넘어집니다. 누구에게 마지막 단을 맞힐지 고르는 재미입니다.
