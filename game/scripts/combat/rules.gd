@@ -38,8 +38,8 @@ const SWORD: Array[Dictionary] = [
 ## step_at 내딛는 때(적지 않으면 누르자마자), seek 돌아설 적을 찾는 거리(적지 않으면 ASSIST.reach), fling 맞은 적이 날아가 눕는지,
 ## sound 벨 때의 소리, tail 그림에서 베는 장부터 끝까지의 장 수(적지 않으면 3).
 const GREATSWORD: Array[Dictionary] = [
-	{"motion": "sweep", "hit": 0.32, "next": 0.66, "end": 0.82, "step_at": 0.2, "lunge": 56.0, "reach": 172.0, "arc": 170.0, "damage": 34, "push": 190.0, "stop": 0.11, "shake": 9.0,
-		"seek": 235.0, "fling": true, "sound": "chief_sweep", "tail": 4},
+	{"motion": "sweep", "hit": 0.32, "next": 0.66, "end": 0.82, "step_at": 0.24, "lunge": 84.0, "reach": 180.0, "arc": 210.0, "damage": 34, "push": 250.0, "stop": 0.14, "shake": 13.0,
+		"seek": 235.0, "fling": true, "sound": "chief_sweep", "tail": 5},
 ]
 
 ## 무거운 한 방에 날아간 적이 다른 적에 부딪히면 그 적도 넘어집니다. 누구에게 마지막 단을 맞힐지 고르는 재미입니다.

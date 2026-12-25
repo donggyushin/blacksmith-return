@@ -1,7 +1,7 @@
 """대검을 든 주인공의 장을 게임 시트로 묶습니다.
   uv run --no-project --with pillow --with numpy --with scipy python -I tools/art/hero_great_sheets.py
 대검을 덧그린 장은 그림 폴더의 round-2026-12-25-hero-greatsword/ 에서 만듭니다(크기 1.9배, 기획자가 고름):
-  python -I build.py 1.9 19 big      (가로 베기. 쓸 장과 칼 자리는 sweep.json)
+  python -I build2.py 1.9 19 fierce  (가로 베기. 쓸 장과 칼 자리는 sweep2.json 이고 mk2.py 가 적음)
   python -I carry.py 1.9 19 carry19  (서 있기, 달리기)
 대검이 길어 칸이 448 입니다(다른 인물은 256). 발은 칸의 (224, 296) 이고, 줄은 S SE E NE N NW W SW 입니다. figure.gd 의 CELLS 와 같은 값이어야 합니다.
 """
@@ -53,4 +53,4 @@ SHOULDER, SWORD = "shoulder/Sword_on_shoulder", "raw/Longsword"
 build("idle", SHOULDER, {d: [f"carry19/idle_shoulder_{d}_{i:02d}.png" for i in range(8)] for d in DIRS})
 build("run", SHOULDER, {d: [f"carry19/run_shoulder{'_east_b' if d == 'east' else ''}_{d}_{a + (first - a + i) % n:02d}.png" for i in range(n)]
                         for d, (a, n, first) in RUN.items()})
-build("sweep", SWORD, {d: [f"big/{d}_{i}.png" for i in range(8)] for d in DIRS})
+build("sweep", SWORD, {d: [f"fierce/{d}_{i}.png" for i in range(9)] for d in DIRS})

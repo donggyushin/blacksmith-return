@@ -5,7 +5,7 @@ extends Node
 ## 줄은 S SE E NE N NW W SW, 칸은 프레임 순서(STEP 프레임마다 하나)입니다.
 
 const STEP := 3
-const VIEW := Vector2i(300, 260)
+var VIEW := Vector2i(440, 360) if "--great" in OS.get_cmdline_user_args() else Vector2i(300, 260)
 var ACTS := ["sweep"] if "--great" in OS.get_cmdline_user_args() else ["atk1", "atk2", "atk3", "atk4", "roll", "hurt", "down"]
 const SPAN := {"sweep": 51, "atk1": 21, "atk2": 21, "atk3": 24, "atk4": 36, "roll": 24, "hurt": 18, "down": 42}
 
@@ -53,7 +53,7 @@ func think(_dt: float) -> Vector2:
 		RenderingServer.force_draw(false)
 		var image := get_viewport().get_texture().get_image()
 		image.convert(Image.FORMAT_RGB8)
-		var at := Vector2i(hero.get_global_transform_with_canvas().origin) - Vector2i(VIEW.x / 2, 190)
+		var at := Vector2i(hero.get_global_transform_with_canvas().origin) - Vector2i(VIEW.x / 2, VIEW.y - 110 if VIEW.x > 300 else 190)
 		_sheet.blit_rect(image, Rect2i(at, VIEW), Vector2i(int(_frame / float(STEP)) * VIEW.x, _way * VIEW.y))
 	_frame += 1
 	if _frame >= SPAN[id]:
