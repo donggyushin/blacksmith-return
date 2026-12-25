@@ -3,7 +3,7 @@
     uv run --no-project --with pillow --with numpy --with scipy --with opencv-python-headless \
         python tools/art/den.py <굴의 그림 폴더> <내보낼 폴더>
 
-나오는 것: den.png, den_walk.png, den.json. 졸개, 소품, 대사의 자리는 모두 이 파일의 표에서 고칩니다.
+나오는 것: den.png, den_walk.png, den.json 과, 맨손으로 돌아온 같은 공터의 den_back_walk.png, den_back.json(땅 그림은 den.png 를 함께 씁니다). 졸개, 소품, 대사의 자리는 모두 이 파일의 표에서 고칩니다.
 한가운데는 비워 둡니다. 졸개와 싸우고, 이어서 우두머리와 싸울 자리입니다. 북쪽 길에서 우두머리가 나타납니다.
 """
 import json
@@ -15,6 +15,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 from cave_ground import paint, smooth  # noqa: E402
+from sneak_plan import Plan  # noqa: E402
 
 ART, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 W, H = 2600, 2200
@@ -84,10 +85,29 @@ PROPS = [["den_campfire", FIRE[0], FIRE[1], False, 1]] + [["den_log_seat", x, y 
     ["cave_rock2", 1470, 1690, False, 1], ["cave_rock4", 1990, 780, True, 1]]
 ITEMS = [["potion", 2060, 1130], ["potion", 560, 1330]]
 
+# --- 돌아온 공터(den_back) --------------------------------------------------------
+# 우두머리에게 진 뒤, 맨손으로 T자 굴(fork.py)의 줄기를 내려와 북쪽 길로 들어섭니다(기획서 4.7 의 4번 "검을 식히는 자리").
+# 대검은 우두머리가 놓친 그 자리에 그대로 있습니다: 연출(Ending.overpower)이 끝날 때 우두머리가 서 있던 자리의 발밑입니다. OVER 의 at 을 옮기면 함께 고칩니다
+SWORD = [1320, 1364]
+BACK = {
+    "start": [1300, 300], "reed": [1300, 420],
+    # 리드가 앞장서는 길 [x, y, 멈춤]. 북쪽 길의 어귀에서 한 번 기다리고, 대검 곁에서 멈춥니다
+    "lead": [[1300, 760, 1], [1230, 1080, 0], [1160, 1270, 1]], "pace": 300,
+    # 대검에는 아직 다가가지 못합니다(집는 장면은 다음 조각). 리드의 말은 초안입니다
+    "barred": {"edge": [1303, 1350, 128], "ask": "아직 뜨거워. 식을 때까지 기다리자."},
+    # 달아오른 대검: 불티가 오르는 칼날의 두 끝
+    "hot": [[1212, 1356], [1372, 1334]],
+    # 우두머리가 마지막에 내려찍은 자리의 금 [x, y, 뻗는 쪽 x, y, 길이]. 연출과 같은 값입니다
+    "cracks": [[1320, 934, 0, 1, 210]],
+    "lamps": [[1300, 1345, 760, 1.5, "ff5a1a"], [1290, 1350, 300, 1.2, "ff8a3a"]],
+    "props": [["den_greatsword", *SWORD, False, 1], ["den_glove", 1432, 1312, False, 1.8], ["den_glove2", 1186, 1412, False, 1.8], ["den_tongs", 1400, 1428, False, 1.3]],
+}
+
 image, walk = paint(ART, (W, H), ROOMS)
 X, Y = np.meshgrid(np.arange(W, dtype=np.float32), np.arange(H, dtype=np.float32))
 deep = (abs(X - 1300) < 260) & (Y < 480)              # 북쪽 길은 안으로 들어갈수록 어둠에 잠깁니다
 image = np.where(deep[..., None], image * (0.06 + 0.94 * smooth(Y, 150, 470))[..., None], image)
+back = walk.copy()                                    # 돌아온 공터는 북쪽 길로 들어섭니다
 walk[(abs(X - 1300) < 260) & (Y < 640)] = 0           # 우두머리가 나오기 전에는 들어가지 못합니다
 
 OUT.mkdir(exist_ok=True)
@@ -97,6 +117,19 @@ json.dump({"picture": "den.png", "walk": "den_walk.png", "sky": "464058", "lit":
            "braziers": BRAZIERS, "campfires": [FIRE], "lamps": [[1300, 2230, 700, 0.45, "8c93c0"], [1330, 1210, 1500, 0.62, "a9b8ea"], [1300, 330, 620, 0.55, "ff7a3a"]],
            "music": ["drums_of_the_deep", -1.0, 8.0], "fights": FIGHTS, "items": ITEMS, "props": PROPS},
           open(OUT / "den.json", "w"), ensure_ascii=False, separators=(",", ":"))
+Image.fromarray((back[2::4, 2::4] > 0).astype(np.uint8) * 255).save(OUT / "den_back_walk.png", optimize=True)
+LAMPS = json.load(open(OUT / "den.json"))["lamps"]
+json.dump({"picture": "den.png", "walk": "den_back_walk.png", "sky": "464058", "lit": True, "size": [W, H], "start": BACK["start"], "zones": {},
+           "braziers": BRAZIERS, "campfires": [FIRE], "lamps": LAMPS + BACK["lamps"],
+           # 곡은 새 굴, T자 굴과 같은 임시 곡입니다
+           "music": ["drums_of_the_deep", -4.0, 8.0], "unarmed": True, "guest": ["reed", *BACK["reed"]], "lead": BACK["lead"], "pace": BACK["pace"], "barred": BACK["barred"],
+           "hot": BACK["hot"], "cracks": BACK["cracks"], "exits": [], "fights": [], "items": [], "props": PROPS + BACK["props"]},
+          open(OUT / "den_back.json", "w"), ensure_ascii=False, separators=(",", ":"))
+plan = Plan(back, [], BRAZIERS + [FIRE], [p for p in PROPS if p[0] not in ("den_campfire", "den_log_seat", "cave_bedroll")], [], margin=12)
+wrong = [f"돌아온 공터의 {name} {spot} 이 {hit} 에 닿습니다" for name, spot in [("start", BACK["start"]), ("reed", BACK["reed"])] if (hit := plan.touches(spot))]
+wrong += plan.trip([BACK["reed"]] + BACK["lead"])
+if wrong:
+    sys.exit("\n".join(wrong))
 spots = {"start": START, "mouth": MOUTH, "chief": CHIEF, "chief_retry": CHIEF_RETRY, **{f"foe{i}": f[1:] for i, f in enumerate(FOES)}, **{f"item{i}": g[1:] for i, g in enumerate(ITEMS)}}
 bad = [k for k, (x, y) in spots.items() if not walk[y, x]]
 sys.exit(f"걸을 수 없는 자리: {bad}" if bad else 0)

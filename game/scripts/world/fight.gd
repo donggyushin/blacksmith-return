@@ -41,6 +41,8 @@ var guest: Companion
 ## 주인공이 가방을 지니고 있는지. 맵 json 에 pack 이 있으면 땅에 놓인 가방을 주워야 가방 창과 단축 칸을 씁니다.
 var packed := true
 var _asked := 0.0
+var _ember := 0.0
+const EMBER := 0.11        # 바닥의 대검에서 불티가 오르는 간격(초)
 var _ajar: Prop
 var _stands: Array[Vector2] = []      # 굴 안에 세운 화로. 몸이 지나가지 못합니다
 ## 걸을 자리를 칠한 그림(맵 json 의 walk). 흰 곳만 걸을 수 있습니다. 없으면 zones 의 다각형을 씁니다.
@@ -191,7 +193,7 @@ func _ready() -> void:
 		if arg.begins_with("--fight=") and given == "":      # 길을 지나 넘어온 맵에는 쓰지 않습니다
 			_first = clampi(int(arg.trim_prefix("--fight=")), 0, _data.fights.size() - 1)
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--combo"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -309,6 +311,8 @@ func begin(index: int) -> void:
 	_arrows.clear()
 	blaze.clear()
 	scars.clear()
+	for row: Array in _data.get("cracks", []):      # 앞의 싸움이 남긴 금
+		scars.crack(Vector2(row[0], row[1]), Vector2(row[2], row[3]), row[4], false, true)
 	fight = index
 	fighting = false
 	over = false
@@ -422,6 +426,7 @@ func _process(delta: float) -> void:
 	_follow(dt)
 	_see_through(real)
 	_pick_up()
+	_smoulder(dt)
 	_mind_edges(dt)
 	coach.step(real)
 	speech.step(real)
@@ -529,6 +534,16 @@ func _pick_up() -> void:
 			Sound.play("potion", -9.0)
 			_pickups.erase(pickup)
 			pickup.queue_free()
+
+
+## 바닥에서 식고 있는 대검(맵 json 의 hot: 칼날의 두 끝)에서 불티가 오릅니다.
+func _smoulder(dt: float) -> void:
+	if not _data.has("hot"):
+		return
+	_ember -= dt
+	while _ember < 0.0:
+		_ember += EMBER
+		ember(_point(_data.hot[0]).lerp(_point(_data.hot[1]), randf()))
 
 
 ## 가방을 챙기지 않고 떠나려 하거나(맵 json 의 pack) 가면 안 되는 길로 가려 하면(barred) 동행이 말하고, 더 가지 못합니다.

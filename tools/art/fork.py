@@ -29,7 +29,8 @@ ROOMS = [
 ]
 START = [2060, 545]                                   # 주인공이 나타나는 자리
 REED = [1950, 545]                                    # 앞에 선 리드
-END = [1000, 1420]                                    # 줄기의 끝. 아직 막다른 길입니다(공터로는 다음 조각에서 잇습니다)
+END = [1000, 1370]                                    # 줄기의 끝. 리드가 여기서 기다립니다
+EXITS = [{"at": [x, 1455], "near": 42, "to": "den_back"} for x in (930, 980, 1030, 1080)]     # 우두머리와 싸운 뒤의 공터(den.py 의 BACK)로. 줄기의 폭을 덮게 늘어놓음
 # 리드가 앞장서 걷는 길 [x, y, 멈춤]. 갈림길에서 서쪽을 등지고 기다렸다가 아래로 내려갑니다
 LEAD = [[1600, 550, 0], [930, 545, 1], [1000, 720, 0], [990, 1100, 0], [*END, 1]]
 PACE = 300                                            # 앞장서는 빠르기. 숨어 갈 일이 없어 주인공과 같게 하여, 달려도 앞지르지 않습니다
@@ -67,5 +68,5 @@ json.dump({"picture": "fork.png", "walk": "fork_walk.png", "sky": "464058", "lit
            "braziers": BRAZIERS, "lamps": LAMPS,
            # 곡은 새 굴과 같은 임시 곡입니다
            "music": ["drums_of_the_deep", -4.0, 8.0], "unarmed": True, "guest": ["reed", *REED], "lead": LEAD, "pace": PACE, "barred": BARRED,
-           "exits": [], "fights": [], "items": [], "props": PROPS},
+           "exits": EXITS, "fights": [], "items": [], "props": PROPS},
           open(OUT / "fork.json", "w"), ensure_ascii=False, separators=(",", ":"))

@@ -18,7 +18,7 @@ var radius := 0.0
 var flip := false
 ## 뒤에 숨을 수 있는 큰 물건. 적의 시야를 막습니다.
 var cover := false
-## 창살처럼 틈으로 뒤가 보이는 것. 사람이 뒤에 있어도 비치게 하지 않고, 둥근 그림자도 깔지 않습니다(props.json 의 see).
+## 창살처럼 틈으로 뒤가 보이는 것이나 바닥에 누운 납작한 것. 사람이 뒤에 있어도 비치게 하지 않고, 둥근 그림자도 깔지 않습니다(props.json 의 see).
 var see := false
 
 var _sprite := Sprite2D.new()

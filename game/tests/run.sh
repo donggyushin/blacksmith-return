@@ -28,6 +28,7 @@ one "우두머리와의 싸움" "CHIEF OK" 12000 -- --map=den --fight=1 --chief 
 one "감옥에서 눈뜨기" "JAIL OK" 4800 -- --map=jail --jail & pids+=($!)
 one "새 굴의 잠입" "BURROW OK" 9600 -- --map=jail --burrow & pids+=($!)
 one "T자 굴의 갈림길" "FORK OK" 6000 -- --map=burrow --fork & pids+=($!)
+one "돌아온 공터" "BACK OK" 3600 -- --map=fork --back & pids+=($!)
 one "시작 화면" "TITLE OK" 1200 -- --title & pids+=($!)
 failed=0
 for pid in "${pids[@]}"; do wait "$pid" || failed=1; done

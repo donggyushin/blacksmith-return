@@ -33,6 +33,7 @@ mkdir -p "$to/props" && cp "$art/round-2026-12-22-forest-props/out/"{pine,spruce
 cp "$art/round-2026-12-22-forest-props/out/props.json" "$to/props/props.json"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/cave_props.py "$art/round-2026-12-23-cave/codex" "$to/props"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/cave_props.py "$art/round-2026-12-23-den/codex" "$to/props" den
+uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/den_back_props.py "$art/round-2026-12-26-den-back" "$to"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/jail_props.py "$art/round-2026-12-24-jail/codex" "$to/props" "$art/round-2026-12-24-pack/codex"
 cuts="$art/round-2026-12-22-memory-cuts"
 cp "$cuts/fix/5_smile.png" "$to/ending/cut_smile.png"

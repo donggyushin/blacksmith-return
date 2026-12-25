@@ -10,12 +10,12 @@ const MOST := 6           # 한 번에 남겨 두는 금의 수
 const DARK := Color(0.07, 0.05, 0.06)
 const LIP := Color(0.62, 0.48, 0.40)
 
-## 금 하나: lines 가지들(화면 자리의 점), t 지난 시간, hot 달아오른 금인지.
+## 금 하나: lines 가지들(화면 자리의 점), t 지난 시간, hot 달아오른 금인지, stay 사라지지 않는 금인지.
 var _scars: Array[Dictionary] = []
 
 
-## at 을 가운데로 사방으로 갈라집니다. facing 쪽 가지가 더 깁니다. size 는 가장 긴 가지의 길이(땅 위의 px)입니다.
-func crack(at: Vector2, facing: Vector2, size: float, hot: bool) -> void:
+## at 을 가운데로 사방으로 갈라집니다. facing 쪽 가지가 더 깁니다. size 는 가장 긴 가지의 길이(땅 위의 px)입니다. stay 이면 식은 채로 계속 남습니다.
+func crack(at: Vector2, facing: Vector2, size: float, hot: bool, stay := false) -> void:
 	var lines: Array[PackedVector2Array] = []
 	var front := Rules.ground(facing).angle()
 	# 첫 가지는 facing 쪽으로 끝까지 곧게 뻗고, 나머지는 둘레로 짧게 퍼집니다
@@ -25,7 +25,7 @@ func crack(at: Vector2, facing: Vector2, size: float, hot: bool) -> void:
 		var angle := front + TAU * (i + 0.5) / count + randf_range(-0.25, 0.25)
 		var ahead := maxf(0.0, cos(angle - front))
 		_branch(lines, Vector2.ZERO, angle, size * (0.3 + 0.35 * ahead) * randf_range(0.75, 1.0), true, 0.55)
-	_scars.append({"at": at.round(), "lines": lines, "t": 0.0, "hot": hot})
+	_scars.append({"at": at.round(), "lines": lines, "t": 0.0, "hot": hot, "stay": stay})
 	if _scars.size() > MOST:
 		_scars.pop_front()
 	queue_redraw()
@@ -55,6 +55,8 @@ func step(dt: float) -> void:
 	if _scars.is_empty():
 		return
 	for i in range(_scars.size() - 1, -1, -1):
+		if _scars[i].stay:
+			continue
 		_scars[i].t += dt
 		if _scars[i].t >= LIFE:
 			_scars.remove_at(i)
