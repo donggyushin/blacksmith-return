@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cotfk5sci62nj"
-path="res://.godot/imported/whirl.png-559e67a7331d31b2cae3c55d6d6fb439.ctex"
+uid="uid://conl72pwcyyb4"
+path="res://.godot/imported/overhead.png-a4a7a446fadbd22dc4031715534aa73f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/hero_great/whirl.png"
-dest_files=["res://.godot/imported/whirl.png-559e67a7331d31b2cae3c55d6d6fb439.ctex"]
+source_file="res://assets/characters/hero_great/overhead.png"
+dest_files=["res://.godot/imported/overhead.png-a4a7a446fadbd22dc4031715534aa73f.ctex"]
 
 [params]
 

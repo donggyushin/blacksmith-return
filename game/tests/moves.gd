@@ -6,8 +6,8 @@ extends Node
 
 const STEP := 3
 var VIEW := Vector2i(440, 360) if "--great" in OS.get_cmdline_user_args() else Vector2i(300, 260)
-var ACTS := ["sweep", "sweep_back", "whirl", "slam"] if "--great" in OS.get_cmdline_user_args() else ["atk1", "atk2", "atk3", "atk4", "roll", "hurt", "down"]
-const SPAN := {"sweep": 51, "sweep_back": 48, "whirl": 54, "slam": 63, "atk1": 21, "atk2": 21, "atk3": 24, "atk4": 36, "roll": 24, "hurt": 18, "down": 42}
+var ACTS := ["sweep", "sweep_back", "overhead", "slam"] if "--great" in OS.get_cmdline_user_args() else ["atk1", "atk2", "atk3", "atk4", "roll", "hurt", "down"]
+const SPAN := {"sweep": 51, "sweep_back": 48, "overhead": 54, "slam": 63, "atk1": 21, "atk2": 21, "atk3": 24, "atk4": 36, "roll": 24, "hurt": 18, "down": 42}
 
 var world: Fight
 var _shots := ""
@@ -44,7 +44,7 @@ func think(_dt: float) -> Vector2:
 			"roll": hero.press("roll")
 			"hurt": hero.take(1.0, -facing)
 			"down": hero.take(999.0, -facing)
-			"sweep", "sweep_back", "whirl", "slam":
+			"sweep", "sweep_back", "overhead", "slam":
 				hero.stage = ACTS.find(id) - 1
 				hero._grace = 1.0 if hero.stage >= 0 else 0.0
 				hero.press("attack")

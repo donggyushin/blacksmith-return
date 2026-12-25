@@ -3,7 +3,7 @@
 대검을 덧그린 장은 그림 폴더의 round-2026-12-25-hero-greatsword/ 에서 만듭니다(크기 1.9배, 기획자가 고름):
   python -I build2.py 1.9 19 fierce  (가로 베기. 쓸 장과 칼 자리는 sweep2.json 이고 mk2.py 가 적음)
   python -I build2.py 1.9 19 back sweep3.json  (되돌려 베기. mk3.py 가 적음. 첫 공격의 끝 자세에서 이어짐)
-  python -I build2.py 1.9 19 whirl sweep4.json  (한 바퀴 돌며 베기. mk4.py 가 적음)
+  python -I build2.py 1.9 19 overhead sweep6.json  (머리 위로 크게 휘돌려 베기. mk6.py 가 적음)
   python -I build2.py 1.9 19 slam sweep5.json  (뛰어 내려치기. mk4.py 가 적음)
   python -I carry.py 1.9 19 carry19  (서 있기, 달리기)
 대검이 길어 칸이 448 입니다(다른 인물은 256). 발은 칸의 (224, 296) 이고, 줄은 S SE E NE N NW W SW 입니다. figure.gd 의 CELLS 와 같은 값이어야 합니다.
@@ -67,5 +67,6 @@ def swing(own: str, other: str) -> dict:
 
 build("sweep", SWORD, swing("fierce", "back"), {"south-west": "south-east"})
 build("sweep_back", SWORD, swing("back", "fierce"), {"south-west": "south-east"})
-build("whirl", SWORD, {d: [f"whirl/{d}_{i}.png" for i in range(13)] for d in DIRS})
-build("slam", SWORD, {d: [f"slam/{d}_{i}.png" for i in range(10)] for d in DIRS})
+build("overhead", SWORD, {d: [f"overhead/{d}_{i}.png" for i in range(12)] for d in DIRS})
+# 남서의 내려치기는 검을 앞으로 든 채 뛰어, 셋째 공격의 끝(검이 등 뒤)과 이어지지 않습니다. 남동의 그림을 뒤집습니다
+build("slam", SWORD, {d: [f"slam/{'south-east' if d == 'south-west' else d}_{i}.png" for i in range(10)] for d in DIRS}, {"south-west": "south-east"})

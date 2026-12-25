@@ -43,11 +43,11 @@ const GREATSWORD: Array[Dictionary] = [
 	# 되돌려 베기: 첫 공격이 끝난 자세에서 그대로 되돌아와, 젖히는 시간이 짧습니다
 	{"motion": "sweep_back", "hit": 0.26, "next": 0.62, "end": 0.80, "step_at": 0.18, "lunge": 84.0, "reach": 180.0, "arc": 210.0, "damage": 34, "push": 250.0, "stop": 0.14, "shake": 13.0,
 		"seek": 235.0, "fling": true, "sound": "chief_sweep", "tail": 5},
-	# 한 바퀴 돌며 베기: 칼자국이 한 바퀴를 채우는 때에 둘레의 적이 모두 맞습니다
-	{"motion": "whirl", "hit": 0.40, "next": 0.72, "end": 0.88, "step_at": 0.16, "lunge": 70.0, "reach": 185.0, "arc": 360.0, "damage": 34, "push": 250.0, "stop": 0.15, "shake": 14.0,
+	# 머리 위로 크게 휘돌려 베기: 몸은 앞을 본 채 검만 한 바퀴 돌고, 칼자국이 한 바퀴를 채우는 때에 둘레의 적이 모두 맞습니다. 두 발을 붙이고 있어 조금만 내딛습니다
+	{"motion": "overhead", "hit": 0.40, "next": 0.70, "end": 0.88, "step_at": 0.12, "lunge": 24.0, "reach": 185.0, "arc": 360.0, "damage": 34, "push": 250.0, "stop": 0.15, "shake": 14.0,
 		"seek": 235.0, "fling": true, "sound": "chief_sweep", "sound_at": 0.10, "tail": 5},
-	# 뛰어 내려치기: 가장 느리고 가장 아픕니다. 계속 누르면 다시 첫 공격으로 이어집니다
-	{"motion": "slam", "hit": 0.44, "next": 0.90, "end": 1.04, "step_at": 0.14, "lunge": 110.0, "reach": 195.0, "arc": 110.0, "damage": 62, "push": 320.0, "stop": 0.18, "shake": 18.0,
+	# 뛰어 내려치기: 머리 위로 올라간 검을 그대로 내려찍습니다. 가장 느리고 가장 아픕니다. 계속 누르면 다시 첫 공격으로 이어집니다
+	{"motion": "slam", "hit": 0.42, "next": 0.88, "end": 1.02, "step_at": 0.10, "lunge": 110.0, "reach": 195.0, "arc": 110.0, "damage": 62, "push": 320.0, "stop": 0.18, "shake": 18.0,
 		"seek": 260.0, "heavy": true, "hop": 0.0, "crack": 75.0, "sound": "chief_slam", "tail": 5},
 ]
 
