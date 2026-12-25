@@ -13,6 +13,7 @@ var bag := Bag.new()
 var safe := 0.0
 var _struck := false
 var _stepped := false
+var _sounded := false
 var _roll_wait := 0.0
 var _grace := 0.0       # 다음 단으로 이을 수 있는 남은 시간
 var _want := ""         # 미리 누른 행동
@@ -83,10 +84,11 @@ func step(dt: float, move: Vector2, aim: Vector2) -> void:
 			var now: Dictionary = blows[stage]
 			if not _stepped and t >= now.get("step_at", 0.0):
 				_step_in(now)
+			if not _sounded and now.has("sound") and t >= now.get("sound_at", now.hit):
+				_sounded = true
+				Sound.play(now.sound, -2.0)
 			if not _struck and t >= now.hit:
 				_struck = true
-				if now.has("sound"):
-					Sound.play(now.sound, -2.0)
 				world.hero_strike(now)
 			if t >= now.end:
 				_grace = Rules.HERO.combo_grace
@@ -107,6 +109,7 @@ func _start_attack(move: Vector2, aim: Vector2) -> void:
 	stage = stage + 1 if follows and stage + 1 < blows.size() else 0
 	_want = ""
 	_struck = false
+	_sounded = false
 	world.hud.pressed("attack")
 	if aim != Vector2.ZERO:
 		facing = aim.normalized()
@@ -119,7 +122,7 @@ func _start_attack(move: Vector2, aim: Vector2) -> void:
 	if not now.has("step_at"):
 		_step_in(now)
 	if now.get("heavy", false):
-		air_speed = 200.0
+		air_speed = now.get("hop", 200.0)
 		Sound.play("swing_heavy")
 	elif not now.has("sound"):
 		Sound.play("swing%d" % (stage + 1))

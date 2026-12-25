@@ -36,13 +36,19 @@ const SWORD: Array[Dictionary] = [
 ]
 ## 불의 대검(초안. 기획자가 해 보고 고칩니다). 칼은 빠르게 잇고, 대검은 느린 대신 넓게 쓸어 맞은 적을 모두 날립니다.
 ## step_at 내딛는 때(적지 않으면 누르자마자), seek 돌아설 적을 찾는 거리(적지 않으면 ASSIST.reach), fling 맞은 적이 날아가 눕는지,
-## sound 벨 때의 소리, tail 그림에서 베는 장부터 끝까지의 장 수(적지 않으면 3).
+## sound 벨 때의 소리, sound_at 그 소리를 내는 때(적지 않으면 hit), hop 무거운 공격에서 뛰는 세기(뛰는 모습이 그림 안에 있으면 0), crack 내려친 땅에 남는 금의 길이, tail 그림에서 베는 장부터 끝까지의 장 수(적지 않으면 3).
 const GREATSWORD: Array[Dictionary] = [
 	{"motion": "sweep", "hit": 0.32, "next": 0.66, "end": 0.82, "step_at": 0.24, "lunge": 84.0, "reach": 180.0, "arc": 210.0, "damage": 34, "push": 250.0, "stop": 0.14, "shake": 13.0,
 		"seek": 235.0, "fling": true, "sound": "chief_sweep", "tail": 5},
-	# 되돌려 베기: 첫 공격이 끝난 자세에서 그대로 되돌아와, 젖히는 시간이 짧습니다. 계속 누르면 다시 첫 공격으로 이어집니다
+	# 되돌려 베기: 첫 공격이 끝난 자세에서 그대로 되돌아와, 젖히는 시간이 짧습니다
 	{"motion": "sweep_back", "hit": 0.26, "next": 0.62, "end": 0.80, "step_at": 0.18, "lunge": 84.0, "reach": 180.0, "arc": 210.0, "damage": 34, "push": 250.0, "stop": 0.14, "shake": 13.0,
 		"seek": 235.0, "fling": true, "sound": "chief_sweep", "tail": 5},
+	# 한 바퀴 돌며 베기: 칼자국이 한 바퀴를 채우는 때에 둘레의 적이 모두 맞습니다
+	{"motion": "whirl", "hit": 0.40, "next": 0.72, "end": 0.88, "step_at": 0.16, "lunge": 70.0, "reach": 185.0, "arc": 360.0, "damage": 34, "push": 250.0, "stop": 0.15, "shake": 14.0,
+		"seek": 235.0, "fling": true, "sound": "chief_sweep", "sound_at": 0.10, "tail": 5},
+	# 뛰어 내려치기: 가장 느리고 가장 아픕니다. 계속 누르면 다시 첫 공격으로 이어집니다
+	{"motion": "slam", "hit": 0.44, "next": 0.90, "end": 1.04, "step_at": 0.14, "lunge": 110.0, "reach": 195.0, "arc": 110.0, "damage": 62, "push": 320.0, "stop": 0.18, "shake": 18.0,
+		"seek": 260.0, "heavy": true, "hop": 0.0, "crack": 75.0, "sound": "chief_slam", "tail": 5},
 ]
 
 ## 무거운 한 방에 날아간 적이 다른 적에 부딪히면 그 적도 넘어집니다. 누구에게 마지막 단을 맞힐지 고르는 재미입니다.

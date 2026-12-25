@@ -191,7 +191,7 @@ func _ready() -> void:
 		if arg.begins_with("--fight=") and given == "":      # 길을 지나 넘어온 맵에는 쓰지 않습니다
 			_first = clampi(int(arg.trim_prefix("--fight=")), 0, _data.fights.size() - 1)
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--combo"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -1003,8 +1003,14 @@ func hero_strike(rules: Dictionary) -> void:
 		_shake = maxf(_shake, maxf(rules.shake, Rules.AMBUSH.shake if ambush else 0.0))
 		Sound.play("hit_heavy" if heavy or ambush else "hit")
 	if slam:
-		_effects.slam(hero.position + hero.facing * 70.0)
-		_effects.dust(hero.position + hero.facing * 70.0, 14)
+		var struck := hero.position + hero.facing * 70.0
+		if rules.has("crack"):
+			# 금은 칼끝이 박힌 자리에서 판정의 끝까지 갈라집니다
+			struck = hero.position + Rules.screen(Rules.ground(hero.facing).normalized()) * (rules.reach - rules.crack)
+		_effects.slam(struck)
+		_effects.dust(struck, 14)
+		if rules.has("crack"):
+			scars.crack(struck, hero.facing, rules.crack, false)
 		_shake = maxf(_shake, 4.0)
 
 

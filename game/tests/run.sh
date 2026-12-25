@@ -18,6 +18,7 @@ one "키와 마우스 입력" "INPUT OK" 2400 -- --map=hideout --keys & pids+=($
 one "능숙한 봇" "BOT OK" 9600 -- --map=hideout --bot & pids+=($!)
 one "서툰 봇" "BOT OK" 9600 -- --map=hideout --bot --lazy & pids+=($!)
 one "대검을 든 봇" "BOT OK" 9600 -- --map=hideout --bot --great & pids+=($!)
+one "대검의 네 단" "COMBO OK" 1200 -- --map=den --great --combo & pids+=($!)
 one "산속 걷기" "STROLL OK" 3600 -- --stroll & pids+=($!)
 one "지름길과 회복약" "STROLL OK" 5400 -- --stroll --side & pids+=($!)
 one "동굴 첫 방의 잠입" "SNEAK OK" 6000 -- --sneak & pids+=($!)
