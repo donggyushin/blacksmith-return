@@ -20,7 +20,7 @@ DOWN = -7   # 두 발 사이의 땅을 발 자리(y 200)에 맞춥니다. hero_s
 
 
 def clean(image: Image.Image) -> Image.Image:
-    """몸에서 떨어진 작은 점을 지웁니다."""
+    """몸에서 떨어진 작은 조각을 지웁니다. 서쪽 달리기의 발 둘레에 섞여 나온 밝은 획(24px 까지)도 여기서 지워집니다."""
     a = np.array(image.convert("RGBA"))
     a[a[..., 3] < 128] = 0
     a[..., 3] = np.where(a[..., 3] > 0, 255, 0)
@@ -28,7 +28,7 @@ def clean(image: Image.Image) -> Image.Image:
     if count > 1:
         sizes = ndimage.sum_labels(np.ones_like(labels), labels, range(1, count + 1))
         for i, size in enumerate(sizes, 1):
-            if size < 14:
+            if size < 30:
                 a[labels == i] = 0
     return Image.fromarray(a)
 
@@ -38,6 +38,10 @@ def bloodless(image: Image.Image) -> Image.Image:
     a = np.array(image)
     a[(a[..., 0] > 200) & (a[..., 1] < 60) & (a[..., 2] < 60)] = 0
     return Image.fromarray(a)
+
+
+# 몸에 붙어 있어 clean 이 지우지 못하는 밝은 획: (동작 폴더, 방향, 장) → 원본에서 지울 네모(x0, y0, x1, y1)
+SPARKS = {("run_bare_long", "west", 10): (167, 188, 172, 192)}
 
 
 def brown(image: Image.Image) -> Image.Image:
@@ -56,7 +60,13 @@ def head_x(direction: str) -> float:
 
 
 def frame(folder: str, direction: str, n: int) -> Image.Image:
-    return brown(clean(bloodless(Image.open(ART / "animations" / folder / direction / f"frame_{n:03d}.png").convert("RGBA"))))
+    image = Image.open(ART / "animations" / folder / direction / f"frame_{n:03d}.png").convert("RGBA")
+    if (folder, direction, n) in SPARKS:
+        a = np.array(image)
+        x0, y0, x1, y1 = SPARKS[folder, direction, n]
+        a[y0:y1, x0:x1] = np.where(a[y0:y1, x0:x1, :1] > 100, 0, a[y0:y1, x0:x1])      # 밝은 획만. 장화의 짙은 선은 남깁니다
+        image = Image.fromarray(a)
+    return brown(clean(bloodless(image)))
 
 
 def body(image: Image.Image) -> tuple[float, int]:
