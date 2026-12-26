@@ -37,6 +37,18 @@ static var SCENES := {
 	"vouch": {"sec": 18.0, "route": ["rush", 0]},
 	"great": {"sec": 14.0, "tough": true, "at": Vector2(1010, 1010), "foes": [Vector2(-130, -50), Vector2(135, -60), Vector2(0, -150), Vector2(140, 80), Vector2(-140, 80), Vector2(10, 150)]},
 	"tumble": {"sec": 7.0, "tough": true, "at": Vector2(960, 1010), "foes": [Vector2(190, -80), Vector2(-190, 90)]},
+	# 6일차. 모두 돌아온 공터(den_back)입니다. lure 와 grasp 는 리드가 보초의 등을 돌려 놓는 사이에 숨어들어 대검을 쥐기까지의 같은 연기이고(watch 는 숨어들기 전에 카메라가 볼 자리), guards4(--fight=1)는
+	# 보초들이 깨어나지 않던 판에서 넷을 쓰러뜨리고 멍하니 서 있습니다. 나머지(--fight=2)는 철퇴를 든 우두머리와의 싸움이고, flail 에 적은 공격만 되풀이합니다(비우면 평소대로).
+	# 공격이 시작될 때마다 몇째 장인지 적어 두고(PROMO ...), short.py 가 그것을 보고 자를 자리를 찾습니다. eye 는 두 사람을 놓을 화면의 세로 자리(0~1)입니다
+	"lure": {"sec": 60.0, "lure": true, "watch": Vector2(1300, 780)},
+	"grasp": {"sec": 60.0, "lure": true},
+	"guards4": {"sec": 13.0, "wait": 1.7, "still": Vector2(1330, 1290)},
+	"opening": {"sec": 16.0, "flail": "", "eye": 0.47, "boss": Vector2(1300, 1010), "from": Vector2(0, 250)},
+	"flail": {"sec": 30.0, "flail": "", "eye": 0.63, "boss": Vector2(1300, 1010), "from": Vector2(0, 300)},
+	"throw": {"sec": 8.0, "flail": "throw", "eye": 0.63, "boss": Vector2(1330, 1150), "from": Vector2(40, 330)},
+	"whirl": {"sec": 8.0, "flail": "whirl", "eye": 0.63, "boss": Vector2(1300, 1010), "from": Vector2(-60, 200)},
+	"ride": {"sec": 8.0, "flail": "ride", "eye": 0.63, "boss": Vector2(1330, 1130), "from": Vector2(-60, 380)},
+	"fend": {"sec": 8.0, "flail": "fend", "eye": 0.63, "boss": Vector2(1330, 1190), "from": Vector2(0, 120)},
 }
 
 var world: Fight
@@ -51,6 +63,7 @@ var _stage := ""
 var _route: Array[Vector2] = []
 var _rest := 0.0
 var _frame := 0
+var _moves := 0
 
 
 func _ready() -> void:
@@ -73,7 +86,23 @@ func _begin() -> void:
 	world.coach.done = {"walk": true, "roll": true, "bag": true}
 	var hero := world.hero
 	hero.safe = 0.0
-	if _scene.has("route"):
+	if _scene.has("lure"):
+		pass
+	elif _scene.has("still"):
+		hero.position = _scene.still
+	elif _scene.has("flail"):
+		_pro = load("res://tests/flail.gd").new()
+		_pro.set("world", world)
+		var boss = world.call("chief")
+		world._seen[world.fight] = true      # 우두머리를 비추는 연출 없이 곧바로 싸웁니다
+		world.fighting = true
+		boss.awake = true
+		boss.only = _scene.flail
+		boss.set("_pause", 0.5)
+		boss.position = _scene.boss
+		hero.position = boss.position + _scene.from
+		hero.facing = Vector2.UP
+	elif _scene.has("route"):
 		var from: int = _scene.route[1]
 		hero.position = Fight._point(world._data[_scene.route[0]][from])
 		for foe: Bandit in world.foes:
@@ -132,7 +161,7 @@ func _begin() -> void:
 		hero.stage = 2
 		hero._grace = 1.0
 		hero.press("attack")
-	world._camera.position = hero.position + Vector2(0, -50)
+	world._camera.position = hero.position + Vector2(0, -50) if not _scene.has("flail") else _both()
 
 
 ## 가방을 열고, 한 병을 마시고, 2 칸에 넣습니다.
@@ -178,6 +207,10 @@ func think(dt: float) -> Vector2:
 		return Vector2.ZERO
 	if _scene.has("duel"):
 		return _duel(dt)
+	if _scene.has("flail"):
+		return _flail(dt)
+	if _scene.has("lure"):
+		return _lure()
 	match _id:
 		"tumble":
 			if hero.roll_wait() <= 0.0 and hero.state == "idle" and _time > 0.4:
@@ -208,6 +241,8 @@ func think(dt: float) -> Vector2:
 		"shout":
 			if not world.fighting:
 				return _scene.go
+		"guards4":
+			world.ending.look = hero.position + Vector2(0, -150)      # 아래쪽의 벽 대신 보초들이 보이게 합니다
 		"stairs", "bridge", "pickup", "cave", "first":
 			var goal: Vector2 = _scene.walk[_leg]
 			if hero.position.distance_to(goal) < 14.0:
@@ -226,7 +261,9 @@ func think(dt: float) -> Vector2:
 	for foe in world.foes:
 		if foe.can_be_hit() and (target == null or Rules.span(foe.position - hero.position) < Rules.span(target.position - hero.position)):
 			target = foe
-	if target == null or _time < 0.4:
+	if _scene.has("still") and world.foes.all(func(f: Bandit) -> bool: return not f.alive()):
+		_mark("alone")
+	if target == null or _time < _scene.get("wait", 0.4):
 		return Vector2.ZERO
 	var to := target.position - hero.position
 	if Rules.span(to) < 112.0:
@@ -242,9 +279,7 @@ func _duel(dt: float) -> Vector2:
 	var hero := world.hero
 	var boss = world.call("chief")
 	var talk = world.get("dialog")
-	var tune = Sound.get("_music")
-	if tune != null:
-		tune.stream_paused = true       # 싸움의 곡은 영상의 음악과 겹치므로 끕니다
+	_quiet()
 	if talk != null:
 		talk.visible = false
 		_read = _read + dt if talk.showing() != "" and talk.full() else 0.0
@@ -259,6 +294,76 @@ func _duel(dt: float) -> Vector2:
 		return (boss.position - hero.position).normalized()
 	_pro.set("_tap", _pro.get("_tap") - dt)
 	return _pro.call("_play", boss)
+
+
+## 철퇴를 든 우두머리와 싸웁니다. 읽고 피하는 솜씨는 tests/flail.gd 의 것이고, 주인공은 쓰러지지 않습니다.
+func _flail(dt: float) -> Vector2:
+	var hero := world.hero
+	var boss = world.call("chief")
+	_quiet()
+	hero.hp = Rules.HERO.hp
+	if boss == null or not boss.alive():
+		return Vector2.ZERO
+	if boss.moves_done != _moves:
+		_moves = boss.moves_done
+		print("PROMO %s %d" % [boss.move, _frame])
+	world.ending.look = world._camera.position.lerp(_both(), 1.0 - exp(-6.0 * dt))
+	world._camera.position = world.ending.look
+	_pro.set("_tap", _pro.get("_tap") - dt)
+	return _pro.call("_play", boss)
+
+
+## 세로 화면에 우두머리와 주인공을 함께 담는 카메라의 자리. 둘 다 담지 못할 만큼 멀면 주인공이 먼저입니다.
+func _both() -> Vector2:
+	var hero := world.hero
+	var boss: Vector2 = world.call("chief").position
+	var room := get_viewport().get_visible_rect().size
+	var look := Vector2((boss.x + hero.position.x) * 0.5, (boss.y - 200.0 + hero.position.y + 20.0) * 0.5 - (_scene.eye - 0.5) * room.y)
+	return look.clamp(hero.position - Vector2(room.x * 0.5 - 70.0, room.y * 0.46), hero.position + Vector2(room.x * 0.5 - 70.0, room.y * 0.25))
+
+
+## 돌아온 공터: 어귀에서 리드가 보초들의 등을 돌려 놓기를 기다렸다가 den.py 가 찾은 길로 숨어들고, 잠시 머뭇거리다 대검을 쥡니다.
+func _lure() -> Vector2:
+	var hero := world.hero
+	var lure = world.get("lure")
+	var grasp = world.get("grasp")
+	_quiet()
+	_rest -= get_process_delta_time()
+	if _scene.has("watch") and grasp.beat == "":
+		world._camera.position = _scene.watch if _stage == "" else world._camera.position.lerp(hero.position + Vector2(0, 60), 0.035)
+		world.ending.look = world._camera.position
+	if grasp.beat != "":
+		if _stage != grasp.beat:
+			_mark(grasp.beat)
+			_rest = 1.2
+		if grasp.beat == "wait" and _rest <= 0.0:
+			grasp.press()
+		return Vector2.ZERO
+	if _stage == "rise":
+		return Vector2.ZERO
+	if _stage == "" and lure.on:
+		_mark("sneak")
+		_leg = _frame
+	if _stage == "sneak":
+		var route: Array = world._data.ghost
+		var at := (_frame - _leg) / 6.0
+		var i := mini(int(at), route.size() - 1)
+		var next := Fight._point(route[i]).lerp(Fight._point(route[mini(i + 1, route.size() - 1)]), at - int(at))
+		return ((next - hero.position) / (Rules.HERO.speed / 60.0)).limit_length(1.0)
+	var here := Fight._point(world._data.lead[0])
+	return ((here - hero.position) / (Rules.HERO.speed / 60.0)).limit_length(1.0) if hero.position.y < here.y - 130.0 or world.guest._next > 0 else Vector2.ZERO
+
+
+## 게임의 곡은 영상의 음악과 겹치므로 끕니다.
+func _quiet() -> void:
+	var tune = Sound.get("_music")
+	if tune != null:
+		tune.stream_paused = true
+
+
+func _mark(stage: String) -> void:
+	if _stage != stage:
+		_to(stage, [], 0.0)
 
 
 ## 감옥: 말을 넘기며 눈을 뜨는 연출을 보고, 문으로 나가 서쪽으로 가다 불려 세워지고, 돌아가 가방을 챙겨 다시 떠납니다.

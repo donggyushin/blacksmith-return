@@ -7,6 +7,7 @@
 """
 import json
 import math
+import re
 import subprocess
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -48,8 +49,14 @@ DAY5 = ART / "shorts/day5"
 SIZES = [(DAY5 / "size_sword.png", ("sprite", 4, "칼을 쥔 그림"))] + [(DAY5 / f"size_{n}.png", ("sprite", 4, t)) for n, t in (("15", "1.5배"), ("19", "1.9배"), ("23", "2.3배"), ("19", "1.9배로"), ("19", "1.9배로"))]
 WAYS = [(DAY5 / f"{n}.png", ("sprite", 4, t)) for n, t in (("sw_before", "남서인데 남동을 본다"), ("sw_after", "남서"), ("n_before", "등이 돌아갔다"), ("n_after", "북"),
                                                           ("s_before", "팔이 사라졌다"), ("s_after", "남"), ("s_after", "남"))]
+# 6일차: 철퇴를 든 보스의 시안 넷 → 첫째를 다듬음. "dots"(자세 사이를 채우고 분홍 점으로 손잡이 끝을 찾는 과정)의 그림은 shorts/day6/dots.py 가
+# dots/ 에 "<차례>_<보일 틱>_<꼬리표>.png" 로 만듭니다. 여덟 틱이 한 박이라 움직이는 그림도 됩니다. 하나도 없으면 빈자리를 보입니다
+FLAIL, DAY6 = ART / "round-2026-12-26-chief-flail", ART / "shorts/day6"
+WEAPONS = [(FLAIL / f"codex/F{n}.png", ("sprite", 3, f"시안 {n}")) for n in (1, 1, 2, 2, 3, 3, 4, 4)] + [(FLAIL / "codex2/F1_final.png", ("sprite", 3, "첫째로"))] * 2
+DOTS = [(p, ("sprite", 0, p.stem.split("_")[2])) for p in sorted((DAY6 / "dots").glob("*.png")) for _ in range(int(p.stem.split("_")[1]))] or [(None, ("blank", "그림이 들어올 자리 (dots)"))]
 # music: 곡에서 쓸 자리(초)와 길이. gain: 곡의 크기. back: 마지막 컷의 그림과, 세로로 자를 때 가운데에 둘 가로 자리(0~1)
 # cuts: (장면, 길이(박), 시작할 장, 작은 글, 큰 글[, 글의 세로 자리]). 박을 모두 더하면 네 박자의 마디로 떨어져야 합니다
+# 시작할 장에는 "whirl+20" 처럼 장면이 적어 둔 표시(기록의 PROMO <이름> <장>)에서 몇 장 뒤인지를 적어도 됩니다. 싸움이 조금 달라져도 같은 자리에서 자릅니다
 # "title" 은 그림 위에 제목을 얹고, "plan" 은 굴의 지도 위로 숨어 갈 길을 그립니다. pages 에 적은 장면은 그림을 한 박에 하나씩 넘깁니다
 DAYS = {
     "1": {
@@ -152,9 +159,32 @@ DAYS = {
             (5, "밤 12:24", "구르면 작은 칼로 바뀌었다.\n이제 대검째 구른다.", HIGH),
         ],
     },
+    # 곡은 1분에 153박입니다. 여기의 한 박은 그 두 박(0.784초)이고, 두 박이 한 마디, 모두 80박(마흔 마디)입니다.
+    # throw, whirl, ride, fend 는 자세마다 그림이 한 장뿐이던 옛 커밋, guards4 는 버그가 있던 옛 커밋에서 찍습니다. opening 과 flail 은 지금의 게임입니다
+    "6": {
+        "song": ART / "round-2026-12-22-bgm/original/Drums_of_the_Deep.mp3", "music": (42.37, 62.745), "gain": 1.2,
+        "credit": "음악  Drums of the Deep  Kevin MacLeod (incompetech.com)  CC BY 4.0", "back": (ART / "round-2026-12-26-grasp/codex/B_eyes.png", 0.5),
+        "pages": {"weapons": WEAPONS, "dots": DOTS}, "tags": {"throw": "내던지기", "whirl": "휘돌리기", "ride": "사슬 타고 날아들기", "fend": "물러나며 쓸기"},
+        "cuts": [("opening", 8, "whirl+50"), ("lure", 10, "hush-472"), ("grasp", 8, "glove+25"), ("weapons", 10, 0),
+                 ("throw", 3, "throw+6"), ("whirl", 3, "whirl+0"), ("ride", 3, "ride+0"), ("fend", 3, "fend+0"),
+                 ("guards4", 10, 100), ("dots", 8, 0), ("flail", 10, "whirl-10"), ("title", 4, 0, "7일차에 계속", "Blacksmith Return")],
+        "head": (8, "AI로 게임 만들기", "6일차"),
+        "cards": [
+            (8, "오늘의 고민", "다시 만난 보스가\n저번과 똑같으면 시시하다.\n무엇을 들려 줄까?", 1240),
+            (10, "12월 26일  오후 3:02", "대검을 되찾으러 돌아왔다.\n리드가 보초들의 등을\n돌려 놓으면 숨어든다.", HIGH),
+            (8, "오후 3:11", "달아오른 대검은\n플레이어가 버튼을 눌러\n직접 쥐게 했다.", HIGH),
+            (10, "오후 5:17", "보스의 새 무기는\n줄 달린 긴 철퇴로 정했다.\n넷을 그려 첫째로 골랐다.", HIGH),
+            (12, "밤 9:40", "멀리, 넓게, 빠르게.\n자세마다 그림 한 장으로\n재미부터 봤다.", HIGH),
+            (5, "밤 9:55", "이상하다. 보초들이\n멍하니 서 있다가\n한 방에 쓰러진다.", HIGH),
+            (5, "다 쓰러뜨렸는데", "보스가 안 나온다. 보초들이\n싸움이 시작된 줄 몰랐다.\n그래서 고쳤다.", HIGH),
+            (8, "밤 10:02", "자세 두 장 사이를 AI로 채웠다.\n손잡이 끝에 분홍 점을 찍어\n사슬 붙일 자리를 찾게 했다.", HIGH),
+            (10, "밤 10:46", "이제 보스가 온몸으로\n철퇴를 휘두른다.", HIGH),
+        ],
+    },
 }
 SONG, MUSIC, GAIN, CREDIT, CUTS = (DAYS[DAY][k] for k in ("song", "music", "gain", "credit", "cuts"))
 CARDS, PAGES, DROP = DAYS[DAY].get("cards", []), DAYS[DAY].get("pages", {}), DAYS[DAY].get("drop", {})
+TAGS = DAYS[DAY].get("tags", {})      # 장면마다 아래에 얹는 이름
 
 
 def font(size, weight):
@@ -196,10 +226,13 @@ def tag(image, text, y):
 
 
 def page(path, spot):
+    if spot[0] == "blank":      # 아직 그림이 없는 자리
+        return tag(Image.new("RGB", (W, H), "#241c22"), spot[1], 1100)
     if spot[0] == "sprite":     # 도트 시안: 정수배로 키워, 발을 같은 자리에 세웁니다
         art = Image.open(path).convert("RGBA")
         art = art.crop(art.getbbox())
-        art = art.resize((art.width * spot[1], art.height * spot[1]), Image.NEAREST)
+        k = spot[1] or max(1, min(980 // art.width, 1010 // art.height))      # 배율이 0 이면 자리에 들어가는 만큼 키웁니다
+        art = art.resize((art.width * k, art.height * k), Image.NEAREST)
         out = Image.new("RGB", (W, H), "#241c22")
         ImageDraw.Draw(out).ellipse((W // 2 - 330, 1596, W // 2 + 330, 1684), fill="#18121a")
         out.paste(art, ((W - art.width) // 2, 1650 - art.height), art)
@@ -346,9 +379,21 @@ def audio(path, start, seconds):
     return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
 
 
+def start_of(scene, first):
+    """컷이 시작할 장. "whirl+20" 이면 그 장면의 기록에서 whirl 이 처음 적힌 장을 찾습니다."""
+    if isinstance(first, int):
+        return first
+    name, sign, more = re.fullmatch(r"(\w+)([+-])(\d+)", first).groups()
+    log = (SHOTS.parent / f"{(SHOTS / scene).resolve().name}.log").read_text()
+    found = re.search(rf"^PROMO {name} (\d+)$", log, re.M)
+    assert found, f"{scene}: 기록에 {name} 이 없습니다"
+    return int(found[1]) + int(sign + more)
+
+
 def draw(index):
     """컷 하나를 그려 소리 없는 영상 조각으로 만듭니다."""
     scene, beat, first, small, big = (*CUTS[index], "", "")[:5]
+    first = start_of(scene, first)
     n = edges[index + 1] - edges[index]
     if scene == "title":
         text = words([(big, 104, 600, GOLD, 1330), (small, 58, 600, INK, 1460), (CREDIT, 27, 500, "#cbb79c", 1560)])
@@ -358,8 +403,9 @@ def draw(index):
         text = words([(small, 74, 700, INK, TEXT_Y - 14), (big, 116, 800, GOLD, TEXT_Y + 96)])
     frames = sorted((SHOTS / scene).glob("*.png"))
     if scene in PAGES:
-        pages = [page(*p) for p in PAGES[scene]]
-        frames = [pages[min(i * beat // n, len(pages) - 1)] for i in range(n)]
+        pages = {p: page(*p) for p in dict.fromkeys(PAGES[scene])}
+        turn = max(beat, len(PAGES[scene]))      # 그림이 박보다 많으면 고르게 나눠 넘깁니다(움직이는 그림)
+        frames = [pages[PAGES[scene][min(i * turn // n, len(PAGES[scene]) - 1)]] for i in range(n)]
     made = {"title": title_frame, "plan": plan_frame}.get(scene)
     assert made or len(frames) >= first + n, f"{scene}: {len(frames)}장뿐입니다. {first + n}장이 필요합니다"
     part = f"{OUT}.{index}.mp4"
@@ -373,6 +419,8 @@ def draw(index):
             lowered.paste(image, (0, DROP[scene]))
             image = lowered
         assert max(image.resize((9, 16)).convert("L").getdata()) > 12, f"{scene}: {first + i}번째 장이 검습니다. 다시 찍어야 합니다"
+        if scene in TAGS:
+            tag(image, TAGS[scene], 1716)
         t = min(1.0, (i + 1) / 7) if index else 1.0     # 글이 살짝 커졌다 제자리로 옵니다. 첫 장은 그대로 표지가 됩니다
         layer = text
         if t < 1.0:
@@ -397,7 +445,7 @@ def mix():
     for (scene, _, first, *_), a, b in zip(CUTS, edges, edges[1:]):
         if not list((SHOTS / scene).glob("*.wav")):
             continue
-        cut = audio(next((SHOTS / scene).glob("*.wav")), first / FPS, (b - a) / FPS)
+        cut = audio(next((SHOTS / scene).glob("*.wav")), start_of(scene, first) / FPS, (b - a) / FPS)
         ease = min(len(cut), RATE // 25)
         cut[:ease // 8] *= np.linspace(0, 1, ease // 8)[:, None]
         cut[-ease:] *= np.linspace(1, 0, ease)[:, None]

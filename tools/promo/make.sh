@@ -28,6 +28,7 @@ case "$day" in
     uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
     exit ;;
   5) ;;                                                # 옛 판 셋을 아래에서 꺼냅니다
+  6) ;;
   *) echo "모르는 일차: $day"; exit 1 ;;
 esac
 if [ "$day" = 5 ]; then
@@ -50,6 +51,31 @@ if [ "$day" = 5 ]; then
   wait
   FRAMES=430 film small small --map=den --great --promo --scene=tumble &
   FRAMES=430 film tumble tall --map=den --great --promo --scene=tumble &
+  wait
+  uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
+  exit
+fi
+if [ "$day" = 6 ]; then
+  view wide 720 1280                                   # 철퇴는 멀리 닿아서, 두 사람이 함께 보이게 조금 넓게 찍습니다
+  for old in pose:39b7071 stuck:a6d2ba8; do            # 자세마다 그림이 한 장뿐이던 철퇴 싸움, 보초들이 싸움이 시작된 줄 모르던 판
+    { from="${old%:*}"
+      mkdir "$work/$from"
+      git archive -o "$work/$from.tar" "${old#*:}" game
+      tar -xf "$work/$from.tar" --strip-components 1 -C "$work/$from"
+      size "$work/$from" 720 1280
+      cp game/tests/promo.gd "$work/$from/tests/promo.gd"
+      godot --headless --path "$work/$from" --import > /dev/null 2>&1 || true; } &
+  done
+  FRAMES=640 film lure wide --map=den_back --promo --scene=lure &
+  FRAMES=1240 film grasp tall --map=den_back --promo --scene=grasp &
+  wait
+  FRAMES=960 film opening wide --map=den_back --fight=2 --promo --scene=opening &
+  FRAMES=1100 film flail wide --map=den_back --fight=2 --promo --scene=flail &
+  FRAMES=580 film guards4 stuck --map=den_back --fight=1 --promo --scene=guards4 &
+  wait
+  for one in throw whirl ride fend; do
+    FRAMES=260 film "$one" pose --map=den_back --fight=2 --promo --scene="$one" &
+  done
   wait
   uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
   exit
