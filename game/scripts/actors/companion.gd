@@ -8,6 +8,7 @@ const FAR := 132.0      # 이만큼 멀어지면 다시 따라옵니다
 const MEET := 124.0     # 주인공이 처음 이만큼 다가오면 그때부터 따라다닙니다(감방 안을 돌아다니는 동안에는 문밖에서 기다림)
 const CRUMB := 22.0     # 발자취를 남기는 간격
 const LAP := 205.0      # 달리기 한 바퀴(두 걸음)에 가는 거리
+const WALK_LAP := 60.0  # 천천히 걷는 그림(walk.png)의 한 바퀴. 발이 디딘 만큼은 52 이고, 종종걸음이 되지 않게 조금 늘렸습니다
 const BREATH := 6.0     # 서 있을 때 1초에 넘기는 장
 const PUSH := 1100.0    # 속도가 붙고 줄어드는 빠르기
 const LEAD := 205.0      # 앞장서 걷는 빠르기. 주인공(300)보다 느려, 숨어 가는 주인공이 뒤처지지 않습니다
@@ -22,6 +23,8 @@ var head := 176.0       # 발에서 말풍선 꼬리 끝까지
 var following := false
 ## 연출이 보낸 자리. INF 가 아니면 그리로 걸어갑니다.
 var goal := Vector2.INF
+## 연출이 프레임마다 정하는 속도(stroll.gd). INF 가 아니면 다른 일은 모두 미루고 이대로 걷습니다.
+var pull := Vector2.INF
 ## 앞장서 걷는 길 [[x, y, 멈춤], ...](맵 json 의 lead). 멈춤이 1 인 자리에서는 주인공을 기다립니다. 비어 있으면 앞장서지 않습니다.
 var route: Array = []
 var _pace := LEAD
@@ -50,6 +53,7 @@ func place(at: Vector2, face: Vector2) -> void:
 	facing = face
 	following = false
 	goal = Vector2.INF
+	pull = Vector2.INF
 	_met = false
 	_moving = false
 	_speed = 0.0
@@ -88,6 +92,21 @@ func resume() -> void:
 		dash(Vector2(route[_next][0], route[_next][1]), _pace)
 
 
+## 연출(pull)이 데려간 자리에서 하던 일을 이어 합니다. 앞장서던 길은 지금 자리에서 가까운 곳부터 다시 걷습니다.
+func rejoin() -> void:
+	pull = Vector2.INF
+	_trail.clear()
+	_detour.clear()
+	var least := INF
+	for i in route.size() - 1:
+		var from := Vector2(route[i][0], route[i][1])
+		var to := Vector2(route[i + 1][0], route[i + 1][1])
+		var gap := Geometry2D.get_closest_point_to_segment(position, from, to).distance_to(position)
+		if gap < least:
+			least = gap
+			_next = i + 1
+
+
 ## 앞장서기를 그만두고 주인공에게 돌아와, 그때부터 따라다닙니다.
 func fetch() -> void:
 	if following:
@@ -115,7 +134,11 @@ func step(dt: float) -> void:
 		_drop_crumb(hero)
 		if Rules.span(hero.position - position) < NEAR:
 			_detour.clear()
-	if not _detour.is_empty():
+	if pull != Vector2.INF:
+		way = pull.normalized()
+		wish = pull.length()
+		_speed = wish
+	elif not _detour.is_empty():
 		way = (_detour[0] - position).normalized()
 		wish = _hurry
 	elif goal != Vector2.INF:
@@ -147,7 +170,7 @@ func step(dt: float) -> void:
 		var went := position - before
 		if went.length() > 0.2 * _speed * dt:
 			facing = facing.slerp(went.normalized(), 1.0 - exp(-14.0 * dt)).normalized() if facing.dot(went) > -0.9 else went.normalized()
-		_lap = fposmod(_lap + went.length() / LAP, 1.0)
+		_lap = fposmod(_lap + went.length() / figure.gait(facing, LAP, WALK_LAP)[1], 1.0)
 		_still = 0.0
 	else:
 		_speed = 0.0
@@ -206,7 +229,8 @@ func _drop_crumb(hero: Hero) -> void:
 
 func _show() -> void:
 	if _speed > 12.0 and figure.columns("run") > 0:
-		figure.show_frame("run", int(_lap * maxi(figure.row_frames("run", facing), 1)), facing)
+		var gait := figure.gait(facing, LAP, WALK_LAP)
+		figure.show_frame(gait[0], int(_lap * maxi(figure.row_frames(gait[0], gait[2]), 1)), gait[2])
 	else:
 		_lap = 0.0
 		var breath := maxi(figure.row_frames("idle", facing), 1)

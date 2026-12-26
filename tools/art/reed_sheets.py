@@ -23,7 +23,10 @@ TURN = {DIRS[i]: DIRS[i - 1] for i in range(8)}
 CELL = 256
 FOOT = (128, 200)
 # 동작: (PixelLab 의 동작 이름, 방향마다 (시작 장, 장 수). 없으면 처음부터 모두)
-MOTIONS = {"idle": ("idle", {}), "run": ("run", {})}
+MOTIONS = {"idle": ("idle", {}), "run": ("run", {}), "walk": ("walk_a", {"south": (15, 9)})}
+# 몇 방향만 뽑은 동작. 나머지 줄은 비워 둡니다. 걷기는 주인공과 나란히 걸으며 말하는 장면에 쓰고, 왼발을 앞에 디딘 장부터
+# 두 걸음(아홉 장)입니다. 남쪽으로 걸을 때 디딘 발은 화면에서 한 바퀴에 약 52px 뒤로 갑니다(장마다 약 6px)
+ONLY = {"walk": ["south"]}
 
 
 def clean(image: Image.Image) -> Image.Image:
@@ -57,12 +60,14 @@ def shift(direction: str) -> tuple[int, int]:
 def build(name: str) -> None:
     source, picks = MOTIONS[name]
     rows = {}
-    for d in DIRS:
+    for d in ONLY.get(name, DIRS):
         files = sorted(glob.glob(str(state() / "animations" / source / TURN[d] / "*.png")))
         start, count = picks.get(d, (0, len(files)))
         rows[d] = [files[(start + i) % len(files)] for i in range(count)]
     sheet = Image.new("RGBA", (max(len(r) for r in rows.values()) * CELL, len(DIRS) * CELL))
     for j, d in enumerate(DIRS):
+        if d not in rows:
+            continue
         dx, dy = shift(TURN[d])
         for i, file in enumerate(rows[d]):
             frame = clean(Image.open(file))
@@ -70,7 +75,7 @@ def build(name: str) -> None:
             sheet.alpha_composite(frame.crop((max(-dx, 0), max(-dy, 0), CELL - max(dx, 0), CELL - max(dy, 0))), (i * CELL + max(dx, 0), j * CELL + max(dy, 0)))
     OUT.mkdir(parents=True, exist_ok=True)
     sheet.save(OUT / f"{name}.png", optimize=True)
-    print(name, sheet.size, [len(rows[d]) for d in DIRS])
+    print(name, sheet.size, [len(rows.get(d, [])) for d in DIRS])
 
 
 for motion in MOTIONS:

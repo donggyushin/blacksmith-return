@@ -22,6 +22,8 @@ var cinema := Cinema.new()
 var speech := Speech.new()
 var dialog := Dialog.new()
 var passage := Passage.new()
+## 나란히 걸으며 말을 나누는 연출(맵 json 의 stroll).
+var stroll := Stroll.new()
 var fight := 0            # 지금(또는 다음) 싸움
 var fighting := false
 var over := false
@@ -188,6 +190,8 @@ func _ready() -> void:
 	add_child(passage)
 	ending.world = self
 	add_child(ending)
+	if _data.has("stroll"):
+		stroll.setup(self, _data.stroll)
 	menu.restart.connect(restart)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--fight=") and given == "":      # 길을 지나 넘어온 맵에는 쓰지 않습니다
@@ -303,6 +307,7 @@ func _retry() -> void:
 
 ## index 번째 싸움의 처음으로 돌아갑니다.
 func begin(index: int) -> void:
+	stroll.stop()
 	for foe in foes:
 		foe.queue_free()
 	foes.clear()
@@ -401,9 +406,13 @@ func _process(delta: float) -> void:
 		if Controls.pointing:
 			aim = get_global_mouse_position() - (hero.position + Vector2(0, -60))
 	elif cinema.busy and (Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("roll")):
-		cinema.skip()
+		if dialog.open:
+			dialog.press()
+		else:
+			cinema.skip()
+	stroll.step(dt)
 	if cinema.busy or passage.busy:
-		move = Vector2.ZERO
+		move = stroll.move
 	_effects.step(dt, 0.25 if _stop > 0.0 else 1.0)
 	if _stop > 0.0:
 		_stop -= dt
@@ -563,7 +572,11 @@ func _hold_back(rule: Dictionary) -> bool:
 	var off := hero.position - Vector2(edge[0], edge[1])
 	if off.length() >= edge[2]:
 		return false
-	hero.position = settle(Vector2(edge[0], edge[1]) + (off.normalized() if off != Vector2.ZERO else Vector2.RIGHT) * edge[2])
+	var out := off.normalized() if off != Vector2.ZERO else Vector2.RIGHT
+	for more in [0.0, 4.0, 8.0]:      # 벽 곁에서는 걸을 수 있는 칸(4px)에 맞추다 조금 안으로 들어올 수 있어, 그만큼 더 밀어냅니다
+		hero.position = settle(Vector2(edge[0], edge[1]) + out * (edge[2] + more))
+		if hero.position.distance_to(Vector2(edge[0], edge[1])) > edge[2] - 1.0:
+			break
 	if _asked <= 0.0 and guest:
 		_asked = 3.2
 		speech.say(guest, rule.ask, 0.0, 2.2)
@@ -1097,6 +1110,11 @@ func turn_used() -> void:
 func remove(foe: Bandit) -> void:
 	foes.erase(foe)
 	foe.queue_free()
+
+
+## 지금 카메라의 자리.
+func view() -> Vector2:
+	return _camera.position
 
 
 ## 카메라를 그 자리로 바로 옮깁니다(장면이 바뀔 때).

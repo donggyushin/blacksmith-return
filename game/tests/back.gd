@@ -48,7 +48,7 @@ func _act(hero: Hero, guest: Companion) -> Vector2:
 			_came = true
 			hero.hp = 61.0
 			hero.bag.add("potion", 4)
-			hero.position = Vector2(1000, 900)
+			hero.position = Fight._point(world._data.exits[2].at) + Vector2(0, -160)      # 나란히 걷는 대화를 지나친 줄기의 끝
 		return Vector2.DOWN
 	var edge := Vector2(world._data.barred.edge[0], world._data.barred.edge[1])
 	var far: float = world._data.barred.edge[2]

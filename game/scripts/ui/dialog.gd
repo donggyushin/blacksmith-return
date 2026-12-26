@@ -27,6 +27,8 @@ var _rise := 0.0
 var _clock := 0.0
 var _font: FontVariation
 var _strong: FontVariation
+## 저절로 넘어가는 말의 글자가 나오는 빠르기. 0 이면 누를 때까지 기다리는 말입니다. 저절로 넘어가는 말에는 누르라는 표시를 하지 않습니다.
+var _auto := 0.0
 ## 넘기는 방법을 아직 알려 주지 않았으면 true. 처음 한 번만 적습니다.
 var _hint := true
 
@@ -41,8 +43,9 @@ func _ready() -> void:
 	add_child(_face)
 
 
-## who 는 Names.WHO 의 열쇠입니다.
-func say(who: String, text: String) -> void:
+## who 는 Names.WHO 의 열쇠입니다. auto(1초에 나오는 글자 수)를 적으면 부른 쪽이 때맞춰 다음 말로 넘기는 말입니다.
+func say(who: String, text: String, auto := 0.0) -> void:
+	_auto = auto
 	_who = Names.WHO[who]
 	_text = text
 	_shown = 0.0
@@ -67,7 +70,12 @@ func press() -> void:
 		_shown = _text.length()
 	else:
 		passed = true
-		_hint = false
+		_hint = _hint and _auto > 0.0
+
+
+## 누르라는 표시가 보이는지.
+func asking() -> bool:
+	return full() and not passed and _auto <= 0.0
 
 
 ## 지금 떠 있는 말. 시험이 읽습니다.
@@ -84,7 +92,7 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_rise = move_toward(_rise, 1.0 if open else 0.0, delta * 6.0)
 	if open and not passed:
-		_shown = minf(_shown + delta * FAST, _text.length())
+		_shown = minf(_shown + delta * (_auto if _auto > 0.0 else FAST), _text.length())
 	_face.queue_redraw()
 
 
@@ -110,7 +118,7 @@ func _paint() -> void:
 	# 말. 창보다 길면 줄을 바꿉니다
 	var said := _text.substr(0, int(_shown))
 	_face.draw_multiline_string(_font, box.position + Vector2(40, 60), said, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 80.0, TEXT, 2, Color(INK, ease_))
-	if full() and not passed:
+	if asking():
 		var blink := 0.5 + 0.5 * sin(_clock * 6.0)
 		var at := box.end + Vector2(-44, -28 + roundf(blink * 3.0))
 		for i in 4:      # 아래를 가리키는 세모

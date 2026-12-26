@@ -5,6 +5,7 @@ extends Actor
 signal died
 
 const LAP := 215.0      # 달리기 한 바퀴(두 걸음)에 가는 거리. 짧으면 종종걸음, 길면 미끄러져 보입니다
+const WALK_LAP := 52.0  # 천천히 걷는 그림(walk.png)의 한 바퀴. 발이 디딘 만큼은 45 이고, 종종걸음이 되지 않게 조금 늘렸습니다
 const BREATH := 6.0     # 서 있을 때 1초에 넘기는 장
 
 var blows := Rules.SWORD    # 든 무기의 공격표. wield 로 바꿉니다
@@ -217,11 +218,12 @@ func _show(move: Vector2) -> void:
 		_:
 			if move != Vector2.ZERO:
 				# 방향마다 장 수가 달라, 장이 아니라 한 바퀴에서 온 만큼(0~1)으로 넘깁니다.
-				_lap = fposmod(_lap + move.length() * Rules.HERO.speed * get_process_delta_time() / LAP, 1.0)
-				var count := maxi(figure.row_frames("run", facing), 1)
+				var gait := figure.gait(facing, LAP, WALK_LAP)
+				_lap = fposmod(_lap + move.length() * Rules.HERO.speed * get_process_delta_time() / gait[1], 1.0)
+				var count := maxi(figure.row_frames(gait[0], gait[2]), 1)
 				figure.lean = 0.07
 				figure.squeeze = 1.0 + 0.03 * sin(_lap * TAU)
-				figure.show_frame("run", int(_lap * count), facing)
+				figure.show_frame(gait[0], int(_lap * count), gait[2])
 			else:
 				figure.squeeze = 1.0 + 0.008 * sin(Time.get_ticks_msec() * 0.004)
 				_lap = 0.0

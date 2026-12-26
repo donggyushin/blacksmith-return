@@ -22,6 +22,9 @@ void fragment() { COLOR.rgb = COLOR.rgb * (1.0 + 1.6 * flash) + vec3(0.42, 0.36,
 	float rim = (1.0 - texture(TEXTURE, UV + vec2(0.0, -3.0) * TEXTURE_PIXEL_SIZE).a) + 0.4 * (1.0 - texture(TEXTURE, UV + vec2(0.0, -7.0) * TEXTURE_PIXEL_SIZE).a);
 	COLOR.rgb = COLOR.rgb * (1.0 + 0.9 * lit * vec3(1.0, 0.55, 0.3)) + vec3(2.4, 1.1, 0.35) * min(rim, 1.0) * lit; }"
 
+## 천천히 걷는 연출(calm)이라도 1초에 이보다 빨리 가면 달리는 그림을 씁니다.
+const CALM := 90.0
+
 static var _sheets := {}
 static var _counts := {}
 static var _shader: Shader
@@ -30,6 +33,8 @@ var who := "hero"
 ## who 에게 그 동작의 시트가 없을 때 대신 쓸 사람. 맨손 주인공(hero_bare)에게 아직 없는 동작은 칼 든 주인공의 것으로 그립니다.
 var spare := ""
 var eight := true
+## 천천히 걷는 연출 중인지(stroll.gd). 걷는 그림(walk.png)이 있으면 달리는 그림 대신 씁니다.
+var calm := false
 ## 임시 그림에서 쓸 칼의 각도(facing 기준, 라디안)와 몸짓.
 var blade := 0.9
 var lean := 0.0
@@ -93,7 +98,7 @@ func row(motion: String, facing: Vector2) -> int:
 	return -1 if texture == null else int(_row(facing, _full(texture, cell(_whose(motion))))[0])
 
 
-## 그 방향의 줄에 실제로 그려진 장 수. 시트가 없으면 0.
+## 그 방향의 줄에 실제로 그려진 장 수. 시트가 없거나 그 줄이 비어 있으면 0.
 func row_frames(motion: String, facing: Vector2) -> int:
 	var texture := sheet(_whose(motion), motion)
 	if texture == null:
@@ -104,13 +109,23 @@ func row_frames(motion: String, facing: Vector2) -> int:
 	return _counts[key][_row(facing, _full(texture, cell(_whose(motion))))[0]]
 
 
+## 지금 걸음을 그릴 [동작, 한 바퀴에 가는 거리, 그릴 방향]. 걷는 그림은 아직 남쪽 줄만 있어, 비스듬히 내려갈 때도 남쪽 그림을 씁니다.
+## 쓸 줄이 없으면 달리는 그림입니다.
+func gait(facing: Vector2, run_lap: float, walk_lap: float) -> Array:
+	if calm:
+		for way: Vector2 in [facing, Vector2.DOWN]:
+			if row_frames("walk", way) > 0 and way.dot(facing) > 0.5:
+				return ["walk", walk_lap, way]
+	return ["run", run_lap, facing]
+
+
 static func _count(texture: Texture2D, side: int) -> Array[int]:
 	var out: Array[int] = []
 	var image := texture.get_image()
 	var columns := int(image.get_width() / float(side))
 	for row in int(image.get_height() / float(side)):
 		var count := columns
-		while count > 1 and image.get_region(Rect2i((count - 1) * side, row * side, side, side)).is_invisible():
+		while count > 0 and image.get_region(Rect2i((count - 1) * side, row * side, side, side)).is_invisible():
 			count -= 1
 		out.append(count)
 	return out

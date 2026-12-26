@@ -82,6 +82,8 @@ def pick(name: str, rows: dict, ground: bool = False) -> None:
     columns = max(len(frames) for _, frames in rows.values())
     sheet = Image.new("RGBA", (columns * CELL, len(DIRS) * CELL))
     for j, d in enumerate(DIRS):
+        if d not in rows:       # 아직 뽑지 않은 방향의 줄은 비워 둡니다
+            continue
         folder, frames = rows[d]
         for i, n in enumerate(frames):
             source, n = n if isinstance(n, tuple) else (folder, n)
@@ -111,6 +113,9 @@ RUN = {
     "north-east": loop("run_bare_long", 4, 8), "north": loop("run_bare_long", 3, 6), "north-west": loop("run_bare_long", 4, 8),
     "west": loop("run_bare_long", 6, 8), "south-west": loop("run_bare_long", 10, 6),
 }
+# 걷기: 리드와 나란히 걸으며 말하는 장면에 씁니다. 아직 남쪽만 있습니다. 왼발을 앞에 디딘 장부터 두 걸음(열한 장)이고,
+# 남쪽으로 걸을 때 디딘 발은 화면에서 한 바퀴에 약 45px 뒤로 갑니다(장마다 약 4px. 이만큼 나아가면 발이 미끄러지지 않습니다)
+WALK = {"south": loop("walk_b", 21, 11)}
 # 쓰러지기(down): 맞고 비틀거림 → 넘어감 → 누움. 마지막 장은 바닥에 누워 가만히 있는 모습이고,
 # 감옥에서는 이 장으로 누워 있다가 거꾸로 넘겨 일어납니다. 피나 칼자국이 섞여 나온 앞쪽 장은 쓰지 않습니다.
 # E 는 누운 장의 가슴에 피 얼룩이 남아 다시 뽑은 것(fall_bare_b)을 씁니다.
@@ -132,6 +137,7 @@ ROLL = {
 if __name__ == "__main__":
     pick("idle", IDLE)
     pick("run", RUN)
+    pick("walk", WALK)
     pick("down", DOWN_FRAMES)
     pick("hurt", {d: ("fall_bare", [n]) for d, n in HURT.items()})
     pick("roll", ROLL, ground=True)
