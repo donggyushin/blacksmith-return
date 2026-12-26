@@ -132,6 +132,12 @@ EXCUSES = [
     [["guard", "저놈 또 왔어!", 1.3], ["guest", "한 번 더 보고 싶답니다. 취향이 독특해서요.", 2.2], ["guard", "……한 번만 더 오면 너도 가둔다.", 1.7]],
 ]
 BUSTED = "둘 다 감옥으로 끌고 가!"
+# 대검을 쥐는 장면(scripts/world/grasp.gd). at 은 주인공이 서는 자리(자루의 뒤), warn 은 리드가 말리는 말, after 는 쥔 뒤의 말 [누가(hero, guest 또는 보초의 차례), 말, 초].
+# refuge 는 싸우는 동안 리드가 물러나 있는 자리입니다. 문장은 모두 초안입니다
+GRASP = {
+    "at": [1386, 1326], "warn": "(아직 뜨거워. 기다려.)", "refuge": [1040, 1610],
+    "after": [[1, "저, 저걸 들었어?!", 1.4], ["guest", "……안 뜨거워?", 1.4], ["hero", "응. 장갑 꼈거든.", 1.6]],
+}
 BACK = {
     "start": [1300, 300], "reed": [1300, 420],
     # 리드가 앞장서는 길 [x, y, 멈춤]. 북쪽 길의 어귀에서 주인공을 기다렸다가, 서쪽으로 돌아 보초들의 앞(남쪽)에 섭니다
@@ -163,7 +169,7 @@ if "--plan" in sys.argv:
     save_half(plan.picture(ghost, stuck), OUT / "den_back_plan.png")
     alone.measure("리드 없이", HERE, REACH)
     plan.measure("등을 돌린 뒤", HERE, REACH)
-wrong = [f"돌아온 공터의 {name} {spot} 이 {hit} 에 닿습니다" for name, spot in [("start", BACK["start"]), ("reed", BACK["reed"]), ("RETRY", RETRY), ("REACH", REACH)] if (hit := plan.touches(spot))]
+wrong = [f"돌아온 공터의 {name} {spot} 이 {hit} 에 닿습니다" for name, spot in [("start", BACK["start"]), ("reed", BACK["reed"]), ("RETRY", RETRY), ("REACH", REACH), ("refuge", GRASP["refuge"])] if (hit := plan.touches(spot))]
 wrong += plan.trip([BACK["reed"]] + BACK["lead"])
 wrong += [f"{name} {spot} 이 보초 {alone.watched(spot)} 에게 보입니다" for name, spot in [("RETRY", RETRY), ("리드가 떠나는 자리", HERE)] if alone.watched(spot)]
 if any(abs(around(w) - CYCLE) > 0.01 for w in LURED):
@@ -189,7 +195,9 @@ json.dump({"picture": "den.png", "walk": "den_back_walk.png", "sky": "464058", "
            # 곡은 새 굴, T자 굴과 같은 임시 곡입니다
            "music": ["drums_of_the_deep", -4.0, 8.0], "unarmed": True, "guest": ["reed", *BACK["reed"]], "lead": BACK["lead"], "pace": BACK["pace"], "ghost": ghost,
            "hot": BACK["hot"], "cracks": BACK["cracks"], "exits": [], "items": [], "props": PROPS + BACK["props"],
-           "fights": [{"name": "den_back", "sneak": True, "caught": True, "enemies": GUARDS, "retry": RETRY, "excuses": EXCUSES, "busted": BUSTED, "lure": LURE}]},
+           "fights": [{"name": "den_back", "sneak": True, "caught": True, "enemies": GUARDS, "retry": RETRY, "excuses": EXCUSES, "busted": BUSTED, "lure": LURE, "grasp": GRASP},
+                      # 대검을 쥔 뒤의 싸움. 쓰러지면 쥔 자리에서 다시 합니다
+                      {"name": "den_back_fight", "armed": True, "enemies": [g[:3] for g in GUARDS], "retry": GRASP["at"], "guest": GRASP["refuge"], "music": ["juggernaut", -7.0, 6.0]}]},
           open(OUT / "den_back.json", "w"), ensure_ascii=False, separators=(",", ":"))
 spots = {"start": START, "mouth": MOUTH, "chief": CHIEF, "chief_retry": CHIEF_RETRY, **{f"foe{i}": f[1:] for i, f in enumerate(FOES)}, **{f"item{i}": g[1:] for i, g in enumerate(ITEMS)}}
 bad = [k for k, (x, y) in spots.items() if not walk[y, x]]

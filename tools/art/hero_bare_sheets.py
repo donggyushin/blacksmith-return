@@ -12,6 +12,7 @@ from PIL import Image
 from scipy import ndimage
 
 ART = Path.home() / "Documents/blacksmith-return-art/round-2026-12-24-hero-bare/raw/bare/Idle"
+GRASP = Path.home() / "Documents/blacksmith-return-art/round-2026-12-26-grasp/pixellab/raw/Idle"      # 대검을 쥐는 장면에서 뽑은 것
 OUT = Path(__file__).resolve().parents[2] / "game/assets/characters/hero_bare"
 DIRS = "south south-east east north-east north north-west west south-west".split()
 CELL = 256
@@ -60,7 +61,7 @@ def head_x(direction: str) -> float:
 
 
 def frame(folder: str, direction: str, n: int) -> Image.Image:
-    image = Image.open(ART / "animations" / folder / direction / f"frame_{n:03d}.png").convert("RGBA")
+    image = Image.open((GRASP if folder in ("look_glove_a", "reach_down_a") else ART) / "animations" / folder / direction / f"frame_{n:03d}.png").convert("RGBA")
     if (folder, direction, n) in SPARKS:
         a = np.array(image)
         x0, y0, x1, y1 = SPARKS[folder, direction, n]
@@ -116,6 +117,9 @@ RUN = {
 # 걷기: 리드와 나란히 걸으며 말하는 장면에 씁니다. 아직 남쪽만 있습니다. 왼발을 앞에 디딘 장부터 두 걸음(열한 장)이고,
 # 남쪽으로 걸을 때 디딘 발은 화면에서 한 바퀴에 약 45px 뒤로 갑니다(장마다 약 4px. 이만큼 나아가면 발이 미끄러지지 않습니다)
 WALK = {"south": loop("walk_b", 21, 11)}
+# 대검을 쥐는 장면(남쪽만): 장갑 낀 손을 펴 들고 내려다보다 주먹을 쥠, 한쪽 무릎을 꿇고 바닥의 자루로 손을 뻗음
+GLOVE = {"south": ("look_glove_a", [1, 2, 3, 4, 5, 12, 13, 14, 15, 16])}
+REACH = {"south": ("reach_down_a", [3, 4, 5, 6, 7, 8])}
 # 쓰러지기(down): 맞고 비틀거림 → 넘어감 → 누움. 마지막 장은 바닥에 누워 가만히 있는 모습이고,
 # 감옥에서는 이 장으로 누워 있다가 거꾸로 넘겨 일어납니다. 피나 칼자국이 섞여 나온 앞쪽 장은 쓰지 않습니다.
 # E 는 누운 장의 가슴에 피 얼룩이 남아 다시 뽑은 것(fall_bare_b)을 씁니다.
@@ -138,6 +142,8 @@ if __name__ == "__main__":
     pick("idle", IDLE)
     pick("run", RUN)
     pick("walk", WALK)
+    pick("glove", GLOVE)
+    pick("reach", REACH)
     pick("down", DOWN_FRAMES)
     pick("hurt", {d: ("fall_bare", [n]) for d, n in HURT.items()})
     pick("roll", ROLL, ground=True)

@@ -8,6 +8,7 @@ extends CanvasLayer
 const CARDS := {
 	"walk": ["이동", ["움직이시려면", {"key": "←"}, {"key": "↑"}, {"key": "↓"}, {"key": "→"}, "를 누르세요"]],
 	"roll": ["회피", ["회피하시려면", {"key": "Shift"}, "나", {"key": "Space"}, "를 누르세요"]],
+	"grasp": ["대검", ["대검을 쥐시려면", {"key": "Q"}, "를 누르세요"]],
 	"bag": ["가방", ["주운 물건을 보시려면", {"key": "I"}, "를 누르세요"]],
 }
 const WAIT := 2.5         # 처음에 이만큼 움직이지 않으면 걷는 법을 알려 줍니다
@@ -23,6 +24,8 @@ var world: Fight
 var now := ""
 ## 해냈거나 이미 보여 준 조작.
 var done := {}
+## 연출이 누르기를 기다리며 띄운 안내. 연출 중에도, 오래 두어도 닫히지 않습니다.
+var _asked := ""
 var _found := false      # 땅에서 물건을 처음 주웠습니다
 
 var _card := Control.new()
@@ -65,6 +68,14 @@ func did(what: String) -> void:
 		now = ""
 
 
+## what 의 안내를 띄우고 그대로 둡니다. "" 이면 거둡니다.
+func ask(what: String) -> void:
+	_asked = what
+	if what != "":
+		_shown = what
+		_age = 0.0
+
+
 func found() -> void:
 	_found = true
 
@@ -87,7 +98,7 @@ func step(dt: float) -> void:
 			done[need] = true
 			_shown = need
 			_age = 0.0
-	_open = move_toward(_open, 1.0 if now != "" else 0.0, dt * 5.0)
+	_open = move_toward(_open, 1.0 if now != "" or _asked != "" else 0.0, dt * 5.0)
 	_card.queue_redraw()
 
 

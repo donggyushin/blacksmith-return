@@ -44,4 +44,5 @@ cp "$cuts/codex/3_child.png" "$to/ending/cut_child.png"
 cp "$cuts/fix/4_now.png" "$to/ending/cut_now.png"
 # 우두머리가 대검을 놓친 뒤에 나오는 덴 손의 컷
 cp "$art/round-2026-12-23-chief-overpower/codex2/B_front.png" "$to/ending/cut_hand.png"
+cp "$art/round-2026-12-26-grasp/codex/A_grip.png" "$to/ending/cut_grip.png"
 ls "$to"/characters/*/*.png | wc -l

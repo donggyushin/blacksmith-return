@@ -26,6 +26,10 @@ var passage := Passage.new()
 var stroll := Stroll.new()
 ## 동행이 보초들의 등을 돌려 놓는 놀이(맵 json 의 싸움의 lure).
 var lure := Lure.new()
+## 달아오른 대검을 쥐는 장면(맵 json 의 싸움의 grasp).
+var grasp := Grasp.new()
+## 맨손인 맵에서 대검을 되찾았는지.
+var armed := false
 var fight := 0            # 지금(또는 다음) 싸움
 var fighting := false
 var over := false
@@ -85,6 +89,8 @@ var _excused := 0
 ## 걸을 자리를 칸으로 나눈 것. 앞장서던 동행이 제 길을 벗어났을 때 돌아갈 길을 찾습니다(way_to).
 var _grid: AStarGrid2D
 const CELL := 20
+const SWORD_PROP := "den_greatsword"
+var _hot_lamps: Array[Node2D] = []      # 바닥의 대검이 내는 빛
 ## 적을 비추는 연출을 이미 본 싸움과, 적의 첫마디를 이미 들은 싸움. 쓰러져 다시 할 때는 되풀이하지 않습니다.
 var _seen := {}
 var _heard := {}
@@ -157,9 +163,8 @@ func _ready() -> void:
 	hero = Hero.new()
 	_sorted.add_child(hero)
 	hero.setup(self)
-	if unarmed():      # 칼을 빼앗긴 맵. 맨손 그림에 아직 없는 동작은 칼 든 그림으로 그립니다
-		hero.figure.who = "hero_bare"
-		hero.figure.spare = "hero"
+	if unarmed():
+		hero.go_bare()
 	elif "--great" in OS.get_cmdline_user_args():      # 이야기에서 대검을 집는 장면이 생기기 전에 들어 보기
 		hero.wield_great()
 	if _data.get("lit", false):
@@ -192,6 +197,8 @@ func _ready() -> void:
 	add_child(passage)
 	ending.world = self
 	add_child(ending)
+	grasp.world = self
+	add_child(grasp)
 	if _data.has("stroll"):
 		stroll.setup(self, _data.stroll)
 	menu.restart.connect(restart)
@@ -267,6 +274,8 @@ func _make_fires() -> void:
 		var lamp := Flame.light(row[2], row[3], Color(row[4]))
 		lamp.position = Vector2(row[0], row[1])
 		add_child(lamp)
+		if _data.has("hot") and lamp.position.distance_to(_point(_data.hot[0]).lerp(_point(_data.hot[1]), 0.5)) < 60.0:
+			_hot_lamps.append(lamp)
 
 
 ## 맵의 처음부터 다시 합니다.
@@ -310,6 +319,7 @@ func _retry() -> void:
 ## index 번째 싸움의 처음으로 돌아갑니다.
 func begin(index: int) -> void:
 	stroll.stop()
+	grasp.stop()
 	for foe in foes:
 		foe.queue_free()
 	foes.clear()
@@ -346,6 +356,11 @@ func begin(index: int) -> void:
 		guest.place(Vector2(_data.guest[1], _data.guest[2]), Vector2.LEFT)
 		guest.following = not _data.has("wake") and not _data.has("lead")
 		guest.lead(_data.get("lead", []), _data.get("pace", Companion.LEAD))
+	if _data.get("unarmed", false):
+		_hold_sword(index > 0 and _data.fights[index].get("armed", false))
+	if armed and guest:      # 싸우는 동안 동행은 물러나 있습니다
+		guest.lead([])
+		guest.place(_point(_data.fights[index].guest), Vector2.RIGHT)
 	if _data.has("door"):
 		set_door(false)
 	_camera.position = hero.position
@@ -390,7 +405,8 @@ func _process(delta: float) -> void:
 			if Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("roll"):
 				dialog.press()
 		elif over:
-			pass
+			if Input.is_action_just_pressed("attack"):
+				grasp.press()
 		elif Input.is_action_just_pressed("roll"):
 			hero.press("roll")
 		elif unarmed():
@@ -488,7 +504,48 @@ func open_line(from: Vector2, to: Vector2) -> bool:
 
 ## 칼을 빼앗겨 맨손인 맵인지(맵 json 의 unarmed).
 func unarmed() -> bool:
-	return _data.get("unarmed", false)
+	return _data.get("unarmed", false) and not armed
+
+
+## 바닥의 달아오른 대검을 들거나(on) 다시 내려놓습니다. 바닥의 빛과 불티도 함께 사라집니다.
+func _hold_sword(on: bool) -> void:
+	armed = on
+	if on:
+		hero.wield_great()
+	else:
+		hero.go_bare()
+	for prop in props:
+		if prop.kind == SWORD_PROP:
+			prop.visible = not on
+	for lamp in _hot_lamps:
+		lamp.visible = not on
+
+
+func take_sword() -> void:
+	_hold_sword(true)
+
+
+## 지금 싸움의 대검을 쥐는 장면(맵 json 의 grasp).
+func grasp_rules() -> Dictionary:
+	return _data.fights[fight].grasp
+
+
+## 대검을 쥔 자리에서 보초들과 그대로 싸웁니다. 다음 싸움(armed)의 것으로 이어지고, 쓰러지면 그 싸움의 처음부터 다시 합니다.
+func stand_and_fight() -> void:
+	fight += 1
+	over = false
+	hero.safe = 1.0
+	Sound.soften(0.0)
+	for foe in foes:
+		foe.sneaky = false
+		foe.fooled = 0.0
+		foe.noticed = 0.0
+		foe.awake = true
+	fighting = true
+	_turn_wait = 0.9
+	guest.lead([])
+	guest.dash(_point(_data.fights[fight].guest), Rules.HERO.speed)
+	play_fight_music()
 
 
 ## 문이 열려 있는지.
@@ -551,7 +608,7 @@ func _pick_up() -> void:
 
 ## 바닥에서 식고 있는 대검(맵 json 의 hot: 칼날의 두 끝)에서 불티가 오릅니다.
 func _smoulder(dt: float) -> void:
-	if not _data.has("hot"):
+	if not _data.has("hot") or armed:
 		return
 	_ember -= dt
 	while _ember < 0.0:
@@ -662,6 +719,8 @@ func _check() -> void:
 		fight += 1       # 끝 장면이 없는 맵은 이긴 뒤에도 그대로 돌아다닙니다
 		if _data.has("music"):
 			Sound.music(_data.music[0], _data.music[1], _data.music[2], 4.0)
+		if armed:
+			_swept()
 	else:
 		over = true
 		ending.play()
@@ -686,6 +745,15 @@ func _chief_down() -> void:
 		return
 	hud.title("우두머리가 무릎을 꿇었습니다", 0.25)
 	get_tree().create_timer(3.2, false).timeout.connect(func() -> void:
+		if hero.alive() and fight >= _data.fights.size():
+			hud.title("", 0.0))
+
+
+## 되찾은 대검으로 보초들을 쓸어버렸습니다. 우두머리가 돌아오는 장면을 만들기 전까지의 임시 끝입니다.
+func _swept() -> void:
+	guest.fetch()
+	hud.title("대검을 되찾았습니다\n(다음 장면은 아직 만드는 중입니다)", 0.3)
+	get_tree().create_timer(4.0, false).timeout.connect(func() -> void:
 		if hero.alive() and fight >= _data.fights.size():
 			hud.title("", 0.0))
 

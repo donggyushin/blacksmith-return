@@ -41,6 +41,13 @@ func wield_great() -> void:
 	figure.spare = "hero"
 
 
+## 칼을 빼앗겨 맨손입니다. 맨손 그림에 아직 없는 동작은 칼 든 그림으로 그립니다.
+func go_bare() -> void:
+	blows = Rules.SWORD
+	figure.who = "hero_bare"
+	figure.spare = "hero"
+
+
 ## 누른 것은 화면이 멈춘 동안에도 받아 둡니다.
 func press(action: String) -> void:
 	if action == "attack" and _want == "roll":

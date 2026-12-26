@@ -1,7 +1,7 @@
 extends Node
 ## 돌아온 공터의 시험.  ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=fork --back [--shots=폴더]
 ## T자 굴의 줄기로 내려가 넘어가기 → 북쪽 길의 어귀에서 기다리는 동안 리드가 보초들 앞에 가서 등을 돌려 놓기
-## → den.py 가 찾은 길(ghost)로 들키지 않고 대검에 닿기 → 다시 시작 → 리드를 기다리지 않고 뛰면 들키고 리드가 둘러댄 뒤 제자리로 돌아감
+## → den.py 가 찾은 길(ghost)로 들키지 않고 대검에 닿기 → 누를 때까지 기다렸다가 대검을 쥐기 → 보초들과 싸워 이기기 → 다시 쥐고 일부러 쓰러지면 쥔 자리에서 다시 함 → 처음부터 다시 시작 → 리드를 기다리지 않고 뛰면 들키고 리드가 둘러댄 뒤 제자리로 돌아감
 ## → 변명이 바닥나면 잡혀서 다시 하기. 끝까지 가면 BACK OK, 어긋나면 BACK FAIL.
 
 var world: Fight
@@ -13,6 +13,8 @@ var _part := "enter"
 var _said: Array[String] = []
 var _times := 0
 var _was_busy := false
+var _beats: Array[String] = []
+var _won := false
 
 static var _came := false
 
@@ -77,15 +79,60 @@ func _act(hero: Hero, guest: Companion) -> Vector2:
 				if _said.size() < 4:
 					return _end("FAIL 리드와 보초가 말을 나누지 않음 %s" % [_said], 1)
 				print("대검까지 %.1f초, 나눈 말 %s" % [_time, _said])
-				_start("again")
+				_start("grasp")
 				return Vector2.ZERO
 			if world.over or world.cinema.busy:
 				return _end("FAIL 숨어 가는 길에서 들킴 %.1f초 %s" % [_time, hero.position], 1)
 			return _follow(world._data.ghost)
+		"grasp":
+			var beat := world.grasp.beat
+			if beat != "" and not _beats.has(beat):
+				_beats.append(beat)
+				_time = 0.0
+			if beat == "wait":
+				if world.hud.visible or hero.figure.who != "hero_bare" or not world.unarmed():
+					return _end("FAIL 쥐기 전인데 이미 무기를 들었거나 화면 틀이 보임", 1)
+				if _time > 3.0:      # 누르지 않으면 넘어가지 않습니다
+					world.grasp.press()
+			elif beat == "" and not world.over:
+				if _beats != ["hush", "warn", "glove", "wait", "grip", "rise"]:
+					return _end("FAIL 장면의 차례가 다름 %s" % [_beats], 1)
+				if world.unarmed() or hero.figure.who != "hero_great" or not world.fighting or world.foes.size() != rules.enemies.size() or not world.foes.all(func(f: Bandit) -> bool: return f.awake):
+					return _end("FAIL 대검을 쥔 뒤 싸움이 시작되지 않음", 1)
+				for line: Array in rules.grasp.after:
+					if not _said.has(line[1]):
+						return _end("FAIL 나오지 않은 말: " + line[1], 1)
+				_start("sweep")
+		"sweep":
+			if world.fight >= world._data.fights.size():
+				print("쓸어버리기 %.1f초, 남은 체력 %.0f" % [_time, hero.hp])
+				_won = true
+				_start("after")
+				return Vector2.ZERO
+			if not hero.alive():
+				return _end("FAIL 대검을 들고도 쓰러짐", 1)
+			return _fight(hero)
+		"after":
+			if _time < 3.0:
+				return Vector2.ZERO
+			if not guest.following or world.unarmed():
+				return _end("FAIL 이긴 뒤 리드가 따라오지 않거나 대검이 사라짐", 1)
+			world.begin(1)      # 싸우다 쓰러진 경우
+			hero.hp = 1.0
+			hero.safe = 0.0
+			hero.take(5.0, Vector2.DOWN)
+			_start("fallen")
+		"fallen":
+			if _time < 2.2:
+				return Vector2.ZERO
+			if not hero.alive() or world.fight != 1 or world.unarmed() or hero.position.distance_to(Fight._point(world._data.fights[1].retry)) > 60.0:
+				return _end("FAIL 쓰러진 뒤 대검을 쥔 자리에서 다시 하지 않음 %s" % hero.position, 1)
+			world.restart()
+			_start("again")
 		"again":
 			if world.over:
 				return Vector2.ZERO
-			if hero.position.distance_to(Fight._point(rules.retry)) > 20.0 or world.lure.on or world.excuses_left() != world.excuses():
+			if not world.unarmed() or hero.figure.who != "hero_bare" or hero.position.distance_to(Fight._point(world._data.start)) > 20.0 or world.lure.on or world.excuses_left() != world.excuses():
 				return _end("FAIL 다시 할 때 처음 모습이 아님 %s" % hero.position, 1)
 			_said.clear()
 			_start("rush")
@@ -130,6 +177,22 @@ func _act(hero: Hero, guest: Companion) -> Vector2:
 				return _end("FAIL 잡힌 뒤 다시 할 때 처음 모습이 아님 %s" % hero.position, 1)
 			return _end("OK time=%.1f" % _all, 0)
 	return Vector2.ZERO
+
+
+## 가까운 보초에게 다가가 이어서 베고, 칼이 오면 구릅니다.
+func _fight(hero: Hero) -> Vector2:
+	var near: Bandit = null
+	for foe in world.foes:
+		if foe.can_be_hit() and (near == null or hero.position.distance_to(foe.position) < hero.position.distance_to(near.position)):
+			near = foe
+	if near == null:
+		return Vector2.ZERO
+	var to := near.position - hero.position
+	if world.foes.any(func(f: Bandit) -> bool: return f.warning() and f.ripe() > 0.7 and Rules.span(f.position - hero.position) < 130.0) and hero.roll_wait() <= 0.0:
+		hero.press("roll")
+	elif Rules.span(to) < 120.0:
+		hero.press("attack")
+	return to.normalized() if Rules.span(to) > 80.0 else Vector2.ZERO
 
 
 ## 0.1초에 한 점씩 적힌 길을 그 때에 맞춰 따라갑니다.

@@ -13,7 +13,7 @@ const RING := preload("res://assets/shaders/shock_ring.gdshader")
 const GLOW := preload("res://assets/shaders/fire_glow.gdshader")
 const LIT := preload("res://assets/shaders/firelit.gdshader")
 ## 일러스트 컷(assets/ending/cut_*.png). 그리는 순서대로 적습니다.
-const CUTS := ["smile", "chief", "that_night", "child", "now", "hand"]
+const CUTS := ["smile", "chief", "that_night", "child", "now", "hand", "grip"]
 ## 아이와 지금의 주인공의 두 눈 사이(화면에서 0~1).
 const EYES := Vector2(0.5, 0.29)
 ## 대화에 맞춰 띄우는 컷의 움직임: [나타나는 초, 처음 크기, 끝 크기, 다가가는 자리]. 읽는 동안 떠 있어야 해서 아주 천천히 움직입니다.
@@ -116,6 +116,46 @@ func stop() -> void:
 		return
 	_run += 1
 	_reset()
+
+
+## 다른 연출(grasp.gd)이 이 장면의 카메라, 검은 띠, 일러스트 컷을 빌려 쓰기 시작합니다.
+func open() -> void:
+	_run += 1
+	beat = "lent"
+	visible = true
+	world.cinema.open(0.6)
+
+
+## 빌려 쓰던 것을 돌려주고 게임 화면으로 돌아갑니다.
+func finish() -> void:
+	_run += 1
+	var run := _run
+	look = Vector2.ZERO
+	drift(1.0, 0.4)
+	world.cinema.close(0.35)
+	if await _wait(0.5, run):
+		_reset()
+
+
+func drift(size: float, sec: float) -> void:
+	_tween().tween_property(self, "zoom", size, sec).set_trans(Tween.TRANS_SINE)
+
+
+func show_cut(id: String, fade: float, sec: float, from: float, to: float, at: Vector2) -> void:
+	_sparkle.modulate.a = 1.0
+	_sparkle.visible = true
+	_sparkle.emitting = true
+	_flash(0.8, 0.35)
+	_cut(id, fade, sec, from, to, at)
+
+
+func hide_cut(id: String, sec: float) -> void:
+	_fade(_cuts[id], 0.0, sec)
+	_fade(_sparkle, 0.0, sec)
+
+
+func burst(at: Vector2) -> void:
+	_burst(at, 40.0, 210.0, 1000.0)
 
 
 func _reset() -> void:
