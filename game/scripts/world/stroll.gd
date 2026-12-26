@@ -3,9 +3,13 @@ extends RefCounted
 ## 주인공과 동행이 나란히 걸으며 말을 나누는 연출. 처음부터 끝까지 저절로 흘러갑니다. 맵 json 의 stroll 을 읽습니다(T자 굴은 tools/art/fork.py 의 STROLL).
 ## 주인공이 from 의 둘레(near)에 들어서면 한 번 시작합니다. 검은 띠를 덮고 조작을 거둔 뒤, 길(path)의 끝까지 쉬지 않고 걸으며 talk 를 차례로 말합니다.
 ## 줄마다 글자 수에 맞춘 시간만큼 보이고 넘어갑니다. 공격이나 회피를 누르면 그 줄만 먼저 넘어가고 걸음은 그대로입니다.
+## 빨리 넘겨서 말이 다 끝났는데 길이 많이 남았으면(PATIENCE), 남은 길은 달려갑니다.
 ## 길의 끝에 서면 서로를 보고 arrive 를 말한 다음, 그 자리에서 띠를 걷고 조작을 돌려줍니다.
 
 const BRAKE := 90.0       # 서고 걸을 때 속도가 바뀌는 빠르기
+const PATIENCE := 4.0     # 말이 끝난 뒤 말없이 걷는 시간이 이보다 길어질 것 같으면 달립니다
+const RUN := 240.0        # 남은 길을 달리는 빠르기
+const RUN_BRAKE := 300.0  # 달리기로 바꾸고 설 때 속도가 바뀌는 빠르기
 const JOIN := 300.0       # 처음에 서로의 옆자리로 모이는 빠르기의 끝
 const AHEAD := 60.0       # 시작할 때 주인공보다 이만큼 앞에서 나란히 섭니다
 const LETTERS := 14.0     # 1초에 나오는 글자 수. 사람이 말하는 빠르기에 가깝게, 읽는 사람보다 앞서지 않습니다
@@ -32,6 +36,7 @@ var _path := PackedVector2Array()
 var _along := 0.0          # 길을 따라 온 거리
 var _time := 0.0           # 지금 말이 보일 남은 시간
 var _joined := false
+var _hurry := false        # 남은 길을 달려가는 중인지
 var _still := 0.0          # 길의 끝에 선 지 지난 시간
 var _left := -1.0          # 0 이상이면 말이 끝나고 띠를 걷는 중
 var _from := Vector2.ZERO
@@ -73,8 +78,9 @@ func step(dt: float) -> void:
 		_leave(dt)
 		return
 	# 남은 거리에서 설 수 있는 빠르기를 넘지 않아, 길의 끝에서 미끄러지지 않고 천천히 섭니다
-	var most := minf(_rules.pace, sqrt(2.0 * BRAKE * maxf(_length() - _along, 0.0))) if _joined else 0.0
-	pace = most if most < pace else move_toward(pace, most, BRAKE * dt)
+	var brake := RUN_BRAKE if _hurry else BRAKE
+	var most := minf(RUN if _hurry else float(_rules.pace), sqrt(2.0 * brake * maxf(_length() - _along, 0.0))) if _joined else 0.0
+	pace = most if most < pace else move_toward(pace, most, brake * dt)
 	if pace < 6.0 and most < 6.0:
 		pace = 0.0
 	_along += pace * dt
@@ -98,6 +104,7 @@ func _speak(dt: float) -> void:
 		return
 	if line + 1 >= _rules.talk.size() and _still < TURN:
 		world.dialog.close()
+		_hurry = _hurry or _length() - _along > _rules.pace * PATIENCE
 		return
 	line += 1
 	world.dialog.say(_lines[line][0], _lines[line][1], LETTERS)
@@ -110,6 +117,7 @@ func _begin() -> void:
 	line = -1
 	pace = 0.0
 	_joined = false
+	_hurry = false
 	_still = 0.0
 	_left = -1.0
 	var hero := world.hero

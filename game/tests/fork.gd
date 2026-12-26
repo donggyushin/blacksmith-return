@@ -1,7 +1,7 @@
 extends Node
 ## T자 굴의 시험.  ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=burrow --fork [--shots=폴더]
 ## 새 굴의 서쪽 끝에서 넘어가기 → 리드를 따라 갈림길로 → 줄기가 아니라 서쪽으로 가면 리드가 말하며 막고 곁으로 돌아옴
-## → 줄기로 내려가면 조작을 거두고 나란히 걸으며 말을 나눔(줄마다 Space 로 빨리 넘김) → 줄기의 끝에 서서 한마디 하고 조작이 돌아옴(저절로 넘어가지 않음)
+## → 줄기로 내려가면 조작을 거두고 나란히 걸으며 말을 나눔(줄마다 Space 로 빨리 넘김. 남은 길은 달려감) → 줄기의 끝에 서서 한마디 하고 조작이 돌아옴(저절로 넘어가지 않음)
 ## → 어귀로 되돌아가도 다시 나오지 않고, 리드가 따라옴 → 처음부터 다시: 리드가 줄기로 내려간 뒤에 서쪽에 들르고, 이번에는 아무 키도 누르지 않음
 ## → 처음부터 다시: 서쪽에 들르지 않고, 아무 키도 누르지 않음 → 조작이 돌아온 뒤 걸어서 돌아온 공터로.
 ## `--talk=auto` 나 `--talk=fast` 를 더하면 그 대화만 봅니다(사진을 찍을 때).
@@ -23,6 +23,7 @@ var _fast := true       # 줄마다 눌러 빨리 넘기는 차례인지
 var _said: Array[String] = []
 var _read := 0.0        # 지금 말을 읽은 시간
 var _idle := 0.0        # 걷는 도중에 선 시간
+var _top := 0.0         # 두 사람이 옆자리에 모인 뒤 가장 빨랐던 빠르기
 var _quiet := 0.0       # 말이 끝난 뒤 말없이 걸은 시간
 var _was := Vector2.ZERO
 var _key_left := 0
@@ -184,6 +185,7 @@ func _talk() -> void:
 	_read = 0.0
 	_idle = 0.0
 	_quiet = 0.0
+	_top = 0.0
 	_start("talk")
 
 
@@ -192,7 +194,7 @@ func _listen(hero: Hero, guest: Companion) -> Vector2:
 	var lines: Array = world._data.stroll.talk + world._data.stroll.arrive
 	var many: int = world._data.stroll.talk.size()
 	if not world.stroll.on:
-		print("대화 %d줄, %.1f초, 말없이 걸은 시간 %.1f초, 도중에 선 시간 %.1f초, 끝난 자리 %s" % [_said.size(), _time, _quiet, _idle, hero.position])
+		print("대화 %d줄, %.1f초, 말없이 간 시간 %.1f초, 도중에 선 시간 %.1f초, 가장 빠를 때 %d, 끝난 자리 %s" % [_said.size(), _time, _quiet, _idle, _top, hero.position])
 		if _said.size() != lines.size():
 			return _end("FAIL 말이 %d줄만 나옴" % _said.size(), 1)
 		if world.cinema.busy or world.dialog.open or not hero.alive():
@@ -201,6 +203,10 @@ func _listen(hero: Hero, guest: Companion) -> Vector2:
 			return _end("FAIL 걸음이 도중에 끊김", 1)
 		if not _fast and (_quiet < 2.0 or _quiet > 4.0):
 			return _end("FAIL 말이 끝난 뒤 말없이 걷는 시간이 2~4초가 아님", 1)
+		if not _fast and _top > world._data.stroll.pace + 1.0:
+			return _end("FAIL 넘기지 않았는데 달림", 1)
+		if _fast and (_quiet > 7.0 or _top < 200.0):
+			return _end("FAIL 빨리 넘겼는데 남은 길을 달려가지 않음", 1)
 		_was = hero.position
 		_start("rest")
 		return Vector2.ZERO
@@ -214,6 +220,7 @@ func _listen(hero: Hero, guest: Companion) -> Vector2:
 	if _time > 2.0 and not world.stroll.arrived() and hero.position.y < _was.y + 0.05:
 		_idle += 1.0 / 60.0
 	_was = hero.position
+	_top = maxf(_top, world.stroll.pace)
 	var i: int = world.stroll.line
 	var text := world.dialog.showing()
 	if text == "":
