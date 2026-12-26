@@ -3,6 +3,7 @@ extends Node
 ## T자 굴의 줄기로 내려가 넘어가기 → 북쪽 길의 어귀에서 기다리는 동안 리드가 보초들 앞에 가서 등을 돌려 놓기
 ## → den.py 가 찾은 길(ghost)로 들키지 않고 대검에 닿기 → 누를 때까지 기다렸다가 대검을 쥐기 → 보초들과 싸워 이기기 → 우두머리가 돌아오고 리드가 물러남 → 다시 쥐고 일부러 쓰러지면 쥔 자리에서 다시 함 → 처음부터 다시 시작 → 리드를 기다리지 않고 뛰면 들키고 리드가 둘러댄 뒤 제자리로 돌아감
 ## → 변명이 바닥나면 잡혀서 다시 하기. 끝까지 가면 BACK OK, 어긋나면 BACK FAIL.
+## 쥐고 싸우는 것부터 시작하는 짧은 시험:  ... -- --map=den_back --fight=1 --back  (보초들과 싸우기 → 우두머리가 돌아옴 → 이어서 우두머리도 이김 → 보초들에게 쓰러지면 다시 보초들과 싸움)
 
 var world: Fight
 var _shots := ""
@@ -14,6 +15,8 @@ var _said: Array[String] = []
 var _times := 0
 var _was_busy := false
 var _beats: Array[String] = []
+var _short := false       # 쥐고 싸우는 것부터 시작했는지(--fight=1)
+var _pro: Node            # 우두머리와 싸우는 솜씨. 철퇴 시험의 봇을 빌립니다
 var _quiet := 0           # 대검에 닿을 때까지 나온 말의 수. 그 뒤에는 리드의 속말 하나뿐이어야 합니다
 
 static var _came := false
@@ -38,7 +41,9 @@ func think(dt: float) -> Vector2:
 		_next = _all + 0.4
 		RenderingServer.force_draw(false)
 		get_viewport().get_texture().get_image().save_jpg(_shots.path_join("%d_%05d_%s.jpg" % [int(_came and world._data.has("hot")), int(_all * 100.0), _part]), 0.92)
-	if _time > 24.0:
+	if _pro:
+		_pro._tap -= dt
+	if _time > (150.0 if _part == "duel" else 24.0):
 		return _end("FAIL %s 에서 멈춤 %s, 리드 %s" % [_part, world.hero.position, world.guest.position], 1)
 	for line: String in world.speech.showing():
 		if not _said.has(line):
@@ -58,6 +63,14 @@ func _act(hero: Hero, guest: Companion) -> Vector2:
 	var here := Vector2(world._data.lead[0][0], world._data.lead[0][1])
 	match _part:
 		"enter":
+			if world.fight == 1:
+				if _time < 0.2:
+					return Vector2.ZERO
+				_short = true
+				if world.unarmed() or not _brawling(4):
+					return _end("FAIL 쥐고 싸우는 것부터 시작했는데 보초들이 덤비지 않음", 1)
+				_start("sweep")
+				return Vector2.ZERO
 			if not _came:
 				return _end("FAIL T자 굴에서 넘어오지 않음", 1)
 			if hero.hp != 61.0 or hero.bag.count("potion") != Items.START.potion + 4 or not world.packed:
@@ -126,16 +139,35 @@ func _act(hero: Hero, guest: Companion) -> Vector2:
 				return (world.chief().position - hero.position).normalized()
 			if Rules.span(world.chief().position - hero.position) > world._data.fights[2].wake_near + 20.0:
 				return _end("FAIL 다가가기 전에 우두머리와의 싸움이 시작됨", 1)
-			world.begin(1)      # 보초들과 싸우다 쓰러진 경우
-			hero.hp = 1.0
-			hero.safe = 0.0
-			hero.take(5.0, Vector2.DOWN)
-			_start("fallen")
+			if _short:      # 보초들과 싸운 뒤에 끊지 않고 이어서 끝까지 합니다
+				_pro = load("res://tests/flail.gd").new()
+				_pro.world = world
+				add_child(_pro)
+				_start("duel")
+				return Vector2.ZERO
+			return _fall(hero)
+		"duel":
+			if not hero.alive():
+				return _end("FAIL 읽고 피하는 봇이 우두머리에게 쓰러짐", 1)
+			if world.fight == 2:
+				return _pro._play(world.chief())
+			print("우두머리까지 이김 %.1f초, 남은 체력 %.0f" % [_time, hero.hp])
+			_start("won")
+		"won":
+			if _time < 3.0:
+				return Vector2.ZERO
+			if world.fight != 3 or world.fighting or not guest.following:
+				return _end("FAIL 이긴 뒤에도 싸움이 남거나 리드가 돌아오지 않음", 1)
+			return _fall(hero)
 		"fallen":
 			if _time < 2.2:
 				return Vector2.ZERO
 			if not hero.alive() or world.fight != 1 or world.unarmed() or hero.position.distance_to(Fight._point(world._data.fights[1].retry)) > 60.0:
 				return _end("FAIL 쓰러진 뒤 대검을 쥔 자리에서 다시 하지 않음 %s" % hero.position, 1)
+			if not _brawling(4):
+				return _end("FAIL 쓰러진 뒤 다시 할 때 보초들이 덤비지 않음", 1)
+			if _short:
+				return _end("OK time=%.1f" % _all, 0)
 			world.restart()
 			_start("again")
 		"again":
@@ -186,6 +218,21 @@ func _act(hero: Hero, guest: Companion) -> Vector2:
 				return _end("FAIL 잡힌 뒤 다시 할 때 처음 모습이 아님 %s" % hero.position, 1)
 			return _end("OK time=%.1f" % _all, 0)
 	return Vector2.ZERO
+
+
+## 보초들과 싸우다 쓰러집니다.
+func _fall(hero: Hero) -> Vector2:
+	world.begin(1)
+	hero.hp = 1.0
+	hero.safe = 0.0
+	hero.take(5.0, Vector2.DOWN)
+	_start("fallen")
+	return Vector2.ZERO
+
+
+## count 명이 모두 깨어나 싸우는 중인지.
+func _brawling(count: int) -> bool:
+	return world.fighting and world.foes.size() == count and world.foes.all(func(f: Bandit) -> bool: return f.awake)
 
 
 ## 가까운 보초에게 다가가 이어서 베고, 칼이 오면 구릅니다.

@@ -695,12 +695,12 @@ func _check() -> void:
 	if _data.fights[fight].get("sneak", false):
 		_check_sneak()
 		return
-	if not fighting:
+	var living := foes.any(func(f: Bandit) -> bool: return f.alive())
+	if not fighting and (living or foes.is_empty()):      # 시작하기도 전에 모두 쓰러뜨렸으면 이긴 것으로 보고 아래로 넘어갑니다
 		_present(_data.fights[fight])
 		if cinema.busy:      # 비추는 동안에는 가까이 있어도 싸움을 시작하지 않습니다
 			return
-		if foes.size() > 0 and (hero.position.y < _data.fights[fight].get("wake_y", -INF) or foes.any(func(f: Bandit) -> bool: return f.awake and f.alive())
-				or (_calm <= 0.0 and Rules.span(hero.position - foes[0].position) < _data.fights[fight].get("wake_near", -INF))):
+		if living and _begins(_data.fights[fight]):
 			fighting = true
 			for foe in foes:
 				foe.awake = true
@@ -711,7 +711,7 @@ func _check() -> void:
 				_gate.visible = true
 				Sound.play("gate", -3.0)
 		return
-	if foes.any(func(f: Bandit) -> bool: return f.alive()):
+	if living:
 		return
 	fighting = false
 	if fight + 1 < _data.fights.size():
@@ -755,6 +755,16 @@ func _check() -> void:
 	else:
 		over = true
 		ending.play()
+
+
+## 싸움이 시작될 때인지. 깨어날 자리(wake_y, wake_near)가 적혀 있지 않은 싸움은 앞의 장면에서 그대로 이어지는 것이라,
+## 쓰러져 다시 하거나 그 싸움부터 해 볼 때에도 기다리지 않고 바로 시작합니다.
+func _begins(rules: Dictionary) -> bool:
+	if not rules.has("wake_y") and not rules.has("wake_near"):
+		_turn_wait = 0.9
+		return true
+	return (hero.position.y < rules.get("wake_y", -INF) or foes.any(func(f: Bandit) -> bool: return f.awake and f.alive())
+			or (_calm <= 0.0 and Rules.span(hero.position - foes[0].position) < rules.get("wake_near", -INF)))
 
 
 ## 이 싸움의 우두머리. 없으면 null.
