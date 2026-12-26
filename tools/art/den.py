@@ -15,7 +15,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 from cave_ground import paint, smooth  # noqa: E402
-from sneak_plan import Plan  # noqa: E402
+from sneak_plan import RADIUS, TURN, Plan, around, gap, save_half  # noqa: E402
 
 ART, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 W, H = 2600, 2200
@@ -89,18 +89,59 @@ ITEMS = [["potion", 2060, 1130], ["potion", 560, 1330]]
 # 우두머리에게 진 뒤, 맨손으로 T자 굴(fork.py)의 줄기를 내려와 북쪽 길로 들어섭니다(기획서 4.7 의 4번 "검을 식히는 자리").
 # 대검은 우두머리가 놓친 그 자리에 그대로 있습니다: 연출(Ending.overpower)이 끝날 때 우두머리가 서 있던 자리의 발밑입니다. OVER 의 at 을 옮기면 함께 고칩니다
 SWORD = [1320, 1364]
+RETRY = [1300, 560]                                   # 잡히면 여기서 다시 합니다. 북쪽 길의 안쪽이라 아무에게도 보이지 않습니다
+REACH = [1300, 1262]                                  # 숨어들어 닿을 자리. 대검의 북쪽 곁입니다
+# 뒤에 숨을 큰 물건 [그림, x, y, 뒤집기, 밝기]. 싸움이 끝난 뒤 졸개들이 옮겨 놓은 짐입니다
+COVERS = [["crates_big", 1180, 930, False, 1], ["cart", 1440, 1010, False, 1], ["crates_big", 1235, 1130, True, 1]]
+# 대검을 지키는 보초 [종류, x, y, 무리, 두리번거리는 차례]. 리드가 말을 걸기 전에는 두 명이 늘 북쪽을 살펴, 혼자서는 다가갈 수 없습니다
+GUARDS = [
+    ["sword", 1120, 1370, 0, [[276, 2.0], [264, 1.2]]],
+    ["sword", 1490, 1370, 0, [[264, 2.0], [276, 1.2]]],
+    ["sword", 1215, 1500, 0, [[205, 2.0], [190, 1.4]]],
+    ["sword", 1420, 1500, 0, [[335, 2.0], [350, 1.4]]],
+]
+CYCLE = 15.0                                          # 등을 돌린 뒤의 한 바퀴(초). 보초마다 같아야 돌아보는 때가 어긋나지 않습니다
+
+
+def peek(rest, *turns):
+    """등을 돌리고(rest 쪽) 있다가 정해진 때에만 돌아보는 차례. turns 는 [돌아서기 시작하는 때, 볼 쪽, 머무는 초]."""
+    out, now = [], 0.0
+    for start, way, hold in turns:
+        turn = abs(gap(rest, way)) / TURN
+        out += [[rest, round(start - now, 3)], [way, hold]]
+        now = start + turn * 2 + hold
+    return out + [[rest, round(CYCLE - now, 3)]]
+
+
+# 리드가 말을 거는 동안의 차례. GUARDS 와 같은 차례입니다
+LURED = [peek(60, [4.2, 285, 1.2], [10.6, 285, 1.2]), peek(120, [1.0, 255, 1.2], [7.4, 255, 1.2]), peek(75), peek(105)]
+CATCH = [1303, 1350, 128]                             # 이 안에 들어서면 대검에 닿은 것입니다
+# 리드가 보초들의 등을 돌려 놓는 놀이(scripts/world/lure.gd). chat 은 [때, 누가(guest 리드 또는 보초의 차례), 말, 보이는 초]이고, 돌아보는 때(LURED)와 맞춥니다.
+# 문장은 모두 초안입니다
+LURE = {
+    "beckon": "여기 있어. 내가 저 녀석들 등을 돌려 놓을게.", "watch": LURED, "goal": CATCH, "again": [CYCLE, CYCLE * 3],
+    "chat": [
+        [0.0, "guest", "형님들, 고생 많으십니다.", 2.0], [2.4, 2, "어, 리드. 죄수는 어쩌고?", 2.0], [4.8, "guest", "푹 자던데요. 근데 저 검, 아직도 뜨겁습니까?", 2.8],
+        [8.0, 3, "말도 마. 장갑을 두 짝이나 태워 먹었어.", 2.6], [11.0, 0, "……방금 무슨 소리 안 났어?", 2.0], [13.2, "guest", "쥐겠죠. 여기 쥐 많잖아요.", 2.2],
+        [17.4, 2, "우두머리 손은 좀 어떻대?", 2.2], [19.8, "guest", "퉁퉁 부었죠. 숟가락도 못 듭니다.", 2.4], [22.6, 3, "크하하! 그럼 밥은 누가 먹여?", 2.2],
+        [25.2, "guest", "그건 형님들이 정하셔야죠.", 2.2], [31.4, 1, "뒤가 자꾸 서늘한데…….", 2.0], [33.8, "guest", "기분 탓입니다. 자, 이쪽 보세요, 이쪽.", 2.6]],
+}
+# 들켰을 때 리드가 둘러대는 말(초안). 짜임은 burrow.py 의 EXCUSES 와 같습니다
+EXCUSES = [
+    [["guard", "어? 저놈, 감옥에 있던 놈이잖아!", 1.7], ["guest", "검 구경 한번 시켜 주려고요. 마지막 소원이랍니다.", 2.4], ["guard", "……별 소원이 다 있네. 저리 치워.", 1.7]],
+    [["guard", "저놈 또 왔어!", 1.3], ["guest", "한 번 더 보고 싶답니다. 취향이 독특해서요.", 2.2], ["guard", "……한 번만 더 오면 너도 가둔다.", 1.7]],
+]
+BUSTED = "둘 다 감옥으로 끌고 가!"
 BACK = {
     "start": [1300, 300], "reed": [1300, 420],
-    # 리드가 앞장서는 길 [x, y, 멈춤]. 북쪽 길의 어귀에서 한 번 기다리고, 대검 곁에서 멈춥니다
-    "lead": [[1300, 760, 1], [1230, 1080, 0], [1160, 1270, 1]], "pace": 300,
-    # 대검에는 아직 다가가지 못합니다(집는 장면은 다음 조각). 리드의 말은 초안입니다
-    "barred": {"edge": [1303, 1350, 128], "ask": "아직 뜨거워. 식을 때까지 기다리자."},
+    # 리드가 앞장서는 길 [x, y, 멈춤]. 북쪽 길의 어귀에서 주인공을 기다렸다가, 서쪽으로 돌아 보초들의 앞(남쪽)에 섭니다
+    "lead": [[1300, 700, 1], [1130, 830, 0], [930, 1130, 0], [960, 1430, 0], [1130, 1620, 0], [1310, 1640, 0]], "pace": 260,
     # 달아오른 대검: 불티가 오르는 칼날의 두 끝
     "hot": [[1212, 1356], [1372, 1334]],
     # 우두머리가 마지막에 내려찍은 자리의 금 [x, y, 뻗는 쪽 x, y, 길이]. 연출과 같은 값입니다
     "cracks": [[1320, 934, 0, 1, 210]],
     "lamps": [[1300, 1345, 760, 1.5, "ff5a1a"], [1290, 1350, 300, 1.2, "ff8a3a"]],
-    "props": [["den_greatsword", *SWORD, False, 1], ["den_glove", 1432, 1312, False, 1.8], ["den_glove2", 1186, 1412, False, 1.8], ["den_tongs", 1400, 1428, False, 1.3]],
+    "props": [[f"cave_{c[0]}", *c[1:]] for c in COVERS] + [["den_greatsword", *SWORD, False, 1], ["den_glove", 1432, 1312, False, 1.8], ["den_glove2", 1186, 1412, False, 1.8], ["den_tongs", 1400, 1428, False, 1.3]],
 }
 
 image, walk = paint(ART, (W, H), ROOMS)
@@ -110,6 +151,30 @@ image = np.where(deep[..., None], image * (0.06 + 0.94 * smooth(Y, 150, 470))[..
 back = walk.copy()                                    # 돌아온 공터는 북쪽 길로 들어섭니다
 walk[(abs(X - 1300) < 260) & (Y < 640)] = 0           # 우두머리가 나오기 전에는 들어가지 못합니다
 
+# 돌아온 공터의 검사: 리드가 등을 돌려 놓기 전에는 갈 길이 없고, 돌려 놓은 뒤에는 언제 나서도 있어야 합니다
+BIG = [p for p in PROPS if p[0][5:] in RADIUS]
+SMALL = [p for p in PROPS if p not in BIG and p[0] not in ("den_campfire", "den_log_seat", "cave_bedroll")]
+hides, fires = COVERS + [[p[0][5:], *p[1:]] for p in BIG], BRAZIERS + [FIRE]
+alone = Plan(back, hides, fires, SMALL, GUARDS, margin=12)
+plan = Plan(back, hides, fires, SMALL, [[*g[:4], w] for g, w in zip(GUARDS, LURED)], margin=12)
+HERE = BACK["lead"][0][:2]                            # 리드가 떠나는 자리. 여기서 나섭니다
+ghost, stuck = plan.ghost(HERE, REACH)
+if "--plan" in sys.argv:
+    save_half(plan.picture(ghost, stuck), OUT / "den_back_plan.png")
+    alone.measure("리드 없이", HERE, REACH)
+    plan.measure("등을 돌린 뒤", HERE, REACH)
+wrong = [f"돌아온 공터의 {name} {spot} 이 {hit} 에 닿습니다" for name, spot in [("start", BACK["start"]), ("reed", BACK["reed"]), ("RETRY", RETRY), ("REACH", REACH)] if (hit := plan.touches(spot))]
+wrong += plan.trip([BACK["reed"]] + BACK["lead"])
+wrong += [f"{name} {spot} 이 보초 {alone.watched(spot)} 에게 보입니다" for name, spot in [("RETRY", RETRY), ("리드가 떠나는 자리", HERE)] if alone.watched(spot)]
+if any(abs(around(w) - CYCLE) > 0.01 for w in LURED):
+    wrong.append("LURED 의 한 바퀴가 서로 다릅니다")
+for phase in np.arange(0, CYCLE, 3.0):
+    if alone.ghost(HERE, REACH, phase=phase, most=300)[0]:
+        wrong.append(f"리드 없이도 {phase:.0f}초에 나서면 대검까지 갈 수 있습니다")
+    if not plan.ghost(HERE, REACH, phase=phase, most=300)[0]:
+        wrong.append(f"등을 돌린 뒤에도 {phase:.0f}초에 나서면 갈 길이 없습니다")
+if wrong:
+    sys.exit("\n".join(wrong))
 OUT.mkdir(exist_ok=True)
 Image.fromarray(np.clip(image, 0, 255).astype(np.uint8)).save(OUT / "den.png", compress_level=6)
 Image.fromarray((walk[2::4, 2::4] > 0).astype(np.uint8) * 255).save(OUT / "den_walk.png", optimize=True)
@@ -122,14 +187,10 @@ LAMPS = json.load(open(OUT / "den.json"))["lamps"]
 json.dump({"picture": "den.png", "walk": "den_back_walk.png", "sky": "464058", "lit": True, "size": [W, H], "start": BACK["start"], "zones": {},
            "braziers": BRAZIERS, "campfires": [FIRE], "lamps": LAMPS + BACK["lamps"],
            # 곡은 새 굴, T자 굴과 같은 임시 곡입니다
-           "music": ["drums_of_the_deep", -4.0, 8.0], "unarmed": True, "guest": ["reed", *BACK["reed"]], "lead": BACK["lead"], "pace": BACK["pace"], "barred": BACK["barred"],
-           "hot": BACK["hot"], "cracks": BACK["cracks"], "exits": [], "fights": [], "items": [], "props": PROPS + BACK["props"]},
+           "music": ["drums_of_the_deep", -4.0, 8.0], "unarmed": True, "guest": ["reed", *BACK["reed"]], "lead": BACK["lead"], "pace": BACK["pace"], "ghost": ghost,
+           "hot": BACK["hot"], "cracks": BACK["cracks"], "exits": [], "items": [], "props": PROPS + BACK["props"],
+           "fights": [{"name": "den_back", "sneak": True, "caught": True, "enemies": GUARDS, "retry": RETRY, "excuses": EXCUSES, "busted": BUSTED, "lure": LURE}]},
           open(OUT / "den_back.json", "w"), ensure_ascii=False, separators=(",", ":"))
-plan = Plan(back, [], BRAZIERS + [FIRE], [p for p in PROPS if p[0] not in ("den_campfire", "den_log_seat", "cave_bedroll")], [], margin=12)
-wrong = [f"돌아온 공터의 {name} {spot} 이 {hit} 에 닿습니다" for name, spot in [("start", BACK["start"]), ("reed", BACK["reed"])] if (hit := plan.touches(spot))]
-wrong += plan.trip([BACK["reed"]] + BACK["lead"])
-if wrong:
-    sys.exit("\n".join(wrong))
 spots = {"start": START, "mouth": MOUTH, "chief": CHIEF, "chief_retry": CHIEF_RETRY, **{f"foe{i}": f[1:] for i, f in enumerate(FOES)}, **{f"item{i}": g[1:] for i, g in enumerate(ITEMS)}}
 bad = [k for k, (x, y) in spots.items() if not walk[y, x]]
 sys.exit(f"걸을 수 없는 자리: {bad}" if bad else 0)

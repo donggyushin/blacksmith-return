@@ -18,6 +18,7 @@ var group := 0           # 한 명이 알아차리면 같은 무리가 함께 �
 var watch: Array = []
 var gaze := 0.0          # 지금 보는 쪽(바닥에서 잰 각도, 라디안)
 var _watch_t := 0.0
+var _turning := false    # 다른 차례로 바뀌어, 보던 쪽에서 새로 볼 쪽으로 돌아서는 중
 var seated := false      # 앉아서 쉬는 중. 알아차리면 일어납니다
 var _act := "rest"       # 앉아서 하는 몸짓(SIT)
 var _act_t := 0.0
@@ -204,6 +205,13 @@ func set_watch(list: Array) -> void:
 	facing = Vector2.from_angle(roundf(gaze / (PI / 2.0)) * PI / 2.0)
 
 
+## 지금 보는 쪽에서 천천히 돌아서며 두리번거리는 차례를 바꿉니다. 때는 바로 0 부터 흘러, 여러 보초의 차례가 서로 맞습니다.
+func turn_to(list: Array) -> void:
+	watch = list
+	_watch_t = 0.0
+	_turning = true
+
+
 ## 보는 쪽에 맞춰 몸을 네 방향으로 돌립니다. 경계에서 몸이 떨리지 않게 조금 더 돌아야 넘어갑니다.
 func _look_along() -> void:
 	var off := absf(wrapf(gaze - facing.angle(), -PI, PI))
@@ -238,7 +246,12 @@ func _watch(dt: float) -> void:
 	if not watch.is_empty() and state == "idle":
 		if noticed <= 0.0:       # 무언가 보이면 고개를 멈추고 그쪽을 살핍니다
 			_watch_t += dt
-		gaze = deg_to_rad(gaze_at(watch, _watch_t))
+		var want := deg_to_rad(gaze_at(watch, _watch_t))
+		if _turning:
+			gaze = rotate_toward(gaze, want, deg_to_rad(Rules.SIGHT.turn * 2.0) * dt)
+			_turning = absf(wrapf(want - gaze, -PI, PI)) > 0.01
+		else:
+			gaze = want
 		_look_along()
 	if alive() and world.sees_fallen(self):
 		noticed = 1.0

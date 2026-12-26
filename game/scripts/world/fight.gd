@@ -24,6 +24,8 @@ var dialog := Dialog.new()
 var passage := Passage.new()
 ## 나란히 걸으며 말을 나누는 연출(맵 json 의 stroll).
 var stroll := Stroll.new()
+## 동행이 보초들의 등을 돌려 놓는 놀이(맵 json 의 싸움의 lure).
+var lure := Lure.new()
 var fight := 0            # 지금(또는 다음) 싸움
 var fighting := false
 var over := false
@@ -347,6 +349,7 @@ func begin(index: int) -> void:
 	if _data.has("door"):
 		set_door(false)
 	_camera.position = hero.position
+	lure.reset(self, _data.fights[index].get("lure", {}) if index < _data.fights.size() else {})
 	var list: Array = _data.fights[index].enemies if index < _data.fights.size() else []
 	for i in list.size():
 		var foe: Bandit = Chief.new() if list[i][0] == "chief" else Bandit.new()
@@ -431,6 +434,7 @@ func _process(delta: float) -> void:
 			passage.step(_data.get("exits", []))
 	if guest:
 		guest.step(dt)
+		lure.step(dt)
 	_marks.queue_redraw()
 	_follow(dt)
 	_see_through(real)

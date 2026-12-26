@@ -88,6 +88,8 @@ func dashing() -> bool:
 
 ## 앞장서던 길로 돌아갑니다.
 func resume() -> void:
+	if arrived() and not route.is_empty():      # 다 온 뒤에 불려 왔으면 마지막 자리로 돌아갑니다
+		_next = route.size() - 1
 	if not arrived():
 		dash(Vector2(route[_next][0], route[_next][1]), _pace)
 
