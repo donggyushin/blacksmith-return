@@ -54,6 +54,10 @@ WAYS = [(DAY5 / f"{n}.png", ("sprite", 4, t)) for n, t in (("sw_before", "남서
 FLAIL, DAY6 = ART / "round-2026-12-26-chief-flail", ART / "shorts/day6"
 WEAPONS = [(FLAIL / f"codex/F{n}.png", ("sprite", 3, f"시안 {n}")) for n in (1, 1, 2, 2, 3, 3, 4, 4)] + [(FLAIL / "codex2/F1_final.png", ("sprite", 3, "첫째로"))] * 2
 DOTS = [(p, ("sprite", 0, p.stem.split("_")[2])) for p in sorted((DAY6 / "dots").glob("*.png")) for _ in range(int(p.stem.split("_")[1]))] or [(None, ("blank", "그림이 들어올 자리 (dots)"))]
+# 7일차: 불을 쓰는 방법 셋(그림은 그날 찍은 장면에서 오린 것) → 첫째로
+DAY7 = ART / "shorts/day7"
+IDEAS = ((DAY7 / "idea_1.png", "때릴수록 달아오르다", "한 번에 터뜨린다"), (DAY7 / "idea_2.png", "몇 초마다 한 번", "불길을 날린다"), (DAY7 / "idea_3.png", "맞은 적에게", "불이 옮겨붙는다"))
+FIRES = [(None, ("ideas", IDEAS, None))] * 5 + [(None, ("ideas", IDEAS, 0))] * 3
 # music: 곡에서 쓸 자리(초)와 길이. gain: 곡의 크기. back: 마지막 컷의 그림과, 세로로 자를 때 가운데에 둘 가로 자리(0~1)
 # cuts: (장면, 길이(박), 시작할 장, 작은 글, 큰 글[, 글의 세로 자리]). 박을 모두 더하면 네 박자의 마디로 떨어져야 합니다
 # 시작할 장에는 "whirl+20" 처럼 장면이 적어 둔 표시(기록의 PROMO <이름> <장>)에서 몇 장 뒤인지를 적어도 됩니다. 싸움이 조금 달라져도 같은 자리에서 자릅니다
@@ -181,10 +185,35 @@ DAYS = {
             (10, "밤 10:46", "이제 보스가 온몸으로\n철퇴를 휘두른다.", HIGH),
         ],
     },
+    # 곡은 3일차와 같은 곡의 뒷부분입니다. 한 박은 1.1667초(2+2+3 의 한 마디)이고, 모두 52박입니다.
+    # cold, grasp_old 는 대검에 불이 없던 옛 커밋, trail_rough 와 cover_rough 는 불을 막 넣었을 때의 모습(day7_rough.patch)에서 같은 연기를 찍은 것입니다. final 은 cover 의 뒷부분입니다
+    "7": {
+        "song": ART / "round-2026-12-22-bgm/original/Goliath.mp3", "music": (263.445, 60.667), "gain": 0.32,
+        "credit": "음악  Goliath  Scott Buckley (scottbuckley.com.au)  CC BY 4.0", "back": (DAY7 / "back.png", 0.5),
+        "pages": {"ideas": FIRES}, "slow": {"cover_rough": 3, "cover": 3}, "drop": {"grasp_old": 170, "grasp": 170}, "tag_y": 1640,
+        "tags": {"trail_rough": "처음", "trail": "고친 뒤", "bots": "봇 네 판, 세 배 빠르게", "cover_rough": "처음", "cover": "고친 뒤", "grasp_old": "처음", "grasp": "고친 뒤"},
+        "cuts": [("grip", 2, 0), ("cold", 3, 372), ("ideas", 4, 0), ("wall", 2, 0), ("paint", 5, 12), ("trail_rough", 2, 34), ("trail", 2, 34), ("fire", 5, "release1-56"),
+                 ("line", 4, "slam1-28"), ("bots", 4, 40), ("cover_rough", 3, "ride-3"), ("cover", 3, "ride-3"), ("grasp_old", 2, "rise-35"), ("grasp", 2, "rise-35"),
+                 ("final", 5, "whirl-43"), ("title", 4, 0, "8일차에 계속", "Blacksmith Return")],
+        "head": (5, "AI로 게임 만들기", "7일차"),
+        "cards": [
+            (5, "오늘의 고민", "분명 불의 대검인데\n쥐고 싸우면 그냥 큰 칼이다.\n불은 어떻게 꺼내 쓰지?", LOW),
+            (4, "12월 26일  밤 11:12", "방법 셋을 놓고 골랐다.\n때릴수록 달아오르다가\n한 번에 터뜨리는 쪽으로.", HIGH),
+            (7, "밤 11:20", "달아오른 칼을 새로 그리려면\n그림이 572장이다. 대신\n칼의 색만 골라 다시 칠했다.", HIGH),
+            (4, "밤 11:25", "칼자국의 불이 얼룩덜룩하다.\n검이 도는 결을 따라\n갈라지게 고쳤다.", HIGH),
+            (5, "밤 11:30", "다 달아오르면 W.\n8초 동안 칼이 불타고\n벤 자리마다 불이 남는다.", HIGH),
+            (4, "그리고", "넷째 내려치기는 불길이\n멀리 선 보스까지 닿는다.\n전에 내가 당한 공격이다.", HIGH),
+            (4, "밤 11:35", "불이 생기니 싸움이 쉬워졌다.\n봇에게 백 판 넘게 시켜 보며\n보스의 체력을 늘렸다.", HIGH),
+            (6, "밤 11:39", "내 불빛이 보스의 붉은 예고를\n덮어 버렸다. 이러면 못 피한다.\n예고를 불 위로 올렸다.", HIGH),
+            (4, "밤 11:44", "그림에서는 벌겋던 대검이\n일어서면 식어 있었다.\n이제 쥐자마자 뜨겁다.", HIGH),
+            (5, "밤 11:47", "직접 싸워 봤다.\n일단 괜찮은 것 같다.\n이제 나도 불이 있다.", HIGH),
+        ],
+    },
 }
 SONG, MUSIC, GAIN, CREDIT, CUTS = (DAYS[DAY][k] for k in ("song", "music", "gain", "credit", "cuts"))
 CARDS, PAGES, DROP = DAYS[DAY].get("cards", []), DAYS[DAY].get("pages", {}), DAYS[DAY].get("drop", {})
-TAGS = DAYS[DAY].get("tags", {})      # 장면마다 아래에 얹는 이름
+TAGS, TAG_Y = DAYS[DAY].get("tags", {}), DAYS[DAY].get("tag_y", 1716)      # 장면마다 아래에 얹는 이름
+SLOW = DAYS[DAY].get("slow", {})      # 느리게 보이는 장면: 한 장을 몇 번씩 보이는지. 소리도 그만큼 늘어집니다
 
 
 def font(size, weight):
@@ -237,6 +266,19 @@ def page(path, spot):
         ImageDraw.Draw(out).ellipse((W // 2 - 330, 1596, W // 2 + 330, 1684), fill="#18121a")
         out.paste(art, ((W - art.width) // 2, 1650 - art.height), art)
         return tag(out, spot[2], 1716)
+    if spot[0] == "ideas":      # 떠올린 방법들: (그림, 첫 줄, 둘째 줄)을 위아래로 놓고, 고른 것(spot[2])만 밝게 남깁니다
+        out = Image.new("RGB", (W, H), "#241c22")
+        for k, (picture, *lines) in enumerate(spot[1]):
+            row = Image.new("RGB", (960, 300), "#3a2c30")
+            row.paste(Image.open(picture).convert("RGB"), (15, 15))
+            for j, line in enumerate(lines):
+                ImageDraw.Draw(row).text((325, 112 + 78 * j), line, font=font(58, 700), fill=INK, anchor="lm")
+            mine = spot[2] == k
+            if spot[2] is not None and not mine:
+                row = Image.blend(row, Image.new("RGB", row.size, "#1a1418"), 0.72)
+            ImageDraw.Draw(row).rectangle((0, 0, 959, 299), outline=GOLD if mine else "#6a5048", width=10 if mine else 3)
+            out.paste(row, (60, 640 + 326 * k))
+        return out
     if spot[0] == "band":       # 일러스트: 종이 아래에 가로로 길게 놓습니다
         art = Image.open(path).convert("RGB")
         art = art.resize((round(art.width * 1100 / art.height), 1100), Image.LANCZOS)
@@ -360,6 +402,59 @@ def title_frame(i, n):
     return Image.composite(a, Image.new("RGB", (W, H), "#0c0709"), SHADE)
 
 
+@lru_cache(maxsize=1)
+def grip():
+    art = Image.open(ART / "round-2026-12-26-grasp/codex/A_grip.png").convert("RGB")
+    return art.resize((round(art.width * H / art.height), H), Image.LANCZOS)
+
+
+def grip_frame(i, n):
+    """달아오른 대검을 쥔 손의 일러스트 위를 천천히 옆으로 지나갑니다."""
+    x = round(grip().width * (0.35 + 0.05 * i / n) - W / 2)
+    return grip().crop((x, 0, x + W, H))
+
+
+@lru_cache(maxsize=1)
+def wall():
+    """대검이 그려진 칸을 모두 이어 붙인 벽과, 칸의 수. 아홉 칸씩 한 줄입니다."""
+    home, cells = GAME / "assets/characters/hero_great", []
+    for motion, rows in json.loads((home / "blade.json").read_text()).items():
+        sheet = Image.open(home / f"{motion}.png").convert("RGBA")
+        for r, row in enumerate(rows):
+            for c, pair in enumerate(row):
+                if pair:
+                    cells.append(sheet.crop((c * 448 + 74, r * 448 + 60, c * 448 + 374, r * 448 + 360)).resize((120, 120), Image.LANCZOS))
+    out = Image.new("RGB", (W, 120 * math.ceil(len(cells) / 9)), "#80707a")
+    for k, one in enumerate(cells):
+        out.paste(one, (k % 9 * 120, k // 9 * 120), one)
+    return out, len(cells)
+
+
+def wall_frame(i, n):
+    """벽을 처음부터 끝까지 훑으며 몇 장인지 셉니다."""
+    image, count = wall()
+    at = min(1.0, i / (n * 0.86))
+    at = at * at * (3 - 2 * at)
+    y = round((image.height - H) * at)
+    return tag(image.crop((0, y, W, y + H)), f"{round(count * at)}장", TAG_Y)
+
+
+def bots_frame(i, n):
+    """봇 네 판을 한 화면에 나란히, 세 배 빠르게 보입니다. 장면은 bot1~bot4 이고 540x960 이라 크기를 바꾸지 않습니다."""
+    out = Image.new("RGB", (W, H))
+    for k in range(4):
+        out.paste(Image.open(bot_frames()[k][40 + i * 3]).convert("RGB"), (k % 2 * W // 2, k // 2 * H // 2))
+    pen = ImageDraw.Draw(out)
+    pen.line((W // 2, 0, W // 2, H), fill="#120c10", width=8)
+    pen.line((0, H // 2, W, H // 2), fill="#120c10", width=8)
+    return out
+
+
+@lru_cache(maxsize=1)
+def bot_frames():
+    return [sorted((SHOTS / f"bot{k}").glob("*.png")) for k in range(1, 5)]
+
+
 BACK = cover(Image.open(DAYS[DAY]["back"][0]).convert("RGB"), DAYS[DAY]["back"][1])
 ramp = np.interp(np.arange(H), [0, 900, 1350, H], [235, 235, 70, 40]).astype(np.uint8)
 SHADE = Image.fromarray(np.repeat(ramp[:, None], W, 1))
@@ -406,21 +501,22 @@ def draw(index):
         pages = {p: page(*p) for p in dict.fromkeys(PAGES[scene])}
         turn = max(beat, len(PAGES[scene]))      # 그림이 박보다 많으면 고르게 나눠 넘깁니다(움직이는 그림)
         frames = [pages[PAGES[scene][min(i * turn // n, len(PAGES[scene]) - 1)]] for i in range(n)]
-    made = {"title": title_frame, "plan": plan_frame}.get(scene)
-    assert made or len(frames) >= first + n, f"{scene}: {len(frames)}장뿐입니다. {first + n}장이 필요합니다"
+    made = {"title": title_frame, "plan": plan_frame, "grip": grip_frame, "wall": wall_frame, "bots": bots_frame}.get(scene)
+    slow = SLOW.get(scene, 1)
+    assert made or scene in PAGES or len(frames) >= first + math.ceil(n / slow), f"{scene}: {len(frames)}장뿐입니다. {first + math.ceil(n / slow)}장이 필요합니다"
     part = f"{OUT}.{index}.mp4"
     video = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-threads", "2",
                               "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-crf", "16", "-preset", "fast", "-pix_fmt", "yuv420p",
                               "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", part], stdin=subprocess.PIPE)
     for i in range(n):
-        image = made(i, n) if made else (frames[i].copy() if scene in PAGES else cover(Image.open(frames[first + i]).convert("RGB")))
+        image = made(i, n) if made else (frames[i].copy() if scene in PAGES else cover(Image.open(frames[first + i // slow]).convert("RGB")))
         if scene in DROP:
             lowered = Image.new("RGB", (W, H))
             lowered.paste(image, (0, DROP[scene]))
             image = lowered
         assert max(image.resize((9, 16)).convert("L").getdata()) > 12, f"{scene}: {first + i}번째 장이 검습니다. 다시 찍어야 합니다"
         if scene in TAGS:
-            tag(image, TAGS[scene], 1716)
+            tag(image, TAGS[scene], TAG_Y)
         t = min(1.0, (i + 1) / 7) if index else 1.0     # 글이 살짝 커졌다 제자리로 옵니다. 첫 장은 그대로 표지가 됩니다
         layer = text
         if t < 1.0:
@@ -445,7 +541,10 @@ def mix():
     for (scene, _, first, *_), a, b in zip(CUTS, edges, edges[1:]):
         if not list((SHOTS / scene).glob("*.wav")):
             continue
-        cut = audio(next((SHOTS / scene).glob("*.wav")), start_of(scene, first) / FPS, (b - a) / FPS)
+        slow = SLOW.get(scene, 1)
+        cut = audio(next((SHOTS / scene).glob("*.wav")), start_of(scene, first) / FPS, (b - a) / FPS / slow)
+        if slow > 1:
+            cut = np.stack([np.interp(np.arange(len(cut) * slow) / slow, np.arange(len(cut)), cut[:, k]) for k in (0, 1)], 1).astype(np.float32)
         ease = min(len(cut), RATE // 25)
         cut[:ease // 8] *= np.linspace(0, 1, ease // 8)[:, None]
         cut[-ease:] *= np.linspace(1, 0, ease)[:, None]

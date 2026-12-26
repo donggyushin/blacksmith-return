@@ -49,7 +49,28 @@ static var SCENES := {
 	"whirl": {"sec": 8.0, "flail": "whirl", "eye": 0.63, "boss": Vector2(1300, 1010), "from": Vector2(-60, 200)},
 	"ride": {"sec": 8.0, "flail": "ride", "eye": 0.63, "boss": Vector2(1330, 1130), "from": Vector2(-60, 380)},
 	"fend": {"sec": 8.0, "flail": "fend", "eye": 0.63, "boss": Vector2(1330, 1190), "from": Vector2(0, 120)},
+	# 7일차. 대검의 열과 불입니다. heat 는 시작할 때의 열, ablaze 는 내내 불타게 하는 것입니다. 불이 없던 옛 판에서도 같은 연기를 찍습니다(그때 없던 값은 이름으로 적어 건너뜁니다).
+	# cold, fire, cover, bots 는 철퇴를 든 우두머리와의 싸움이고, 대검의 불을 푼 때(release1, ...)와 넷째 단(slam1, ...)의 장도 적습니다. line 은 멀리서 철퇴를 내던진 우두머리에게 넷째 단의 불길을 보냅니다.
+	# paint 는 제자리에서 휘두르는 동안 몸이 어두워지며 칼의 색만 남고, 그 색이 달아오르다 불탑니다. trail 은 불타는 칼자국을 느리게(slow) 크게 봅니다(둘 다 큰 공터에서 --great)
+	"cold": {"sec": 20.0, "flail": "", "eye": 0.45, "boss": Vector2(1300, 1010), "from": Vector2(40, 210)},
+	"fire": {"sec": 32.0, "flail": "", "eye": 0.60, "boss": Vector2(1300, 1010), "from": Vector2(0, 230), "heat": 0.66},
+	"cover": {"sec": 20.0, "flail": "", "eye": 0.60, "boss": Vector2(1300, 1010), "from": Vector2(0, 230), "ablaze": true},
+	"bots": {"sec": 30.0, "flail": "", "eye": 0.60, "boss": Vector2(1300, 1010), "from": Vector2(0, 260), "slip": 0.3},
+	"line": {"sec": 20.0, "flail": "throw", "eye": 0.62, "boss": Vector2(1330, 860), "from": Vector2(0, 360), "ablaze": true, "ring": 460.0},
+	"paint": {"sec": 9.0, "swing": Vector2(0.75, 0.5), "paint": true, "zoom": 3.0, "tough": true, "at": Vector2(1480, 1240), "foes": [Vector2(0, -900)]},
+	"trail": {"sec": 6.0, "swing": Vector2(0.75, 0.5), "ablaze": true, "slow": 0.35, "zoom": 3.0, "tough": true, "at": Vector2(1480, 1240), "foes": [Vector2(0, -900)]},
 }
+## paint 에서 주인공을 그리는 셰이더. 대검의 여덟 색(hot_blade.gdshader 의 part)만 남기고 몸을 어둡게(alone), 고른 점을 한 가지 색으로(pick) 칠합니다.
+const PICK := "shader_type canvas_item;
+uniform float alone = 0.0;
+uniform float pick = 0.0;
+const ivec3 SWORD[8] = { ivec3(169, 96, 66), ivec3(55, 39, 43), ivec3(78, 54, 60), ivec3(177, 140, 140), ivec3(42, 28, 32), ivec3(240, 226, 212), ivec3(205, 172, 154), ivec3(150, 108, 96) };
+void fragment() {
+	ivec3 v = ivec3(round(COLOR.rgb * 255.0));
+	bool mine = false;
+	for (int i = 0; i < 8; i++) { mine = mine || v == SWORD[i]; }
+	COLOR.rgb = mine ? mix(COLOR.rgb, vec3(0.56, 1.0, 0.93), pick) : mix(COLOR.rgb, vec3(0.055, 0.045, 0.07), alone);
+}"
 
 var world: Fight
 var _scene := {}
@@ -64,6 +85,8 @@ var _route: Array[Vector2] = []
 var _rest := 0.0
 var _frame := 0
 var _moves := 0
+var _act := ""            # 주인공이 하고 있는 동작(_flail 이 적어 둠)
+var _acts := {}
 
 
 func _ready() -> void:
@@ -72,6 +95,8 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--scene="):
 			_id = arg.trim_prefix("--scene=")
+		elif arg.begins_with("--seed="):
+			seed(int(arg.trim_prefix("--seed=")))
 	_scene = SCENES[_id]
 
 
@@ -102,6 +127,11 @@ func _begin() -> void:
 		boss.position = _scene.boss
 		hero.position = boss.position + _scene.from
 		hero.facing = Vector2.UP
+		hero.set("heat", _scene.get("heat", 0.4))
+		_pro.set("_slip", _scene.get("slip", 0.0))
+		if _scene.has("ring"):      # 멀리서 맴돕니다
+			boss.rules = boss.rules.duplicate(true)
+			boss.rules.ring = _scene.ring
 	elif _scene.has("route"):
 		var from: int = _scene.route[1]
 		hero.position = Fight._point(world._data[_scene.route[0]][from])
@@ -157,6 +187,9 @@ func _begin() -> void:
 		world.bag_window._face.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		world.bag_window._face.size = Vector2(1080, 1920) / 1.36
 		_play_bag()
+	if _scene.has("zoom"):
+		world.ending.zoom = _scene.zoom
+	Engine.time_scale = _scene.get("slow", 1.0)
 	if _id == "slam":
 		hero.stage = 2
 		hero._grace = 1.0
@@ -201,6 +234,11 @@ func think(dt: float) -> Vector2:
 		hero.safe = 1.0
 		for foe in world.foes:
 			foe.hp = 9000.0
+	if _scene.has("ablaze"):
+		hero.set("heat", 0.0)
+		hero.set("ablaze", 8.0)
+	if _scene.has("swing"):
+		return _swing()
 	if _scene.has("jail"):
 		return _jail(dt)
 	if _scene.has("unveil"):
@@ -307,10 +345,55 @@ func _flail(dt: float) -> Vector2:
 	if boss.moves_done != _moves:
 		_moves = boss.moves_done
 		print("PROMO %s %d" % [boss.move, _frame])
+	var act: String = {"release": "release", "attack3": "slam"}.get(hero.state + (str(hero.stage) if hero.state == "attack" else ""), "")
+	if act != _act and act != "":
+		_acts[act] = _acts.get(act, 0) + 1
+		print("PROMO %s%d %d" % [act, _acts[act], _frame])
+	_act = act
 	world.ending.look = world._camera.position.lerp(_both(), 1.0 - exp(-6.0 * dt))
 	world._camera.position = world.ending.look
+	if _scene.has("ring"):      # 다가가지 않습니다. 날아오는 쇠공을 옆으로 굴러 피하고, 쇠공이 박히면 그 자리에서 불길을 보냅니다
+		if boss.state == "warn" and boss.left() < 0.2:
+			hero.press("roll")
+			return Vector2.LEFT if _moves % 2 == 1 else Vector2.RIGHT
+		if boss.state == "hold" and hero.state != "attack":
+			hero.stage = 2
+			hero._grace = 1.0
+			hero.press("attack")
+		return (boss.position - hero.position).normalized() * 0.01
 	_pro.set("_tap", _pro.get("_tap") - dt)
 	return _pro.call("_play", boss)
+
+
+## 제자리에서 이어 휘두릅니다. paint 면 그동안 몸이 어두워지며 칼의 색만 남고, 고른 점이 드러났다가, 칼끝부터 달아올라 불탑니다.
+func _swing() -> Vector2:
+	var hero := world.hero
+	hero.position = _scene.at
+	hero.slide = Vector2.ZERO
+	world._camera.position = hero.position + Vector2(0, -90)      # 위쪽은 일기 종이의 자리입니다
+	world.ending.look = world._camera.position
+	for foe in world.foes:      # 싸움이 끝나지 않게 한 명만 화면 밖에 둡니다
+		foe.position = hero.position + _scene.foes[0]
+		foe.visible = false
+		foe.awake = false
+		foe.enter("idle")
+	if _scene.has("paint"):
+		var mat: ShaderMaterial = hero.figure._sprite.material
+		if _stage == "":
+			_mark("bare")
+			var only_sword := Shader.new()      # 글을 다 넣은 뒤에 끼워야 바뀐 것이 그려집니다
+			only_sword.code = PICK
+			mat.shader = only_sword
+		mat.set_shader_parameter("alone", smoothstep(0.9, 1.2, _time) * (1.0 - smoothstep(4.9, 5.3, _time)))
+		mat.set_shader_parameter("pick", smoothstep(1.1, 1.4, _time) * (1.0 - smoothstep(2.3, 2.6, _time)))
+		hero.set("heat", clampf((_time - 2.5) / 2.3, 0.0, 0.99))
+		if _time > 5.1:
+			if _stage != "lit":
+				_mark("lit")
+				hero.get("_hot").call("ignite")
+			hero.set("ablaze", 8.0)
+	hero.press("attack")
+	return _scene.swing * 0.01
 
 
 ## 세로 화면에 우두머리와 주인공을 함께 담는 카메라의 자리. 둘 다 담지 못할 만큼 멀면 주인공이 먼저입니다.

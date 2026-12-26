@@ -1,0 +1,49 @@
+--- a/assets/shaders/hot_blade.gdshader
++++ b/assets/shaders/hot_blade.gdshader
+@@ -71,13 +71,11 @@
+ 			ink = vec4(STEEL[(what - 1) * 5 + level], level == 0 ? 0.75 : 1.0);
+ 		}
+ 	} else if (what >= 6) {
+-		// 불의 칼자국은 몸을 도는 결을 따라 갈라집니다
+-		vec2 out_ = (block + cell.xy - (cell.xy + cell.zw) * 0.5 - vec2(0.0, 10.0)) * vec2(1.0, 1.35);
+-		float lick = texture(noise, vec2(atan(out_.y, out_.x) * 0.42 + beat * 0.5, length(out_) * 0.030)).r;
++		float lick = texture(noise, block * vec2(0.013, 0.021) + vec2(beat * 0.6, beat * 0.35)).r;
+ 		int level = fire > 0.5 ? 2 : (heat > 0.75 ? 1 : (heat > 0.35 ? 0 : -1));
+ 		int band = what - 6;
+ 		if (level == 2) {
+-			band = clamp(band + (lick > 0.62 ? 1 : (lick < 0.34 ? -1 : 0)), 0, 2);
++			band = clamp(band + (lick > 0.60 ? 1 : (lick < 0.36 ? -1 : 0)), 0, 2);
+ 		}
+ 		if (level >= 0) {
+ 			ink = vec4(TRAIL[band * 3 + level], 1.0);
+--- a/scripts/world/blaze.gd
++++ b/scripts/world/blaze.gd
+@@ -118,7 +118,7 @@
+ 	_lamp.enabled = lit > 0.0
+ 	if lit > 0.0:
+ 		_lamp.position = middle / lit + Vector2(0, -20)
+-		_lamp.energy = minf(lit / 5.0, 1.0) * (0.6 if ours else 1.0) * (1.0 + 0.06 * sin(world.clock * 17.0))
++		_lamp.energy = minf(lit / 5.0, 1.0) * (1.0 + 0.06 * sin(world.clock * 17.0))
+ 	queue_redraw()
+ 
+ 
+@@ -139,9 +139,6 @@
+ 			continue
+ 		var strong := clampf((spot.life - spot.t) / 0.5, 0.0, 1.0) * minf(spot.t / 0.1, 1.0)
+ 		draw_set_transform(spot.at, 0.0, Vector2(1.0, Rules.SQUASH))
+-		if ours:      # 밟아도 되는 불입니다. 적의 붉은 예고와 헷갈리지 않게 옅은 금빛만 깝니다
+-			draw_circle(Vector2.ZERO, fire.radius * 0.75, Color(1.0, 0.70, 0.28, 0.12 * strong))
+-			continue
+ 		draw_circle(Vector2.ZERO, fire.radius * 1.35, Color(1.0, 0.30, 0.06, 0.13 * strong))
+ 		draw_circle(Vector2.ZERO, fire.radius * 0.9, Color(1.0, 0.52, 0.14, 0.20 * strong))
+ 	draw_set_transform(Vector2.ZERO)
+--- a/scripts/world/fight.gd
++++ b/scripts/world/fight.gd
+@@ -152,7 +152,6 @@
+ 	flames.world = self
+ 	flames.fire = Rules.HERO_FIRE
+ 	flames.ours = true
+-	flames.show_behind_parent = true      # 적의 예고가 내 불빛 위에 보입니다
+ 	_marks.add_child(flames)
+ 	add_child(_sorted)
+ 	add_child(_effects)

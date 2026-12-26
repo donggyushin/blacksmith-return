@@ -29,6 +29,7 @@ case "$day" in
     exit ;;
   5) ;;                                                # 옛 판 셋을 아래에서 꺼냅니다
   6) ;;
+  7) ;;
   *) echo "모르는 일차: $day"; exit 1 ;;
 esac
 if [ "$day" = 5 ]; then
@@ -77,6 +78,44 @@ if [ "$day" = 6 ]; then
     FRAMES=260 film "$one" pose --map=den_back --fight=2 --promo --scene="$one" &
   done
   wait
+  uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
+  exit
+fi
+if [ "$day" = 7 ]; then
+  view wide 720 1280                                   # 멀리 닿는 불길은 조금 넓게 찍습니다
+  for old in cold:bc07ca9 rough:e87221f; do            # 대검에 불이 없던 판, 불을 넣은 판. rough 는 patch 로 불을 막 넣었을 때의 모습(얼룩진 칼자국, 예고를 덮는 불빛)으로 되돌립니다
+    { from="${old%:*}"
+      mkdir "$work/$from"
+      git archive -o "$work/$from.tar" "${old#*:}" game
+      tar -xf "$work/$from.tar" --strip-components 1 -C "$work/$from"
+      [ "$from" != rough ] || patch -s -p1 -d "$work/$from" < tools/promo/day7_rough.patch
+      size "$work/$from" 540 960
+      cp game/tests/promo.gd "$work/$from/tests/promo.gd"
+      godot --headless --path "$work/$from" --import > /dev/null 2>&1 || true; } &
+  done
+  wait
+  mkdir "$work/rough_big"                              # 칼자국은 크게 찍습니다. 화면 크기만 다르고 나머지는 rough 그대로입니다
+  ln -s "$work"/rough/* "$work/rough/.godot" "$work/rough_big/"
+  rm "$work/rough_big/override.cfg"
+  size "$work/rough_big" 1080 1920
+  FRAMES=380 film paint big --map=den --great --promo --scene=paint &
+  FRAMES=230 film trail big --map=den --great --promo --scene=trail &
+  FRAMES=230 film trail_rough rough_big --map=den --great --promo --scene=trail &
+  FRAMES=600 film cold cold --map=den_back --fight=2 --promo --scene=cold &
+  wait
+  FRAMES=740 film fire tall --map=den_back --fight=2 --promo --scene=fire &
+  FRAMES=760 film cover tall --map=den_back --fight=2 --promo --scene=cover &
+  FRAMES=340 film cover_rough rough --map=den_back --fight=2 --promo --scene=cover &
+  FRAMES=370 film line wide --map=den_back --fight=2 --promo --scene=line &
+  wait
+  FRAMES=1240 film grasp_old cold --map=den_back --promo --scene=grasp &
+  FRAMES=1240 film grasp tall --map=den_back --promo --scene=grasp &
+  FRAMES=890 film bot1 tall --map=den_back --fight=2 --promo --scene=bots --seed=11 &
+  FRAMES=890 film bot2 tall --map=den_back --fight=2 --promo --scene=bots --seed=12 &
+  wait
+  for k in 3 4; do FRAMES=890 film "bot$k" tall --map=den_back --fight=2 --promo --scene=bots --seed="1$k" & done
+  wait
+  ln -s cover "$work/shots/final"
   uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
   exit
 fi
