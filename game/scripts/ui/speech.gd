@@ -8,7 +8,7 @@ const SIZE := 23
 const PAPER := Color("f7efdf")
 const INK := Color("2a1c18")
 const EDGE := 14.0
-const HEALTH := Vector2(280, 118)      # 체력 칸이 차지하는 왼쪽 위의 자리
+const HEALTH := Vector2(300, 118)      # 체력 칸이 차지하는 왼쪽 위의 자리
 
 ## 연출의 검은 띠가 덮은 높이(cinema.gd 가 적습니다). 말풍선은 띠 안쪽에만 놓입니다.
 var bar := 0.0

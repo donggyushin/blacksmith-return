@@ -15,11 +15,13 @@ const SLOTS := [
 	{"id": "slot_2", "key": "2", "at": Vector2(-116, -214), "frame": "button_small", "hole": 17.0, "quick": 1},
 	{"id": "bag", "key": "I", "at": Vector2(-54, -662), "frame": "button_small", "hole": 17.0},
 ]
-## 왼쪽 위의 체력: 초상화 판(tools/art/hud_art.py 의 plate)을 놓을 자리, 그 오른쪽으로 뻗는 막대의 크기, 그 밑의 동행의 판.
+## 왼쪽 위의 체력: 초상화 판을 놓을 자리, 거기서 잰 막대의 자리와 크기, 글자의 왼쪽 끝, 그 밑의 동행의 띠.
+## 그림은 tools/art/hud_art.py 의 plate, band, bar, scraps 가 만들고, 막대의 자리와 크기는 그 파일의 값과 같습니다.
 const HEALTH_AT := Vector2(16, 14)
-const BAR := Vector2(168, 10)
-const MATE_AT := Vector2(22, 70)
-const DARK := Color("1a1216")
+const BAR := Vector2(160, 8)
+const BAR_AT := Vector2(58, 29)
+const TEXT_X := 58.0
+const MATE_AT := Vector2(16, 66)
 
 var world: Fight
 var _face := Control.new()
@@ -41,7 +43,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS      # 가방에서 쓴 것이 뒤의 체력과 칸에도 바로 보이게
 	_body = Coach.font(500)
 	_strong = Coach.font(700)
-	for id: String in ["plate_hero", "plate_reed", "button_big", "button_small", "icon_attack", "icon_roll", "icon_bag"]:
+	for id: String in ["plate_hero", "plate_reed", "band_hero", "band_reed", "bar_fill", "bar_lag", "ember", "excuse", "button_big", "button_small", "icon_attack", "icon_roll", "icon_bag"]:
 		_art[id] = load(ART % id)
 	_cap_box = key_box("key_small", 8, 7, 11)
 	_shade.color = Color(0.03, 0.02, 0.03, 0.0)
@@ -129,50 +131,52 @@ func _paint() -> void:
 			_face.draw_rect(Rect2(Vector2.ONE * i * 9.0, size - Vector2.ONE * i * 18.0), Color(0.8, 0.08, 0.04, _red * 0.32 * (1.0 - i / 8.0)), false, 9.0)
 
 
+## 왼쪽 위의 체력 칸. 기획자가 고른 시안 H3(2026-12-26): 초상화 뒤로 오른쪽으로 사라지는 띠, 그 위에 숫자와 가는 막대.
 func _health() -> void:
 	var hero := world.hero
 	var part: float = clampf(hero.hp / Rules.HERO.hp, 0.0, 1.0)
-	var plate: Texture2D = _art.plate_hero
-	# 막대는 판의 뒤에서 나와 오른쪽으로 뻗습니다
-	var at := HEALTH_AT + Vector2(plate.get_width() - 5.0, roundf((plate.get_height() - BAR.y) * 0.5))
-	_face.draw_rect(Rect2(at + Vector2(1, 3), BAR + Vector2(1, 1)), SHADOW)
-	_face.draw_rect(Rect2(at + Vector2(0, -1), BAR + Vector2(0, 2)), DARK)
-	_face.draw_rect(Rect2(at + Vector2(-1, 0), BAR + Vector2(2, 0)), DARK)
-	_face.draw_rect(Rect2(at, BAR), Color("33222a"))
-	_face.draw_rect(Rect2(at, Vector2(roundf(BAR.x * _lag), BAR.y)), Color("f3e6cb", 0.85))
+	_face.draw_texture(_art.band_hero, HEALTH_AT + Vector2(0, 3))
+	var at := HEALTH_AT + BAR_AT
+	_fill(_art.bar_lag, at, _lag, Color.WHITE)
 	# 체력이 적으면 천천히 깜빡입니다.
-	var low := 0.5 * (0.5 + 0.5 * sin(world.clock * 6.0)) if part < 0.3 else 0.0
-	var tint := Color(1.0 + low, 1.0 + low, 1.0 + low)
-	var wide := roundf(BAR.x * part)
-	_face.draw_rect(Rect2(at, Vector2(wide, BAR.y)), Color("c8372f") * tint)
-	_face.draw_rect(Rect2(at, Vector2(wide, 4)), Color("e25a44") * tint)
-	_face.draw_rect(Rect2(at + Vector2(0, 1), Vector2(wide, 1)), Color("f6a184") * tint)
-	_face.draw_rect(Rect2(at + Vector2(0, BAR.y - 2.0), Vector2(wide, 2)), Color("98262b") * tint)
-	if part > 0.0 and part < 1.0:
-		_face.draw_rect(Rect2(at + Vector2(wide - 1.0, 0), Vector2(1, BAR.y)), Color("ffd2a0"))
-	_face.draw_texture(plate, HEALTH_AT + Vector2(1, 2), SHADOW)
-	_face.draw_texture(plate, HEALTH_AT)
-	_text(at + Vector2(BAR.x + 9.0, BAR.y), "%d" % ceili(hero.hp), 13, Color(INK, 0.9))
+	var low := 0.4 * (0.5 + 0.5 * sin(world.clock * 6.0)) if part < 0.3 else 0.0
+	_fill(_art.bar_fill, at, part, Color(1.0 + low, 1.0 + low, 1.0 + low))
+	_face.draw_texture(_art.ember, at + Vector2(BAR.x + 10.0, -3))
+	_portrait(_art.plate_hero, HEALTH_AT)
+	var now := str(ceili(hero.hp))
+	var where := HEALTH_AT + Vector2(TEXT_X, 22)
+	_text(where, now, 15, INK)
+	_text(where + Vector2(_strong.get_string_size(now, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 5.0, 0).round(), "/ %d" % int(Rules.HERO.hp), 13, Color(INK, 0.72))
 	if world.guest:
 		_mate()
 
 
+## 막대를 왼쪽부터 part 만큼 채웁니다. 닳은 끝도 둥글게 보이도록 마지막 네 칸은 그림의 오른쪽 끝을 씁니다.
+func _fill(art: Texture2D, at: Vector2, part: float, tint: Color) -> void:
+	var wide := roundf(BAR.x * part)
+	var cap := minf(4.0, wide)
+	if wide <= 0.0:
+		return
+	_face.draw_texture_rect_region(art, Rect2(at, Vector2(wide - cap, BAR.y)), Rect2(0, 0, wide - cap, BAR.y), tint)
+	_face.draw_texture_rect_region(art, Rect2(at + Vector2(wide - cap, 0), Vector2(cap, BAR.y)), Rect2(BAR.x - cap, 0, cap, BAR.y), tint)
+
+
+func _portrait(plate: Texture2D, at: Vector2) -> void:
+	_face.draw_texture(plate, at + Vector2(1, 2), SHADOW)
+	_face.draw_texture(plate, at)
+
+
 ## 동행의 작은 칸: 초상화와 이름. 아직 체력이 없어 막대는 없습니다.
 func _mate() -> void:
-	var plate: Texture2D = _art.plate_reed
-	_face.draw_texture(plate, MATE_AT + Vector2(1, 2), SHADOW)
-	_face.draw_texture(plate, MATE_AT)
+	_face.draw_texture(_art.band_reed, MATE_AT)
+	_portrait(_art.plate_reed, MATE_AT + Vector2(4, 0))
 	var who: Dictionary = Names.WHO[world.guest.figure.who]
-	_text(MATE_AT + Vector2(plate.get_width() + 7.0, plate.get_height() * 0.5 + 5.0).round(), who.name, 14, Color(INK, 0.92))
+	var where := Vector2(HEALTH_AT.x + TEXT_X, MATE_AT.y + 26.0)
+	_text(where, who.name, 15, INK)
 	# 둘러대 줄 수 있는 횟수만큼의 작은 말풍선. 쓴 것은 어둡습니다
-	var x := MATE_AT.x + plate.get_width() + 7.0 + _strong.get_string_size(who.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 10.0
+	var x := roundf(where.x + _strong.get_string_size(who.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 12.0)
 	for i in world.excuses():
-		var spot := Vector2(x + i * 21.0, MATE_AT.y + plate.get_height() * 0.5 - 6.0).round()
-		var fresh := i < world.excuses_left()
-		for part: Array in [[Rect2(0, 0, 16, 11), DARK], [Rect2(3, 11, 5, 3), DARK], [Rect2(1, 1, 14, 9), Color("f3e6cb") if fresh else Color("4a3a40")], [Rect2(4, 10, 3, 2), Color("f3e6cb") if fresh else Color("4a3a40")]]:
-			_face.draw_rect(Rect2(spot + part[0].position, part[0].size), part[1])
-		for dot in 3:
-			_face.draw_rect(Rect2(spot + Vector2(4 + dot * 3, 5), Vector2(2, 2)), DARK)
+		_face.draw_texture(_art.excuse, Vector2(x + i * 18.0, MATE_AT.y + 15.0), Color.WHITE if i < world.excuses_left() else Color(0.45, 0.42, 0.5, 0.6))
 
 
 ## 우두머리의 체력. 싸우는 동안 화면 위 가운데에 보입니다. 아직 임시 그림이라 네모로 그립니다.

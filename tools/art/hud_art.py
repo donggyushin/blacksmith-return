@@ -102,6 +102,80 @@ def plate(name):
     print(f"plate_{name}", (size, size))
 
 
+HUD = CHARS / "round-2026-12-26-hud/codex"
+
+
+def pill(width, height, radius):
+    """양 끝을 둥글린 네모. 안쪽(True)만 돌려줍니다."""
+    y, x = np.mgrid[:height, :width]
+    dx = np.maximum(np.maximum(radius - 0.5 - x, x - (width - 0.5 - radius)), 0)
+    dy = np.maximum(np.maximum(radius - 0.5 - y, y - (height - 0.5 - radius)), 0)
+    return np.hypot(dx, dy) <= radius
+
+
+def rim(shape):
+    """둘레의 한 칸."""
+    return shape & ~ndimage.binary_erosion(shape)
+
+
+def ramp(height, rows):
+    """위에서 아래로 흐르는 빛깔."""
+    t = np.linspace(0, len(rows) - 1, height)
+    return np.stack([np.interp(t, range(len(rows)), [r[c] for r in rows]) for c in range(3)], -1)
+
+
+def band(name, width, height, solid, bar=None):
+    """체력 칸의 띠(기획자가 고른 시안 H3). 반투명한 어둠과 가는 금빛 선이고, solid 부터 오른쪽으로 갈수록 사라집니다.
+    bar 는 막대의 자리(x, y, 폭, 높이): 그 둘레에도 금빛 선을 두르고 닳은 자리의 어둠을 채웁니다."""
+    shape, y, x = pill(width, height, height / 2), *np.mgrid[:height, :width]
+    a = np.zeros((height, width, 4))
+    a[..., :3] = ramp(height, [(43, 33, 48), (32, 26, 39), (22, 20, 32)])[:, None]
+    a[..., 3] = 216
+    edge = rim(shape)
+    a[edge] = [136, 114, 93, 232]
+    a[..., 3] *= shape * np.clip((width - x) / (width - solid), 0, 1)
+    if bar:
+        bx, by, bw, bh = bar
+        hole = np.zeros_like(shape)
+        hole[by - 2:by + bh + 2, bx - 2:bx + bw + 2] = pill(bw + 4, bh + 4, (bh + 4) / 2)
+        a[hole] = [28, 21, 30, 240]
+        a[rim(hole)] = [156, 130, 101, 252]
+    Image.fromarray(a.astype(np.uint8)).save(OUT / f"{name}.png")
+    print(name, (width, height))
+
+
+def bar(width, height):
+    """막대를 채우는 맑은 붉은빛과, 방금 닳은 자리(lag). 게임은 왼쪽부터 필요한 만큼만 잘라 그립니다."""
+    shape = pill(width, height, height / 2)
+    red = np.zeros((height, width, 4))
+    red[..., :3] = ramp(height, [(255, 178, 160), (240, 112, 92), (224, 78, 66), (196, 52, 50)])[:, None]
+    red[1, 4:-4, :3] = [255, 206, 188]          # 윗면에 흐르는 옅은 빛
+    red[..., 3] = shape * 255
+    Image.fromarray(red.astype(np.uint8)).save(OUT / "bar_fill.png")
+    lag = np.zeros((height, width, 4), np.uint8)
+    lag[shape] = [243, 230, 203, 215]
+    Image.fromarray(lag).save(OUT / "bar_lag.png")
+
+
+def scraps():
+    """시안에서 그대로 오리는 작은 그림: 불씨(H2)와, 리드의 변명이 남은 만큼 보이는 말풍선(H3)."""
+    a = np.array(Image.open(HUD / "H2_part.png").convert("RGBA")).astype(int)
+    fire = np.zeros(a.shape[:2], bool)
+    fire[37:50, 215:229] = (a[37:50, 215:229, 0] > 190) & (a[37:50, 215:229, 0] - a[37:50, 215:229, 2] > 60)
+    label, _ = ndimage.label(fire, np.ones((3, 3)))
+    a[label != np.bincount(label.ravel())[1:].argmax() + 1] = 0
+    ember = Image.fromarray(a.astype(np.uint8))
+    ember.crop(ember.getbbox()).save(OUT / "ember.png")
+    b = np.array(Image.open(HUD / "H3_part.png").convert("RGBA"))[68:81, 98:113].astype(int)
+    line = b[..., :3].sum(-1) > 380
+    inside = ndimage.binary_fill_holes(line)
+    b[inside & ~line] = [30, 23, 34, 235]
+    b[~inside] = 0
+    b[line, 3] = 255
+    Image.fromarray(b.astype(np.uint8)).save(OUT / "excuse.png")
+    print("ember", ember.getbbox(), "excuse", b.shape[1::-1])
+
+
 def plaque():
     """안내 창. 위아래의 마름모는 늘어나지 않게 따로 떼어 냅니다."""
     image = load("plaque_0")
@@ -138,6 +212,10 @@ health()
 emblem()
 for who in PLATES:
     plate(who)
+band("band_hero", 288, 44, 140, (58, 26, 160, 8))
+band("band_reed", 220, 42, 90)
+bar(160, 8)
+scraps()
 plaque()
 crop("ring_0", "button_big")
 crop("slot_1", "button_small")
