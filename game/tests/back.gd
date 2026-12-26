@@ -14,7 +14,7 @@ var _said: Array[String] = []
 var _times := 0
 var _was_busy := false
 var _beats: Array[String] = []
-var _won := false
+var _quiet := 0           # 대검에 닿을 때까지 나온 말의 수. 그 뒤에는 리드의 속말 하나뿐이어야 합니다
 
 static var _came := false
 
@@ -68,7 +68,7 @@ func _act(hero: Hero, guest: Companion) -> Vector2:
 		"wait":
 			if world.foes.any(func(f: Bandit) -> bool: return f.noticed > 0.0):
 				return _end("FAIL 기다리는 자리에서 들킴 %s" % hero.position, 1)
-			if world.lure.on:
+			if world.lure.on and world.lure._clock >= rules.lure.again[0]:      # 어귀에서 한 바퀴를 기다리며 잡담을 듣고, 차례가 처음으로 돌아올 때 나섭니다
 				if not _said.has(rules.lure.beckon):
 					return _end("FAIL 리드가 떠나며 말하지 않음", 1)
 				_start("ghost")
@@ -79,6 +79,7 @@ func _act(hero: Hero, guest: Companion) -> Vector2:
 				if _said.size() < 4:
 					return _end("FAIL 리드와 보초가 말을 나누지 않음 %s" % [_said], 1)
 				print("대검까지 %.1f초, 나눈 말 %s" % [_time, _said])
+				_quiet = _said.size()
 				_start("grasp")
 				return Vector2.ZERO
 			if world.over or world.cinema.busy:
@@ -95,18 +96,16 @@ func _act(hero: Hero, guest: Companion) -> Vector2:
 				if _time > 3.0:      # 누르지 않으면 넘어가지 않습니다
 					world.grasp.press()
 			elif beat == "" and not world.over:
-				if _beats != ["hush", "warn", "glove", "wait", "grip", "rise"]:
+				if _beats != ["hush", "aside", "glove", "wait", "grip", "rise"]:
 					return _end("FAIL 장면의 차례가 다름 %s" % [_beats], 1)
 				if world.unarmed() or hero.figure.who != "hero_great" or not world.fighting or world.foes.size() != rules.enemies.size() or not world.foes.all(func(f: Bandit) -> bool: return f.awake):
 					return _end("FAIL 대검을 쥔 뒤 싸움이 시작되지 않음", 1)
-				for line: Array in rules.grasp.after:
-					if not _said.has(line[1]):
-						return _end("FAIL 나오지 않은 말: " + line[1], 1)
+				if _said.slice(_quiet) != [rules.grasp.aside]:
+					return _end("FAIL 쥐는 장면의 말이 다름 %s" % [_said.slice(_quiet)], 1)
 				_start("sweep")
 		"sweep":
 			if world.fight >= world._data.fights.size():
 				print("쓸어버리기 %.1f초, 남은 체력 %.0f" % [_time, hero.hp])
-				_won = true
 				_start("after")
 				return Vector2.ZERO
 			if not hero.alive():

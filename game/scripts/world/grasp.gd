@@ -1,7 +1,7 @@
 class_name Grasp
 extends Node
 ## 달아오른 대검을 쥐는 장면(기획서 4.7 의 4번, 14장의 54번). 맵 json 의 싸움의 grasp 를 읽습니다(돌아온 공터는 tools/art/den.py 의 GRASP).
-## 주인공이 대검 앞에 섬 → 보초들 너머의 동행이 말림 → 낡은 장갑을 내려다봄 → 플레이어가 공격 키를 누를 때까지 기다림
+## 주인공이 대검 앞에 섬 → 그것을 본 동행의 속말 → 낡은 장갑을 내려다봄 → 플레이어가 공격 키를 누를 때까지 기다림
 ## → 장갑 낀 손이 자루를 쥐는 일러스트 → 대검을 들고 일어서고, 보초들이 돌아보며 다음 싸움(armed)이 시작됩니다.
 
 const NEAR := 1.3          # 장갑을 내려다볼 때 다가가는 크기
@@ -10,7 +10,7 @@ const HOLD := 2.3          # 일러스트가 떠 있는 시간
 const GRIP := Vector2(0.5, 0.5)
 
 var world: Fight
-## 지금의 마디: hush, warn, glove, wait, grip, rise. 비어 있으면 이 장면이 아닙니다. 시험이 읽습니다.
+## 지금의 마디: hush, aside, glove, wait, grip, rise. 비어 있으면 이 장면이 아닙니다. 시험이 읽습니다.
 var beat := ""
 var _run := 0
 var _pressed := false
@@ -57,10 +57,10 @@ func play(scene: Dictionary) -> void:
 	stage.walk = Vector2.ZERO
 	hero.position = at
 	hero.facing = Vector2.DOWN
-	# 2. 동행이 눈이 마주치자 말립니다
-	beat = "warn"
+	# 2. 보초들 너머에서 동행이 보고 속으로 생각합니다
+	beat = "aside"
 	guest.facing = (hero.position - guest.position).normalized()
-	world.speech.say(guest, scene.warn, 0.3, 2.0)
+	world.speech.say(guest, scene.aside, 0.3, 2.0)
 	if not await _wait(2.5, run):
 		return
 	# 3. 낡은 장갑을 내려다보고, 주먹을 쥡니다
@@ -112,14 +112,8 @@ func play(scene: Dictionary) -> void:
 		_look(foe, hero)
 	Sound.play("warn", -2.0)
 	stage.look = at + Vector2(0, 55)
-	if not await _wait(0.45, run):
+	if not await _wait(0.7, run):
 		return
-	for line: Array in scene.after:
-		var who: Node2D = world.foes[int(line[0])] if not line[0] is String else (hero if line[0] == "hero" else guest)
-		world.speech.clear()
-		world.speech.say(who, line[1], 0.0, line[2])
-		if not await _wait(line[2] + 0.1, run):
-			return
 	beat = ""
 	stage.finish()
 	world.hud.pressed("attack")

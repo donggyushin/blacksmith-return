@@ -15,7 +15,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 from cave_ground import paint, smooth  # noqa: E402
-from sneak_plan import RADIUS, TURN, Plan, around, gap, save_half  # noqa: E402
+from sneak_plan import ARC, RADIUS, SQUASH, TURN, Plan, around, gap, gaze_at, save_half  # noqa: E402
 
 ART, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 W, H = 2600, 2200
@@ -100,21 +100,23 @@ GUARDS = [
     ["sword", 1215, 1500, 0, [[205, 2.0], [190, 1.4]]],
     ["sword", 1420, 1500, 0, [[335, 2.0], [350, 1.4]]],
 ]
-CYCLE = 15.0                                          # 등을 돌린 뒤의 한 바퀴(초). 보초마다 같아야 돌아보는 때가 어긋나지 않습니다
+CYCLE = 16.0                                          # 등을 돌린 뒤의 한 바퀴(초). 보초마다 같아야 돌아보는 때가 어긋나지 않습니다
 
 
-def peek(rest, *turns):
-    """등을 돌리고(rest 쪽) 있다가 정해진 때에만 돌아보는 차례. turns 는 [돌아서기 시작하는 때, 볼 쪽, 머무는 초]."""
+def peek(rest, side, *turns):
+    """등을 돌리고(rest 쪽) 있다가 정해진 때에만 돌아보는 차례. turns 는 [돌아서기 시작하는 때, 볼 쪽, 머무는 초]. 언제나 side 쪽을 거쳐 돕니다."""
     out, now = [], 0.0
     for start, way, hold in turns:
-        turn = abs(gap(rest, way)) / TURN
-        out += [[rest, round(start - now, 3)], [way, hold]]
+        turn = (abs(gap(rest, side)) + abs(gap(side, way))) / TURN
+        out += [[rest, round(start - now, 3)], [side, 0], [way, hold], [side, 0]]
         now = start + turn * 2 + hold
     return out + [[rest, round(CYCLE - now, 3)]]
 
 
-# 리드가 말을 거는 동안의 차례. GUARDS 와 같은 차례입니다
-LURED = [peek(60, [4.2, 285, 1.2], [10.6, 285, 1.2]), peek(120, [1.0, 255, 1.2], [7.4, 255, 1.2]), peek(75), peek(105)]
+# 리드가 말을 거는 동안의 차례. GUARDS 와 같은 차례입니다. 등을 돌린 동안에는 모두 똑바로 남쪽(90)을 보고, 뒤를 돌아볼 때는
+# 대검의 반대쪽(바깥쪽)으로 돌아, 바닥의 시야가 대검에 한 번도 걸치지 않습니다. 걸치면 다가가도 되는지 알 수 없습니다(기획자, 2026-12-26. 아래에서 검사합니다)
+AWAY = 90
+LURED = [peek(AWAY, 180, [3.8, 285, 1.2], [10.2, 285, 1.2]), peek(AWAY, 0, [0.7, 255, 1.2], [6.9, 255, 1.2]), peek(AWAY, 180), peek(AWAY, 0)]
 CATCH = [1303, 1350, 128]                             # 이 안에 들어서면 대검에 닿은 것입니다
 # 리드가 보초들의 등을 돌려 놓는 놀이(scripts/world/lure.gd). chat 은 [때, 누가(guest 리드 또는 보초의 차례), 말, 보이는 초]이고, 돌아보는 때(LURED)와 맞춥니다.
 # 문장은 모두 초안입니다
@@ -122,9 +124,9 @@ LURE = {
     "beckon": "여기 있어. 내가 저 녀석들 등을 돌려 놓을게.", "watch": LURED, "goal": CATCH, "again": [CYCLE, CYCLE * 3],
     "chat": [
         [0.0, "guest", "형님들, 고생 많으십니다.", 2.0], [2.4, 2, "어, 리드. 죄수는 어쩌고?", 2.0], [4.8, "guest", "푹 자던데요. 근데 저 검, 아직도 뜨겁습니까?", 2.8],
-        [8.0, 3, "말도 마. 장갑을 두 짝이나 태워 먹었어.", 2.6], [11.0, 0, "……방금 무슨 소리 안 났어?", 2.0], [13.2, "guest", "쥐겠죠. 여기 쥐 많잖아요.", 2.2],
+        [8.0, 3, "말도 마. 장갑을 두 짝이나 태워 먹었어.", 2.6], [12.2, 0, "……방금 무슨 소리 안 났어?", 1.8], [14.1, "guest", "쥐겠죠. 여기 쥐 많잖아요.", 2.0],
         [17.4, 2, "우두머리 손은 좀 어떻대?", 2.2], [19.8, "guest", "퉁퉁 부었죠. 숟가락도 못 듭니다.", 2.4], [22.6, 3, "크하하! 그럼 밥은 누가 먹여?", 2.2],
-        [25.2, "guest", "그건 형님들이 정하셔야죠.", 2.2], [31.4, 1, "뒤가 자꾸 서늘한데…….", 2.0], [33.8, "guest", "기분 탓입니다. 자, 이쪽 보세요, 이쪽.", 2.6]],
+        [25.2, "guest", "그건 형님들이 정하셔야죠.", 2.2], [34.7, 1, "뒤가 자꾸 서늘한데…….", 2.0], [37.0, "guest", "기분 탓입니다. 자, 이쪽 보세요, 이쪽.", 2.6]],
 }
 # 들켰을 때 리드가 둘러대는 말(초안). 짜임은 burrow.py 의 EXCUSES 와 같습니다
 EXCUSES = [
@@ -132,11 +134,11 @@ EXCUSES = [
     [["guard", "저놈 또 왔어!", 1.3], ["guest", "한 번 더 보고 싶답니다. 취향이 독특해서요.", 2.2], ["guard", "……한 번만 더 오면 너도 가둔다.", 1.7]],
 ]
 BUSTED = "둘 다 감옥으로 끌고 가!"
-# 대검을 쥐는 장면(scripts/world/grasp.gd). at 은 주인공이 서는 자리(자루의 뒤), warn 은 리드가 말리는 말, after 는 쥔 뒤의 말 [누가(hero, guest 또는 보초의 차례), 말, 초].
-# refuge 는 싸우는 동안 리드가 물러나 있는 자리입니다. 문장은 모두 초안입니다
+# 대검을 쥐는 장면(scripts/world/grasp.gd). at 은 주인공이 서는 자리(자루의 뒤), aside 는 그것을 본 리드의 속말입니다(기획자가 정함, 2026-12-26).
+# 이 장면의 말은 이것 하나뿐입니다. 주인공도 장갑이 견딜지 모르고 쥐는 것이라, 쥔 뒤에 까닭을 설명하지 않습니다.
+# refuge 는 싸우는 동안 리드가 물러나 있는 자리입니다
 GRASP = {
-    "at": [1386, 1326], "warn": "(아직 뜨거워. 기다려.)", "refuge": [1040, 1610],
-    "after": [[1, "저, 저걸 들었어?!", 1.4], ["guest", "……안 뜨거워?", 1.4], ["hero", "응. 장갑 꼈거든.", 1.6]],
+    "at": [1386, 1326], "aside": "(아직 뜨거울 텐데…….)", "refuge": [1040, 1610],
 }
 BACK = {
     "start": [1300, 300], "reed": [1300, 420],
@@ -174,6 +176,11 @@ wrong += plan.trip([BACK["reed"]] + BACK["lead"])
 wrong += [f"{name} {spot} 이 보초 {alone.watched(spot)} 에게 보입니다" for name, spot in [("RETRY", RETRY), ("리드가 떠나는 자리", HERE)] if alone.watched(spot)]
 if any(abs(around(w) - CYCLE) > 0.01 for w in LURED):
     wrong.append("LURED 의 한 바퀴가 서로 다릅니다")
+for i, (_, x, y, *_rest) in enumerate(GUARDS):          # 리드가 말을 거는 동안 시야가 대검에 걸치지 않는지
+    for sx, sy in BACK["hot"]:
+        way = np.degrees(np.arctan2((sy - y) / SQUASH, sx - x))
+        if any(abs(gap(gaze_at(LURED[i], t), way)) < ARC / 2 for t in np.arange(0, CYCLE, 0.05)):
+            wrong.append(f"보초 {i} 의 시야가 대검 {[sx, sy]} 에 걸칩니다")
 for phase in np.arange(0, CYCLE, 3.0):
     if alone.ghost(HERE, REACH, phase=phase, most=300)[0]:
         wrong.append(f"리드 없이도 {phase:.0f}초에 나서면 대검까지 갈 수 있습니다")
