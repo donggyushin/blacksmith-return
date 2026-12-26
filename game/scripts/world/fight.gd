@@ -214,6 +214,8 @@ func _ready() -> void:
 			add_child(test)
 			if arg != "--keys":
 				_bot = test
+	if _data.fights.any(func(rules: Dictionary) -> bool: return rules.enemies.any(func(foe: Array) -> bool: return foe[0] == "chief_flail")):
+		FlailChief.warm()
 	restart()
 
 
@@ -1309,6 +1311,10 @@ func quake(at: Vector2, amount: float) -> void:
 
 func dust(at: Vector2, count: int) -> void:
 	_effects.dust(at, count)
+
+
+func chips(at: Vector2, count: int, power := 1.0, way := Vector2.ZERO) -> void:
+	_effects.chips(at, count, power, way)
 
 
 func ember(at: Vector2, push := Vector2.ZERO) -> void:

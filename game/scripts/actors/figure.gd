@@ -7,8 +7,8 @@ extends Node2D
 const DIR := "res://assets/characters/%s/%s.png"
 const CELL := 256
 const FOOT := Vector2(128, 200)
-## 칸이 256 이 아닌 시트. 사방으로 똑같이 넓힌 것이라 발은 그만큼 안쪽에 있습니다(tools/art/hero_great_sheets.py).
-const CELLS := {"hero_great": 448}
+## 칸이 256 이 아닌 시트. 256 칸을 사방으로 똑같이 넓히거나 자른 것이라 발의 자리는 그만큼 옮겨집니다(tools/art/hero_great_sheets.py, chief_flail_sheets.py).
+const CELLS := {"hero_great": 448, "chief_flail": 192}
 ## 줄의 방향. 여덟 줄이면 뒤집지 않습니다(주인공은 장갑이 오른손에만 있음). 그보다 적으면 왼쪽을 뒤집어 씁니다.
 const ROWS_ALL := ["S", "SE", "E", "NE", "N", "NW", "W", "SW"]
 const ROWS_8 := ["S", "SE", "E", "NE", "N"]
@@ -142,6 +142,13 @@ func flash(amount: float) -> void:
 ## 앞쪽(화면 위)의 불빛을 받는 정도. 윤곽 위쪽이 주황으로 밝아집니다.
 func light(amount: float) -> void:
 	(_sprite.material as ShaderMaterial).set_shader_parameter("lit", amount)
+
+
+## 지금 그린 모습을 그대로 베낀 그림 하나. 빠르게 지나간 자리에 남기는 잔상입니다.
+func ghost() -> Sprite2D:
+	var out: Sprite2D = _sprite.duplicate()
+	out.material = null
+	return out
 
 
 func show_frame(motion: String, frame: int, facing: Vector2) -> void:

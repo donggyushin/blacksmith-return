@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cut0w8cwda0xh"
-path="res://.godot/imported/cast.png-eb338ae8899d3303501651f2220905f7.ctex"
+uid="uid://d0axnbhy5vp84"
+path="res://.godot/imported/leap.png-584972f4fe5e32fecbace35c13b27095.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/chief_flail/cast.png"
-dest_files=["res://.godot/imported/cast.png-eb338ae8899d3303501651f2220905f7.ctex"]
+source_file="res://assets/characters/chief_flail/leap.png"
+dest_files=["res://.godot/imported/leap.png-584972f4fe5e32fecbace35c13b27095.ctex"]
 
 [params]
 

@@ -5,15 +5,20 @@ extends Chief
 ## 상태: idle → warn(예고) → strike(치기) → rest(틈). 내던지기는 strike 뒤에 hold(박혀 있음. 돌아올 길을 예고) → yank(되당김)를 거칩니다.
 ## slip 은 붙어서 베일 때 사슬을 타고 빠져나가는 것입니다.
 ## 판정은 모두 쇠공(ball)이 지금 있는 자리로 합니다. 보이는 것과 맞는 것이 같습니다.
-## 몸의 그림은 자세마다 한 장입니다(raise 팔을 머리 위로, cast 앞으로 뻗음, coil 웅크려 뒤로 당김. 임시). 쇠공과 사슬은 Flail 이 그립니다.
+## 몸의 그림은 _stance 가 고릅니다. 쇠공을 돌리는 동안에는 쇠공의 각도에 맞는 장을 골라, 손잡이가 늘 쇠공을 끌고 돕니다. 쇠공과 사슬은 Flail 이 그립니다.
 
-const GRIP := "res://assets/characters/chief_flail/grip.json"      # 그림마다 손잡이의 끝이 놓인 칸 안의 자리(chief_flail_sheets.py 가 만듦)
-## 손잡이의 끝이 보는 쪽으로 나간 거리(바닥 px). 사슬이 몸의 앞인지 뒤인지를 정합니다.
-const REACH := {"idle": 26.0, "walk": 26.0, "raise": 6.0, "cast": 74.0, "coil": -22.0}
+## 장마다 손잡이의 끝이 놓인 자리(spots), 도는 그림의 각도(angles), 손잡이의 끝이 그리는 원(orbits). chief_flail_sheets.py 가 만듭니다.
+const GRIP := "res://assets/characters/chief_flail/grip.json"
 const LEASH := 78.0        # 쉬는 동안 끌고 다니는 사슬의 길이(바닥 px)
 const REEL := 1500.0       # 멀리 있는 쇠공을 감아들이는 빠르기
 const OVERHEAD := 176.0    # 머리 위에서 돌릴 때 쇠공의 높이(화면 px)
+const HALO := 165.0        # 머리 위에서 돌리는 원의 크기(바닥 px)
+const WIDEN := 215.0       # 휘돌리기 직전에 넓어진 원의 크기
 const LAP := 11.0          # 휘돌리기를 예고하며 도는 빠르기(라디안/초). 휩쓰는 빠르기와 비슷해 그대로 이어집니다
+const MILL := 15.0         # 몸 곁에서 돌리는 빠르기(라디안/초)
+const LEAD := 0.42         # 돌릴 때 손잡이가 쇠공보다 앞서는 각도(라디안)
+const JOIN := 0.18         # 바닥의 쇠공이 도는 길에 올라타는 시간
+const GHOST := 0.24        # 날아간 자리에 잔상이 남는 시간
 const ROOMS := 48          # 휘돌리기가 벽에 막히는 거리를 재는 방향의 수
 const STRIDE := 210.0      # 걷는 그림 한 바퀴(두 걸음)에 가는 거리(px)
 
@@ -35,6 +40,11 @@ var _throw_from := Vector2.ZERO
 var _throw_up := 0.0
 var _flying := false
 var _lap := 0.0            # 걷는 그림의 한 바퀴에서 온 만큼 0~1
+var _look := Vector2.DOWN  # 그림이 보는 쪽. 온몸을 돌리는 동안에는 facing 과 다릅니다
+var _came := Vector3.ZERO  # 예고를 시작할 때 쇠공이 있던 자리(x, y)와 높이
+var _landed := 9.0         # 빠져나가 내려선 뒤 지난 시간
+var _ghosts: Array[Sprite2D] = []
+var _ghost_wait := 0.0
 var _hummed := 0.0         # 바람 소리를 낸 뒤 쇠공이 돈 각도
 var _hurts := 0            # 요즘 베인 횟수
 var _since := 9.0          # 마지막으로 베인 뒤 지난 시간
@@ -42,10 +52,17 @@ var _slip_wait := 0.0
 static var _grips: Dictionary = {}
 
 
-func setup(world_: Fight, kind_: String) -> void:
-	moves = Rules.FLAIL_MOVES
+## 그림을 미리 읽어 둡니다. 나타나거나 싸우는 순간에 처음 읽으면 화면이 멈칫합니다(열다섯 장에 0.1초).
+static func warm() -> void:
 	if _grips.is_empty():
 		_grips = JSON.parse_string(FileAccess.get_file_as_string(GRIP))
+		for motion: String in _grips.spots:
+			Figure.sheet("chief_flail", motion)
+
+
+func setup(world_: Fight, kind_: String) -> void:
+	moves = Rules.FLAIL_MOVES
+	warm()
 	ball = position + Vector2(60, 20)
 	world_.people_layer().add_child(flail)
 	world_.floor_layer().add_child(flail.streak)
@@ -59,7 +76,7 @@ func _values() -> Dictionary:
 
 
 func _exit_tree() -> void:
-	for node: Node in [flail, flail.streak]:
+	for node: Node in [flail, flail.streak] + _ghosts:
 		if is_instance_valid(node):
 			node.queue_free()
 
@@ -99,6 +116,7 @@ func step(dt: float) -> void:
 	rested += dt
 	_breath += dt
 	_since += dt
+	_landed += dt
 	_slip_wait -= dt
 	if _since > 3.0:
 		_hurts = 0
@@ -128,12 +146,16 @@ func step(dt: float) -> void:
 				enter("rest")
 		"hold":
 			locked = left() < 0.2
+			if left() < 0.16:      # 팽팽해진 사슬에 쇠공이 들썩입니다
+				world.chips(ball, 1, 0.45)
 			if t >= moves.throw.stay:
 				_x = 0.0
 				_struck = false
 				_stuck = false
 				enter("yank")
 				Sound.play("flail_yank", 0.0)
+				world.chips(ball, 14, 0.9, -Rules.screen(_along()))
+				world.dust(ball, 6)
 		"yank":
 			_pull()
 			if t >= moves.throw.yank:
@@ -161,6 +183,7 @@ func step(dt: float) -> void:
 	if air > 0.0 or _flying:
 		queue_redraw()
 	_show(before.distance_to(position))
+	_haunt(dt)
 	flail.modulate.a = modulate.a
 
 
@@ -227,6 +250,8 @@ func _begin(id: String, quick := 1.0) -> void:
 	_round = 1.0 if randf() < 0.5 else -1.0
 	_from = position
 	_stuck = false
+	_came = Vector3(ball.x, ball.y, lift)
+	_spin = Rules.ground(ball - position).angle()
 	_cast_at = _warn - float(moves[id].lock)
 	if id == "ride":
 		_aim(world.hero.position, moves.ride)
@@ -283,7 +308,10 @@ func _ready_up(dt: float, to: Vector2) -> void:
 		"throw":
 			_far = _room(along, now.reach)
 			if not locked:      # 머리 위에서 돌리다가
-				_whirl(dt, lerpf(9.0, 17.0, ripe()), 74.0, OVERHEAD)
+				var speed := lerpf(9.0, 17.0, ripe())
+				_spin += _round * speed * dt
+				_hum(speed * dt)
+				_join(position + Rules.screen(Vector2.from_angle(_spin)) * HALO, OVERHEAD)
 			else:               # 등 뒤로 끌어당겨 내던집니다
 				_ease_ball(position - Rules.screen(along) * 92.0, 64.0, dt)
 		"whirl":
@@ -292,8 +320,7 @@ func _ready_up(dt: float, to: Vector2) -> void:
 			_start = along.angle() + PI
 			_spin = _start - _round * LAP * (_warn - t)
 			_hum(dt * LAP)
-			ball = position + Rules.screen(Vector2.from_angle(_spin)) * lerpf(58.0, 150.0, ripe())
-			lift = lerpf(OVERHEAD, 120.0, ripe())
+			_join(position + Rules.screen(Vector2.from_angle(_spin)) * lerpf(HALO, WIDEN, ripe()), lerpf(OVERHEAD, 112.0, ripe()))
 		"fend":
 			# 쓸기 시작할 쪽의 바닥으로 끌어다 놓습니다
 			_from = position
@@ -308,11 +335,15 @@ func _ride(dt: float, now: Dictionary, to: Vector2) -> void:
 		# 몸 곁에서 세로로 돌립니다. 머리 위에서 돌리는 내던지기와 구별되는 신호입니다
 		_turn_to(to)
 		_aim(world.hero.position, now)
-		_spin += dt * 15.0
-		_hum(dt * 15.0)
-		var hand := _hand_at()
-		ball = Vector2(hand.x, hand.y) + Rules.screen(_along()) * cos(_spin) * 60.0
-		lift = maxf(0.0, 46.0 + sin(_spin) * 60.0)
+		# 위에서 앞으로 넘어가는 쪽으로 돌고, 꼭대기에 막 올라선 순간에 던지도록 거꾸로 셉니다. 원은 그림에서 손잡이의 끝이 그리는 원보다 조금 큽니다
+		_round = -1.0 if facing.x >= 0.0 else 1.0
+		_spin = PI * 0.5 - _round * (0.35 + MILL * (_cast_at - t))
+		_hum(dt * MILL)
+		var row := figure.row("mill", facing)
+		var orbit: Array = _grips.orbits.mill[row]
+		var up := (FOOT.y - float(orbit[1])) * ZOOM - Flail.MIDDLE
+		var wide := Vector2(float(orbit[2]) * ZOOM + 46.0, minf(float(orbit[3]) * ZOOM + 34.0, up))
+		_join(position + Vector2((float(orbit[0]) - FOOT.x) * ZOOM + cos(_spin) * wide.x, _grips.spots.mill[row][0][2]), up + sin(_spin) * wide.y)
 		_throw_from = ball
 		_throw_up = lift
 		return
@@ -348,6 +379,7 @@ func _strike(now: Dictionary) -> void:
 			if Rules.span(hero.position - target) <= now.radius + hero.radius * 0.5:
 				world.hero_hit(now.damage, hero.position - target if hero.position != target else facing, now.push)
 			world.quake(position, 13.0)
+			world.chips(position, 24, 1.15)
 			world.scars.crack(position, facing, now.radius, false)
 			Sound.play("chief_land", 0.0)
 
@@ -382,12 +414,15 @@ func _lash(dt: float) -> void:
 			var way := Vector2.from_angle(to)
 			var room := _whirl_room(to) if move == "whirl" else _room(way, now.reach)
 			# 휘돌리기는 머리 위의 원에서 처음 조금 동안 벌어지며 내려옵니다
-			var out := lerpf(150.0, room, smoothstep(0.0, 0.14, _x)) if move == "whirl" else room
+			var out := lerpf(WIDEN, room, smoothstep(0.0, 0.14, _x)) if move == "whirl" else room
 			_out = lerpf(_out, out, 1.0 - exp(-30.0 * dt)) if before > 0.0 else Rules.span(ball - _from)      # 기둥과 화로를 돌 때 쇠공이 튀지 않습니다
 			ball = _from + Rules.screen(way) * _out
-			lift = lerpf(120.0, 12.0, smoothstep(0.0, 0.14, _x)) if move == "whirl" else 8.0
+			lift = lerpf(112.0, 12.0, smoothstep(0.0, 0.14, _x)) if move == "whirl" else 8.0
 			var across := Rules.screen(way.orthogonal() * _round)
 			_break(across)
+			if lift < 30.0:      # 쇠공이 바닥을 긁고 지나갑니다
+				world.chips(ball, 2, 0.6, across)
+				world.dust(ball, 1)
 			if move == "whirl":      # 바깥쪽의 사슬도 짐을 부숩니다
 				world.smash(_from + Rules.screen(way) * _out * 0.62, 20.0, across)
 			if not _struck and _swept_over(from, to, now.get("inner", 0.0), room + float(rules.ball)):
@@ -418,6 +453,7 @@ func _plant(amount: float) -> void:
 	_stuck = true
 	lift = 0.0
 	world.quake(ball, amount)
+	world.chips(ball, 16, 1.0)
 	world.scars.crack(ball, facing, 46.0, false)
 	_break(facing)
 	Sound.play("flail_land", -2.0)
@@ -508,6 +544,7 @@ func _slide(dt: float) -> void:
 		_glide(dt, now.cast + now.fly - t, now.fly)
 	if t >= now.cast + now.fly:
 		_land()
+		_landed = 0.0
 		world.dust(position, 12)
 		_pause = 0.1
 		_next = "throw" if randf() < 0.55 else "ride"      # 빠져나가자마자 멀리서 되받아칩니다
@@ -549,11 +586,11 @@ func _break(way: Vector2) -> void:
 		world.shake(8.0)
 
 
-## 머리 위에서 도는 쇠공.
-func _whirl(dt: float, speed: float, radius_: float, up: float) -> void:
-	_spin += _round * speed * dt
-	_hum(speed * dt)
-	_ease_ball(position + Rules.screen(Vector2.from_angle(_spin)) * radius_, up, dt, 22.0)
+## 예고를 시작한 자리의 쇠공을 도는 길(at, up)에 부드럽게 올려 태웁니다.
+func _join(at: Vector2, up: float) -> void:
+	var x := _ease(t / JOIN)
+	ball = Vector2(_came.x, _came.y).lerp(at, x)
+	lift = lerpf(_came.z, up, x)
 
 
 ## 쇠공을 at, up 쪽으로 부드럽게 옮깁니다.
@@ -627,64 +664,12 @@ func _ring(now: Dictionary, from: float, span: float) -> Dictionary:
 
 
 func _show(moved: float) -> void:
-	var motion := "idle"
-	var frame := 0
-	var press := 1.0        # 세로로 눌리거나 늘어난 정도
+	_look = facing
+	var pose := _stance(moved)
 	figure.position.x = 0.0
-	match state:
-		"warn":
-			figure.position.x = sin(t * 70.0) * 1.5 * ripe()
-			match move:
-				"throw":
-					motion = "coil" if locked else "raise"
-				"whirl":
-					motion = "raise"
-				"fend":
-					motion = "coil"
-					press = 1.0 - 0.06 * _ease(t / 0.2)
-				"ride":
-					motion = "coil" if t < _cast_at else "cast"
-					if _flying:
-						figure.position.x = 0.0
-		"strike":
-			motion = "coil" if move == "ride" else ("raise" if move == "whirl" else "cast")
-			press = 0.88 if move == "ride" else (1.0 if move == "fend" else 0.95 + 0.05 * _ease(t / 0.12))
-		"hold":
-			motion = "cast"
-			if left() < 0.12:
-				motion = "coil"      # 되당기기 직전에 몸을 뒤로 젖힙니다
-		"yank":
-			motion = "coil"
-		"rest":
-			match move:
-				"ride":
-					motion = "coil"
-					press = lerpf(0.88, 1.0, _ease(t / 0.3))
-				"whirl":      # 쇠공이 등 뒤에서 멈춥니다
-					motion = "coil" if t < 0.35 else "idle"
-				"fend":
-					motion = "cast" if t < 0.2 else "idle"
-		"hop":
-			motion = "coil"
-		"slip":
-			motion = "cast"
-		"kneel":
-			motion = "coil"
-			press = lerpf(1.0, 0.82, _ease(t / 0.5))
-		"act":
-			motion = _pose[0]
-			frame = maxi(_pose[1], 0)
-		_:
-			if moved > 0.2 and Figure.sheet(kind, "walk") != null:
-				# 방향마다 장 수가 달라, 한 바퀴에서 온 만큼(0~1)으로 넘깁니다
-				motion = "walk"
-				_lap = fposmod(_lap + moved / STRIDE, 1.0)
-				frame = int(_lap * figure.row_frames("walk", facing))
-			else:
-				press = 1.0 + 0.008 * sin(_breath * 2.4)
-	figure.scale = Vector2(2.0 - press, press)
-	figure.show_frame(motion, frame, facing)
-	_cell = [motion, figure.row(motion, facing), frame]
+	figure.scale = Vector2.ONE
+	figure.show_frame(pose[0], pose[1], _look)
+	_cell = [pose[0], figure.row(pose[0], _look), pose[1]]
 	var hand := _hand_at()
 	# 팽팽하지 않은 사슬은 처집니다. 되당기기 직전에 팽팽해집니다
 	var taut := Rules.span(ball - Vector2(hand.x, hand.y)) / LEASH
@@ -694,15 +679,152 @@ func _show(moved: float) -> void:
 			sag = 46.0 * smoothstep(0.0, 0.25, left())
 		"idle", "hop", "rest", "kneel":
 			sag = 34.0 if taut > 1.5 else 60.0 * clampf(1.15 - taut, 0.0, 1.0)
-	var fast := state in ["strike", "yank"] or (state == "warn" and move == "ride" and t >= _cast_at and not _stuck) or (state == "slip" and not _stuck)
-	flail.lay(Vector2(hand.x, hand.y), hand.z, ball, lift, sag, _stuck, fast, get_process_delta_time())
+	flail.lay(Vector2(hand.x, hand.y), hand.z, ball, lift, sag, _stuck, _streak(), position.y, get_process_delta_time())
+
+
+## 쇠공이 지나간 자국의 진하기 0~1. 던지고 휩쓸 때 가장 진하고, 노리며 돌리는 동안에는 때가 다가올수록 짙어집니다.
+func _streak() -> float:
+	if state in ["strike", "yank", "slip"]:
+		return 0.0 if _stuck else 1.0
+	if state != "warn" or _stuck or move == "fend":
+		return 0.0
+	if move == "ride" and t >= _cast_at:
+		return 1.0
+	return 0.0 if t < JOIN or (move == "throw" and locked) else 0.2 + 0.4 * ripe()
+
+
+## 사슬에 매달려 나는 동안 지나온 자리에 잔상을 남깁니다.
+func _haunt(dt: float) -> void:
+	for i in range(_ghosts.size() - 1, -1, -1):
+		_ghosts[i].modulate.a -= dt / GHOST * 0.5
+		if _ghosts[i].modulate.a <= 0.0:
+			_ghosts[i].queue_free()
+			_ghosts.remove_at(i)
+	_ghost_wait -= dt
+	if not _flying or _ghost_wait > 0.0:
+		return
+	_ghost_wait = 0.045
+	var ghost := figure.ghost()
+	ghost.position = position - Vector2(0, 1)
+	ghost.offset.y -= air / ZOOM
+	ghost.modulate = Color(0.62, 0.55, 0.95, 0.5)
+	world.people_layer().add_child(ghost)
+	_ghosts.append(ghost)
+
+
+## 지금 그릴 [동작, 장]. 온몸을 돌리는 동안에는 _look 도 바꿉니다.
+func _stance(moved: float) -> Array:
+	var now: Dictionary = moves.get(move, {})
+	match state:
+		"warn":
+			match move:
+				"throw":
+					return _at("wind", 1.0 - left() / float(now.lock)) if locked else _nearest("spin", _spin + _round * LEAD)
+				"whirl":      # 쇠공이 앞을 지나는 때에 맞춰, 팔만 돌리다가 온몸으로 돕니다
+					return _turned(_spin + _round * LEAD) if left() < 0.3 else _nearest("spin", _spin + _round * LEAD)
+				"fend":
+					return _turned(_along().angle() - _round * _ease(t / 0.3) * (deg_to_rad(now.arc) * 0.5 + 0.2))
+				"ride":
+					if t < _cast_at:
+						return _nearest("mill", _spin + _round * LEAD)
+					if t >= _warn - float(now.fly):
+						return _aloft(t - _warn + float(now.fly), now.fly)
+					if _cast_at < 0.0:      # 박힌 쇠공에 매달려 당깁니다
+						return ["yank", 0 if t < 0.2 else 1]
+					return _at("lob", (t - _cast_at) / float(now.land))
+		"strike":
+			match move:
+				"throw":
+					return ["hurl", 0 if t < 0.035 else (1 if t < 0.08 else (2 if t < 0.16 else 3))]
+				"ride":
+					return _at("land", 1.0)
+			return _turned(_swung(_x) + _round * LEAD)
+		"hold":      # 되당기기 직전에 버티고 섭니다
+			return ["yank", 0 if left() > 0.08 else 1] if left() < 0.16 else _at("hurl", 1.0)
+		"yank":
+			return ["yank", 2 + int(_x * (_frames("yank") - 2.01))]
+		"rest":
+			return _loosen(rules.link if _link != "" else float(now.rest))
+		"hop":
+			return _at("hop", t / float(rules.hop_time))
+		"slip":
+			return _at("lob", t / float(rules.slip.cast)) if t < rules.slip.cast else _aloft(t - float(rules.slip.cast), rules.slip.fly)
+		"kneel":
+			return _at("kneel", t / 1.1)
+		"act":
+			return [_pose[0], maxi(_pose[1], 0)]
+	if _landed < 0.16:      # 빠져나가 내려선 자세에서 일어섭니다
+		return _at("rise", 0.6 + 0.4 * _landed / 0.16)
+	if moved > 0.2:      # 방향마다 장 수가 달라, 한 바퀴에서 온 만큼(0~1)으로 넘깁니다
+		_lap = fposmod(_lap + moved / STRIDE, 1.0)
+		return _at("walk", _lap)
+	return _at("idle", fposmod(_breath / 2.1, 1.0))
+
+
+## 공격한 뒤의 틈(whole 초) 동안 자세를 풉니다. 온몸을 돌린 공격은 쇠공이 멈춘 쪽에서 보던 쪽으로 돌아서며 풉니다.
+func _loosen(whole: float) -> Array:
+	var stay := 0.0 if _link != "" else 0.14
+	match move:
+		"ride":      # 내려꽂힌 자세로 한동안 있다가 일어섭니다
+			stay *= 3.0
+			return _at("rise", (t - stay) / (whole * 0.95 - stay))
+		"whirl", "fend":
+			if t < stay:
+				return _turned(_swung(1.0) + _round * LEAD)
+			var x := clampf((t - stay) / (whole * 0.75 - stay), 0.0, 1.0)
+			var back := PI if move == "whirl" else -deg_to_rad(moves.fend.arc) * 0.5
+			_look = Rules.screen(Vector2.from_angle(_swung(1.0) + _round * back * _ease(x * 1.5)))
+			return _at("rest", x)
+	return _at("rest", t / (whole * 0.8))
+
+
+## 사슬에 매달려 나는 동안: 뛰어오르고, 닿기 직전에 내려앉습니다. gone 은 난 시간, whole 은 나는 시간입니다.
+func _aloft(gone: float, whole: float) -> Array:
+	return _at("land", 1.0 - (whole - gone) / 0.1) if whole - gone < 0.1 else _at("leap", gone / 0.15)
+
+
+## 휘두르는 쇠공이 x(0~1)만큼 갔을 때의 바닥의 각도.
+func _swung(x: float) -> float:
+	return _start + _round * x * (TAU if move == "whirl" else deg_to_rad(moves.fend.arc))
+
+
+## 그 동작에서 지금 보는 쪽에 그려진 장 수.
+func _frames(motion: String) -> int:
+	return _grips.spots[motion][figure.row(motion, _look)].size()
+
+
+## 그 동작의 x(0~1)만큼 온 장.
+func _at(motion: String, x: float) -> Array:
+	var count := _frames(motion)
+	return [motion, clampi(int(x * count), 0, count - 1)]
+
+
+## 도는 동작에서 손잡이가 angle 에 가장 가까운 장.
+func _nearest(motion: String, angle: float) -> Array:
+	var angles: Array = _grips.angles[motion][figure.row(motion, _look)]
+	var best := 0
+	for i in angles.size():
+		if absf(angle_difference(angles[i], angle)) < absf(angle_difference(angles[best], angle)):
+			best = i
+	return [motion, best]
+
+
+## 온몸을 돌리는 동작에서 손잡이가 바닥의 각도 angle 을 가리키는 장. 그 장이 있는 방향으로 _look 을 돌립니다.
+func _turned(angle: float) -> Array:
+	var rows: Array = _grips.angles.turn
+	var pick := [0, 0]
+	for row in rows.size():
+		for i in rows[row].size():
+			if absf(angle_difference(rows[row][i], angle)) < absf(angle_difference(rows[pick[0]][pick[1]], angle)):
+				pick = [row, i]
+	_look = Rules.screen(Vector2.from_angle(PI * (0.5 - 0.25 * pick[0])))      # 줄은 S SE E NE N NW W SW 차례입니다
+	return ["turn", pick[1]]
 
 
 ## 지금 그림에서 손잡이의 끝이 놓인 자리: 바닥의 자리 x, y 와 높이(화면 px).
 func _hand_at() -> Vector3:
-	var spots: Array = _grips.get(_cell[0], _grips.idle)
+	var spots: Array = _grips.spots.get(_cell[0], _grips.spots.idle)
 	var row: Array = spots[clampi(_cell[1], 0, spots.size() - 1)]
 	var spot: Array = row[clampi(_cell[2], 0, row.size() - 1)]
 	var seen := (Vector2(spot[0], spot[1]) - FOOT) * ZOOM * figure.scale + Vector2(figure.position.x, -air)
-	var ground := Rules.screen(_along()).y * float(REACH.get(_cell[0], 0.0))
-	return Vector3(position.x + seen.x, position.y + ground, ground - seen.y)
+	return Vector3(position.x + seen.x, position.y + float(spot[2]), float(spot[2]) - seen.y)

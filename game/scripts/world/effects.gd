@@ -2,6 +2,9 @@ class_name Effects
 extends Node2D
 ## 불티, 먼지, 땅의 울림. 모두 코드로, 도트에 맞게 네모난 점으로 그립니다.
 
+## 바닥에서 튀는 돌 조각의 빛깔(굴 바닥의 그림에서 고름).
+const STONES := [Color("5b5468"), Color("453f52"), Color("7a7286"), Color("342f3f")]
+
 var _bits: Array[Dictionary] = []
 var _shards := Shards.new()
 var _world: Fight         # 조각을 놓을 맵. 처음 부서질 때 받습니다
@@ -24,6 +27,14 @@ func sparks(at: Vector2, way: Vector2, count: int, power: float) -> void:
 		var v := way.normalized().rotated(randf_range(-0.9, 0.9)) * randf_range(120.0, 520.0) * power
 		_bits.append({"at": at, "v": v, "t": 0.0, "life": randf_range(0.12, 0.32), "size": randf_range(2.0, 4.5),
 			"color": Color(1.0, randf_range(0.75, 1.0), 0.55), "spark": true})
+
+
+## 쇠공이 박히거나 바닥을 긁어 튀는 돌 조각. way 쪽으로 더 날아갑니다.
+func chips(at: Vector2, count: int, power: float, way: Vector2) -> void:
+	for i in count:
+		var out := Vector2.from_angle(randf() * TAU)
+		_bits.append({"at": at + Vector2(out.x * 18.0, out.y * 9.0), "v": (Vector2(out.x * randf_range(30, 220), -randf_range(140, 460)) + way * randf_range(60, 280)) * power,
+			"t": 0.0, "life": randf_range(0.35, 0.65), "size": randf_range(2.0, 7.0), "color": STONES.pick_random(), "spark": false, "falls": true})
 
 
 func dust(at: Vector2, count: int) -> void:

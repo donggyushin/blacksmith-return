@@ -5,6 +5,7 @@ extends "res://tests/chief.gd"
 ##   "--set=hp:1400;slip.hits:3;throw.warn:[0.7,1.0]"   파일을 고치지 않고 Rules.FLAIL 과 FLAIL_MOVES 의 값을 바꿔 재 봅니다.
 ##   --film         주인공은 맞지 않고 서 있고, 우두머리의 모습을 --every(초, 기본 0.1)마다 찍습니다. --only=<공격> 과 함께 씁니다.
 ##   --around       --film 과 함께. 공격마다 주인공이 우두머리의 둘레를 45도씩 돌아, 여덟 방향의 자세와 사슬을 봅니다.
+##                  --every 도 주면 공격이 시작될 때부터 끝날 때까지 우두머리의 둘레만 오려 촘촘히 찍습니다(<방향>_<장>_<상태>_<시간>.jpg).
 
 const ALL := ["throw", "whirl", "ride", "fend"]
 
@@ -12,6 +13,7 @@ var _film := false
 var _around := false
 var _turns := -1
 var _every := 0.1
+var _dense := false
 var _reads_back := true      # 내던지기의 돌아오는 길을 읽는지. 던질 때와 따로 정합니다
 var _hurt_by := {}
 var _hooked := false
@@ -35,6 +37,7 @@ func _ready() -> void:
 			_around = true
 		elif arg.begins_with("--every="):
 			_every = float(arg.trim_prefix("--every="))
+			_dense = true
 		elif arg.begins_with("--set="):
 			for pair: String in arg.trim_prefix("--set=").split(";"):
 				_set[pair.get_slice(":", 0)] = str_to_var(pair.get_slice(":", 1))
@@ -275,18 +278,53 @@ func _shoot_film(dt: float, chief: FlailChief) -> Vector2:
 	if _around:      # 공격마다 주인공을 우두머리의 둘레로 45도씩 옮겨 여덟 방향을 모두 봅니다
 		if chief.moves_done != _turns and chief.state == "warn" and chief.t < 0.05:
 			_turns = chief.moves_done
-			chief.position = world.map_size * 0.5 + Vector2(0, -60)
+			chief.position = _stage()
 			world.hero.position = chief.position + Rules.screen(Vector2.from_angle(TAU * _turns / 8.0)) * 230.0
+		if _dense:
+			if chief.moves_done == _turns:
+				_snip(dt, chief, _turns % 8)
+			return Vector2.ZERO
 		for part: Array in [["warn", 0.3], ["warn", 0.75], ["strike", 0.1], ["hold", 0.3], ["yank", 0.12], ["rest", 0.3]]:
 			if chief.state == part[0] and chief.t >= part[1]:
 				_shot("%d_%d_%s_%d" % [_turns % 8, ["warn", "strike", "hold", "yank", "rest"].find(part[0]), part[0], int(part[1] * 100.0)])
 		return Vector2.ZERO
-	_next_shot -= dt
-	if _next_shot <= 0.0:
-		_next_shot = _every
-		_n += 1
-		_shot("%04d_%s_%s" % [_n, chief.state, chief.move if chief.move != "" else "-"])
+	if chief.only == "kneel":      # 여덟 방향으로 무릎을 꿇습니다
+		if chief.state != "kneel" or chief.t > 1.6:
+			_turns += 1
+			chief.position = _stage()
+			world.hero.position = chief.position + Rules.screen(Vector2.from_angle(TAU * _turns / 8.0)) * 230.0
+			chief.facing = (world.hero.position - chief.position).normalized()
+			chief.enter("kneel")
+	_snip(dt, chief, _turns % 8)
 	return Vector2.ZERO
+
+
+## 우두머리의 둘레만 오려 --every 마다 찍습니다.
+func _snip(dt: float, chief: FlailChief, way: int) -> void:
+	_next_shot -= dt
+	if _next_shot > 0.0 or _shots == "":
+		return
+	_next_shot = _every
+	_n += 1
+	var seen := chief.get_global_transform_with_canvas().origin
+	var image := get_viewport().get_texture().get_image()
+	image.get_region(Rect2i(Vector2i(seen) - Vector2i(300, 340), Vector2i(600, 500))).save_jpg(
+		_shots.path_join("%d_%04d_%s_%03d.jpg" % [way, _n, chief.state, roundi(chief.t * 100.0)]), 0.9)
+
+
+## 둘레가 가장 트인 자리. 짐과 벽에 가리지 않고 찍습니다.
+func _stage() -> Vector2:
+	var best := world.map_size * 0.5
+	var most := 0.0
+	for x in range(400, int(world.map_size.x) - 400, 40):
+		for y in range(400, int(world.map_size.y) - 300, 40):
+			var room := 500.0
+			for i in 12:
+				room = minf(room, world.throw_way(Vector2(x, y), Vector2.from_angle(TAU * i / 12.0), 500.0))
+			if room > most:
+				most = room
+				best = Vector2(x, y)
+	return best
 
 
 func _shot(id: String) -> void:

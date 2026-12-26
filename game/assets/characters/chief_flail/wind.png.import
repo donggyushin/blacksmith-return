@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dwjw7rmfqspo7"
-path="res://.godot/imported/raise.png-cd183966fa0fc69eea0bd172079ea3a1.ctex"
+uid="uid://jl2v6hk7fxvf"
+path="res://.godot/imported/wind.png-62738ecc7e768ac49a41e512c56b8d03.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/chief_flail/raise.png"
-dest_files=["res://.godot/imported/raise.png-cd183966fa0fc69eea0bd172079ea3a1.ctex"]
+source_file="res://assets/characters/chief_flail/wind.png"
+dest_files=["res://.godot/imported/wind.png-62738ecc7e768ac49a41e512c56b8d03.ctex"]
 
 [params]
 
