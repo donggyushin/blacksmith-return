@@ -3,6 +3,16 @@ extends Node
 
 const DIR := "res://assets/sfx/%s.ogg"
 const VOICES := 14
+## 소리의 갈래마다 지나는 bus. 설정 창(ui/settings.gd)이 갈래의 크기를 바꿉니다.
+const BUSES := {"all": "Master", "music": "Music", "effects": "Effects"}
+const STEPS := 10             # 크기의 단계. 0 은 소리 없음, 10 은 만든 그대로의 크기입니다
+const FILE := "user://settings.cfg"
+const TEST_FILE := "user://settings_test.cfg"      # 시험(소리 없는 Dummy)은 플레이어의 설정을 읽지도 고치지도 않습니다
+
+## 갈래마다 지금의 크기(0~STEPS).
+var levels := {"all": STEPS, "music": STEPS, "effects": STEPS}
+## 설정 창이 열려 있는지. 그동안은 멈춤 화면에서도 음악을 낮추지 않아, 고른 크기 그대로 들립니다.
+var tuning := false
 
 var _voices: Array[AudioStreamPlayer] = []
 var _next := 0
@@ -11,10 +21,46 @@ var _streams := {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	for id: String in ["Music", "Effects"]:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, id)
+	if not _testing():
+		load_levels()
 	for i in VOICES:
 		var voice := AudioStreamPlayer.new()
+		voice.bus = "Effects"
 		add_child(voice)
 		_voices.append(voice)
+
+
+func _testing() -> bool:
+	return AudioServer.get_driver_name() == "Dummy"
+
+
+func set_level(kind: String, level: int) -> void:
+	levels[kind] = clampi(level, 0, STEPS)
+	var bus := AudioServer.get_bus_index(BUSES[kind])
+	AudioServer.set_bus_mute(bus, levels[kind] == 0)
+	# 귀는 크기를 곱으로 느끼므로, 제곱하여 단계마다 고르게 줄어드는 것처럼 들리게 합니다
+	AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(pow(float(levels[kind]) / STEPS, 2.0), 0.0001)))
+
+
+func load_levels() -> void:
+	var file := ConfigFile.new()
+	file.load(TEST_FILE if _testing() else FILE)       # 파일이 없으면 모두 처음 값입니다
+	for kind: String in levels:
+		var level: Variant = file.get_value("sound", kind, STEPS)
+		set_level(kind, level if level is int else STEPS)
+
+
+func save_levels() -> void:
+	var path := TEST_FILE if _testing() else FILE
+	var file := ConfigFile.new()
+	file.load(path)
+	for kind: String in levels:
+		file.set_value("sound", kind, levels[kind])
+	if file.save(path) != OK:
+		push_warning("설정을 저장하지 못했습니다: " + path)
 
 
 func play(id: String, volume_db := 0.0, vary := 0.06) -> void:
@@ -35,6 +81,7 @@ var _loop: AudioStreamPlayer
 func loop(id: String, volume_db := 0.0) -> void:
 	stop_loop()
 	_loop = AudioStreamPlayer.new()
+	_loop.bus = "Effects"
 	var stream: AudioStreamOggVorbis = load(DIR % id).duplicate()
 	stream.loop = true
 	_loop.stream = stream
@@ -79,6 +126,7 @@ func music(id: String, volume_db := 0.0, back := 0.0, sec := 2.5) -> void:
 	if id == "":
 		return
 	_music = AudioStreamPlayer.new()
+	_music.bus = "Music"
 	_music.process_mode = Node.PROCESS_MODE_ALWAYS       # 멈춤 화면에서도 끊기지 않게
 	var stream: AudioStream = AudioStreamMP3.load_from_file(id) if id.is_absolute_path() else load(MUSIC % id).duplicate()
 	stream.set("loop", true)
@@ -111,7 +159,7 @@ func _fade_in(x: float, player: AudioStreamPlayer) -> void:
 
 
 func _process(delta: float) -> void:
-	var want := QUIET if get_tree().paused else 0.0
+	var want := QUIET if get_tree().paused and not tuning else 0.0
 	if _music and not is_equal_approx(_duck, want):
 		var before := _duck
 		_duck = move_toward(_duck, want, delta * 40.0)

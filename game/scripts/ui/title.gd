@@ -1,6 +1,6 @@
 class_name Title
 extends Control
-## 게임을 켜면 처음 나오는 화면. 일러스트 위에 제목과 "시작하기", "끝내기"가 있습니다. 화살표와 Enter, 또는 마우스로 고릅니다.
+## 게임을 켜면 처음 나오는 화면. 일러스트 위에 제목과 "시작하기", "설정", "끝내기"가 있습니다. 화살표와 Enter, 또는 마우스로 고릅니다.
 ## 맵이나 다른 시험을 여는 인자(-- --map=... 등)가 있으면 이 화면을 건너뜁니다.
 ## 화풍을 고르는 동안: ./tools/title_styles.sh 로 열면 ←→ 로 그림을 바꿔 볼 수 있습니다.
 
@@ -18,6 +18,7 @@ var _styles: PackedStringArray = []
 var _style := 0
 var _note := Label.new()
 var _items: Array[Button] = []
+var _settings := Settings.new()
 var _clock := 0.0
 var _leaving := false
 
@@ -120,7 +121,7 @@ func _words() -> void:
 	column.add_theme_constant_override("separation", 10)
 	add_child(column)
 	column.position = Vector2(LEFT + 4.0, 306)
-	for row: Array in [["시작하기", _begin], ["끝내기", func() -> void: get_tree().quit()]]:
+	for row: Array in [["시작하기", _begin], ["설정", _settings.open], ["끝내기", func() -> void: get_tree().quit()]]:
 		var item := Button.new()
 		item.text = row[0]
 		item.flat = true
@@ -137,6 +138,8 @@ func _words() -> void:
 		item.draw.connect(_mark.bind(item))
 		column.add_child(item)
 		_items.append(item)
+	_settings.closed.connect(func() -> void: _items[1].grab_focus())
+	add_child(_settings)
 	_note.add_theme_font_size_override("font_size", 18)
 	_note.add_theme_color_override("font_color", CREAM)
 	_note.add_theme_color_override("font_outline_color", Color.BLACK)

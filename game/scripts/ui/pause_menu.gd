@@ -8,6 +8,7 @@ signal restart
 var bag: BagWindow
 
 var _buttons: Array[Button] = []
+var _settings := Settings.new()
 
 
 func _ready() -> void:
@@ -31,6 +32,9 @@ func _ready() -> void:
 	column.add_child(title)
 	_add(column, "계속하기", close)
 	_add(column, "처음부터", _restart)
+	_add(column, "설정", _settings.open)
+	_settings.closed.connect(func() -> void: _buttons[2].grab_focus())
+	add_child(_settings)
 	_add(column, "끝내기", func() -> void: get_tree().quit())
 
 
@@ -53,7 +57,7 @@ func _add(column: VBoxContainer, text: String, action: Callable) -> void:
 
 
 func _process(_delta: float) -> void:
-	if Input.is_action_just_pressed("pause") and not (bag and bag.busy):
+	if Input.is_action_just_pressed("pause") and not (bag and bag.busy) and not _settings.busy:
 		if visible:
 			close()
 		else:
