@@ -7,8 +7,8 @@ const KEYS := {
 	"up": [KEY_UP],
 	"down": [KEY_DOWN],
 	"attack": [KEY_Q],
-	# 기술은 아직 없습니다. 키의 자리만 잡아 둔 것이고, 게임은 아직 이 행동을 읽지 않습니다.
-	"skill_1": [KEY_W],
+	"skill_1": [KEY_W],      # 달아오른 대검의 불을 풉니다(불의 대검을 든 동안)
+	# 나머지 기술은 아직 없습니다. 키의 자리만 잡아 둔 것이고, 게임은 아직 이 행동을 읽지 않습니다.
 	"skill_2": [KEY_E],
 	"skill_3": [KEY_R],
 	"roll": [KEY_SPACE, KEY_SHIFT],

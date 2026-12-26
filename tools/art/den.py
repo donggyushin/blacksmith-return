@@ -205,7 +205,7 @@ json.dump({"picture": "den.png", "walk": "den_back_walk.png", "sky": "464058", "
            "hot": BACK["hot"], "cracks": BACK["cracks"], "exits": [], "items": [], "props": PROPS + BACK["props"],
            "fights": [{"name": "den_back", "sneak": True, "caught": True, "enemies": GUARDS, "retry": RETRY, "excuses": EXCUSES, "busted": BUSTED, "lure": LURE, "grasp": GRASP},
                       # 대검을 쥔 뒤의 싸움. 쓰러지면 쥔 자리에서 다시 합니다
-                      {"name": "den_back_fight", "armed": True, "enemies": [g[:3] for g in GUARDS], "retry": GRASP["at"], "guest": GRASP["refuge"], "music": ["juggernaut", -7.0, 6.0]},
+                      {"name": "den_back_fight", "armed": True, "heat": 1.0, "enemies": [g[:3] for g in GUARDS], "retry": GRASP["at"], "guest": GRASP["refuge"], "music": ["juggernaut", -7.0, 6.0]},
                       # 소란에 우두머리가 철퇴를 들고 북쪽 길에서 돌아옵니다(기획서 4.7 의 5번). 등장 연출과 대화는 아직 없어, 카메라가 한 번 비추고 돌아오기만 합니다.
                       # 곡은 첫 싸움의 것을 임시로 씁니다
                       {"name": "den_back_chief", "armed": True, "enemies": [["chief_flail", *CHIEF]], "retry": CHIEF_RETRY, "guest": FLAIL_REFUGE, "wake_near": 620,

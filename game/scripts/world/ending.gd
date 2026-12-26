@@ -154,8 +154,17 @@ func hide_cut(id: String, sec: float) -> void:
 	_fade(_sparkle, 0.0, sec)
 
 
-func burst(at: Vector2) -> void:
-	_burst(at, 40.0, 210.0, 1000.0)
+## 불이 한 번 터집니다. 싸우는 동안에도 쓰므로(대검의 불을 풀 때) 다 보인 뒤에는 스스로 치웁니다.
+## size 는 크기의 배수, behind 는 불기둥을 at 에 선 사람의 뒤에 둘지입니다.
+func burst(at: Vector2, size := 1.0, behind := false) -> void:
+	var before := _things.size()
+	_burst(at, 40.0, 210.0, 1000.0 * size, -10.0 if behind else 8.0)
+	var made := _things.slice(before)
+	get_tree().create_timer(1.8, false).timeout.connect(func() -> void:
+		for thing: Variant in made:
+			_things.erase(thing)
+			if is_instance_valid(thing):
+				thing.queue_free())
 
 
 func _reset() -> void:
@@ -928,8 +937,8 @@ func _fire(fire: Flame, at: Vector2, layer_ := world.people_layer()) -> Flame:
 
 
 ## 한 번 크게 터지는 불: 섬광, 불기둥, 땅을 훑는 충격파, 튀는 불티.
-func _burst(at: Vector2, half_width: float, tall: float, wide: float) -> void:
-	var pillar := _fire(Flame.column(Vector2.ZERO, half_width, tall), at + Vector2(0, 8))
+func _burst(at: Vector2, half_width: float, tall: float, wide: float, down := 8.0) -> void:
+	var pillar := _fire(Flame.column(Vector2.ZERO, half_width, tall), at + Vector2(0, down))
 	var rise := _tween()
 	rise.tween_property(pillar, "power", 1.35, 0.09).set_ease(Tween.EASE_OUT)
 	rise.tween_property(pillar, "power", 0.0, 0.65).set_trans(Tween.TRANS_SINE)

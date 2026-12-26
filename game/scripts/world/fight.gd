@@ -73,6 +73,8 @@ var _sorted := Node2D.new()
 var _effects := Effects.new()
 ## 불붙은 대검이 바닥에 남긴 불.
 var blaze := Blaze.new()
+## 주인공이 불타는 대검으로 바닥에 남긴 불. 적만 뎁니다.
+var flames := Blaze.new()
 var scars := Scars.new()
 ## 처음 여는 싸움. `-- --map=den --fight=1` 처럼 뒤의 싸움부터 해 볼 수 있습니다.
 var _first := 0
@@ -147,6 +149,11 @@ func _ready() -> void:
 	_marks.add_child(scars)
 	blaze.world = self
 	_marks.add_child(blaze)
+	flames.world = self
+	flames.fire = Rules.HERO_FIRE
+	flames.ours = true
+	flames.show_behind_parent = true      # 적의 예고가 내 불빛 위에 보입니다
+	_marks.add_child(flames)
 	add_child(_sorted)
 	add_child(_effects)
 	if _data.has("gate"):
@@ -208,7 +215,7 @@ func _ready() -> void:
 		if arg.begins_with("--fight=") and given == "":      # 길을 지나 넘어온 맵에는 쓰지 않습니다
 			_first = clampi(int(arg.trim_prefix("--fight=")), 0, _data.fights.size() - 1)
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -331,6 +338,7 @@ func begin(index: int) -> void:
 		arrow.queue_free()
 	_arrows.clear()
 	blaze.clear()
+	flames.clear()
 	scars.clear()
 	_mend()
 	for row: Array in _data.get("cracks", []):      # 앞의 싸움이 남긴 금
@@ -351,6 +359,7 @@ func begin(index: int) -> void:
 	hero.position = _point(_data.gate.at) if index > 0 and _data.has("gate") else _point(_data.start)
 	hero.enter("idle")
 	hero.staged = ""
+	hero.cool()
 	Sound.soften(0.0)
 	packed = not _data.has("pack")
 	_asked = 0.0
@@ -363,6 +372,7 @@ func begin(index: int) -> void:
 		guest.lead(_data.get("lead", []), _data.get("pace", Companion.LEAD))
 	if _data.get("unarmed", false):
 		_hold_sword(index > 0 and _data.fights[index].get("armed", false))
+	hero.heat = _first_heat(index) if hero.has_fire() else 0.0
 	if armed and guest:      # 싸우는 동안 동행은 물러나 있습니다
 		guest.lead([])
 		guest.place(_point(_data.fights[index].guest), Vector2.RIGHT)
@@ -428,6 +438,8 @@ func _process(delta: float) -> void:
 			hero.press("roll")
 		elif unarmed():
 			pass      # 칼을 빼앗긴 맵에서는 공격하지 못합니다
+		elif Input.is_action_just_pressed("skill_1"):
+			hero.press("skill_1")
 		elif Input.is_action_just_pressed("attack"):
 			hero.press("attack")
 		elif Input.is_action_pressed("attack"):
@@ -458,8 +470,10 @@ func _process(delta: float) -> void:
 		_calm -= dt
 		for foe: Bandit in foes.duplicate():
 			foe.step(dt)
+			foe.smolder(dt)
 		_fly(dt)
 		blaze.step(dt)
+		flames.step(dt)
 		scars.step(dt)
 		_keep_apart()
 		_check()
@@ -540,6 +554,12 @@ func _hold_sword(on: bool) -> void:
 
 func take_sword() -> void:
 	_hold_sword(true)
+	hero.heat = _first_heat(fight + 1)
+
+
+## 그 싸움을 시작할 때의 대검의 열. 바닥에서 막 집은 대검은 다 달아 있습니다(맵 json 의 싸움의 heat).
+func _first_heat(index: int) -> float:
+	return _data.fights[index].get("heat", Rules.HEAT.start) if index < _data.fights.size() else Rules.HEAT.start
 
 
 ## 지금 싸움의 대검을 쥐는 장면(맵 json 의 grasp).
@@ -717,7 +737,7 @@ func _check() -> void:
 		return
 	fighting = false
 	if fight + 1 < _data.fights.size():
-		var kept := [hero.position, hero.hp, hero.bag, hero.state, hero.t, hero.stage, _camera.position, hero.facing]
+		var kept := [hero.position, hero.hp, hero.bag, hero.state, hero.t, hero.stage, _camera.position, hero.facing, hero.heat, hero.ablaze]
 		var mate := guest.position if guest else Vector2.ZERO
 		var dying := foes.duplicate()
 		var left := _pickups.map(func(p: Pickup) -> Vector2: return p.position)
@@ -742,6 +762,8 @@ func _check() -> void:
 		hero.stage = kept[5]
 		_camera.position = kept[6]
 		hero.facing = kept[7]
+		hero.heat = kept[8]        # 대검의 열과 남은 불도 식지 않고 이어집니다
+		hero.ablaze = kept[9]
 		if armed and guest:      # 물러나 있을 자리까지 달려갑니다
 			guest.place(mate, Vector2.RIGHT)
 			guest.dash(_point(_data.fights[fight].guest), Rules.HERO.speed)
@@ -782,6 +804,7 @@ func _chief_down() -> void:
 	_stop = 0.45
 	_shake = maxf(_shake, 14.0)
 	blaze.clear()
+	flames.clear()
 	if _data.fights[fight].has("overpower"):
 		scars.clear()
 		ending.overpower(chief(), _data.fights[fight].overpower)
@@ -1143,6 +1166,7 @@ func hero_strike(rules: Dictionary) -> void:
 	var heavy: bool = slam or rules.get("fling", false)
 	var hits := 0
 	var ambush := false
+	var burning := hero.ablaze > 0.0
 	for foe: Bandit in foes.duplicate():
 		if not foe.can_be_hit() or not Rules.in_arc(hero.position, hero.facing, foe.position, foe.radius, rules.reach, rules.arc):
 			continue
@@ -1156,8 +1180,12 @@ func hero_strike(rules: Dictionary) -> void:
 		else:
 			foe.take(rules.damage, way, rules.push, heavy)
 		_effects.sparks(foe.position + Vector2(0, -70), way, 26 if unaware else (22 if heavy else 9), 1.6 if unaware else (1.5 if heavy else 1.0))
+		if burning:
+			foe.catch_fire(Rules.HERO_FIRE.cling)
+			_flying_embers(foe.position + Vector2(0, -70), way, 12)
 		hits += 1
 	if hits > 0:
+		hero.warm(minf(Rules.HEAT.most, hits * float(Rules.HEAT.heavy if slam else Rules.HEAT.hit)))
 		_stop = maxf(rules.stop, Rules.AMBUSH.stop if ambush else 0.0)
 		_shake = maxf(_shake, maxf(rules.shake, Rules.AMBUSH.shake if ambush else 0.0))
 		Sound.play("hit_heavy" if heavy or ambush else "hit")
@@ -1169,8 +1197,61 @@ func hero_strike(rules: Dictionary) -> void:
 		_effects.slam(struck)
 		_effects.dust(struck, 14)
 		if rules.has("crack"):
-			scars.crack(struck, hero.facing, rules.crack, false)
+			scars.crack(struck, hero.facing, rules.crack, burning)
 		_shake = maxf(_shake, 4.0)
+	if burning:
+		_leave_fire(rules.get("fire", ""))
+
+
+## 불타는 대검이 지나간 자리에 불을 남깁니다. 모양은 단마다 다릅니다(Rules.GREATSWORD 의 fire).
+func _leave_fire(shape: String) -> void:
+	var fire: Dictionary = Rules.HERO_FIRE
+	match shape:
+		"arc", "back":
+			flames.crescent(hero.position, hero.facing, fire.arc, shape == "back")
+			Sound.play("fire_rush", -10.0)
+		"ring":
+			flames.ring(hero.position, fire.arc_at)
+			Sound.play("fire_rush", -9.0)
+		"line":
+			flames.line(hero.position, hero.facing)
+			Sound.play("fire_rush", -1.0)
+
+
+## 다 달아오른 대검의 불이 터집니다. 둘레의 적이 데고 밀려나며, 이제부터 잠깐 동안 불타는 대검으로 싸웁니다.
+func hero_release() -> void:
+	var heat: Dictionary = Rules.HEAT
+	for foe: Bandit in foes.duplicate():
+		if not foe.can_be_hit() or Rules.span(foe.position - hero.position) > heat.reach + foe.radius:
+			continue
+		var way := (foe.position - hero.position).normalized() if foe.position != hero.position else hero.facing
+		foe.take(heat.damage, way, heat.push, true)
+		foe.catch_fire(Rules.HERO_FIRE.cling)
+		_flying_embers(foe.position + Vector2(0, -70), way, 12)
+	_stop = maxf(_stop, heat.stop)
+	_shake = maxf(_shake, heat.shake)
+	ending.burst(hero.position, heat.reach / 270.0, true)
+	_effects.dust(hero.position, 14)
+	for i in 30:
+		var out := Vector2.from_angle(TAU * i / 30.0)
+		ember(hero.position + Vector2(out.x, out.y * Rules.SQUASH) * 30.0, Vector2(out.x, out.y * Rules.SQUASH) * randf_range(120.0, 420.0))
+	Sound.play("fire_burst", 0.0, 0.03)
+
+
+## 뻗어 가는 불길이 적을 한 번 크게 뎁니다. 작은 적은 움찔하고, 우두머리는 다치기만 합니다.
+func scorch(foe: Bandit, damage: float, way: Vector2) -> void:
+	way = way.normalized() if way != Vector2.ZERO else hero.facing
+	if foe.solid:
+		foe.sear(damage)
+	else:
+		foe.take(damage, way, 60.0, false)
+	_flying_embers(foe.position + Vector2(0, -50), way, 14)
+	Sound.play("hit", -4.0)
+
+
+func _flying_embers(at: Vector2, way: Vector2, count: int) -> void:
+	for i in count:
+		ember(at + Vector2(randf_range(-16, 16), randf_range(-24, 24)), way.rotated(randf_range(-0.8, 0.8)) * randf_range(60.0, 320.0))
 
 
 ## 크게 맞을수록(damage) 화면이 더 오래 멈추고 더 흔들립니다.

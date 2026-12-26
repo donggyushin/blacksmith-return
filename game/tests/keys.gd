@@ -118,6 +118,7 @@ func _ready() -> void:
 	await _frames(240)
 	_check("끝 장면 도중에도 처음부터 할 수 있다", world.ending.beat == "" and not world.over and world.hud.visible \
 		and world.hero.position == Vector2(960, 2360) and world.sky.color == Fight.DUSK)
+	await _heat()
 	print("INPUT OK" if _failed == 0 else "INPUT FAIL %d" % _failed)
 	get_tree().quit(_failed)
 
@@ -142,6 +143,25 @@ func _assist() -> void:
 		if round[1] != 0:
 			_key(round[1], false)
 		_check("%s (본 쪽 %s, 적 체력 %d)" % [round[0], hero.facing, foe.hp], (hero.facing.x < -0.8 and foe.hp < 60.0) == round[2])
+
+
+## 불의 대검을 들려 주고 W 를 누릅니다. 다 달아올랐을 때만 불이 풀려야 합니다.
+func _heat() -> void:
+	var hero := world.hero
+	_check("평범한 칼에는 불을 푸는 칸이 없다", not hero.has_fire())
+	hero.wield_great()
+	await _tap(KEY_W)
+	_check("다 달아오르기 전에는 W 를 눌러도 불이 풀리지 않는다 (열 %.2f)" % hero.heat, hero.state == "idle" and hero.ablaze <= 0.0)
+	hero.warm(1.0)
+	_key(KEY_Q, true)      # 베는 도중에 눌러도 끊고 바로 풉니다
+	_key(KEY_Q, false)
+	await _frames(6)
+	_key(KEY_W, true)
+	_key(KEY_W, false)
+	await _frames(3)
+	_check("다 달아오르면 베는 도중에도 W 로 불을 푼다", hero.state == "release" and hero.safe > 0.0)
+	await _frames(40)
+	_check("불을 풀면 대검이 불탄다 (남은 불 %.1f초)" % hero.ablaze, hero.ablaze > 6.0 and hero.heat <= 0.0 and hero.state == "idle")
 
 
 func _bag() -> void:

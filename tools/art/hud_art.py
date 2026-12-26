@@ -13,6 +13,7 @@ from scipy import ndimage
 
 SRC, OUT = Path(sys.argv[1]) / "raw", Path(sys.argv[2])
 PICK = {"attack": 0, "roll": 3, "potion": 14, "bag": 9}
+HEAT = Path(sys.argv[1]).parent / "round-2026-12-26-heat/icon/skill_13.png"      # 불의 대검의 기술(W). 스물다섯 장 가운데 줄였을 때 칼과 불꽃이 가장 또렷한 것
 
 
 def load(name):
@@ -224,3 +225,4 @@ crop("cap_9", "key")
 crop("key_0", "key_small")
 for name, n in PICK.items():
     crop(f"{name}_{n}", f"icon_{name}")
+crop(HEAT.with_suffix(""), "icon_skill_1")

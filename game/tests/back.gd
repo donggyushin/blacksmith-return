@@ -17,6 +17,7 @@ var _was_busy := false
 var _beats: Array[String] = []
 var _short := false       # 쥐고 싸우는 것부터 시작했는지(--fight=1)
 var _pro: Node            # 우두머리와 싸우는 솜씨. 철퇴 시험의 봇을 빌립니다
+var _warm := Vector2.ZERO      # 보초들과 싸우는 동안의 대검의 열과 남은 불
 var _quiet := 0           # 대검에 닿을 때까지 나온 말의 수. 그 뒤에는 리드의 속말 하나뿐이어야 합니다
 
 static var _came := false
@@ -118,9 +119,12 @@ func _act(hero: Hero, guest: Companion) -> Vector2:
 				_start("sweep")
 		"sweep":
 			if world.fight == 2:
-				print("쓸어버리기 %.1f초, 남은 체력 %.0f" % [_time, hero.hp])
+				print("쓸어버리기 %.1f초, 남은 체력 %.0f, 대검의 열 %.2f, 남은 불 %.1f초" % [_time, hero.hp, hero.heat, hero.ablaze])
+				if hero.heat < _warm.x - 0.01 and hero.ablaze <= 0.0 or hero.ablaze < _warm.y - 0.2:      # 대검은 다음 싸움까지 식지 않고 이어집니다
+					return _end("FAIL 싸움이 이어질 때 대검이 식음 %s" % _warm, 1)
 				_start("after")
 				return Vector2.ZERO
+			_warm = Vector2(hero.heat, hero.ablaze)
 			if not hero.alive():
 				return _end("FAIL 대검을 들고도 쓰러짐", 1)
 			return _fight(hero)
@@ -246,6 +250,8 @@ func _fight(hero: Hero) -> Vector2:
 	var to := near.position - hero.position
 	if world.foes.any(func(f: Bandit) -> bool: return f.warning() and f.ripe() > 0.7 and Rules.span(f.position - hero.position) < 130.0) and hero.roll_wait() <= 0.0:
 		hero.press("roll")
+	elif hero.can_release() and Rules.span(to) < 150.0:
+		hero.press("skill_1")
 	elif Rules.span(to) < 120.0:
 		hero.press("attack")
 	return to.normalized() if Rules.span(to) > 80.0 else Vector2.ZERO

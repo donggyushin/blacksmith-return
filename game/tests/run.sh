@@ -31,6 +31,7 @@ one "T자 굴의 갈림길" "FORK OK" 12000 -- --map=burrow --fork & pids+=($!)
 one "돌아온 공터" "BACK OK" 7200 -- --map=fork --back & pids+=($!)
 one "보초부터 우두머리까지" "BACK OK" 12000 -- --map=den_back --fight=1 --back & pids+=($!)
 one "철퇴를 든 우두머리" "FLAIL OK" 12000 -- --map=den_back --fight=2 --flail & pids+=($!)
+one "대검의 열과 불" "FIRE OK" 4200 -- --map=den_back --fight=1 --fire & pids+=($!)
 one "부서지는 짐" "SMASH OK" 6000 -- --map=den --smash & pids+=($!)
 one "시작 화면" "TITLE OK" 1200 -- --title & pids+=($!)
 failed=0

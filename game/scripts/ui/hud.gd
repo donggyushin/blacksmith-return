@@ -11,6 +11,7 @@ const SHADOW := Color(0.02, 0.01, 0.03, 0.42)
 const SLOTS := [
 	{"id": "attack", "key": "Q", "at": Vector2(-98, -104), "frame": "button_big", "hole": 34.0},
 	{"id": "roll", "key": "Space", "at": Vector2(-196, -74), "frame": "button_small", "hole": 17.0},
+	{"id": "skill_1", "key": "W", "at": Vector2(-270, -122), "frame": "button_small", "hole": 17.0},      # 불의 대검을 든 동안에만 보입니다
 	{"id": "slot_1", "key": "1", "at": Vector2(-184, -164), "frame": "button_small", "hole": 17.0, "quick": 0},
 	{"id": "slot_2", "key": "2", "at": Vector2(-116, -214), "frame": "button_small", "hole": 17.0, "quick": 1},
 	{"id": "bag", "key": "I", "at": Vector2(-54, -662), "frame": "button_small", "hole": 17.0},
@@ -43,7 +44,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS      # 가방에서 쓴 것이 뒤의 체력과 칸에도 바로 보이게
 	_body = Coach.font(500)
 	_strong = Coach.font(700)
-	for id: String in ["plate_hero", "plate_reed", "band_hero", "band_reed", "bar_fill", "bar_lag", "ember", "excuse", "button_big", "button_small", "icon_attack", "icon_roll", "icon_bag"]:
+	for id: String in ["plate_hero", "plate_reed", "band_hero", "band_reed", "bar_fill", "bar_lag", "ember", "excuse", "button_big", "button_small", "icon_attack", "icon_roll", "icon_skill_1", "icon_bag"]:
 		_art[id] = load(ART % id)
 	_cap_box = key_box("key_small", 8, 7, 11)
 	_shade.color = Color(0.03, 0.02, 0.03, 0.0)
@@ -122,6 +123,8 @@ func _paint() -> void:
 	_health()
 	_boss()
 	for slot: Dictionary in SLOTS:
+		if slot.id == "skill_1" and not world.hero.has_fire():
+			continue
 		if world.packed or not (slot.id == "bag" or slot.has("quick")):      # 가방을 빼앗긴 동안에는 가방과 단축 칸이 없습니다
 			_slot(slot)
 	_notes()
@@ -221,6 +224,8 @@ func _slot(slot: Dictionary) -> void:
 	if item != "":
 		var icon := Items.icon(item)
 		_face.draw_texture(icon, (at - icon.get_size() * 0.5).round(), tint)
+	elif id == "skill_1":
+		_heat(at, hole)
 	elif not slot.has("quick") and not (id == "attack" and world.unarmed()):      # 칼을 빼앗긴 동안에는 공격 칸이 비어 있습니다
 		_middle("icon_" + id, at, tint)
 	if id == "roll":
@@ -231,6 +236,27 @@ func _slot(slot: Dictionary) -> void:
 	_cap(at + Vector2(0, half), slot.key)
 	if id == "attack":
 		_mouse(at + Vector2(-half * 0.72, -half * 0.72))
+
+
+## 불의 대검의 열. 달아오른 만큼 아이콘이 아래에서부터 밝아지고, 다 차면 칸 둘레가 일렁이며 빛납니다. 불타는 동안에는 남은 시간만큼 줄어듭니다.
+func _heat(at: Vector2, r: float) -> void:
+	var hero := world.hero
+	var burning := hero.ablaze > 0.0
+	var full := hero.can_release()
+	var part: float = hero.ablaze / Rules.HEAT.time if burning else hero.heat
+	var beat := 0.5 + 0.5 * sin(world.clock * 7.0)
+	if full or burning:
+		var glow := 0.34 + 0.22 * beat if full else 0.22
+		for i in 4:
+			_face.draw_circle(at, r + 15.0 + i * 4.0 + (3.0 * beat if full else 0.0), Color(1.0, 0.45, 0.10, glow * (0.42 - i * 0.09)), true, -1.0, true)
+		_face.draw_circle(at, r, Color(1.0, 0.42, 0.10, 0.30 + (0.18 * beat if full else 0.0)), true, -1.0, true)
+	_middle("icon_skill_1", at, Color(0.40, 0.34, 0.40))
+	var icon: Texture2D = _art["icon_skill_1"]
+	var tall := icon.get_height()
+	var lit := roundi(tall * part)
+	if lit > 0:
+		var corner := (at - icon.get_size() * 0.5).round()
+		_face.draw_texture_rect_region(icon, Rect2(corner + Vector2(0, tall - lit), Vector2(icon.get_width(), lit)), Rect2(0, tall - lit, icon.get_width(), lit))
 
 
 func _notes() -> void:

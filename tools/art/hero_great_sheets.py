@@ -10,6 +10,8 @@
   python -I mk8.py body  (구르기, 맞기, 쓰러지기. 칼 든 그림과 같은 장에 칼만 바꿔 그림)
   python -I carry.py 1.9 19 carry19  (서 있기, 달리기)
 대검이 길어 칸이 448 입니다(다른 인물은 256). 발은 칸의 (224, 296) 이고, 줄은 S SE E NE N NW W SW 입니다. figure.gd 의 CELLS 와 같은 값이어야 합니다.
+칸마다 손잡이와 칼끝이 놓인 자리는 blade.json 에 적습니다([손잡이 x, y, 칼끝 x, y]. hot_blade.gd 가 달아오른 칼날과 불티를 그릴 때 씀).
+대검의 색(BLADE, GUARD)은 assets/shaders/hot_blade.gdshader 가 칼날을 알아보는 값이라, 바꾸면 그 파일도 함께 고칩니다.
 """
 import json
 from pathlib import Path
@@ -91,3 +93,36 @@ FALLS = {"west": "east", "south-west": "south-east"}
 build("roll", SWORD, {d: [f"body/roll_{d}_{n:02d}.png" for n in ROLL[d]] for d in DIRS}, {}, json.loads((ART / "body/at.json").read_text()))
 build("hurt", SWORD, {d: [f"body/fall_{FALLS.get(d, d)}_{HURT[FALLS.get(d, d)]:02d}.png"] for d in DIRS}, FALLS)
 build("down", SWORD, {d: [f"body/fall_{FALLS.get(d, d)}_{n:02d}.png" for n in DOWN_FRAMES.get(FALLS.get(d, d), [4, 7, 8, 9, 12])] for d in DIRS}, FALLS)
+
+
+BLADE = [(169, 96, 66), (55, 39, 43), (78, 54, 60), (177, 140, 140), (42, 28, 32)]
+GUARD = [(201, 138, 58), (92, 58, 30)]
+
+
+def colored(a: np.ndarray, colors: list) -> np.ndarray:
+    """colors 로 그려진 점들의 자리 [[x, y], ...]."""
+    ys, xs = np.nonzero(np.any([(a[..., :3] == c).all(-1) for c in colors], axis=0) & (a[..., 3] > 0))
+    return np.stack([xs, ys], 1).astype(float)
+
+
+def ends(a: np.ndarray) -> list:
+    """한 칸의 [손잡이 x, y, 칼끝 x, y]. 칼날이 보이지 않으면 []. 몸에 가린 칸은 보이는 데까지입니다."""
+    blade, guard = colored(a, BLADE), colored(a, GUARD)
+    if len(blade) < 30:
+        return []
+    middle = blade.mean(0)
+    axis = np.linalg.svd(blade - middle, full_matrices=False)[2][0]
+    along = (blade - middle) @ axis
+    pair = [middle + axis * along.min(), middle + axis * along.max()]
+    # 날밑에 가까운 쪽이 손잡이입니다. 날밑이 가렸으면 몸에 가까운 쪽입니다
+    near = guard.mean(0) if len(guard) > 4 else np.array([CELL / 2, 210.0])
+    pair.sort(key=lambda p: np.hypot(*(p - near)))
+    return [round(float(v)) for p in pair for v in p]
+
+
+spots = {}
+for path in sorted(OUT.glob("*.png")):
+    sheet = np.array(Image.open(path).convert("RGBA"))
+    spots[path.stem] = [[ends(sheet[j * CELL:(j + 1) * CELL, i * CELL:(i + 1) * CELL]) for i in range(sheet.shape[1] // CELL)] for j in range(len(DIRS))]
+(OUT / "blade.json").write_text(json.dumps(spots, separators=(",", ":")) + "\n")
+print("blade.json", {name: sum(bool(c) for row in rows for c in row) for name, rows in spots.items()})

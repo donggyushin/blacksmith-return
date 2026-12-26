@@ -72,6 +72,8 @@ func battle() -> Vector2:
 	if target == null or not world.fighting:
 		return Vector2.INF
 	var to := target.position - hero.position
+	if hero.can_release() and Rules.span(to) < Rules.HEAT.reach:      # 대검이 다 달아오르면 불을 풉니다
+		hero.press("skill_1")
 	if Rules.span(to) < 110.0:
 		if _tap <= 0.0:
 			_tap = 0.42 if _lazy else 0.1

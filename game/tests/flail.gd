@@ -6,6 +6,7 @@ extends "res://tests/chief.gd"
 ##   --film         주인공은 맞지 않고 서 있고, 우두머리의 모습을 --every(초, 기본 0.1)마다 찍습니다. --only=<공격> 과 함께 씁니다.
 ##   --around       --film 과 함께. 공격마다 주인공이 우두머리의 둘레를 45도씩 돌아, 여덟 방향의 자세와 사슬을 봅니다.
 ##                  --every 도 주면 공격이 시작될 때부터 끝날 때까지 우두머리의 둘레만 오려 촘촘히 찍습니다(<방향>_<장>_<상태>_<시간>.jpg).
+##   --burn         평소처럼 싸우면서, 대검의 불을 푼 때부터 꺼질 때까지를 --every 마다 찍습니다(burn_<장>.jpg).
 
 const ALL := ["throw", "whirl", "ride", "fend"]
 
@@ -26,6 +27,11 @@ var _cuts := 0               # 우두머리를 벤 횟수
 var _chief_hp := 0.0
 var _state := ""
 var _tuned: FlailChief
+var _released := 0           # 대검의 불을 푼 횟수
+var _hero_state := ""
+var _burn := false
+var _burn_left := 0.0
+var _burn_shots := 0
 
 
 func _ready() -> void:
@@ -35,6 +41,8 @@ func _ready() -> void:
 			_film = true
 		elif arg == "--around":
 			_around = true
+		elif arg == "--burn":
+			_burn = true
 		elif arg.begins_with("--every="):
 			_every = float(arg.trim_prefix("--every="))
 			_dense = true
@@ -67,6 +75,9 @@ func think(dt: float) -> Vector2:
 			if _why:
 				print("  맞음 -%d: %s %s t=%.2f 읽음=%s/%s 거리=%d 거셈=%s" % [_last_hp - hero.hp, chief.move, chief.state, chief.t, _reads, _reads_back, Rules.span(hero.position - chief.position), chief.wild])
 	_last_hp = hero.hp
+	if hero.state == "release" and _hero_state != "release":
+		_released += 1
+	_hero_state = hero.state
 	if chief != null and world.fighting:
 		if _was != Vector2.INF and chief.position.distance_to(_was) < 200.0:
 			_walked += Rules.span(chief.position - _was)
@@ -89,6 +100,12 @@ func think(dt: float) -> Vector2:
 		return _end("FAIL %s 에서 멈춤 %s" % [_part, hero.position], 1)
 	if _film:
 		return _shoot_film(dt, chief)
+	_burn_left -= dt
+	if _burn and _shots != "" and _burn_left <= 0.0 and world.deaths > 0 and (hero.state == "release" or hero.ablaze > 0.0):
+		_burn_left = _every
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_jpg(_shots.path_join("burn_%03d.jpg" % _burn_shots), 0.92)
+		_burn_shots += 1
 	_look_at(chief)
 	if _tries > 0:
 		return _measure(chief)
@@ -118,12 +135,15 @@ func think(dt: float) -> Vector2:
 					return _end("FAIL 다시 할 때 우두머리가 처음 모습이 아님", 1)
 				if world.props.any(func(p: Prop) -> bool: return p.broken):
 					return _end("FAIL 다시 할 때 부서진 짐이 되돌아오지 않음", 1)
+				if not is_equal_approx(hero.heat, Rules.HEAT.start) or hero.ablaze > 0.0:
+					return _end("FAIL 다시 할 때 대검의 열이 처음과 다름 %.2f" % hero.heat, 1)
 				if hero.hp != Rules.HERO.hp or world.unarmed() or hero.position.distance_to(Fight._point(world._data.fights[2].retry)) > 60.0:
 					return _end("FAIL 다시 할 때 주인공이 처음 모습이 아님 %s" % hero.position, 1)
 				_part = "win"
 				_done = 0.0
 				_hits = 0
 				_last_hp = hero.hp
+				_released = 0
 				_began = world.clock
 				_seen.clear()
 		"win":
@@ -136,7 +156,9 @@ func think(dt: float) -> Vector2:
 						return _end("FAIL 한 번도 쓰지 않은 공격: " + id, 1)
 				if not _slipped or not _held or not chief.wild:
 					return _end("FAIL 쇠공이 박히지 않았거나, 사슬로 빠져나가지 않았거나, 거세지지 않음", 1)
-				print("싸운 시간 %.1f초, 맞은 횟수 %d %s, 남은 체력 %d, 회복약 %d" % [world.clock - _began, _hits, _hurt_by, hero.hp, hero.bag.count("potion")])
+				if _released == 0:
+					return _end("FAIL 싸우는 동안 대검이 한 번도 다 달아오르지 않음", 1)
+				print("싸운 시간 %.1f초, 맞은 횟수 %d %s, 남은 체력 %d, 회복약 %d, 불을 푼 횟수 %d" % [world.clock - _began, _hits, _hurt_by, hero.hp, hero.bag.count("potion"), _released])
 				_part = "after"
 				_done = 0.0
 				return Vector2.ZERO
@@ -172,6 +194,8 @@ func _play(chief: Chief) -> Vector2:
 			lean = along.cross(Rules.ground(world.map_size * 0.5 - hero.position))
 		_side = 1.0 if lean >= 0.0 else -1.0
 	var beside := Rules.screen(along.orthogonal()) * -_side      # orthogonal 은 cross 가 음수인 쪽입니다
+	if hero.can_release() and d < Rules.HEAT.reach and foe.can_be_hit():      # 다 달아오르면 터지는 불이 닿는 자리에서 풉니다
+		hero.press("skill_1")
 	var left := foe.left()
 	var off := absf(along.cross(Rules.ground(hero.position - foe.position)))      # 던지는 줄에서 벗어난 거리
 	match foe.state:

@@ -36,20 +36,32 @@ const SWORD: Array[Dictionary] = [
 ]
 ## 불의 대검(초안. 기획자가 해 보고 고칩니다). 칼은 빠르게 잇고, 대검은 느린 대신 넓게 쓸어 맞은 적을 모두 날립니다.
 ## step_at 내딛는 때(적지 않으면 누르자마자), seek 돌아설 적을 찾는 거리(적지 않으면 ASSIST.reach), fling 맞은 적이 날아가 눕는지,
-## sound 벨 때의 소리, sound_at 그 소리를 내는 때(적지 않으면 hit), hop 무거운 공격에서 뛰는 세기(뛰는 모습이 그림 안에 있으면 0), crack 내려친 땅에 남는 금의 길이, tail 그림에서 베는 장부터 끝까지의 장 수(적지 않으면 3).
+## sound 벨 때의 소리, sound_at 그 소리를 내는 때(적지 않으면 hit), hop 무거운 공격에서 뛰는 세기(뛰는 모습이 그림 안에 있으면 0), crack 내려친 땅에 남는 금의 길이, tail 그림에서 베는 장부터 끝까지의 장 수(적지 않으면 3),
+## fire 불타는 대검(HEAT)으로 벴을 때 바닥에 남는 불의 모양: arc 앞의 초승달, back 되돌려 벤 초승달, ring 둘레, line 앞으로 멀리 뻗는 한 줄.
 const GREATSWORD: Array[Dictionary] = [
 	{"motion": "sweep", "hit": 0.32, "next": 0.66, "end": 0.82, "step_at": 0.24, "lunge": 84.0, "reach": 180.0, "arc": 210.0, "damage": 34, "push": 250.0, "stop": 0.14, "shake": 13.0,
-		"seek": 235.0, "fling": true, "sound": "chief_sweep", "tail": 5},
+		"seek": 235.0, "fling": true, "sound": "chief_sweep", "tail": 5, "fire": "arc"},
 	# 되돌려 베기: 첫 공격이 끝난 자세에서 그대로 되돌아와, 젖히는 시간이 짧습니다
 	{"motion": "sweep_back", "hit": 0.26, "next": 0.62, "end": 0.80, "step_at": 0.18, "lunge": 84.0, "reach": 180.0, "arc": 210.0, "damage": 34, "push": 250.0, "stop": 0.14, "shake": 13.0,
-		"seek": 235.0, "fling": true, "sound": "chief_sweep", "tail": 5},
+		"seek": 235.0, "fling": true, "sound": "chief_sweep", "tail": 5, "fire": "back"},
 	# 머리 위로 크게 휘돌려 베기: 몸은 앞을 본 채 검만 한 바퀴 돌고, 칼자국이 한 바퀴를 채우는 때에 둘레의 적이 모두 맞습니다. 두 발을 붙이고 있어 조금만 내딛습니다
 	{"motion": "overhead", "hit": 0.40, "next": 0.70, "end": 0.88, "step_at": 0.12, "lunge": 24.0, "reach": 185.0, "arc": 360.0, "damage": 34, "push": 250.0, "stop": 0.15, "shake": 14.0,
-		"seek": 235.0, "fling": true, "sound": "chief_sweep", "sound_at": 0.10, "tail": 5},
+		"seek": 235.0, "fling": true, "sound": "chief_sweep", "sound_at": 0.10, "tail": 5, "fire": "ring"},
 	# 뛰어 내려치기: 머리 위로 올라간 검을 그대로 내려찍습니다. 가장 느리고 가장 아픕니다. 계속 누르면 다시 첫 공격으로 이어집니다
 	{"motion": "slam", "hit": 0.42, "next": 0.88, "end": 1.02, "step_at": 0.10, "lunge": 110.0, "reach": 195.0, "arc": 110.0, "damage": 62, "push": 320.0, "stop": 0.18, "shake": 18.0,
-		"seek": 260.0, "heavy": true, "hop": 0.0, "crack": 75.0, "sound": "chief_slam", "tail": 5},
+		"seek": 260.0, "heavy": true, "hop": 0.0, "crack": 75.0, "sound": "chief_slam", "tail": 5, "fire": "line"},
 ]
+## 대검의 열(기획서 14장 56번. 값은 초안). 벨 때마다 칼끝부터 달아오르고, 다 달아오르면 기술(W)로 불을 풀어 잠깐 동안 불타는 대검으로 싸웁니다.
+const HEAT := {
+	"start": 0.4,         # 싸움을 (다시) 시작할 때의 열. 바닥에서 막 집어 싸우는 싸움만 맵 json 의 heat 로 다 달아오른 채 시작합니다(den.py)
+	"hit": 0.09, "heavy": 0.16,      # 한 명을 맞힐 때마다 오르는 열. heavy 는 내려치기. 우두머리와의 싸움에서 두세 번 풀 수 있는 빠르기입니다
+	"most": 0.18,         # 한 번 휘둘러 여럿을 맞혀도 이보다 많이 오르지 않습니다
+	"time": 8.0,          # 불타는 시간. 그동안에는 달아오르지 않고, 끝나면 식은 쇠로 돌아갑니다
+	"raise": 0.18, "end": 0.48,      # 치켜들며 불이 터지는 때와, 다시 움직일 수 있는 때
+	"safe": 0.5,          # 불을 푸는 동안에는 맞지 않습니다
+	"reach": 190.0, "damage": 30, "push": 260.0,     # 터진 불에 둘레의 적이 데고 밀려납니다
+	"stop": 0.1, "shake": 12.0,
+}
 
 ## 무거운 한 방에 날아간 적이 다른 적에 부딪히면 그 적도 넘어집니다. 누구에게 마지막 단을 맞힐지 고르는 재미입니다.
 const DOMINO := {"damage": 12, "push": 120.0}
@@ -126,11 +138,19 @@ const CHIEF_FIRE := {
 	"arc_at": 150.0, "arc_life": 2.2, "ring_life": 1.6,
 	"flare": 18, "flare_time": 0.2, "burn": 9,
 }
+## 주인공이 불타는 대검(HEAT)으로 바닥에 남기는 불(초안). 이름은 CHIEF_FIRE 와 같고, 적만 뎁니다.
+## flare 는 뻗어 가는 불길이 막 솟을 때 한 번 크게 다치는 피해입니다. 불에 닿거나 불타는 대검에 베이면 불이 cling 초 동안 몸에 붙어 tick 초마다 burn 씩 다칩니다.
+## 불은 몸에 하나만 붙으므로, 불을 여러 겹 깔아도 더 빨리 다치지 않습니다.
+const HERO_FIRE := {
+	"from": 130.0, "reach": 640.0, "speed": 1200.0, "every": 54.0, "radius": 38.0, "life": 2.4,
+	"arc_at": 150.0, "arc": 150.0, "arc_life": 1.6, "ring_life": 1.6,
+	"flare": 26, "flare_time": 0.25, "burn": 5, "tick": 0.4, "cling": 1.2,
+}
 ## 줄 달린 긴 철퇴를 들고 돌아온 우두머리(기획서 4.7 의 5번, 14장 55번). 값은 초안이고, 기획자가 해 보고 고칩니다.
 ## 첫 싸움이 "물러나서 피하는" 싸움이라면 이번은 "뚫고 들어가는" 싸움입니다: 멀리서 넓게 때리고 빠르게 돌아다니는 대신,
 ## 쇠공이 땅에 박혀 있는 동안에는 공격하지 못하고, 크게 휘돌릴 때의 품 안은 안전합니다.
 const FLAIL := {
-	"hp": 1250, "speed": 250.0, "radius": 30.0,          # 무거운 대검이 없어 몸이 가볍습니다(대검을 들었을 때 170)
+	"hp": 1500, "speed": 250.0, "radius": 30.0,          # 무거운 대검이 없어 몸이 가볍습니다(대검을 들었을 때 170). 체력은 주인공의 불(HEAT)이 생긴 만큼 1250 에서 올렸습니다
 	# 숨을 고르는 동안 ring 만큼 떨어져 맴돕니다. 다가오는 주인공에게서 물러나는 빠르기는 shy 배로 줄여, 쫓아가면 따라잡힙니다
 	"ring": 300.0, "prowl": 1.15, "shy": 0.6, "side": 0.6, "side_far": 240.0, "hot_side": 0.7, "hop_time": 0.32,
 	"gap": [0.35, 0.65], "hot_gap": [0.2, 0.4], "pressed": 2.0,

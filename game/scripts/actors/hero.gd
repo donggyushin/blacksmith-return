@@ -1,6 +1,6 @@
 class_name Hero
 extends Actor
-## 주인공. 이동, 이어지는 기본 공격, 구르기, 회복약.
+## 주인공. 이동, 이어지는 기본 공격, 구르기, 회복약, 불의 대검의 열과 불(Rules.HEAT).
 
 signal died
 
@@ -24,6 +24,11 @@ var _roll_way := Vector2.DOWN
 ## 연출이 직접 고른 동작과 장(감옥에서 누워 있다가 일어나는 모습). 비어 있지 않으면 조작을 받지 않고 그대로 그립니다.
 var staged := ""
 var staged_frame := 0
+## 불의 대검이 달아오른 정도 0~1. 벨 때마다 오르고, 다 달아오르면 불을 풀 수 있습니다.
+var heat := 0.0
+## 불을 푼 뒤 불타는 대검으로 싸울 남은 시간.
+var ablaze := 0.0
+var _hot := HotBlade.new()      # 달아오른 칼날의 그림
 
 
 func setup(world_: Fight) -> void:
@@ -32,13 +37,16 @@ func setup(world_: Fight) -> void:
 	hp = Rules.HERO.hp
 	add_child(figure)
 	figure.setup("hero", true)
+	figure.add_child(_hot)
+	_hot.setup(self)
 
 
-## 불의 대검을 듭니다. 대검 그림에 아직 없는 동작(구르기, 맞기, 쓰러지기)은 칼 든 그림으로 그립니다.
+## 불의 대검을 듭니다. 대검 그림에 없는 동작은 칼 든 그림으로 그립니다.
 func wield_great() -> void:
 	blows = Rules.GREATSWORD
 	figure.who = "hero_great"
 	figure.spare = "hero"
+	cool()
 
 
 ## 칼을 빼앗겨 맨손입니다. 맨손 그림에 아직 없는 동작은 칼 든 그림으로 그립니다.
@@ -46,12 +54,41 @@ func go_bare() -> void:
 	blows = Rules.SWORD
 	figure.who = "hero_bare"
 	figure.spare = "hero"
+	cool()
+
+
+## 불의 대검을 들고 있는지. 열과 불은 이 무기에만 있습니다.
+func has_fire() -> bool:
+	return blows == Rules.GREATSWORD
+
+
+## 대검의 열을 처음으로 되돌리고 불을 끕니다(무기를 바꾸거나 싸움을 다시 시작할 때).
+func cool() -> void:
+	heat = Rules.HEAT.start if has_fire() else 0.0
+	ablaze = 0.0
+
+
+## 벨 때마다 달아오릅니다. 불타는 동안에는 오르지 않습니다.
+func warm(amount: float) -> void:
+	if not has_fire() or ablaze > 0.0 or heat >= 1.0:
+		return
+	heat = minf(1.0, heat + amount)
+	if heat >= 1.0:
+		_hot.flare_up()
+		Sound.play("heat_full", 0.0, 0.0)
+
+
+## 다 달아올라 불을 풀 수 있는지.
+func can_release() -> bool:
+	return has_fire() and heat >= 1.0 and ablaze <= 0.0
 
 
 ## 누른 것은 화면이 멈춘 동안에도 받아 둡니다.
 func press(action: String) -> void:
-	if action == "attack" and _want == "roll":
-		return       # 미리 누른 구르기를 뒤이은 공격이 지우지 않게 합니다
+	if action == "attack" and _want in ["roll", "skill_1"]:
+		return       # 미리 누른 구르기나 기술을 뒤이은 공격이 지우지 않게 합니다
+	if action == "skill_1" and not can_release():
+		return       # 아직 달아오르지 않았습니다. 미리 누른 공격을 지우지 않습니다
 	_want = action
 	_want_left = Rules.HERO.buffer
 
@@ -70,16 +107,24 @@ func step(dt: float, move: Vector2, aim: Vector2) -> void:
 	_want_left -= dt
 	if _want_left <= 0.0:
 		_want = ""
+	if ablaze > 0.0 and not world.over and not world.cinema.busy:      # 연출이 나오는 동안에는 줄지 않습니다
+		ablaze = maxf(0.0, ablaze - dt)
+		if ablaze <= 0.0:
+			_hot.die_down()
 	if staged != "":
 		figure.modulate.a = 1.0
 		figure.show_frame(staged, staged_frame, facing)
+		_hot.follow(dt)
 		return
 	if state == "down":
 		_show(move)
+		_hot.follow(dt)
 		return
 	# 구르기는 공격 도중 언제든 끊고 나갑니다.
 	if _want == "roll" and _roll_wait <= 0.0 and state in ["idle", "attack"]:
 		_start_roll(move)
+	elif _want == "skill_1" and can_release() and state in ["idle", "attack"]:      # 불을 푸는 것도 휘두르던 것을 끊고 바로 나갑니다
+		_start_release(move)
 	elif _want == "attack" and (state == "idle" or (state == "attack" and t >= blows[stage].next)):
 		_start_attack(move, aim)
 	match state:
@@ -106,10 +151,37 @@ func step(dt: float, move: Vector2, aim: Vector2) -> void:
 			position = world.settle(position + _roll_way * Rules.ROLL.distance / Rules.ROLL.time * (0.6 + 0.8 * maxf(left, 0.0)) * dt)
 			if t >= Rules.ROLL.time:
 				enter("idle")
+		"release":
+			if not _struck and t >= Rules.HEAT.raise:
+				_struck = true
+				heat = 0.0
+				ablaze = Rules.HEAT.time
+				_hot.ignite()
+				world.hero_release()
+			if t >= Rules.HEAT.end:
+				enter("idle")
 		"hurt":
 			if t >= Rules.HERO.hurt:
 				enter("idle")
 	_show(move)
+	_hot.follow(dt)
+
+
+## 대검을 낮게 끌어모았다가 머리 위로 치켜들며 불을 풉니다.
+func _start_release(move: Vector2) -> void:
+	_want = ""
+	_struck = false
+	world.hud.pressed("skill_1")
+	if move != Vector2.ZERO:
+		facing = move.normalized()
+	slide = Vector2.ZERO
+	air = 0.0
+	air_speed = 0.0
+	stage = 0
+	_grace = 0.0
+	safe = maxf(safe, Rules.HEAT.safe)
+	enter("release")
+	Sound.play("swing_heavy", -4.0)
 
 
 func _start_attack(move: Vector2, aim: Vector2) -> void:
@@ -205,7 +277,7 @@ func _show(move: Vector2) -> void:
 	figure.lean = 0.0
 	figure.squeeze = 1.0
 	figure.blade = 0.9
-	figure.modulate.a = 0.55 if safe > 0.0 and state != "roll" and fmod(safe, 0.14) > 0.07 else 1.0
+	figure.modulate.a = 0.55 if safe > 0.0 and not state in ["roll", "release"] and fmod(safe, 0.14) > 0.07 else 1.0
 	match state:
 		"attack":
 			var now: Dictionary = blows[stage]
@@ -216,6 +288,11 @@ func _show(move: Vector2) -> void:
 		"roll":
 			figure.spin = TAU * clampf(t / Rules.ROLL.time, 0.0, 1.0) * (-1.0 if facing.x < 0.0 else 1.0)
 			figure.show_frame("roll", int(t / Rules.ROLL.time * maxi(figure.row_frames("roll", facing), 5)), facing)
+		"release":      # 내려친 자세(칼끝이 땅)에서 머리 위로 치켜든 자세로 넘어갑니다. 그 사이는 터지는 불이 덮습니다
+			if t < Rules.HEAT.raise - 0.03:
+				figure.show_frame("slam", figure.columns("slam") - 1, facing)
+			else:
+				figure.show_frame("overhead", figure.columns("overhead") - 2 + int(t * 7.0) % 2, facing)
 		"hurt":
 			figure.lean = -0.22
 			figure.show_frame("hurt", 0, facing)

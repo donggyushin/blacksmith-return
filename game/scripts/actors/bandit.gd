@@ -28,6 +28,12 @@ var _wait := 0.0
 var rested := 9.0
 var _heavy_from := Vector2.ZERO
 var _bumped := {}
+## 주인공의 불(Rules.HERO_FIRE)이 몸에 붙어 있는 남은 시간. 다음에 다칠 때까지의 시간과, 몸에서 날리는 불티.
+var afire := 0.0
+var _sting := 0.0
+var _cinder := 0.0
+var _aglow := false
+var _seared := 0.0        # 방금 덴 만큼의 붉은 번쩍임 1~0
 ## 숨 쉬는 때와 둘러보는 때. 여럿이 똑같이 움직이지 않게 선 자리로 어긋나게 합니다.
 var _breath := 0.0
 var _glance := -1.0       # 둘러보기 시작한 뒤의 시간. 음수면 둘러보지 않습니다
@@ -36,6 +42,7 @@ var _glance_in := 0.0     # 다음에 스스로 둘러보기까지
 const BREATH_FPS := 5.0
 const GLANCE_FPS := 8.0
 const SIT_FPS := 8.0
+const CINDER := 0.035     # 불붙은 몸에서 불티 하나가 날리는 간격(큰 몸은 더 자주)
 ## 앉아서 하는 몸짓마다 쓸 장(assets/characters/<이름>/sit.png). 첫 장과 끝 장이 이어집니다. [처음, 끝]
 const SIT := {
 	"sword_E": {"rest": [6, 11], "talk": [0, 11], "laugh": [13, 22]},
@@ -315,6 +322,42 @@ func take(damage: float, way: Vector2, push: float, heavy: bool) -> void:
 		shove(way, push)
 		facing = -way.normalized()
 		enter("stagger")
+
+
+## 주인공의 불이 sec 초 동안 몸에 붙습니다. 이미 붙어 있으면 그만큼 다시 늘어납니다.
+func catch_fire(sec: float) -> void:
+	if alive():
+		afire = maxf(afire, sec)
+
+
+## 몸에 붙은 불로 조금씩 다치고 불티가 날립니다. 화면이 멈춘 동안에는 부르지 않습니다.
+func smolder(dt: float) -> void:
+	_sting = maxf(0.0, _sting - dt)
+	_seared = maxf(0.0, _seared - dt * 6.0)
+	if afire <= 0.0:
+		if _aglow:
+			_aglow = false
+			figure.light(0.0)
+		return
+	afire -= dt
+	_aglow = true
+	figure.light(0.24 + 0.05 * sin(world.clock * 23.0) + 0.42 * _seared)
+	_cinder -= dt * radius / 20.0
+	while _cinder < 0.0:
+		_cinder += CINDER
+		world.ember(position + Vector2(randf_range(-1.0, 1.0) * radius, -randf_range(0.15, 0.85) * head - air))
+	if _sting <= 0.0 and alive():
+		_sting = Rules.HERO_FIRE.tick
+		sear(Rules.HERO_FIRE.burn)
+
+
+## 불에 덴 만큼 다칩니다. 베인 것이 아니라서 움찔하거나 밀려나지 않습니다. 남은 체력이 다하면 쓰러집니다.
+func sear(damage: float) -> void:
+	if damage >= hp:
+		take(hp, -facing, 130.0, false)
+		return
+	hp -= damage
+	_seared = 1.0
 
 
 func fling(way: Vector2, push: float) -> void:

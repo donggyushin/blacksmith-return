@@ -46,6 +46,8 @@ var size := 1.0
 var foot := FOOT
 ## 시트를 몇 배로 키워 그릴지. 낮은 해상도로 그린 인물은 2 입니다.
 var zoom := 1.0
+## 지금 그린 [시트의 동작, 줄, 칸]. 그림 안의 자리(칼끝 등)를 찾을 때 씁니다. 임시 그림이면 ["", 0, 0].
+var shown := ["", 0, 0]
 
 var _sprite := Sprite2D.new()
 var _facing := Vector2.DOWN
@@ -144,6 +146,12 @@ func light(amount: float) -> void:
 	(_sprite.material as ShaderMaterial).set_shader_parameter("lit", amount)
 
 
+## 지금 그린 모습과 똑같은 칸을 똑같은 자리에 그리게 합니다(달아오른 칼날처럼 위에 겹쳐 그리는 그림).
+func mirror(other: Sprite2D) -> void:
+	for id: String in ["texture", "region_enabled", "region_rect", "centered", "offset", "flip_h", "position", "rotation", "scale"]:
+		other.set(id, _sprite.get(id))
+
+
 ## 지금 그린 모습을 그대로 베낀 그림 하나. 빠르게 지나간 자리에 남기는 잔상입니다.
 func ghost() -> Sprite2D:
 	var out: Sprite2D = _sprite.duplicate()
@@ -165,13 +173,15 @@ func show_frame(motion: String, frame: int, facing: Vector2) -> void:
 		_sprite.rotation = spin + lean * (signf(facing.x) if absf(facing.x) > 0.2 else 0.0)
 		_sprite.scale = Vector2(1.0 / squeeze, squeeze) * size
 		_sprite.position = Vector2(0, -80) + Vector2(0, 80).rotated(_sprite.rotation) if spin != 0.0 else Vector2.ZERO
+		shown = ["", 0, 0]
 	else:
 		_sprite.texture = texture
 		_sprite.region_enabled = true
 		var side := cell(_whose(motion))
 		var pick := _row(facing, _full(texture, cell(_whose(motion))))
 		var columns := int(texture.get_width() / float(side))
-		_sprite.region_rect = Rect2(clampi(frame, 0, columns - 1) * side, pick[0] * side, side, side)
+		shown = [motion, pick[0], clampi(frame, 0, columns - 1)]
+		_sprite.region_rect = Rect2(shown[2] * side, shown[1] * side, side, side)
 		_sprite.flip_h = pick[1]
 		_sprite.offset = -foot - Vector2.ONE * (side - CELL) * 0.5
 		_sprite.self_modulate = Color.WHITE
