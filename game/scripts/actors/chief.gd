@@ -26,7 +26,8 @@ const SHEET := {"sweep": "sweep", "back": "back", "spin": "sweep", "slam": "slam
 ## 이 공격만 씁니다(시험과 그림 확인용: -- --only=sweep). 비어 있으면 평소대로 고릅니다.
 var only := ""
 
-var move := ""             # 지금 하는 공격(Rules.CHIEF_MOVES 의 이름)
+var moves: Dictionary = Rules.CHIEF_MOVES      # 이 우두머리의 공격표
+var move := ""             # 지금 하는 공격(moves 의 이름)
 var burning := false       # 대검에 불이 붙었는지
 static var _points: Dictionary = {}
 var _cell := ["", 0, 0]   # 지금 그린 시트, 줄, 칸
@@ -68,7 +69,7 @@ var _shine := Node2D.new()
 func setup(world_: Fight, kind_: String) -> void:
 	world = world_
 	kind = kind_
-	rules = Rules.CHIEF
+	rules = _values()
 	hp = rules.hp
 	radius = rules.radius
 	head = 204.0
@@ -90,6 +91,11 @@ func setup(world_: Fight, kind_: String) -> void:
 	_lamp.enabled = false
 	add_child(_lamp)
 	_show(0.0)
+
+
+## 이 우두머리의 값. 철퇴를 든 우두머리(FlailChief)는 제 것을 줍니다.
+func _values() -> Dictionary:
+	return Rules.CHIEF
 
 
 ## 어둠 속에서 서서히 드러납니다. 등장 연출(4단계)을 만들기 전까지의 임시입니다.
@@ -144,9 +150,7 @@ func step(dt: float) -> void:
 	_heat = move_toward(_heat, 1.0 if burning else 0.0, dt * 2.5)
 	if burning:
 		_shed(dt)
-	if _shown < 1.0 and not _veiled:
-		_shown = minf(1.0, _shown + dt / 1.2)
-		modulate.a = _shown
+	_emerge(dt)
 	var hero := world.hero
 	var to := hero.position - position
 	var before := position
@@ -163,7 +167,7 @@ func step(dt: float) -> void:
 					_pause = 0.08
 					enter("idle")
 		"warn":
-			var now: Dictionary = Rules.CHIEF_MOVES[move]
+			var now: Dictionary = moves[move]
 			if t < _warn - now.lock:
 				_turn_to(to)
 				if move == "thrust":
@@ -180,7 +184,7 @@ func step(dt: float) -> void:
 			if t >= _warn:
 				_strike(now)
 		"strike":
-			var now: Dictionary = Rules.CHIEF_MOVES[move]
+			var now: Dictionary = moves[move]
 			if move in ["sweep", "back", "spin"] and not _struck and t >= (0.1 if move == "spin" else 0.05):
 				_struck = true
 				if Rules.in_arc(position, facing, hero.position, hero.radius * 0.5, now.reach, now.arc):
@@ -200,7 +204,7 @@ func step(dt: float) -> void:
 					_link = ""
 					_chained += 1
 					_begin(id, rules.quick)
-			elif t >= Rules.CHIEF_MOVES[move].rest:
+			elif t >= moves[move].rest:
 				_recover()
 		"ignite":
 			if not _burst and t >= rules.ignite * 0.45:
@@ -221,6 +225,13 @@ func step(dt: float) -> void:
 	if air > 0.0 or state == "strike":
 		queue_redraw()       # 뛰어오르면 그림자가 작아집니다
 	_show(before.distance_to(position))
+
+
+## 어둠 속에서 드러나는 중이면 조금 더 드러냅니다.
+func _emerge(dt: float) -> void:
+	if _shown < 1.0 and not _veiled:
+		_shown = minf(1.0, _shown + dt / 1.2)
+		modulate.a = _shown
 
 
 func _turn_to(to: Vector2) -> void:
@@ -247,7 +258,7 @@ func _think(dt: float, to: Vector2) -> void:
 		_next = ""
 		_hop(to, id == "side")
 		return
-	if d <= Rules.CHIEF_MOVES[_next].start:
+	if d <= moves[_next].start:
 		_begin(_next)
 		return
 	_chase += dt
@@ -295,7 +306,7 @@ func _pick(d: float) -> String:
 
 ## quick 은 이어 칠 때 예고를 줄이는 배수입니다.
 func _begin(id: String, quick := 1.0) -> void:
-	var now: Dictionary = Rules.CHIEF_MOVES[id]
+	var now: Dictionary = moves[id]
 	if _next == id:
 		_next = ""
 	move = id
@@ -305,7 +316,8 @@ func _begin(id: String, quick := 1.0) -> void:
 	_struck = false
 	_chase = 0.0
 	moves_done += 1
-	_dash_far = Rules.CHIEF_MOVES.thrust.reach
+	if id == "thrust":
+		_dash_far = now.reach
 	_fork = burning and id in ["slam", "late"] and randf() < rules.fork
 	if id == "leap":
 		_aim(world.hero.position, now)
@@ -477,7 +489,7 @@ func marks() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if state != "warn":
 		return out
-	var now: Dictionary = Rules.CHIEF_MOVES[move]
+	var now: Dictionary = moves[move]
 	match move:
 		"sweep", "back", "spin":
 			out.append({"facing": facing, "shape": "fan", "from": position + facing * float(now.lunge) * 0.5, "reach": now.reach + 8.0, "arc": now.arc})
@@ -520,7 +532,7 @@ func _show(moved: float) -> void:
 			_swept.clear()
 	match state:
 		"warn":
-			var now: Dictionary = Rules.CHIEF_MOVES[move]
+			var now: Dictionary = moves[move]
 			figure.position.x = sin(t * 70.0) * 1.5 * ripe()
 			match move:
 				"sweep":
@@ -539,7 +551,7 @@ func _show(moved: float) -> void:
 					angle = 0.0
 					figure.lean = -0.1 * raise
 					figure.squeeze = 1.0 + 0.04 * raise
-					if move == "late" and t > Rules.CHIEF_MOVES.slam.warn:
+					if move == "late" and t > moves.slam.warn:
 						# 한 박자 더 버티는 동안 몸을 더 젖히고 크게 떱니다
 						figure.lean = -0.2
 						figure.position.x = sin(t * 95.0) * 3.0
@@ -556,7 +568,7 @@ func _show(moved: float) -> void:
 						raise = 1.0
 						figure.position.x = 0.0
 		"strike":
-			var now: Dictionary = Rules.CHIEF_MOVES[move]
+			var now: Dictionary = moves[move]
 			var x := clampf(t / float(now.strike), 0.0, 1.0)
 			match move:
 				"sweep":
@@ -581,7 +593,7 @@ func _show(moved: float) -> void:
 					figure.lean = 0.3
 		"rest":
 			# 이어 칠 때는 대검을 내리지 않습니다. 틈이 아니라는 신호입니다
-			var rest: float = Rules.CHIEF_MOVES[move].rest - t if _link == "" else 9.0
+			var rest: float = moves[move].rest - t if _link == "" else 9.0
 			match move:
 				"sweep":
 					angle = lerpf(0.6, 2.3, _ease(rest / 0.25))
@@ -654,19 +666,19 @@ func _show_art(moved: float) -> void:
 	var way := facing
 	match state:
 		"warn":
-			var now: Dictionary = Rules.CHIEF_MOVES[move]
+			var now: Dictionary = moves[move]
 			motion = SHEET[move]
 			# 젖히는 석 장. 늦은 내려찍기는 대검을 천천히 올립니다
 			frame = mini(int(t / (float(now.get("raise", 0.3)) / 3.0)), 2)
 			figure.position.x = sin(t * 70.0) * 1.5 * ripe()
-			if move == "late" and t > Rules.CHIEF_MOVES.slam.warn:
+			if move == "late" and t > moves.slam.warn:
 				figure.position.x = sin(t * 95.0) * 3.0       # 한 박자 더 버티는 동안 크게 떱니다
 			elif move == "leap":
 				frame = 0 if t < now.crouch * 0.5 else (1 if t < now.crouch else 2)
 				if t >= now.crouch:
 					figure.position.x = 0.0
 		"strike":
-			var x := clampf(t / float(Rules.CHIEF_MOVES[move].strike), 0.0, 1.0)
+			var x := clampf(t / float(moves[move].strike), 0.0, 1.0)
 			motion = SHEET[move]
 			var hits := Figure.frames(kind, motion) - 5
 			frame = 3 + mini(int(x * hits), hits - 1)
@@ -678,7 +690,7 @@ func _show_art(moved: float) -> void:
 					_swept = [-2.9, -2.9 + TAU * x, 1.0]
 		"rest":
 			# 이어 칠 때는 벤 자세로 버팁니다. 틈이 끝나기 조금 전에 대검을 거둡니다
-			var left: float = Rules.CHIEF_MOVES[move].rest - t if _link == "" else 9.0
+			var left: float = moves[move].rest - t if _link == "" else 9.0
 			if left > 0.14:
 				motion = SHEET[move]
 				var last := Figure.frames(kind, motion) - 3       # 치는 장의 마지막

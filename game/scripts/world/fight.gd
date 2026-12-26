@@ -57,6 +57,8 @@ var _stands: Array[Vector2] = []      # 굴 안에 세운 화로. 몸이 지나�
 var _walk: BitMap
 ## 적이 볼 수 있는 자리. 걸을 자리에서 숨을 수 있는 물건(Prop.cover)을 뺀 것입니다.
 var _view: BitMap
+## 쇠공이 날아갈 수 있는 자리. 걸을 자리에서 부서지지 않는 물건과 화로를 뺀 것입니다.
+var _air: BitMap
 ## 마지막으로 지난 쉼터. 쓰러지면 여기서 다시 합니다. 맵 json 의 camps 입니다.
 var _camp := Vector2.INF
 var _pickups: Array[Pickup] = []
@@ -206,7 +208,7 @@ func _ready() -> void:
 		if arg.begins_with("--fight=") and given == "":      # 길을 지나 넘어온 맵에는 쓰지 않습니다
 			_first = clampi(int(arg.trim_prefix("--fight=")), 0, _data.fights.size() - 1)
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -328,6 +330,7 @@ func begin(index: int) -> void:
 	_arrows.clear()
 	blaze.clear()
 	scars.clear()
+	_mend()
 	for row: Array in _data.get("cracks", []):      # 앞의 싸움이 남긴 금
 		scars.crack(Vector2(row[0], row[1]), Vector2(row[2], row[3]), row[4], false, true)
 	fight = index
@@ -367,10 +370,12 @@ func begin(index: int) -> void:
 	lure.reset(self, _data.fights[index].get("lure", {}) if index < _data.fights.size() else {})
 	var list: Array = _data.fights[index].enemies if index < _data.fights.size() else []
 	for i in list.size():
-		var foe: Bandit = Chief.new() if list[i][0] == "chief" else Bandit.new()
+		var foe := _new_foe(list[i][0])
 		foe.position = Vector2(list[i][1], list[i][2])
 		_sorted.add_child(foe)
 		foe.setup(self, list[i][0])
+		if foe is FlailChief and _air == null:
+			_make_air()
 		if foe is Chief:
 			for arg in OS.get_cmdline_user_args():
 				if arg.begins_with("--only="):
@@ -390,6 +395,16 @@ func begin(index: int) -> void:
 	hud.title("", 0.0)
 	if excuses() > 0 and _grid == null:      # 들킨 순간에 화면이 멈칫하지 않게 미리 만들어 둡니다
 		_make_grid()
+
+
+## 맵 json 에 적힌 이름의 적. chief 는 대검을 든 우두머리, chief_flail 은 철퇴를 들고 돌아온 우두머리입니다.
+static func _new_foe(kind: String) -> Bandit:
+	match kind:
+		"chief":
+			return Chief.new()
+		"chief_flail":
+			return FlailChief.new()
+	return Bandit.new()
 
 
 func _process(delta: float) -> void:
@@ -652,6 +667,9 @@ func _hero_view() -> Vector2:
 func _follow(dt: float) -> void:
 	var look := _hero_view()
 	var quick := 7.0
+	var boss := chief()
+	if fighting and boss is FlailChief and boss.alive():
+		look = _fit_both(look, boss.position)
 	if ending.look != Vector2.ZERO:
 		look = ending.look
 		quick = 2.6
@@ -664,6 +682,13 @@ func _follow(dt: float) -> void:
 	_camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
 
 
+## 멀리서 싸우는 우두머리와 주인공이 함께 보이는 카메라의 자리. 둘 다 이미 보이면 그대로 둡니다.
+## 우두머리가 위쪽에 있으면 화면 위의 체력 막대에 머리가 가리지 않을 만큼 올립니다. 둘 다 담지 못할 만큼 멀면 주인공이 먼저입니다.
+func _fit_both(look: Vector2, boss: Vector2) -> Vector2:
+	look = look.clamp(boss - Vector2(430.0, 310.0), boss + Vector2(430.0, 92.0))
+	return look.clamp(hero.position - Vector2(480.0, 285.0), hero.position + Vector2(480.0, 190.0))
+
+
 func _check() -> void:
 	if over or cinema.busy or fight >= _data.fights.size():
 		return
@@ -672,6 +697,8 @@ func _check() -> void:
 		return
 	if not fighting:
 		_present(_data.fights[fight])
+		if cinema.busy:      # 비추는 동안에는 가까이 있어도 싸움을 시작하지 않습니다
+			return
 		if foes.size() > 0 and (hero.position.y < _data.fights[fight].get("wake_y", -INF) or foes.any(func(f: Bandit) -> bool: return f.awake and f.alive())
 				or (_calm <= 0.0 and Rules.span(hero.position - foes[0].position) < _data.fights[fight].get("wake_near", -INF))):
 			fighting = true
@@ -689,6 +716,7 @@ func _check() -> void:
 	fighting = false
 	if fight + 1 < _data.fights.size():
 		var kept := [hero.position, hero.hp, hero.bag, hero.state, hero.t, hero.stage, _camera.position, hero.facing]
+		var mate := guest.position if guest else Vector2.ZERO
 		var dying := foes.duplicate()
 		var left := _pickups.map(func(p: Pickup) -> Vector2: return p.position)
 		foes.clear()
@@ -712,6 +740,9 @@ func _check() -> void:
 		hero.stage = kept[5]
 		_camera.position = kept[6]
 		hero.facing = kept[7]
+		if armed and guest:      # 물러나 있을 자리까지 달려갑니다
+			guest.place(mate, Vector2.RIGHT)
+			guest.dash(_point(_data.fights[fight].guest), Rules.HERO.speed)
 		Sound.play("gate")
 	elif not _data.has("gate"):
 		if chief() != null:
@@ -719,8 +750,8 @@ func _check() -> void:
 		fight += 1       # 끝 장면이 없는 맵은 이긴 뒤에도 그대로 돌아다닙니다
 		if _data.has("music"):
 			Sound.music(_data.music[0], _data.music[1], _data.music[2], 4.0)
-		if armed:
-			_swept()
+		if armed and guest:
+			guest.fetch()
 	else:
 		over = true
 		ending.play()
@@ -739,21 +770,12 @@ func _chief_down() -> void:
 	_stop = 0.45
 	_shake = maxf(_shake, 14.0)
 	blaze.clear()
-	scars.clear()
 	if _data.fights[fight].has("overpower"):
+		scars.clear()
 		ending.overpower(chief(), _data.fights[fight].overpower)
 		return
-	hud.title("우두머리가 무릎을 꿇었습니다", 0.25)
-	get_tree().create_timer(3.2, false).timeout.connect(func() -> void:
-		if hero.alive() and fight >= _data.fights.size():
-			hud.title("", 0.0))
-
-
-## 되찾은 대검으로 보초들을 쓸어버렸습니다. 우두머리가 돌아오는 장면을 만들기 전까지의 임시 끝입니다.
-func _swept() -> void:
-	guest.fetch()
-	hud.title("대검을 되찾았습니다\n(다음 장면은 아직 만드는 중입니다)", 0.3)
-	get_tree().create_timer(4.0, false).timeout.connect(func() -> void:
+	hud.title("우두머리가 무릎을 꿇었습니다" + ("\n(다음 장면은 아직 만드는 중입니다)" if armed else ""), 0.25)
+	get_tree().create_timer(4.5 if armed else 3.2, false).timeout.connect(func() -> void:
 		if hero.alive() and fight >= _data.fights.size():
 			hud.title("", 0.0))
 
@@ -884,7 +906,7 @@ func _open_cell(at: Vector2) -> Vector2i:
 
 ## 싸움에 scene 이 있으면, 주인공이 그 자리에 처음 다가갈 때 카메라가 적을 비추고 돌아옵니다.
 func _present(rules: Dictionary) -> void:
-	if not rules.has("scene") or _seen.has(fight) or foes.is_empty():
+	if not rules.has("scene") or _seen.has(fight) or foes.is_empty() or _calm > 0.0:      # 앞의 싸움이 끝난 여운이 가신 뒤에 비춥니다
 		return
 	if Rules.span(hero.position - _point(rules.scene.from)) > rules.scene.near:
 		return
@@ -919,13 +941,23 @@ func _shout(rules: Dictionary) -> void:
 
 ## from 에서 way(화면의 방향, 길이는 바닥의 1)로 벽에 막히지 않고 볼 수 있는 거리.
 func clear_way(from: Vector2, way: Vector2, reach: float) -> float:
-	if _view == null:
+	return _march(_view, from, way, reach)
+
+
+## 쇠공이 from 에서 way 로 날아갈 수 있는 거리. 부서지는 짐은 뚫고 지나갑니다.
+func throw_way(from: Vector2, way: Vector2, reach: float) -> float:
+	return _march(_air, from, way, reach)
+
+
+func _march(map: BitMap, from: Vector2, way: Vector2, reach: float) -> float:
+	if map == null:
 		return reach
-	var one := map_size / Vector2(_view.get_size())
+	var one := map_size / Vector2(map.get_size())
+	var whole := Rect2i(Vector2i.ZERO, map.get_size())
 	var d := 20.0
 	while d < reach:
 		var spot := Vector2i((from + way * d) / one)
-		if not Rect2i(Vector2i.ZERO, _view.get_size()).has_point(spot) or not _view.get_bitv(spot):
+		if not whole.has_point(spot) or not map.get_bitv(spot):
 			return d
 		d += 6.0
 	return reach
@@ -949,16 +981,31 @@ func _make_view() -> void:
 	if _walk == null:
 		return
 	_view = _walk.duplicate()
-	var one := map_size / Vector2(_view.get_size())
 	for prop in props:
-		if not prop.cover:
-			continue
-		var r := Vector2(prop.radius, prop.radius * Prop.FLAT) / one
-		var middle := prop.position / one
-		for y in range(int(middle.y - r.y), int(middle.y + r.y) + 1):
-			for x in range(int(middle.x - r.x), int(middle.x + r.x) + 1):
-				if ((Vector2(x, y) + Vector2(0.5, 0.5) - middle) / r).length() <= 1.0 and Rect2i(Vector2i.ZERO, _view.get_size()).has_point(Vector2i(x, y)):
-					_view.set_bit(x, y, false)
+		if prop.cover and not prop.broken:
+			_shut(_view, prop.position, Vector2(prop.radius, prop.radius * Prop.FLAT))
+
+
+func _make_air() -> void:
+	if _walk == null:
+		return
+	_air = _walk.duplicate()
+	for prop in props:
+		if prop.radius > 0.0 and not prop.breaks:
+			_shut(_air, prop.position, Vector2(prop.radius, prop.radius * Prop.FLAT))
+	for stand in _stands:
+		_shut(_air, stand, Vector2(44.0, 44.0 * Rules.SQUASH))
+
+
+## map 에서 at 둘레의 타원(반지름 size)을 막습니다.
+func _shut(map: BitMap, at: Vector2, size: Vector2) -> void:
+	var one := map_size / Vector2(map.get_size())
+	var r := size / one
+	var middle := at / one
+	for y in range(int(middle.y - r.y), int(middle.y + r.y) + 1):
+		for x in range(int(middle.x - r.x), int(middle.x + r.x) + 1):
+			if ((Vector2(x, y) + Vector2(0.5, 0.5) - middle) / r).length() <= 1.0 and Rect2i(Vector2i.ZERO, map.get_size()).has_point(Vector2i(x, y)):
+				map.set_bit(x, y, false)
 
 
 ## 시야에 오래 머물렀거나 쓰러진 동료를 보아 들켰습니다. 같은 무리가 모두 깨어납니다.
@@ -1120,6 +1167,38 @@ func hero_hit(damage: float, way: Vector2, push := 46.0) -> void:
 		_stop = 0.06 if damage < 20.0 else 0.1
 		_shake = maxf(_shake, 7.0 if damage < 20.0 else 11.0)
 		hud.hurt()
+
+
+## at 둘레 radius(바닥의 px) 안의 부서지는 물건(Prop.breaks)을 모두 부숩니다. way 는 때린 것이 가던 쪽(화면)이고 조각이 그쪽으로 더 날립니다.
+## 하나라도 부쉈으면 true. 매 프레임 불러도 됩니다.
+func smash(at: Vector2, radius: float, way: Vector2) -> bool:
+	var hit := false
+	var opened := false
+	for prop in props:
+		if not prop.breaks or prop.broken or Rules.span(prop.position - at) > radius + prop.radius:
+			continue
+		hit = true
+		opened = opened or prop.cover
+		prop.set_broken(true)
+		_effects.shatter(prop, way, self)
+		for i in 5:
+			_effects.dust(prop.position + Vector2((i - 2) * prop.radius * 0.45, -prop.radius * randf_range(0.0, 0.9)), 7)
+	if opened:
+		_make_view()      # 숨을 수 있던 자리가 트입니다
+	if hit:
+		Sound.play("crate_smash" if Sound.has("crate_smash") else "fall")
+	return hit
+
+
+## 부서진 물건을 모두 되돌립니다.
+func _mend() -> void:
+	_effects.sweep()
+	var broken := props.filter(func(p: Prop) -> bool: return p.broken)
+	for prop: Prop in broken:
+		prop.set_broken(false)
+	if not broken.is_empty():
+		_make_view()
+		_grid = null      # 부서진 동안 만든 길 찾기의 칸은 버립니다
 
 
 ## 날아가는 적이 다른 적에 부딪히면 그 적도 넘어집니다. 한 번 날 때 한 사람은 한 번만 부딪힙니다.

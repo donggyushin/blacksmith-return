@@ -21,6 +21,8 @@ CAVE = {
 DEN = {                                               # 큰 공터(den.py)의 소품. 모닥불은 게임의 화로와 같은 규칙으로 몸을 막습니다
     "campfire": (62, 0, False), "log_seat": (44, 0, False), "weapon_rack": (150, 50, False), "loot": (120, 60, False), "banner": (230, 14, False), "table": (95, 48, False),
 }
+# 우두머리의 철퇴에 맞으면 부서지는 나무 짐(prop.gd 의 breaks). 바위와 기둥은 부서지지 않습니다
+BREAKS = {"cave_crates_big", "cave_crates", "cave_barrel", "cave_cart", "den_table"}
 SET = sys.argv[3] if len(sys.argv) > 3 else "cave"
 table = json.loads((TO / "props.json").read_text())
 for name, (tall, radius, cover) in {"cave": CAVE, "den": DEN}[SET].items():
@@ -36,5 +38,7 @@ for name, (tall, radius, cover) in {"cave": CAVE, "den": DEN}[SET].items():
     key = f"{SET}_{name}"
     image.save(TO / f"{key}.png", optimize=True)
     table[key] = {"foot": [int((base.min() + base.max()) / 2), int(image.height - radius * 0.6 * 0.75 - 2) if radius else image.height - 4], "radius": radius, "cover": cover}
+    if key in BREAKS:
+        table[key]["breaks"] = True
     print(key, image.size, table[key])
 (TO / "props.json").write_text(json.dumps(table))

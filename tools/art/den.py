@@ -90,6 +90,7 @@ ITEMS = [["potion", 2060, 1130], ["potion", 560, 1330]]
 # 대검은 우두머리가 놓친 그 자리에 그대로 있습니다: 연출(Ending.overpower)이 끝날 때 우두머리가 서 있던 자리의 발밑입니다. OVER 의 at 을 옮기면 함께 고칩니다
 SWORD = [1320, 1364]
 RETRY = [1300, 560]                                   # 잡히면 여기서 다시 합니다. 북쪽 길의 안쪽이라 아무에게도 보이지 않습니다
+FLAIL_REFUGE = [1262, 1990]                            # 철퇴를 든 우두머리와 싸우는 동안 리드가 물러나 있는 자리. 쇠공이 닿지 않는 남쪽 길입니다
 REACH = [1300, 1262]                                  # 숨어들어 닿을 자리. 대검의 북쪽 곁입니다
 # 뒤에 숨을 큰 물건 [그림, x, y, 뒤집기, 밝기]. 싸움이 끝난 뒤 졸개들이 옮겨 놓은 짐입니다
 COVERS = [["crates_big", 1180, 930, False, 1], ["cart", 1440, 1010, False, 1], ["crates_big", 1235, 1130, True, 1]]
@@ -171,7 +172,7 @@ if "--plan" in sys.argv:
     save_half(plan.picture(ghost, stuck), OUT / "den_back_plan.png")
     alone.measure("리드 없이", HERE, REACH)
     plan.measure("등을 돌린 뒤", HERE, REACH)
-wrong = [f"돌아온 공터의 {name} {spot} 이 {hit} 에 닿습니다" for name, spot in [("start", BACK["start"]), ("reed", BACK["reed"]), ("RETRY", RETRY), ("REACH", REACH), ("refuge", GRASP["refuge"])] if (hit := plan.touches(spot))]
+wrong = [f"돌아온 공터의 {name} {spot} 이 {hit} 에 닿습니다" for name, spot in [("start", BACK["start"]), ("reed", BACK["reed"]), ("RETRY", RETRY), ("REACH", REACH), ("refuge", GRASP["refuge"]), ("flail_refuge", FLAIL_REFUGE)] if (hit := plan.touches(spot))]
 wrong += plan.trip([BACK["reed"]] + BACK["lead"])
 wrong += [f"{name} {spot} 이 보초 {alone.watched(spot)} 에게 보입니다" for name, spot in [("RETRY", RETRY), ("리드가 떠나는 자리", HERE)] if alone.watched(spot)]
 if any(abs(around(w) - CYCLE) > 0.01 for w in LURED):
@@ -204,7 +205,11 @@ json.dump({"picture": "den.png", "walk": "den_back_walk.png", "sky": "464058", "
            "hot": BACK["hot"], "cracks": BACK["cracks"], "exits": [], "items": [], "props": PROPS + BACK["props"],
            "fights": [{"name": "den_back", "sneak": True, "caught": True, "enemies": GUARDS, "retry": RETRY, "excuses": EXCUSES, "busted": BUSTED, "lure": LURE, "grasp": GRASP},
                       # 대검을 쥔 뒤의 싸움. 쓰러지면 쥔 자리에서 다시 합니다
-                      {"name": "den_back_fight", "armed": True, "enemies": [g[:3] for g in GUARDS], "retry": GRASP["at"], "guest": GRASP["refuge"], "music": ["juggernaut", -7.0, 6.0]}]},
+                      {"name": "den_back_fight", "armed": True, "enemies": [g[:3] for g in GUARDS], "retry": GRASP["at"], "guest": GRASP["refuge"], "music": ["juggernaut", -7.0, 6.0]},
+                      # 소란에 우두머리가 철퇴를 들고 북쪽 길에서 돌아옵니다(기획서 4.7 의 5번). 등장 연출과 대화는 아직 없어, 카메라가 한 번 비추고 돌아오기만 합니다.
+                      # 곡은 첫 싸움의 것을 임시로 씁니다
+                      {"name": "den_back_chief", "armed": True, "enemies": [["chief_flail", *CHIEF]], "retry": CHIEF_RETRY, "guest": FLAIL_REFUGE, "wake_near": 620,
+                       "scene": {"from": CHIEF_RETRY, "near": 1500, "look": [CHIEF[0], CHIEF[1] - 20]}, "music": ["goliath", -7.0, 6.0]}]},
           open(OUT / "den_back.json", "w"), ensure_ascii=False, separators=(",", ":"))
 spots = {"start": START, "mouth": MOUTH, "chief": CHIEF, "chief_retry": CHIEF_RETRY, **{f"foe{i}": f[1:] for i, f in enumerate(FOES)}, **{f"item{i}": g[1:] for i, g in enumerate(ITEMS)}}
 bad = [k for k, (x, y) in spots.items() if not walk[y, x]]

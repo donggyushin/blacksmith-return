@@ -126,6 +126,43 @@ const CHIEF_FIRE := {
 	"arc_at": 150.0, "arc_life": 2.2, "ring_life": 1.6,
 	"flare": 18, "flare_time": 0.2, "burn": 9,
 }
+## 줄 달린 긴 철퇴를 들고 돌아온 우두머리(기획서 4.7 의 5번, 14장 55번). 값은 초안이고, 기획자가 해 보고 고칩니다.
+## 첫 싸움이 "물러나서 피하는" 싸움이라면 이번은 "뚫고 들어가는" 싸움입니다: 멀리서 넓게 때리고 빠르게 돌아다니는 대신,
+## 쇠공이 땅에 박혀 있는 동안에는 공격하지 못하고, 크게 휘돌릴 때의 품 안은 안전합니다.
+const FLAIL := {
+	"hp": 1250, "speed": 250.0, "radius": 30.0,          # 무거운 대검이 없어 몸이 가볍습니다(대검을 들었을 때 170)
+	# 숨을 고르는 동안 ring 만큼 떨어져 맴돕니다. 다가오는 주인공에게서 물러나는 빠르기는 shy 배로 줄여, 쫓아가면 따라잡힙니다
+	"ring": 300.0, "prowl": 1.15, "shy": 0.6, "side": 0.6, "side_far": 240.0, "hot_side": 0.7, "hop_time": 0.32,
+	"gap": [0.35, 0.65], "hot_gap": [0.2, 0.4], "pressed": 2.0,
+	"far": 480.0,         # 이보다 멀면 사슬을 타고 날아듭니다
+	"close": 150.0,       # 이보다 붙어 있으면 물러나며 쓸거나 사슬을 타고 빠져나갑니다
+	"chase": 1.2,
+	"first": ["throw", "whirl", "ride"],                 # 처음 세 번은 늘 같습니다. 하나씩 보여 줍니다
+	"deck": ["throw", "whirl", "ride", "throw", "whirl", "throw", "ride"],
+	"fend": 0.8,          # 품에 들어온 주인공을 쓸어 내며 물러날 확률
+	# 이어 치기: 방금 한 공격 → 틈 없이 이을 공격. chain 은 그럴 확률, link 는 잇기까지의 틈, quick 은 이은 공격의 예고를 줄이는 배수.
+	# 내던진 쇠공이 박히면 되당기는 대신 그 자리로 날아들 때도 있습니다(hook 의 확률)
+	"next": {"fend": ["throw", "ride"], "whirl": ["throw"], "throw": ["throw", "whirl"]},
+	"chain": 0.4, "chains": 1, "link": 0.18, "quick": 0.72, "hook": 0.4,
+	# 사슬을 타고 빠져나가기: 붙어서 hits 번 베이면 쇠공을 far 만큼 떨어진 곳에 박고 그리로 갑니다. 다시 하기까지 every 초
+	"slip": {"hits": 2, "every": 4.0, "far": 430.0, "near": 260.0, "cast": 0.2, "fly": 0.36},
+	# 체력이 half 아래가 되면 더 자주 잇고 덜 쉽니다
+	"half": 0.5, "hot_chain": 0.75, "hot_chains": 2,
+	"twice": 0.55,        # 거세진 뒤에 사슬 타고 날아들기를 연달아 두 번 할 확률
+	"ball": 26.0,         # 쇠공의 반지름
+}
+## 철퇴의 공격. warn, lock, rest, start, reach, arc, wide, radius, damage, push 의 뜻은 CHIEF_MOVES 와 같습니다.
+const FLAIL_MOVES := {
+	# 내던지기: strike 동안 곧장 날아가 박히고, stay 뒤에 yank 동안 되돌아오며 한 번 더 맞힙니다(back_damage). 옆으로 비키고, 돌아오는 길에서도 비켜 섭니다
+	"throw": {"warn": [0.7, 1.05], "lock": 0.3, "strike": 0.26, "stay": 0.55, "yank": 0.3, "rest": 0.6, "start": 460.0, "reach": 480.0, "wide": 84.0, "damage": 26, "push": 130.0, "back_damage": 22},
+	# 크게 휘돌리기: inner 와 reach 사이를 strike 동안 한 바퀴 쓸고 지나갑니다. 사슬이 머리 위로 지나는 inner 안은 안전합니다
+	"whirl": {"warn": 0.9, "lock": 0.25, "strike": 0.62, "rest": 0.95, "start": 290.0, "reach": 330.0, "inner": 150.0, "damage": 30, "push": 150.0},
+	# 사슬 타고 날아들기: lock 에 자리를 굳히며 쇠공을 던져 land 뒤에 박고, fly 동안 사슬을 타고 날아온 몸이 예고가 끝나는 순간 내려꽂힙니다.
+	# 쇠공은 다치게 하지 않습니다. 먼저 살짝 맞으면 그 뒤의 무적 때문에 정작 몸에는 맞지 않게 됩니다
+	"ride": {"warn": 1.1, "lock": 0.66, "land": 0.24, "fly": 0.4, "strike": 0.1, "rest": 1.2, "start": 600.0, "reach": 600.0, "radius": 125.0, "damage": 34, "push": 110.0},
+	# 물러나며 쓸기: 뒤로 away 만큼 뛰며 앞을 쓸어 다시 거리를 벌립니다. 뛰는 순간에 맞춰 굴러 따라붙습니다
+	"fend": {"warn": 0.55, "lock": 0.18, "strike": 0.26, "rest": 0.55, "start": 190.0, "reach": 240.0, "arc": 165.0, "away": 190.0, "damage": 24, "push": 110.0},
+}
 ## 값을 바꾸면 tools/art/cave.py 의 같은 값도 바꾸고 다시 돌립니다. 숨어 갈 길이 남는지와 난이도(--plan)를 거기서 잽니다.
 ## 눈치채지 못한 적의 시야. 바닥의 노란 부채꼴과 판정이 같은 값을 읽습니다. 벽 너머는 보지 못합니다.
 const SIGHT := {

@@ -109,7 +109,7 @@ func _process(delta: float) -> void:
 	var chief := world.chief()
 	_boss_in = move_toward(_boss_in, 1.0 if chief != null and world.fighting else 0.0, delta * 2.5)
 	if chief != null and _boss_in > 0.0:
-		var left: float = chief.hp / Rules.CHIEF.hp
+		var left: float = chief.hp / float(chief.rules.hp)
 		_boss_lag = maxf(left, move_toward(_boss_lag, left, delta * 0.3))
 	else:
 		_boss_lag = 1.0
@@ -180,14 +180,14 @@ func _mate() -> void:
 
 
 ## 우두머리의 체력. 싸우는 동안 화면 위 가운데에 보입니다. 아직 임시 그림이라 네모로 그립니다.
-## 가운데의 눈금은 대검에 불이 붙는 절반입니다.
+## 가운데의 눈금은 싸움이 거세지는 절반입니다(대검에 불이 붙거나, 철퇴를 더 자주 이어 칩니다).
 func _boss() -> void:
 	var chief := world.chief()
 	if chief == null or _boss_in <= 0.0:
 		return
 	var wide := 440.0
 	var at := Vector2(roundf((_face.size.x - wide) * 0.5), 46.0 - roundf(10.0 * (1.0 - _boss_in)))
-	var part: float = clampf(chief.hp / Rules.CHIEF.hp, 0.0, 1.0)
+	var part: float = clampf(chief.hp / float(chief.rules.hp), 0.0, 1.0)
 	var name_wide := _strong.get_string_size(Chief.NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 	var name_at := Vector2(roundf(_face.size.x * 0.5 - name_wide * 0.5), at.y - 9.0)
 	_face.draw_string_outline(_strong, name_at, Chief.NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(0.05, 0.03, 0.04, 0.85 * _boss_in))
@@ -200,7 +200,7 @@ func _boss() -> void:
 	var fill := Color("ff8a2a") if chief.burning else Color("c2382c")
 	_face.draw_rect(Rect2(at, Vector2(roundf(wide * part), 14)), Color(fill, _boss_in))
 	_face.draw_rect(Rect2(at, Vector2(roundf(wide * part), 4)), Color(fill.lightened(0.3), _boss_in))
-	_face.draw_rect(Rect2(at + Vector2(roundf(wide * Rules.CHIEF.half) - 1.0, -2.0), Vector2(2, 18)), Color(GOLD, 0.9 * _boss_in))
+	_face.draw_rect(Rect2(at + Vector2(roundf(wide * float(chief.rules.half)) - 1.0, -2.0), Vector2(2, 18)), Color(GOLD, 0.9 * _boss_in))
 
 
 func _slot(slot: Dictionary) -> void:

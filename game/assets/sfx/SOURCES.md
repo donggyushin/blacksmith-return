@@ -20,6 +20,12 @@
 | `chief_drop.ogg` | Freesound 616504 + 614062 + 390771 (위와 같음). 자르고 낮춰 겹침. 그림 폴더의 `round-2026-12-23-chief-overpower/chief_drop.py game` | 모두 CC0 1.0 | 2026-12-23 |
 | `jail_unlock.ogg` | Freesound 187341 "Unlocking Door with Key.wav" (baidonovan) + 450359 "key in antique lock unlock with handle in wood shutter door turn twists squeaks clicks latch slide unlock mechanism various on offmic.flac" (kyles) + 661641 "locking cell's door1 .wav" (bruno.auzet) + 675871 "S12-27 Jail door squeak; could be other large door.wav" (craigsmith). 자르고 낮춰 차례로 놓음 | 모두 CC0 1.0 | 2026-12-24 |
 | `jail_door.ogg` | Freesound 675871 (위와 같음) + 637583 "gate big rusty metal door garage open heavy creak rattle.flac" (kyles) + 566398 "Foley_Gate_Metal_Squeak_Stereo.wav" (Nox_Sound). 자르고 낮춰 겹침 | 모두 CC0 1.0 | 2026-12-24 |
+| `flail_spin.ogg` | Freesound 877977 + 855844 + 384890 + 450359 + 616492 "clank.wav" (Empiremonkey) + 638696 "Pickaxe" (CaptainYulef). 앞의 넷은 위와 같음. **임시, 듣지 않음** | 모두 CC0 1.0 | 2026-12-24 |
+| `flail_sweep.ogg` | `flail_spin.ogg` 와 같은 원본. 더 낮고 길게. **임시, 듣지 않음** | 모두 CC0 1.0 | 2026-12-24 |
+| `flail_throw.ogg` | Freesound 877977 + 507466 (위와 같음) + `flail_spin.ogg` 의 사슬 재료(384890, 450359, 616492, 638696). **임시, 듣지 않음** | 모두 CC0 1.0 | 2026-12-24 |
+| `flail_land.ogg` | Freesound 879268 + 868110 + 585575 + 758582 (위와 같음). 자르고 낮춰 겹침. **임시, 듣지 않음** | 모두 CC0 1.0 | 2026-12-23 |
+| `flail_yank.ogg` | Freesound 661641 + 675871 (위와 같음) + `flail_spin.ogg` 의 사슬 재료(384890, 450359, 616492, 638696). **임시, 듣지 않음** | 모두 CC0 1.0 | 2026-12-24 |
+| `crate_smash.ogg` | Freesound 536736 "Chop.ogg" (egomassive) + 534956 "ARROW_WOOD_IMPACT_SINGLE_ARCHERY_01" (JoeDinesSound) + 708223 "Arrow_Hit_1" (Mythmazter) + 879268 (위와 같음). 자르고 낮춰 흩뿌림. **임시, 듣지 않음** | 모두 CC0 1.0 | 2026-12-22 |
 
 원본 주소: `https://freesound.org/s/<번호>/`
-다듬은 과정: 그림 폴더의 `round-2026-12-22-arrow-sound/pick.py` (후보 3번), `round-2026-12-22-sword-sound/pick.py` (4번), `round-2026-12-22-heavy-sound/pick.py` (2번), `round-2026-12-23-chief-sound/pick.py` (우두머리), `round-2026-12-24-jail-sound/pick.py game` (감옥)
+다듬은 과정: 그림 폴더의 `round-2026-12-22-arrow-sound/pick.py` (후보 3번), `round-2026-12-22-sword-sound/pick.py` (4번), `round-2026-12-22-heavy-sound/pick.py` (2번), `round-2026-12-23-chief-sound/pick.py` (우두머리), `round-2026-12-24-jail-sound/pick.py game` (감옥), `round-2026-12-26-flail-sound/pick.py game` (철퇴와 상자. 사슬만 녹음한 것이 없어 작은 쇳소리를 한 알씩 잘라 촘촘히 늘어놓음)

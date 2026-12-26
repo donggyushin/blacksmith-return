@@ -26,8 +26,9 @@ func crack(at: Vector2, facing: Vector2, size: float, hot: bool, stay := false) 
 		var ahead := maxf(0.0, cos(angle - front))
 		_branch(lines, Vector2.ZERO, angle, size * (0.3 + 0.35 * ahead) * randf_range(0.75, 1.0), true, 0.55)
 	_scars.append({"at": at.round(), "lines": lines, "t": 0.0, "hot": hot, "stay": stay})
-	if _scars.size() > MOST:
-		_scars.pop_front()
+	var passing := _scars.filter(func(scar: Dictionary) -> bool: return not scar.stay)
+	if passing.size() > MOST:      # 사라지지 않는 금은 세지 않습니다
+		_scars.erase(passing[0])
 	queue_redraw()
 
 

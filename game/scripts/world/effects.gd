@@ -3,6 +3,8 @@ extends Node2D
 ## 불티, 먼지, 땅의 울림. 모두 코드로, 도트에 맞게 네모난 점으로 그립니다.
 
 var _bits: Array[Dictionary] = []
+var _shards := Shards.new()
+var _world: Fight         # 조각을 놓을 맵. 처음 부서질 때 받습니다
 
 
 ## 무거운 한 방이 땅을 때린 자리. 칼자국은 인물의 그림 안에 있어 여기서 그리지 않습니다.
@@ -43,9 +45,26 @@ func glow(at: Vector2) -> void:
 			"t": 0.0, "life": randf_range(0.3, 0.7), "size": randf_range(2.0, 4.0), "color": Color(0.6, 1.0, 0.65), "spark": false})
 
 
+## 물건이 부서져 way 쪽으로 흩어집니다.
+func shatter(prop: Prop, way: Vector2, world: Fight) -> void:
+	_world = world
+	_shards.burst(prop, way, world)
+
+
+## 남은 조각을 모두 치웁니다(싸움을 다시 시작할 때).
+func sweep() -> void:
+	_shards.clear()
+
+
+func shards() -> int:
+	return _shards.count()
+
+
 ## slow 는 화면이 멈춘 동안 불티를 늦추는 정도.
 func step(dt: float, slow: float) -> void:
 	_age(_bits, dt * slow)
+	if _world:
+		_shards.step(dt * slow, _world)
 	for bit in _bits:
 		bit.at += bit.v * dt * slow
 		if bit.get("falls", false):

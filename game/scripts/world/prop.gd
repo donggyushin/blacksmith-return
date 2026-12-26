@@ -20,6 +20,10 @@ var flip := false
 var cover := false
 ## 창살처럼 틈으로 뒤가 보이는 것이나 바닥에 누운 납작한 것. 사람이 뒤에 있어도 비치게 하지 않고, 둥근 그림자도 깔지 않습니다(props.json 의 see).
 var see := false
+## 우두머리의 철퇴에 맞으면 부서지는 나무 짐(props.json 의 breaks). 부수는 것은 Fight.smash 입니다.
+var breaks := false
+## 부서졌는지. 부서진 동안은 보이지 않고, 몸도 시야도 막지 않습니다.
+var broken := false
 
 var _sprite := Sprite2D.new()
 var _foot := Vector2.ZERO
@@ -38,6 +42,7 @@ func setup(kind_: String, at: Vector2, flip_: bool, bright := 1.0) -> void:
 	radius = row.radius
 	cover = row.get("cover", false)
 	see = row.get("see", false)
+	breaks = row.get("breaks", false)
 	_foot = Vector2(row.foot[0], row.foot[1])
 	_sprite.texture = load(DIR % (kind + ".png"))
 	if not _images.has(kind):
@@ -55,7 +60,7 @@ func setup(kind_: String, at: Vector2, flip_: bool, bright := 1.0) -> void:
 
 ## 이 물건이 그 자리에 선 사람을 가리는지.
 func hides(at: Vector2) -> bool:
-	if see or at.y >= position.y or at.y < position.y - _foot.y or absf(at.x - position.x) > _image.get_width():
+	if broken or see or at.y >= position.y or at.y < position.y - _foot.y or absf(at.x - position.x) > _image.get_width():
 		return false
 	var covered := 0
 	for point in BODY:
@@ -73,7 +78,7 @@ func fade(clear: bool, dt: float) -> void:
 
 ## 줄기나 바위 속으로 들어온 자리를 밖으로 밀어냅니다. body 는 사람의 반지름.
 func push_out(at: Vector2, body: float) -> Vector2:
-	if radius <= 0.0 or absf(at.y - position.y) > radius + body:
+	if broken or radius <= 0.0 or absf(at.y - position.y) > radius + body:
 		return at
 	var gap := at - position
 	gap.y /= FLAT
@@ -82,6 +87,22 @@ func push_out(at: Vector2, body: float) -> Vector2:
 		return at
 	var way := gap.normalized() if gap != Vector2.ZERO else Vector2.DOWN
 	return position + Vector2(way.x, way.y * FLAT) * need
+
+
+## 부수거나(on) 되돌립니다. 조각은 Shards 가 날립니다.
+func set_broken(on: bool) -> void:
+	broken = on
+	visible = not on
+	_sprite.modulate.a = 1.0
+
+
+## 뒤집기 전의 그림과, 놓인 그대로의(뒤집혔으면 뒤집힌) 그림에서 땅에 닿는 점.
+func picture() -> Image:
+	return _image
+
+
+func foot() -> Vector2:
+	return _foot
 
 
 func _draw() -> void:

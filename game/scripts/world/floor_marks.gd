@@ -68,6 +68,9 @@ func _draw_fan(foe: Bandit, ripe: float) -> void:
 func _draw_chief(chief: Chief) -> void:
 	var ripe := chief.ripe()
 	for mark: Dictionary in chief.marks():
+		if mark.shape == "ring":
+			_draw_ring(mark, ripe, chief.locked)
+			continue
 		var hot: bool = mark.get("hot", false)
 		var whole := _shape(mark, 1.0)
 		if hot:
@@ -81,11 +84,39 @@ func _draw_chief(chief: Chief) -> void:
 		draw_polyline(whole, Color(1.0, 0.8, 0.6, 0.95) if chief.locked else Color(1.0, 0.45, 0.3, 0.6), 3.0 if chief.locked else 2.0)
 
 
+## 안쪽이 빈 고리(철퇴를 크게 휘돌리는 자리). 안쪽은 안전하므로 칠하지 않고, 안쪽 테두리를 밝게 그려 들어갈 자리를 알립니다.
+func _draw_ring(mark: Dictionary, ripe: float, locked: bool) -> void:
+	var outs: PackedFloat32Array = mark.outs
+	var inner := PackedVector2Array()
+	var outer := PackedVector2Array()
+	var full := PackedVector2Array()
+	for i in outs.size():
+		var way := Rules.screen(Vector2.from_angle(mark.start + mark.span * i / maxf(outs.size() - 1, 1.0)))
+		var far := maxf(outs[i], mark.inner)
+		inner.append(mark.from + way * float(mark.inner))
+		outer.append(mark.from + way * far)
+		full.append(mark.from + way * lerpf(mark.inner, far, ripe))
+	for i in outs.size() - 1:
+		if outer[i].distance_to(inner[i]) < 2.0 or outer[i + 1].distance_to(inner[i + 1]) < 2.0:
+			continue
+		draw_colored_polygon([inner[i], inner[i + 1], outer[i + 1], outer[i]], Color(0.95, 0.22, 0.12, 0.2))
+		if ripe > 0.03:
+			draw_colored_polygon([inner[i], inner[i + 1], full[i + 1], full[i]], Color(0.95, 0.22, 0.12, 0.3))
+	if outs.size() > 1:
+		var edge := Color(1.0, 0.8, 0.6, 0.95) if locked else Color(1.0, 0.45, 0.3, 0.6)
+		draw_polyline(outer, edge, 3.0 if locked else 2.0)
+		draw_polyline(inner, edge, 3.0 if locked else 2.0)
+
+
 ## 예고의 테두리. part 는 가까운 쪽부터 채운 정도(0~1)입니다.
 func _shape(mark: Dictionary, part: float) -> PackedVector2Array:
 	var from: Vector2 = mark.from
 	var along := Rules.ground(mark.facing).normalized()
 	var points := PackedVector2Array()
+	if mark.shape == "fan" and mark.arc >= 360.0:      # 가운데 점을 넣으면 처음과 끝이 겹쳐 칠하지 못할 때가 있습니다
+		for i in 32:
+			points.append(from + Rules.screen(Vector2.from_angle(TAU * i / 32.0)) * float(mark.reach) * part)
+		return points
 	if mark.shape == "fan":
 		var half := deg_to_rad(mark.arc * 0.5)
 		points.append(from)

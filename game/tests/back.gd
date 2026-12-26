@@ -1,7 +1,7 @@
 extends Node
 ## 돌아온 공터의 시험.  ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=fork --back [--shots=폴더]
 ## T자 굴의 줄기로 내려가 넘어가기 → 북쪽 길의 어귀에서 기다리는 동안 리드가 보초들 앞에 가서 등을 돌려 놓기
-## → den.py 가 찾은 길(ghost)로 들키지 않고 대검에 닿기 → 누를 때까지 기다렸다가 대검을 쥐기 → 보초들과 싸워 이기기 → 다시 쥐고 일부러 쓰러지면 쥔 자리에서 다시 함 → 처음부터 다시 시작 → 리드를 기다리지 않고 뛰면 들키고 리드가 둘러댄 뒤 제자리로 돌아감
+## → den.py 가 찾은 길(ghost)로 들키지 않고 대검에 닿기 → 누를 때까지 기다렸다가 대검을 쥐기 → 보초들과 싸워 이기기 → 우두머리가 돌아오고 리드가 물러남 → 다시 쥐고 일부러 쓰러지면 쥔 자리에서 다시 함 → 처음부터 다시 시작 → 리드를 기다리지 않고 뛰면 들키고 리드가 둘러댄 뒤 제자리로 돌아감
 ## → 변명이 바닥나면 잡혀서 다시 하기. 끝까지 가면 BACK OK, 어긋나면 BACK FAIL.
 
 var world: Fight
@@ -104,7 +104,7 @@ func _act(hero: Hero, guest: Companion) -> Vector2:
 					return _end("FAIL 쥐는 장면의 말이 다름 %s" % [_said.slice(_quiet)], 1)
 				_start("sweep")
 		"sweep":
-			if world.fight >= world._data.fights.size():
+			if world.fight == 2:
 				print("쓸어버리기 %.1f초, 남은 체력 %.0f" % [_time, hero.hp])
 				_start("after")
 				return Vector2.ZERO
@@ -112,11 +112,21 @@ func _act(hero: Hero, guest: Companion) -> Vector2:
 				return _end("FAIL 대검을 들고도 쓰러짐", 1)
 			return _fight(hero)
 		"after":
-			if _time < 3.0:
+			# 소란에 우두머리가 철퇴를 들고 돌아오고, 리드는 쇠공이 닿지 않는 남쪽 길로 물러납니다. 싸움 자체는 tests/flail.gd 가 봅니다
+			hero.safe = 1.0
+			if _time < 5.0:
 				return Vector2.ZERO
-			if not guest.following or world.unarmed():
-				return _end("FAIL 이긴 뒤 리드가 따라오지 않거나 대검이 사라짐", 1)
-			world.begin(1)      # 싸우다 쓰러진 경우
+			if not world.chief() is FlailChief or world.foes.size() != 1 or world.unarmed() or hero.figure.who != "hero_great":
+				return _end("FAIL 이긴 뒤 우두머리가 돌아오지 않거나 대검이 사라짐", 1)
+			if guest.position.distance_to(Fight._point(world._data.fights[2].guest)) > 40.0:
+				return _end("FAIL 리드가 물러나지 않음 %s" % guest.position, 1)
+			_start("meet")
+		"meet":
+			if not world.fighting:      # 다가가면 싸움이 시작됩니다
+				return (world.chief().position - hero.position).normalized()
+			if Rules.span(world.chief().position - hero.position) > world._data.fights[2].wake_near + 20.0:
+				return _end("FAIL 다가가기 전에 우두머리와의 싸움이 시작됨", 1)
+			world.begin(1)      # 보초들과 싸우다 쓰러진 경우
 			hero.hp = 1.0
 			hero.safe = 0.0
 			hero.take(5.0, Vector2.DOWN)
