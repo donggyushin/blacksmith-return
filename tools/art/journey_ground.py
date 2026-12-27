@@ -604,12 +604,23 @@ def make(m, kit, out):
     image[alpha == 0] = 0
     data = {"picture": f"{m.NAME}.webp", "walk": f"{m.NAME}_walk.png", "water": f"{m.NAME}_water.png", "sky": "ffffff", "size": [W, H], "zones": {}} | m.DATA
     data["props"] = [[n, x, y, f, 1.0] for n, x, y, f in live] + data.get("props", [])
+    check(data, walk)
     for name, change in ({m.NAME: {}} | getattr(m, "ALSO", {})).items():
         json.dump({k: v for k, v in (data | change).items() if v is not None}, open(out / f"{name}.json", "w"), ensure_ascii=False, separators=(",", ":"))
     Image.fromarray(np.dstack([image, alpha])).save(out / f"{m.NAME}.webp", quality=93, method=4, alpha_quality=100)
     Image.fromarray((wet * 255).astype(np.uint8)).save(out / f"{m.NAME}_water.png", optimize=True)
     Image.fromarray((cv2.resize(walk, (W // 4, H // 4), interpolation=cv2.INTER_AREA) > 0).astype(np.uint8) * 255).save(out / f"{m.NAME}_walk.png", optimize=True)
     print("걸을 자리", {k: int(walk[min(y, H - 1), x]) for k, (x, y, *_r) in m.SPOTS.items()}, f"{walk.mean():.3f}", f"{time.time() - begun:.0f}초")
+
+
+def check(data, walk):
+    """적과 물건과 쉼터가 걸을 수 있는 자리에 있는지, 쉼터가 무리에게서 떨어져 있는지 봅니다. 어긋나면 파일을 쓰지 않고 끝납니다."""
+    foes = [(e[0], e[1], e[2]) for f in data["fights"] for e in f["enemies"]]
+    camps = [("쉼터", x, y) for x, y in data.get("camps", [])]
+    bad = [f"{name} ({x}, {y}) 가 걸을 수 없는 자리에 있음" for name, x, y in foes + camps + [tuple(i[:3]) for i in data["items"]] if not walk[y - 20:y + 21, x - 30:x + 31].all()]
+    bad += [f"쉼터 ({cx}, {cy}) 가 {name} ({x}, {y}) 와 너무 가까움" for _, cx, cy in camps for name, x, y in foes if np.hypot(cx - x, (cy - y) / 0.77) < 430]
+    if bad:
+        raise SystemExit("\n".join(bad))
 
 
 _light = {}

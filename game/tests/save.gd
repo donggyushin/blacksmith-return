@@ -37,6 +37,7 @@ func _ready() -> void:
 			await _den_back()
 			await _lair()
 			await _way_out()
+			await _road()
 		if "maps" in parts:
 			await _every_map()
 		if "first" in parts:
@@ -299,6 +300,35 @@ func _way_out() -> void:
 			await _reopen()
 		_check("더미가 타는 도중에 끄면 막힌 채이고, 다 탄 뒤에 끄면 트인 채다", world.barricade.open == done and world.open_line(at + Vector2(0, -120), at + Vector2(0, 40)) == done \
 			and (Sound.music_id == world._data.barricade.music[0]) == done)
+
+
+## 넓은 길. 무리마다 따로 저장됩니다. 이긴 무리는 이어해도 없고, 싸우는 도중에 꺼도 빼앗긴 것을 잃지 않습니다.
+func _road() -> void:
+	await _go("frontier")
+	var all := world.foes.size()
+	var first := world.foes.filter(func(foe: Bandit) -> bool: return foe.group == 0).size()
+	for foe: Bandit in world.foes.duplicate():
+		if foe.group == 0:
+			world.remove(foe)
+	await _frames(3)
+	world.hero.position = Fight._point(world._data.camps[1])
+	await _frames(5)
+	await _same("무리 하나를 이긴 뒤")
+	_check("이긴 무리만 없고, 지나온 쉼터에서 이어진다 %d" % world.foes.size(), world.foes.size() == all - first and world.won(0) and not world.won(1) \
+		and world.hero.position.distance_to(Fight._point(world._data.camps[1])) < 30.0)
+	world.hero.bag.gold += 50
+	world.hero.bag.add("berry")
+	var gold := world.hero.bag.gold
+	world.hero.position = Fight._point(world._data.camps[2])
+	await _frames(5)
+	var thief: Goblin = world.foes.filter(func(foe: Bandit) -> bool: return foe is Goblin and foe.group == 1)[0]
+	world.hero.position = world.settle(thief.position + Vector2(-150, 0))
+	await _until(func() -> bool: return world.fighting)
+	thief.stolen = world.loot.snatch(Rules.GOBLIN_KNIFE)
+	await _frames(5)
+	_check("금화를 빼앗긴 채 끈다 %d" % world.hero.bag.gold, world.hero.bag.gold < gold)
+	await _reopen()
+	_check("빼앗긴 것은 돌아와 있다 %d" % world.hero.bag.gold, world.hero.bag.gold == gold and world.hero.bag.count("berry") == 1 and not world.fighting)
 
 
 ## 맵 폴더에 있는 모든 맵에서, 들어서서 껐다 켜도 같은지. 맵이 열리며 장면이 나오면 도중에 꺼 보고, 다 본 뒤에도 꺼 봅니다. 새 맵을 더해도 저절로 봅니다.

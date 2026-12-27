@@ -288,6 +288,11 @@ func apart(way: Vector2) -> void:
 	_again = randf_range(0.7, 1.3)
 
 
+func calm() -> void:
+	super()
+	_home = position
+
+
 func catch_fire(_sec: float) -> void:
 	_swell(true)
 

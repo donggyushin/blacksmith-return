@@ -58,6 +58,11 @@ func setup(world_: Fight, kind_: String) -> void:
 	seat = randf() * TAU
 
 
+func calm() -> void:
+	super()
+	_home = position
+
+
 func knife() -> bool:
 	return kind == "goblin_knife"
 

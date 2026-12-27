@@ -270,7 +270,7 @@ func _ready() -> void:
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -474,6 +474,7 @@ func begin(index: int) -> void:
 					(foe as Chief).only = arg.trim_prefix("--only=")
 		foe.sneaky = _data.fights[index].get("sneak", false)
 		foe.number = i
+		foe.group = look.get("pack", 0)
 		if list[i].size() > 4:
 			foe.group = list[i][3]
 			foe.set_watch(list[i][4])
@@ -1009,6 +1010,7 @@ func _check_wild() -> void:
 		play_fight_music()
 	elif up.is_empty():
 		if fighting:
+			loot.collect()      # 바닥에 남은 것은 모두 주인공에게 돌아옵니다
 			_lull()
 		if not foes.any(func(f: Bandit) -> bool: return f.alive()):
 			fight += 1
@@ -1024,6 +1026,7 @@ func _check_wild() -> void:
 		for foe in foes:
 			if foe.awake:
 				foe.calm()
+		loot.refund()
 		_lull()
 
 
@@ -1033,7 +1036,7 @@ func _lull() -> void:
 	play_map_music()
 
 
-## 무리가 처음 알아차리며 외칩니다(맵 json 의 싸움의 lines 가운데 그 무리의 것).
+## 무리가 처음 덤빕니다. 적이 외치고(맵 json 의 싸움의 lines 가운데 그 무리의 것), 동행이 그 무리를 두고 한마디 합니다(remarks 의 cue 가 pack0, pack1, ...).
 func _call_out(pack: int) -> void:
 	if _heard.has(Vector2i(fight, pack)):
 		return
@@ -1042,6 +1045,7 @@ func _call_out(pack: int) -> void:
 		for foe in foes:
 			if foe.number == line[0] and foe.group == pack and foe.alive():
 				speech.say(foe, line[1], line[2])
+	remarks.cue("pack%d" % pack)
 	_turn_wait = maxf(_turn_wait, 0.9)
 
 
