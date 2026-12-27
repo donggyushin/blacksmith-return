@@ -1,9 +1,9 @@
 extends Node
 ## 돌아온 공터의 시험.  ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=fork --back [--shots=폴더]
 ## T자 굴의 줄기로 내려가 넘어가기 → 북쪽 길의 어귀에서 기다리는 동안 리드가 보초들 앞에 가서 등을 돌려 놓기
-## → den.py 가 찾은 길(ghost)로 들키지 않고 대검에 닿기 → 누를 때까지 기다렸다가 대검을 쥐기 → 보초들과 싸워 이기기 → 우두머리가 돌아오고 리드가 물러남 → 다시 쥐고 일부러 쓰러지면 쥔 자리에서 다시 함 → 처음부터 다시 시작 → 리드를 기다리지 않고 뛰면 들키고 리드가 둘러댄 뒤 제자리로 돌아감
+## → den.py 가 찾은 길(ghost)로 들키지 않고 대검에 닿기 → 누를 때까지 기다렸다가 대검을 쥐기 → 보초들과 싸워 이기기 → 우두머리가 돌아오는 장면이 나오고 말이 끝나자마자 싸움이 시작됨 → 다시 쥐고 일부러 쓰러지면 쥔 자리에서 다시 함 → 처음부터 다시 시작 → 리드를 기다리지 않고 뛰면 들키고 리드가 둘러댄 뒤 제자리로 돌아감
 ## → 변명이 바닥나면 잡혀서 다시 하기. 끝까지 가면 BACK OK, 어긋나면 BACK FAIL.
-## 쥐고 싸우는 것부터 시작하는 짧은 시험:  ... -- --map=den_back --fight=1 --back  (보초들과 싸우기 → 우두머리가 돌아옴 → 이어서 우두머리도 이김 → 보초들에게 쓰러지면 다시 보초들과 싸움)
+## 쥐고 싸우는 것부터 시작하는 짧은 시험:  ... -- --map=den_back --fight=1 --back  (보초들과 싸우기 → 우두머리가 돌아와 말을 나눔 → 이어서 우두머리도 이김 → 보초들에게 쓰러지면 다시 보초들과 싸움)
 
 var world: Fight
 var _shots := ""
@@ -122,6 +122,7 @@ func _act(hero: Hero, guest: Companion) -> Vector2:
 				print("쓸어버리기 %.1f초, 남은 체력 %.0f, 대검의 열 %.2f, 남은 불 %.1f초" % [_time, hero.hp, hero.heat, hero.ablaze])
 				if hero.heat < _warm.x - 0.01 and hero.ablaze <= 0.0 or hero.ablaze < _warm.y - 0.2:      # 대검은 다음 싸움까지 식지 않고 이어집니다
 					return _end("FAIL 싸움이 이어질 때 대검이 식음 %s" % _warm, 1)
+				_warm = Vector2(hero.heat, hero.ablaze)
 				_start("after")
 				return Vector2.ZERO
 			_warm = Vector2(hero.heat, hero.ablaze)
@@ -129,20 +130,22 @@ func _act(hero: Hero, guest: Companion) -> Vector2:
 				return _end("FAIL 대검을 들고도 쓰러짐", 1)
 			return _fight(hero)
 		"after":
-			# 소란에 우두머리가 철퇴를 들고 돌아오고, 리드는 쇠공이 닿지 않는 남쪽 길로 물러납니다. 싸움 자체는 tests/flail.gd 가 봅니다
-			hero.safe = 1.0
-			if _time < 5.0:
+			# 소란에 우두머리가 철퇴를 들고 돌아와 말을 나눕니다. 장면은 tests/comeback.gd 가, 싸움은 tests/flail.gd 가 자세히 봅니다
+			if world.over:
+				if world.comeback.beat == "":
+					return _end("FAIL 이긴 뒤 우두머리가 돌아오는 장면이 나오지 않음", 1)
+				if world.dialog.full() and not world.dialog.passed:
+					_said.append(world.dialog.showing())
+					world.dialog.press()
 				return Vector2.ZERO
 			if not world.chief() is FlailChief or world.foes.size() != 1 or world.unarmed() or hero.figure.who != "hero_great":
 				return _end("FAIL 이긴 뒤 우두머리가 돌아오지 않거나 대검이 사라짐", 1)
-			if guest.position.distance_to(Fight._point(world._data.fights[2].guest)) > 40.0:
-				return _end("FAIL 리드가 물러나지 않음 %s" % guest.position, 1)
+			if _said[-1] != world._data.fights[2].comeback.talk[-1][1] or not is_equal_approx(hero.heat, _warm.x) or not is_equal_approx(hero.ablaze, _warm.y):
+				return _end("FAIL 장면의 말이 끝까지 나오지 않거나 대검의 열이 바뀜 %s" % [_said[-1]], 1)
 			_start("meet")
 		"meet":
-			if not world.fighting:      # 다가가면 싸움이 시작됩니다
-				return (world.chief().position - hero.position).normalized()
-			if Rules.span(world.chief().position - hero.position) > world._data.fights[2].wake_near + 20.0:
-				return _end("FAIL 다가가기 전에 우두머리와의 싸움이 시작됨", 1)
+			if not world.fighting:      # 말이 끝나면 기다리지 않고 시작됩니다
+				return Vector2.ZERO if _time < 0.3 else _end("FAIL 말이 끝났는데 싸움이 시작되지 않음", 1)
 			if _short:      # 보초들과 싸운 뒤에 끊지 않고 이어서 끝까지 합니다
 				_pro = load("res://tests/flail.gd").new()
 				_pro.world = world

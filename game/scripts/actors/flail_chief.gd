@@ -10,6 +10,7 @@ extends Chief
 ## 장마다 손잡이의 끝이 놓인 자리(spots), 도는 그림의 각도(angles), 손잡이의 끝이 그리는 원(orbits). chief_flail_sheets.py 가 만듭니다.
 const GRIP := "res://assets/characters/chief_flail/grip.json"
 const LEASH := 78.0        # 쉬는 동안 끌고 다니는 사슬의 길이(바닥 px)
+const TOW := 132.0         # 연출에서 걸어올 때 옆으로 길게 끄는 사슬의 길이(바닥 px). 쇠공이 몸 뒤에 가리지 않습니다
 const REEL := 1500.0       # 멀리 있는 쇠공을 감아들이는 빠르기
 const OVERHEAD := 176.0    # 머리 위에서 돌릴 때 쇠공의 높이(화면 px)
 const HALO := 165.0        # 머리 위에서 돌리는 원의 크기(바닥 px)
@@ -49,6 +50,10 @@ var _hummed := 0.0         # 바람 소리를 낸 뒤 쇠공이 돈 각도
 var _hurts := 0            # 요즘 베인 횟수
 var _since := 9.0          # 마지막으로 베인 뒤 지난 시간
 var _slip_wait := 0.0
+var _path: Array[Vector2] = []      # 연출이 걸려 보낸 길(tread)
+var _pace := 0.0
+var _leash := LEASH        # 지금 끌고 있는 사슬의 길이
+var _scraped := 0.0        # 끌려온 쇠공이 돌 부스러기를 낸 뒤 온 거리
 static var _grips: Dictionary = {}
 
 
@@ -73,6 +78,30 @@ func setup(world_: Fight, kind_: String) -> void:
 
 func _values() -> Dictionary:
 	return Rules.FLAIL
+
+
+## 연출(comeback.gd): points([[x, y], ...])의 첫 자리에 서서, 쇠공을 끌며 끝까지 pace 의 빠르기로 걸어갑니다.
+func tread(points: Array, pace: float) -> void:
+	_path.clear()
+	for spot: Array in points:
+		_path.append(Vector2(spot[0], spot[1]))
+	position = _path.pop_front()
+	_turn_to(_path[0] - position)
+	_leash = TOW
+	ball = _towed()
+	lift = 0.0
+	_pace = pace
+
+
+## 아직 걸어가는 중인지.
+func treading() -> bool:
+	return not _path.is_empty()
+
+
+## 어둠에서 드러난 정도 0~1. 몸과 쇠공이 함께 어두워집니다(연출).
+func shade(bright: float) -> void:
+	modulate = Color(bright, bright, bright, modulate.a)
+	flail.modulate = modulate
 
 
 func _exit_tree() -> void:
@@ -129,6 +158,8 @@ func step(dt: float) -> void:
 			_drag(dt)
 			if awake and hero.alive():
 				_think(dt, to)
+			elif treading():
+				_tread(dt)
 		"hop":
 			_turn_to(to)
 			_drag(dt)
@@ -182,9 +213,56 @@ func step(dt: float) -> void:
 					Sound.play("flail_land", -6.0)
 	if air > 0.0 or _flying:
 		queue_redraw()
+	var lap := _lap
 	_show(before.distance_to(position))
+	if treading() and ((lap < 0.25 and _lap >= 0.25) or (lap < 0.75 and _lap >= 0.75)):      # 걷는 그림에서 발이 땅에 닿는 장입니다
+		_thump()
 	_haunt(dt)
 	flail.modulate.a = modulate.a
+
+
+## 걸어가는 동안 쇠공이 끌려오는 자리. 철퇴를 든 오른손 쪽의 비스듬한 뒤이고, 걸음에 맞춰 조금씩 흔들립니다.
+## 그 자리에 벽이나 짐이 있으면 부딪히지 않을 만큼 몸 뒤로 따라옵니다.
+func _towed() -> Vector2:
+	var way := Rules.ground(facing).normalized()
+	var hand := Vector2(_hand_at().x, _hand_at().y)
+	for side: float in [0.78, 0.62, 0.46, 0.3, 0.15]:
+		var out := (-way * 0.62 - way.orthogonal() * (side + 0.06 * sin(_lap * TAU))).normalized()
+		var spot := hand + Rules.screen(out) * TOW
+		var edge := spot - Rules.screen(way.orthogonal()) * 8.0
+		if world.settle(edge).distance_to(edge) < 1.0:
+			return spot
+	return hand - Rules.screen(way) * TOW
+
+
+## 연출이 보낸 길을 한 걸음씩 걷습니다. 끌려오는 쇠공이 바닥을 긁어 부스러기가 튑니다.
+func _tread(dt: float) -> void:
+	var left_ := _pace * dt
+	var from := position
+	while left_ > 0.0 and treading():
+		var to := _path[0] - position
+		if to.length() > left_:
+			_turn_to(to)
+			position += to.normalized() * left_
+			break
+		position = _path.pop_front()
+		left_ -= to.length()
+	ball = ball.lerp(_towed(), 1.0 - exp(-7.0 * dt))
+	_scraped += from.distance_to(position)
+	if _scraped > 24.0:
+		_scraped = 0.0
+		world.chips(ball, 1, 0.3, (from - position).normalized())
+		if randf() < 0.5:
+			world.dust(ball, 1)
+
+
+## 무거운 발이 땅에 닿고, 그 걸음에 사슬이 끌려옵니다.
+func _thump() -> void:
+	world.shake(3.6)
+	world.dust(position, 3)
+	Sound.play("chief_land", -14.0)
+	if Sound.has("chain_drag"):
+		Sound.play("chain_drag", -2.0)
 
 
 # --- 무엇을 할지 고르기 ---
@@ -613,9 +691,11 @@ func _drag(dt: float) -> void:
 	var spot := Vector2(hand.x, hand.y)
 	var gap := Rules.ground(ball - spot)
 	lift = maxf(0.0, lift - 620.0 * dt)
-	if gap.length() > LEASH:
+	if not treading():
+		_leash = move_toward(_leash, LEASH, 80.0 * dt)
+	if gap.length() > _leash:
 		_stuck = false
-		ball = spot + Rules.screen(gap.normalized()) * maxf(LEASH, gap.length() - REEL * dt)
+		ball = spot + Rules.screen(gap.normalized()) * maxf(_leash, gap.length() - REEL * dt)
 	var body := Rules.ground(ball - position)
 	if body.length() < 46.0 and body != Vector2.ZERO:      # 발밑에 깔리지 않습니다
 		ball = position + Rules.screen(body.normalized()) * 46.0
@@ -672,7 +752,7 @@ func _show(moved: float) -> void:
 	_cell = [pose[0], figure.row(pose[0], _look), pose[1]]
 	var hand := _hand_at()
 	# 팽팽하지 않은 사슬은 처집니다. 되당기기 직전에 팽팽해집니다
-	var taut := Rules.span(ball - Vector2(hand.x, hand.y)) / LEASH
+	var taut := Rules.span(ball - Vector2(hand.x, hand.y)) / _leash
 	var sag := 0.0
 	match state:
 		"hold":

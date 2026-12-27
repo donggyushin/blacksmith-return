@@ -66,6 +66,17 @@ func has_fire() -> bool:
 func cool() -> void:
 	heat = Rules.HEAT.start if has_fire() else 0.0
 	ablaze = 0.0
+	_hot.posing = 0
+
+
+## 연출에서 대검의 불을 보이거나(1) 감추거나(-1) 있는 그대로(0) 둡니다. 열과 남은 불은 바뀌지 않습니다.
+func pose_fire(how: int) -> void:
+	var shown := _hot.posing > 0
+	_hot.posing = how
+	if how > 0 and not shown:
+		_hot.ignite()
+	elif shown and how <= 0 and ablaze <= 0.0:
+		_hot.die_down()
 
 
 ## 벨 때마다 달아오릅니다. 불타는 동안에는 오르지 않습니다.

@@ -12,6 +12,8 @@ const LICK := 0.24         # 다 달아올라 불을 풀기를 기다리는 동�
 
 static var _spots: Dictionary = {}
 
+## 연출이 정한 대검의 모습. 1 은 불타고, -1 은 불을 감추고 달아오른 빛만 남기고, 0 은 있는 그대로입니다. 그림만 바뀌고, 싸움에 쓰는 열과 불(Hero.heat, ablaze)은 그대로입니다.
+var posing := 0
 var _hero: Hero
 var _seen := 0.0           # 지금 보이는 열
 var _fire := 0.0           # 지금 보이는 불
@@ -54,8 +56,9 @@ func die_down() -> void:
 func follow(dt: float) -> void:
 	var great := _hero.has_fire()
 	_clock += dt
-	_seen = move_toward(_seen, 1.0 if _hero.ablaze > 0.0 else _hero.heat, dt * SHOW) if great else 0.0
-	var want := 1.0 if _hero.ablaze > 0.0 else (LICK if _hero.heat >= 1.0 else 0.0)
+	var burning := posing > 0 or (posing == 0 and _hero.ablaze > 0.0)
+	_seen = move_toward(_seen, 1.0 if burning or _hero.ablaze > 0.0 else _hero.heat, dt * SHOW) if great else 0.0
+	var want := 1.0 if burning else (LICK if _hero.heat >= 1.0 else 0.0)
 	_fire = move_toward(_fire, want, dt / (CATCH if want > _fire else FADE)) if great else 0.0
 	var line := _line()
 	visible = great and not line.is_empty() and (_seen > 0.02 or _fire > 0.0)

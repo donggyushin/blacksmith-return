@@ -25,9 +25,11 @@
 | `flail_throw.ogg` | Freesound 877977 + 507466 (위와 같음) + `flail_spin.ogg` 의 사슬 재료(384890, 450359, 616492, 638696). **임시, 듣지 않음** | 모두 CC0 1.0 | 2026-12-24 |
 | `flail_land.ogg` | Freesound 879268 + 868110 + 585575 + 758582 (위와 같음). 자르고 낮춰 겹침. **임시, 듣지 않음** | 모두 CC0 1.0 | 2026-12-23 |
 | `flail_yank.ogg` | Freesound 661641 + 675871 (위와 같음) + `flail_spin.ogg` 의 사슬 재료(384890, 450359, 616492, 638696). **임시, 듣지 않음** | 모두 CC0 1.0 | 2026-12-24 |
+| `chain_drag.ogg` | `flail_spin.ogg` 의 사슬 재료(384890, 450359, 616492, 638696) + 758582 + 868110 + 585575 (위와 같음). 한 걸음마다 끌려오는 사슬과 돌을 긁는 쇠공. **임시, 듣지 않음** | 모두 CC0 1.0 | 2026-12-24 |
+| `chain_far.ogg` | `chain_drag.ogg` 와 같은 원본. 두 번 끌고 위를 깎아 굴의 울림을 입힘. **임시, 듣지 않음** | 모두 CC0 1.0 | 2026-12-24 |
 | `heat_full.ogg` | Freesound 564621 + 244926 + 855844 (위와 같음) + 524215 "Schwing 1" (magnuswaker). 지글거림이 커지며 불이 붙고 쇠가 낮게 욺. **임시, 듣지 않음** | 모두 CC0 1.0 | 2026-12-26 |
 | `fire_out.ogg` | Freesound 564621 + 244926 (위와 같음). 갈수록 낮아지며 잦아듦. **임시, 듣지 않음** | 모두 CC0 1.0 | 2026-12-26 |
 | `crate_smash.ogg` | Freesound 536736 "Chop.ogg" (egomassive) + 534956 "ARROW_WOOD_IMPACT_SINGLE_ARCHERY_01" (JoeDinesSound) + 708223 "Arrow_Hit_1" (Mythmazter) + 879268 (위와 같음). 자르고 낮춰 흩뿌림. **임시, 듣지 않음** | 모두 CC0 1.0 | 2026-12-22 |
 
 원본 주소: `https://freesound.org/s/<번호>/`
-다듬은 과정: 그림 폴더의 `round-2026-12-22-arrow-sound/pick.py` (후보 3번), `round-2026-12-22-sword-sound/pick.py` (4번), `round-2026-12-22-heavy-sound/pick.py` (2번), `round-2026-12-23-chief-sound/pick.py` (우두머리), `round-2026-12-24-jail-sound/pick.py game` (감옥), `round-2026-12-26-heat/pick.py game` (대검이 달아오르고 꺼지는 소리), `round-2026-12-26-flail-sound/pick.py game` (철퇴와 상자. 사슬만 녹음한 것이 없어 작은 쇳소리를 한 알씩 잘라 촘촘히 늘어놓음)
+다듬은 과정: 그림 폴더의 `round-2026-12-22-arrow-sound/pick.py` (후보 3번), `round-2026-12-22-sword-sound/pick.py` (4번), `round-2026-12-22-heavy-sound/pick.py` (2번), `round-2026-12-23-chief-sound/pick.py` (우두머리), `round-2026-12-24-jail-sound/pick.py game` (감옥), `round-2026-12-26-heat/pick.py game` (대검이 달아오르고 꺼지는 소리), `round-2026-12-26-flail-sound/pick.py game` (철퇴와 상자. 사슬만 녹음한 것이 없어 작은 쇳소리를 한 알씩 잘라 촘촘히 늘어놓음), `round-2026-12-27-comeback/pick.py game` (철퇴를 끌고 돌아오는 우두머리)

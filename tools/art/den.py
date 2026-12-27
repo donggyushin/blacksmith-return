@@ -141,6 +141,21 @@ BUSTED = "둘 다 감옥으로 끌고 가!"
 GRASP = {
     "at": [1386, 1326], "aside": "(아직 뜨거울 텐데…….)", "refuge": [1040, 1610],
 }
+# 보초들을 이기면 우두머리가 철퇴를 들고 돌아오는 장면(scripts/world/comeback.gd). 대사는 기획자가 고른 것입니다(2026-12-27, 기획서 14장의 57번).
+# hear 는 사슬 소리를 들은 리드의 말, way 는 우두머리가 북쪽 어둠에서 걸어 나와 서는 자리까지의 길(상자와 수레의 사이로 지나갑니다),
+# hero, mate 는 두 사람이 서는 자리입니다. 우두머리가 대검을 놓친 자리를 사이에 두고 마주 섭니다.
+# talk 는 [누가, 말, 말하기 전에 일어나는 일]: raise(대검을 치켜들자 불이 솟음), turn(우두머리가 리드를 봄), hush(조용해지며 다가감), loud(돌아옴).
+# shout 는 싸움이 시작되며 리드가 물러나다 외치는 말입니다. 이 싸움은 멀리 있을수록 위험합니다
+COMEBACK = {
+    "hear": "……쉿. 사슬 소리야. 그 양반, 철퇴를 꺼냈네.",
+    "way": [[1300, 330], [1300, 780], [1307, 960], [1365, 1110], [1395, 1240]], "hero": [1325, 1445], "mate": [1228, 1465],
+    "talk": [
+        ["chief", "네 아비도, 너도. 그걸 어떻게 쥐는 거지."], ["hero", "이렇게.", "raise"],
+        ["chief", "……리드. 그놈은 네가 지키겠다고 했을 텐데.", "turn"], ["reed", "지키고 있잖습니까, 바로 옆에서. 받을 빚도 좀 있고요."],
+        ["chief", "네놈한테 빚진 기억은 없다."], ["reed", "……기억 못 할 줄 알았어.", "hush"], ["hero", "좋아. 선배는 빚 받고, 나는 내 칼 받고.", "loud"],
+    ],
+    "shout": "떨어지면 더 아파! 안으로 파고들어!",
+}
 BACK = {
     "start": [1300, 300], "reed": [1300, 420],
     # 리드가 앞장서는 길 [x, y, 멈춤]. 북쪽 길의 어귀에서 주인공을 기다렸다가, 서쪽으로 돌아 보초들의 앞(남쪽)에 섭니다
@@ -174,6 +189,9 @@ if "--plan" in sys.argv:
     plan.measure("등을 돌린 뒤", HERE, REACH)
 wrong = [f"돌아온 공터의 {name} {spot} 이 {hit} 에 닿습니다" for name, spot in [("start", BACK["start"]), ("reed", BACK["reed"]), ("RETRY", RETRY), ("REACH", REACH), ("refuge", GRASP["refuge"]), ("flail_refuge", FLAIL_REFUGE)] if (hit := plan.touches(spot))]
 wrong += plan.trip([BACK["reed"]] + BACK["lead"])
+after = Plan(back, hides, fires, SMALL, [], margin=12)      # 보초들을 이긴 뒤의 장면이라 보초는 없습니다
+wrong += [f"돌아오는 장면의 {name} {COMEBACK[name]} 이 {hit} 에 닿습니다" for name in ("hero", "mate") if (hit := after.touches(COMEBACK[name]))]
+wrong += [w.replace("리드의", "돌아오는 우두머리의") for w in after.trip(COMEBACK["way"])]
 wrong += [f"{name} {spot} 이 보초 {alone.watched(spot)} 에게 보입니다" for name, spot in [("RETRY", RETRY), ("리드가 떠나는 자리", HERE)] if alone.watched(spot)]
 if any(abs(around(w) - CYCLE) > 0.01 for w in LURED):
     wrong.append("LURED 의 한 바퀴가 서로 다릅니다")
@@ -206,9 +224,10 @@ json.dump({"picture": "den.png", "walk": "den_back_walk.png", "sky": "464058", "
            "fights": [{"name": "den_back", "sneak": True, "caught": True, "enemies": GUARDS, "retry": RETRY, "excuses": EXCUSES, "busted": BUSTED, "lure": LURE, "grasp": GRASP},
                       # 대검을 쥔 뒤의 싸움. 쓰러지면 쥔 자리에서 다시 합니다
                       {"name": "den_back_fight", "armed": True, "heat": 1.0, "enemies": [g[:3] for g in GUARDS], "retry": GRASP["at"], "guest": GRASP["refuge"], "music": ["juggernaut", -7.0, 6.0]},
-                      # 소란에 우두머리가 철퇴를 들고 북쪽 길에서 돌아옵니다(기획서 4.7 의 5번). 등장 연출과 대화는 아직 없어, 카메라가 한 번 비추고 돌아오기만 합니다.
+                      # 소란에 우두머리가 철퇴를 들고 북쪽 길에서 돌아옵니다(기획서 4.7 의 5번). 보초들을 이기면 돌아오는 장면(comeback)에서 바로 이어지고,
+                      # 쓰러져 다시 할 때는 장면 없이 북쪽에 선 우두머리에게 다가가면 시작됩니다. scene 은 이 싸움부터 해 볼 때(--fight=2) 한 번 비추는 자리입니다.
                       # 곡은 첫 싸움의 것을 임시로 씁니다
-                      {"name": "den_back_chief", "armed": True, "enemies": [["chief_flail", *CHIEF]], "retry": CHIEF_RETRY, "guest": FLAIL_REFUGE, "wake_near": 620,
+                      {"name": "den_back_chief", "armed": True, "enemies": [["chief_flail", *CHIEF]], "retry": CHIEF_RETRY, "guest": FLAIL_REFUGE, "wake_near": 620, "comeback": COMEBACK,
                        "scene": {"from": CHIEF_RETRY, "near": 1500, "look": [CHIEF[0], CHIEF[1] - 20]}, "music": ["goliath", -7.0, 6.0]}]},
           open(OUT / "den_back.json", "w"), ensure_ascii=False, separators=(",", ":"))
 spots = {"start": START, "mouth": MOUTH, "chief": CHIEF, "chief_retry": CHIEF_RETRY, **{f"foe{i}": f[1:] for i, f in enumerate(FOES)}, **{f"item{i}": g[1:] for i, g in enumerate(ITEMS)}}

@@ -28,6 +28,8 @@ var stroll := Stroll.new()
 var lure := Lure.new()
 ## 달아오른 대검을 쥐는 장면(맵 json 의 싸움의 grasp).
 var grasp := Grasp.new()
+## 보초들을 이긴 뒤 우두머리가 돌아오는 장면(맵 json 의 싸움의 comeback).
+var comeback := Comeback.new()
 ## 맨손인 맵에서 대검을 되찾았는지.
 var armed := false
 var fight := 0            # 지금(또는 다음) 싸움
@@ -208,6 +210,8 @@ func _ready() -> void:
 	add_child(ending)
 	grasp.world = self
 	add_child(grasp)
+	comeback.world = self
+	add_child(comeback)
 	if _data.has("stroll"):
 		stroll.setup(self, _data.stroll)
 	menu.restart.connect(restart)
@@ -215,7 +219,7 @@ func _ready() -> void:
 		if arg.begins_with("--fight=") and given == "":      # 길을 지나 넘어온 맵에는 쓰지 않습니다
 			_first = clampi(int(arg.trim_prefix("--fight=")), 0, _data.fights.size() - 1)
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -289,7 +293,7 @@ func _make_fires() -> void:
 			_hot_lamps.append(lamp)
 
 
-## 맵의 처음부터 다시 합니다.
+## 맵의 처음부터 다시 합니다. `-- --fight=2 --scene` 을 적으면 그 싸움 앞의 장면부터 봅니다.
 func restart() -> void:
 	_seen.clear()
 	_heard.clear()
@@ -301,6 +305,8 @@ func restart() -> void:
 	passage.unpack(hero)
 	if _data.has("wake"):
 		ending.wake(_data.wake)
+	if _first > 0 and "--scene" in OS.get_cmdline_user_args():
+		_come_back()
 
 
 ## 쓰러진 싸움 앞에서 다시 합니다. 맵 json 의 싸움에 retry 자리가 있으면 거기서, 주운 물건을 그대로 들고 일어납니다.
@@ -325,12 +331,14 @@ func _retry() -> void:
 	_keep_items(left)
 	hero.position = _point(rules.retry) if _camp == Vector2.INF else _camp
 	_camera.position = hero.position
+	_come_back()      # 마지막 적과 함께 쓰러져 아직 보지 못했으면 여기서 봅니다
 
 
 ## index 번째 싸움의 처음으로 돌아갑니다.
 func begin(index: int) -> void:
 	stroll.stop()
 	grasp.stop()
+	comeback.stop()
 	for foe in foes:
 		foe.queue_free()
 	foes.clear()
@@ -585,6 +593,26 @@ func stand_and_fight() -> void:
 	play_fight_music()
 
 
+## 이 싸움 앞에 우두머리가 돌아오는 장면이 있고 아직 보지 않았으면 틉니다.
+func _come_back() -> bool:
+	var rules: Dictionary = _data.fights[fight] if fight < _data.fights.size() else {}
+	if not rules.has("comeback") or _seen.has(fight) or not hero.alive():
+		return false
+	_seen[fight] = true
+	comeback.play(chief() as FlailChief, rules.comeback)
+	return true
+
+
+## 돌아온 우두머리와 마주 선 자리에서 그대로 싸웁니다. 동행은 shout 를 외치며 쇠공이 닿지 않는 자리로 물러납니다.
+func face_again(shout: String) -> void:
+	over = false
+	hero.safe = 1.0
+	Sound.soften(0.0)
+	chief().awake = true
+	guest.dash(_point(_data.fights[fight].guest), 380.0)
+	speech.say(guest, shout, 0.55, 3.2)      # 말풍선이 주인공을 가리지 않을 만큼 물러난 뒤에 외칩니다
+
+
 ## 문이 열려 있는지.
 func door_open() -> bool:
 	return _ajar != null and _ajar.visible
@@ -752,8 +780,6 @@ func _check() -> void:
 			chief().appear()
 		_calm = CALM
 		foes.append_array(dying)
-		if _data.has("music") and not _data.has("gate"):      # 다음 싸움이 시작될 때까지는 맵의 곡으로 돌아갑니다
-			Sound.music(_data.music[0], _data.music[1], _data.music[2], 4.0)
 		hero.position = kept[0]
 		hero.hp = kept[1]
 		hero.bag = kept[2]
@@ -764,16 +790,20 @@ func _check() -> void:
 		hero.facing = kept[7]
 		hero.heat = kept[8]        # 대검의 열과 남은 불도 식지 않고 이어집니다
 		hero.ablaze = kept[9]
-		if armed and guest:      # 물러나 있을 자리까지 달려갑니다
+		if armed and guest:
 			guest.place(mate, Vector2.RIGHT)
+		if _come_back():
+			return
+		if not _data.has("gate"):      # 다음 싸움이 시작될 때까지는 맵의 곡으로 돌아갑니다
+			play_map_music()
+		if armed and guest:      # 물러나 있을 자리까지 달려갑니다
 			guest.dash(_point(_data.fights[fight].guest), Rules.HERO.speed)
 		Sound.play("gate")
 	elif not _data.has("gate"):
 		if chief() != null:
 			_chief_down()
 		fight += 1       # 끝 장면이 없는 맵은 이긴 뒤에도 그대로 돌아다닙니다
-		if _data.has("music"):
-			Sound.music(_data.music[0], _data.music[1], _data.music[2], 4.0)
+		play_map_music()
 		if armed and guest:
 			guest.fetch()
 	else:
@@ -960,6 +990,12 @@ func play_fight_music() -> void:
 	var tune: Array = _data.fights[fight].get("music", [])
 	if not tune.is_empty():
 		Sound.music(tune[0], tune[1], tune[2], 0.8)
+
+
+## 맵의 곡으로 돌아갑니다.
+func play_map_music() -> void:
+	if _data.has("music"):
+		Sound.music(_data.music[0], _data.music[1], _data.music[2], 4.0)
 
 
 ## 적이 주인공을 처음 알아차리며 외칩니다. 그동안은 둘러서기만 하고, 외침이 끝날 즈음 덤빕니다.
@@ -1228,6 +1264,12 @@ func hero_release() -> void:
 		foe.take(heat.damage, way, heat.push, true)
 		foe.catch_fire(Rules.HERO_FIRE.cling)
 		_flying_embers(foe.position + Vector2(0, -70), way, 12)
+	flare()
+
+
+## 치켜든 대검에서 불이 터지는 모습. 아무도 다치지 않아 연출(comeback.gd)에서도 씁니다.
+func flare() -> void:
+	var heat: Dictionary = Rules.HEAT
 	_stop = maxf(_stop, heat.stop)
 	_shake = maxf(_shake, heat.shake)
 	ending.burst(hero.position, heat.reach / 270.0, true)

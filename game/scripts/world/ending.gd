@@ -161,9 +161,9 @@ func burst(at: Vector2, size := 1.0, behind := false) -> void:
 	_burst(at, 40.0, 210.0, 1000.0 * size, -10.0 if behind else 8.0)
 	var made := _things.slice(before)
 	get_tree().create_timer(1.8, false).timeout.connect(func() -> void:
-		for thing: Variant in made:
-			_things.erase(thing)
+		for thing: Variant in made:      # 그 전에 장면이 끝나 이미 치워졌을 수 있습니다
 			if is_instance_valid(thing):
+				_things.erase(thing)
 				thing.queue_free())
 
 
