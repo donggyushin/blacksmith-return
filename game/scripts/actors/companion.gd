@@ -21,6 +21,7 @@ var world: Fight
 var figure := Figure.new()
 var facing := Vector2.DOWN
 var head := 176.0       # 발에서 말풍선 꼬리 끝까지
+var stride := 1.0       # 보폭. 리드를 1 로 보고, 키가 작을수록 종종걸음이 됩니다
 ## 따라다니는 중인지. 연출이 끝나면 켭니다.
 var following := false
 ## 연출이 보낸 자리. INF 가 아니면 그리로 걸어갑니다.
@@ -197,7 +198,7 @@ func step(dt: float) -> void:
 		var went := position - before
 		if went.length() > 0.2 * _speed * dt:
 			facing = facing.slerp(went.normalized(), 1.0 - exp(-14.0 * dt)).normalized() if facing.dot(went) > -0.9 else went.normalized()
-		_lap = fposmod(_lap + went.length() / figure.gait(facing, LAP, WALK_LAP)[1], 1.0)
+		_lap = fposmod(_lap + went.length() / (_gait()[1] * stride), 1.0)
 		_still = 0.0
 	else:
 		_speed = 0.0
@@ -254,9 +255,14 @@ func _drop_crumb(hero: Hero) -> void:
 		_trail.append(hero.position)
 
 
+## 지금 걸음을 그릴 [동작, 한 바퀴에 가는 거리, 그릴 방향].
+func _gait() -> Array:
+	return figure.gait(facing, LAP, WALK_LAP)
+
+
 func _show() -> void:
 	if _speed > 12.0 and figure.columns("run") > 0:
-		var gait := figure.gait(facing, LAP, WALK_LAP)
+		var gait := _gait()
 		figure.show_frame(gait[0], int(_lap * maxi(figure.row_frames(gait[0], gait[2]), 1)), gait[2])
 	else:
 		_lap = 0.0

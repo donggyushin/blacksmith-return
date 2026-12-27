@@ -177,9 +177,59 @@ def potion():
     return finish(total, 0.5)
 
 
+# --- 하늘 나룻배 -----------------------------------------------------------
+def boing():
+    """슬라임이 한 번 튀는 말랑한 소리."""
+    s = 0.24
+    t = t_of(s)
+    freq = 170 + 330 * np.clip(t / 0.10, 0, 1) ** 0.7 + 26 * np.sin(2 * np.pi * 19 * t)
+    body = np.sin(2 * np.pi * np.cumsum(freq) / RATE)
+    return finish(body * env(s, 0.004, 0.2, curve=2.2) + bandpass(noise(s), 300, 900) * env(s, 0.001, 0.03) * 0.3, 0.5)
+
+
+def lamp():
+    """등불 하나가 켜지는 맑은 소리."""
+    s = 0.7
+    total = place(np.zeros(int(RATE * s)), chime(note("B5"), 0.6, 0.8) * 0.7, 0.03)
+    place(total, chime(note("F#6"), 0.55, 0.5) * 0.35, 0.09)
+    return finish(total + bandpass(noise(s), 900, 3200) * env(s, 0.004, 0.06) * 0.25, 0.5)
+
+
+def pot_clang():
+    """쇠냄비가 쨍 하고 울리는 소리. 음이 서로 어긋나야 쇠로 들립니다."""
+    s = 1.1
+    t = t_of(s)
+    total = np.zeros_like(t)
+    for ratio, amp, fade in ((1.0, 1.0, 4.0), (1.48, 0.8, 5.5), (2.11, 0.6, 7.0), (2.57, 0.5, 9.0), (3.43, 0.35, 12.0), (4.62, 0.25, 16.0)):
+        total += amp * np.sin(2 * np.pi * 540 * ratio * t) * np.exp(-t * fade)
+    return finish(total * np.clip(t / 0.001, 0, 1) + bandpass(noise(s), 1200, 6000) * env(s, 0.0005, 0.03) * 1.4, 0.75)
+
+
+def boat_rise():
+    """등불 셋이 다 켜져 배가 떠오르는 소리. 낮은 울림이 올라가고 그 위로 작은 종이 흩어집니다."""
+    s = 1.9
+    hum = sum(sweep(f, f * 1.5, s, 1.4) * a for f, a in ((110, 0.6), (165, 0.4), (220, 0.3)))
+    total = hum * bell(s, 0.5, 0.26) * (0.85 + 0.15 * np.sin(2 * np.pi * 6 * t_of(s)))
+    total += bandpass(noise(s), 500, 2200) * bell(s, 0.55, 0.2) * 0.25
+    for i, name in enumerate(("E5", "B5", "E6", "G#6", "B6")):
+        place(total, chime(note(name), 0.8, 0.6) * 0.32, 0.15 + i * 0.13)
+    return finish(total, 0.6)
+
+
+def boat_fright():
+    """배가 놀라 우뚝 서는 소리."""
+    s = 0.6
+    t = t_of(s)
+    freq = 420 - 230 * (t / s) ** 0.6 + 34 * np.sin(2 * np.pi * 17 * t)
+    wail = np.sin(2 * np.pi * np.cumsum(freq) / RATE) + 0.4 * np.sin(2 * np.pi * np.cumsum(freq * 2.0) / RATE)
+    creak = bandpass(np.sign(sweep(62, 40, s)), 250, 1300) * bell(s, 0.3, 0.2) * 0.35
+    return finish(wail * env(s, 0.008, 0.55, curve=1.6) + creak, 0.55)
+
+
 SOUNDS = {
     "roll": roll, "hurt": hurt, "fall": fall,
     "warn": warn, "bow_draw": bow_draw, "gate": gate, "potion": potion,
+    "boing": boing, "lamp": lamp, "pot_clang": pot_clang, "boat_rise": boat_rise, "boat_fright": boat_fright,
 }
 
 

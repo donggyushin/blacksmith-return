@@ -41,6 +41,10 @@ var lockup := Lockup.new()
 var plan := Plan.new()
 ## 뒤져서 찾는 방(맵 json 의 finds).
 var finds := Finds.new()
+## 하늘 나룻배의 퍼즐(맵 json 의 ferry).
+var ferry := Ferry.new()
+## 꽃밭의 순한 슬라임과, 그 하나를 몰아 냄비에 담는 놀이(맵 json 의 critters, herd).
+var herd := Herd.new()
 ## 고블린이 낚아챈 것과, 바닥에 쏟아진 것.
 var loot := Loot.new()
 ## 절벽 너머로 멀리 내려다보이는 계곡(맵 json 의 vista). 없으면 null.
@@ -224,6 +228,14 @@ func _ready() -> void:
 	_camera.limit_top = 0
 	_camera.limit_right = int(map_size.x)
 	_camera.limit_bottom = int(map_size.y)
+	ferry.world = self
+	add_child(ferry)
+	if _data.has("ferry"):
+		ferry.setup(_data.ferry)
+	herd.world = self
+	add_child(herd)
+	if _data.has("critters") and _data.has("meadow"):
+		herd.setup(_data)
 	add_child(hud)
 	coach.world = self
 	add_child(coach)
@@ -235,6 +247,7 @@ func _ready() -> void:
 	add_child(map_window)
 	menu.map = map_window
 	add_child(menu)
+	speech.hud = hud
 	add_child(speech)
 	add_child(dialog)
 	cinema.world = self
@@ -270,7 +283,7 @@ func _ready() -> void:
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -431,6 +444,8 @@ func begin(index: int) -> void:
 	hero.bag.reset()
 	_lay_items()
 	finds.reset()
+	ferry.reset()
+	herd.reset()
 	hero.slide = Vector2.ZERO
 	hero.safe = 0.5
 	hero.facing = Vector2.UP
@@ -526,6 +541,11 @@ func _process(delta: float) -> void:
 		if dialog.open:
 			if Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("roll"):
 				dialog.press()
+		elif ferry.on():      # 나루터에는 싸움이 없어, 공격 키로 태우고 내리고 사슬을 풉니다
+			if Input.is_action_just_pressed("attack"):
+				ferry.press()
+			elif not over and Input.is_action_just_pressed("roll"):
+				hero.press("roll")
 		elif over:
 			if Input.is_action_just_pressed("attack"):
 				grasp.press()
@@ -539,6 +559,9 @@ func _process(delta: float) -> void:
 			hero.press("attack")
 		elif Input.is_action_pressed("attack"):
 			hero.hold_attack()
+		if Input.is_action_just_pressed("hint"):
+			ferry.hint()
+			herd.hint()
 		if not over and Input.is_action_just_pressed("swap"):
 			hero.press("swap")
 		for i in 2:
@@ -577,7 +600,7 @@ func _process(delta: float) -> void:
 		_keep_apart()
 		_check()
 		if fight >= _data.fights.size() or loose(_data.fights[fight]):      # 몰래 지나가는 굴과 넓은 길은 적을 남기고 떠날 수 있습니다
-			passage.step(_data.get("exits", []))
+			passage.step([] if ferry.shut() else _data.get("exits", []))
 	if guest:
 		guest.step(dt)
 		lure.step(dt)
@@ -593,6 +616,8 @@ func _process(delta: float) -> void:
 	_smoulder(dt)
 	_mind_edges(dt)
 	finds.step(dt)
+	ferry.step(dt)
+	herd.step(dt)
 	coach.step(real)
 	speech.step(real)
 	if not hero.alive():
@@ -800,9 +825,9 @@ func _mind_edges(dt: float) -> void:
 		_hold_back(_data.pack)
 	if _data.has("barred") and _hold_back(_data.barred) and guest:
 		guest.fetch()
-	var stay := finds.hold()
-	if not stay.is_empty():
-		_hold_back(stay)
+	for stay: Dictionary in [finds.hold(), ferry.hold()]:
+		if not stay.is_empty():
+			_hold_back(stay)
 
 
 ## 주인공을 rule.edge([x, y, 반지름]) 밖으로 세우고 동행이 rule.ask 를 말합니다. 막았으면 true.
@@ -824,6 +849,8 @@ func _hold_back(rule: Dictionary) -> bool:
 
 ## 주인공을 따라갈 때 카메라가 볼 자리.
 func _hero_view() -> Vector2:
+	if ferry.on():
+		return ferry.view()
 	return hero.position + Vector2(0, -50) + hero.facing * 26.0
 
 
@@ -1459,6 +1486,7 @@ func hero_strike(rules: Dictionary) -> void:
 		_shake = maxf(_shake, 4.0)
 	barricade.struck(rules, burning)
 	finds.struck(rules)
+	herd.struck(rules)
 	if burning:
 		_leave_fire(rules.get("fire", ""))
 
@@ -1492,6 +1520,7 @@ func hero_release() -> void:
 	flare()
 	barricade.scorched()
 	finds.struck({"reach": heat.reach, "arc": 360.0})
+	herd.struck({"reach": heat.reach, "arc": 360.0})
 
 
 ## 치켜든 대검에서 불이 터지는 모습. 아무도 다치지 않아 연출(comeback.gd)에서도 씁니다.
