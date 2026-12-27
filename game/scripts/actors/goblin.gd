@@ -62,6 +62,7 @@ func setup(world_: Fight, kind_: String) -> void:
 	core = 52.0
 	add_child(figure)
 	figure.setup(kind, true)
+	figure.outline()
 	_home = position
 	_wait = randf_range(0.3, 0.9)
 	_hops = rules.get("hops", 1)
@@ -586,4 +587,4 @@ func _show(moved: float) -> void:
 func _draw() -> void:
 	var size := clampf(1.0 - air / 260.0, 0.45, 1.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.42))
-	draw_circle(Vector2.ZERO, 26.0 * size, Color(0.03, 0.02, 0.05, 0.36 * size))
+	draw_circle(Vector2.ZERO, 30.0 * size, Color(0.03, 0.02, 0.05, 0.52 * size))

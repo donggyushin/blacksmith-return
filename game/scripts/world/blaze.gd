@@ -126,7 +126,7 @@ func step(dt: float) -> void:
 	_lamp.enabled = lit > 0.0
 	if lit > 0.0:
 		_lamp.position = middle / lit + Vector2(0, -20)
-		_lamp.energy = minf(lit / 5.0, 1.0) * (0.6 if ours else 1.0) * (1.0 + 0.06 * sin(world.clock * 17.0))
+		_lamp.energy = world.glare() * minf(lit / 5.0, 1.0) * (0.6 if ours else 1.0) * (1.0 + 0.06 * sin(world.clock * 17.0))
 	queue_redraw()
 
 

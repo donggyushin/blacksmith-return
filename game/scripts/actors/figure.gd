@@ -19,6 +19,8 @@ const FLASH := "shader_type canvas_item;
 uniform float flash = 0.0;
 uniform float lit = 0.0;
 uniform vec3 dye = vec3(-1.0, 1.0, 1.0);
+uniform bool line = false;
+const vec2 BESIDE[12] = vec2[](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0), vec2(2.0, 0.0), vec2(-2.0, 0.0), vec2(0.0, 2.0), vec2(0.0, -2.0), vec2(1.0, 1.0), vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(-1.0, -1.0));
 vec3 to_hsv(vec3 c) { vec4 p = mix(vec4(c.bg, -1.0, 2.0 / 3.0), vec4(c.gb, 0.0, -1.0 / 3.0), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
 	float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-6)), d / (q.x + 1e-6), q.x); }
 vec3 to_rgb(vec3 c) { return c.z * mix(vec3(1.0), clamp(abs(fract(c.xxx + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0), c.y); }
@@ -28,7 +30,12 @@ void fragment() { if (dye.x >= 0.0) { vec3 hsv = to_hsv(texture(TEXTURE, UV).rgb
 		if (hsv.x > 0.472 && hsv.x < 0.695) COLOR.rgb = to_rgb(vec3(fract(hsv.x + dye.x), min(hsv.y * dye.y, 1.0), min(hsv.z * dye.z, 1.0))) * tint.rgb; }
 	COLOR.rgb = COLOR.rgb * (1.0 + 1.6 * flash) + vec3(0.42, 0.36, 0.28) * flash;
 	float rim = (1.0 - texture(TEXTURE, UV + vec2(0.0, -3.0) * TEXTURE_PIXEL_SIZE).a) + 0.4 * (1.0 - texture(TEXTURE, UV + vec2(0.0, -7.0) * TEXTURE_PIXEL_SIZE).a);
-	COLOR.rgb = COLOR.rgb * (1.0 + 0.9 * lit * vec3(1.0, 0.55, 0.3)) + vec3(2.4, 1.1, 0.35) * min(rim, 1.0) * lit; }"
+	COLOR.rgb = COLOR.rgb * (1.0 + 0.9 * lit * vec3(1.0, 0.55, 0.3)) + vec3(2.4, 1.1, 0.35) * min(rim, 1.0) * lit;
+	if (line && texture(TEXTURE, UV).a < 0.5) {
+		float side = dFdx(UV.x) < 0.0 ? -1.0 : 1.0; float body = 0.0; float sunny = 0.0;
+		for (int i = 0; i < 12; i++) { float there = step(0.5, texture(TEXTURE, UV + BESIDE[i] * TEXTURE_PIXEL_SIZE).a);
+			body = max(body, there); if (BESIDE[i].x * side + BESIDE[i].y > 0.5) sunny = max(sunny, there); }
+		COLOR = mix(vec4(0.05, 0.03, 0.06, 0.55), vec4(1.0, 0.96, 0.80, 0.85), sunny) * vec4(1.0, 1.0, 1.0, body * tint.a); } }"
 
 ## 천천히 걷는 연출(calm)이라도 1초에 이보다 빨리 가면 달리는 그림을 씁니다.
 const CALM := 90.0
@@ -153,6 +160,12 @@ func flash(amount: float) -> void:
 func dye(hue: float, rich: float, bright: float) -> void:
 	var turned := fposmod(hue - 203.0, 360.0) / 360.0
 	(_sprite.material as ShaderMaterial).set_shader_parameter("dye", Vector3(-1.0, 1.0, 1.0) if turned == 0.0 else Vector3(turned, rich, bright))
+
+
+## 몸 둘레에 2px 의 선을 두릅니다. 해를 받는 왼쪽 위는 밝고 반대쪽은 어둡습니다(뒤집어 그려도 그대로).
+## 풀과 꽃도 검은 윤곽으로 그려져 있어, 작고 풀빛인 고블린은 이 선이 없으면 풀숲에 묻힙니다.
+func outline() -> void:
+	(_sprite.material as ShaderMaterial).set_shader_parameter("line", true)
 
 
 ## 앞쪽(화면 위)의 불빛을 받는 정도. 윤곽 위쪽이 주황으로 밝아집니다.

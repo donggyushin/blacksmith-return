@@ -15,6 +15,7 @@ var slide := Vector2.ZERO
 var air := 0.0
 var air_speed := 0.0
 var _flash := 0.0
+var _blink := 1.0          # 맞은 순간에 하얗게 번쩍이는 세기
 var _step := 0.0
 
 const SLIDE_DRAG := 9.0
@@ -54,7 +55,7 @@ func step_body(dt: float) -> void:
 			landed()
 	position = world.settle(position)
 	_flash = maxf(0.0, _flash - dt * 9.0)
-	figure.flash(_flash)
+	figure.flash(_flash * _blink)
 	figure.position.y = -air
 
 
