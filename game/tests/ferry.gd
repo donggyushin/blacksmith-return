@@ -8,7 +8,7 @@ extends Node
 ##   --only=early   첫 배가 뜨기도 전에 슬라임부터 잡아 와서 풀기.
 ##   --only=hunt    슬라임 몰기만 되풀이해 걸리는 시간을 잽니다(--map=frontier_back --tries=30). --naive 는 돌아가서 몰 줄 모르고 곧장 쫓아가기만 하는 사람입니다.
 ##   --only=swat    처음 지나는 길의 꽃밭에서 순한 슬라임을 칼, 대검, 불타는 대검으로 베어 봅니다(--map=frontier). 베이지 않고 튕겨 달아나기만 하는지.
-##   --every=0.5    촘촘히 찍음.   --fast  배가 건너는 동안 Q 를 누르고 있음.
+##   --every=0.5    촘촘히 찍음(--beat=danger 를 더하면 그 마디에서만. 마디는 ferry.gd 의 beat).   --fast  배가 건너는 동안 Q 를 누르고 있음.
 
 const STEP := 12.0         # 가려는 자리에 이만큼 가까우면 다 온 것으로 봅니다
 
@@ -24,6 +24,7 @@ static var _spent: Array[String] = []      # 대목마다 누른 횟수와 걸�
 var world: Fight
 var _shots := ""
 var _every := 0.0
+var _beat := ""
 var _only := ""
 var _tries := 20
 var _naive := false
@@ -39,6 +40,8 @@ func _ready() -> void:
 			_shots = arg.trim_prefix("--shots=")
 		elif arg.begins_with("--every="):
 			_every = float(arg.trim_prefix("--every="))
+		elif arg.begins_with("--beat="):
+			_beat = arg.trim_prefix("--beat=")
 		elif arg.begins_with("--only="):
 			_only = arg.trim_prefix("--only=")
 		elif arg.begins_with("--tries="):
@@ -66,9 +69,9 @@ func _process(delta: float) -> void:
 	for text: String in world.speech.showing():
 		if _heard.is_empty() or _heard[-1] != text:
 			_heard.append(text)
-	if _every > 0.0 and _clock >= _next:
+	if _every > 0.0 and _clock >= _next and _beat in ["", world.ferry.beat]:
 		_next = _clock + _every
-		_shoot("t%05.1f" % _clock)
+		_shoot("t%06.2f" % _clock)
 
 
 # --- 1. 모든 방법 ---
