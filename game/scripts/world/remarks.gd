@@ -3,7 +3,7 @@ extends Node
 ## 걷다가 저절로 나누는 짧은 말(맵 json 의 remarks). 걸음을 멈추지 않고 말풍선으로 나오며, 하나씩 한 번만 합니다.
 ## 맵 json: "remarks": [{"at": [x, y], "near": 거리, "say": [["guest", "말"], ["hero", "말"], ...]}, ...]
 ##   after 를 적으면 그 차례의 싸움을 이긴 뒤에만 합니다(0 이 첫 싸움. 넓은 길에서는 무리의 번호). at 이 없고 after 만 있으면 이기자마자 합니다.
-## 싸우는 동안과 장면이 나오는 동안에는 말하지 않습니다. 나누던 말이 싸움에 끊기면, 싸움이 끝난 뒤에 처음부터 한 번 더 합니다(그새 멀리 갔으면 버림).
+## 싸우는 동안과 장면이 나오는 동안, 새 맵이 아직 어두운 동안에는 말하지 않습니다. 나누던 말이 싸움에 끊기면, 싸움이 끝난 뒤에 처음부터 한 번 더 합니다(그새 멀리 갔으면 버림).
 ##   cue 를 적으면 걷다가 나누는 말이 아니라, 그 일이 처음 벌어진 순간에 외치는 말입니다. 싸우는 중에도 바로 나옵니다:
 ##   split(칼에 벤 슬라임이 둘로 갈라짐), pack0·pack1·…(넓은 길에서 그 번호의 무리가 처음 덤빔). 부르는 쪽은 cue(이름)입니다.
 
@@ -36,6 +36,9 @@ func step(dt: float) -> void:
 		return
 	if world.over or world.cinema.busy or world.passage.busy or world.dialog.open or not world.hero.alive():
 		return
+	if world.passage.dark():      # 맵이 어둠에서 열리면, 다 밝아진 뒤에 첫말을 꺼냅니다
+		_wait = 0.4
+		return
 	_wait -= dt
 	if _wait > 0.0:
 		return
@@ -46,6 +49,11 @@ func step(dt: float) -> void:
 		var stay := Speech.reading(line[1])
 		world.speech.say(world.hero if line[0] == "hero" else world.guest, line[1], 0.0, stay)
 		_wait = stay + PAUSE
+
+
+## 끝까지 나눈 말의 차례. 저장(core/save.gd)이 적습니다. 나누다 만 말은 빠지므로, 이어하면 처음부터 다시 합니다.
+func heard() -> Array:
+	return said.keys().filter(func(i: int) -> bool: return i != _now or _queue.is_empty())
 
 
 ## name_ 의 일이 막 벌어졌습니다. 그에 맞는 말이 있고 아직 하지 않았으면 그 자리에서 외칩니다.

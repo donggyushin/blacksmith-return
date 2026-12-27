@@ -39,6 +39,7 @@ one "우두머리와 함께 쓰러짐" "CHIEF OK" 1500 -- --map=den --fight=1 --
 one "부서지는 짐" "SMASH OK" 6000 -- --map=den --smash & pids+=($!)
 one "나루터 가는 길" "ROAD OK" 12000 -- --map=frontier --road & pids+=($!)
 one "호수로 돌아가는 길" "ROAD OK" 12000 -- --map=frontier --road --side & pids+=($!)
+one "싸우지 않고 달아나는 길" "ROAD OK" 12000 -- --map=frontier --road --shun & pids+=($!)
 one "막힌 입구를 태우고 나가기" "WAY_OUT OK" 6000 -- --map=cave_back --way_out & pids+=($!)
 one "우두머리의 방" "LAIR OK" 12000 -- --map=lair --lair & pids+=($!)
 one "아침에 지도를 펴고 길 고르기" "PLAN OK" 9000 -- --map=mountain_back --plan & pids+=($!)

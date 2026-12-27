@@ -1,7 +1,8 @@
 extends Node
 ## 넓은 길에서 무리마다 따로 사는 싸움(맵 json 의 싸움의 wild. fight.gd 의 _check_wild)의 시험.
 ##   ./game/tests/godot.sh --headless --path game --fixed-fps 60 -- --map=frontier --packs
-## 1. 다가간 무리만 덤빔  2. 멀리 달아나면 그만 쫓고, 빼앗긴 것이 돌아옴  3. 쓰러지면 지나온 쉼터에서 일어나고, 이긴 무리는 다시 나오지 않음  4. 남기고 떠날 수 있음  5. 모두 이기면 싸움이 끝남
+## 1. 다가간 무리만 덤빔  2. 멀리 달아나면 그만 쫓고, 빼앗긴 것이 돌아옴  3. 쓰러지면 지나온 쉼터에서 일어나고, 이긴 무리는 다시 나오지 않음  4. 모두 이기면 싸움이 끝남
+## 5. 다른 무리와 싸우는 동안에도, 멀리 뒤처진 무리는 그만 쫓음  6. 쫓기는 중에도 문으로 달아날 수 있고, 그동안 맞지 않으며, 빼앗긴 것이 돌아옴
 ## 모두 맞으면 PACKS OK, 어긋나면 PACKS FAIL.
 
 var world: Fight
@@ -126,7 +127,22 @@ func _run() -> void:
 	_check("모두 이기면 싸움이 끝난다", world.fight == 1 and not world.fighting and world.won(5))
 	world.begin(0)
 
-	# 남기고 떠나기
+	# 따돌리기
+	_stand(0, 260.0)
+	await _until(func() -> bool: return world.fighting, 1.0)
+	_stand(3, 260.0)
+	await _until(func() -> bool: return _awake().size() == 2, 1.0)
+	var both := _awake()
+	await _until(func() -> bool: return _awake().size() == 1, 6.0)
+	_check("다른 무리와 싸우는 동안에도 멀리 뒤처진 무리는 그만 쫓는다 %s → %s" % [both, _awake()], both.size() == 2 and _awake() == [3] and world.fighting)
+
+	# 쫓기며 떠나기. 새 맵이 열리면 이 시험도 사라지므로, 화면이 어두워지는 동안에 봅니다
+	thief = _pack(3).filter(func(foe: Bandit) -> bool: return foe is Goblin and foe.knife())[0]
+	hero.bag.gold = 40
+	thief.stolen = {"gold": 20}
+	hero.safe = 0.0
 	hero.position = Fight._point(world._data.exits[0].at)
-	await _until(func() -> bool: return world.passage.busy, 3.0)
-	_check("무리를 남기고도 다음 맵으로 떠난다", world.passage.busy and world.foes.size() == all)
+	await _until(func() -> bool: return world.passage.busy, 1.0)
+	_check("쫓기는 중에도 문으로 달아나고, 빼앗긴 것이 돌아온다 %d" % hero.bag.gold, world.passage.busy and world.fighting and hero.bag.gold == 60)
+	var hp := hero.hp
+	_check("문을 지나는 동안에는 맞지 않는다", not world.hero_hit(50.0, Vector2.DOWN, 0.0) and hero.hp == hp)

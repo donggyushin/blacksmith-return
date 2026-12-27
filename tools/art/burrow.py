@@ -118,7 +118,7 @@ if "--plan" in sys.argv:
     plan.measure("위 방", REST, GOAL)
 Image.fromarray(np.clip(image, 0, 255).astype(np.uint8)).save(OUT / "burrow.png", compress_level=6)
 Image.fromarray((cv2.resize(walk, (W // 4, H // 4), interpolation=cv2.INTER_AREA) > 0).astype(np.uint8) * 255).save(OUT / "burrow_walk.png", optimize=True)
-json.dump({"picture": "burrow.png", "walk": "burrow_walk.png", "sky": "464058", "lit": True, "size": [W, H], "start": START, "zones": {},
+json.dump({"picture": "burrow.png", "walk": "burrow_walk.png", "sky": "464058", "lit": True, "size": [W, H], "start": START, "face": [-1, 0], "zones": {},
            "braziers": BRAZIERS, "lamps": [],
            # 곡은 기획자가 아직 고르지 않았습니다. 굴의 곡을 낮춰 임시로 씁니다
            "music": ["drums_of_the_deep", -4.0, 8.0], "unarmed": True, "guest": ["reed", *REED], "lead": LEAD, "exits": EXITS, "ghost": route, "rush": rush,

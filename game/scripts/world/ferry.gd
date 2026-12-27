@@ -49,7 +49,7 @@ var _told := {}                   # 한 번만 하는 말
 var _asked: Array[int] = [0, 0, 0]      # 배마다 들은 힌트의 수
 var _why := ""                    # 방금 밀린 까닭에 맞춘 힌트. 다음에 물으면 이것부터 말합니다
 var _west := false                # 서쪽 문으로 되돌아가는 중인지
-var _eager := false               # 셋째 배에 졸개 오크가 제가 먼저 올라탔는지
+var _eager := false               # 이번에 선착장에 오른 뒤로 졸개 오크가 제가 먼저 올라탔는지
 var _road: Array[Vector2] = []    # 연출에서 주인공이 걸어갈 길
 var _shade := Node2D.new()        # 골짜기 바닥의 배 그림자
 var _gaze := Vector2.INF          # 연출이 정한 카메라의 자리
@@ -266,6 +266,8 @@ func _pick_up() -> void:
 		_hang_pot()
 	var runt: Traveler = folk[_rules.shy]
 	if was.done:
+		boat.moor(Fight._point(_rules.boat.far))      # 마지막 배는 저쪽에 남아 있습니다
+		_docked = false
 		_pot.texture = load(SkyBoat.ART % "cauldron_open")
 		runt.put(runt.away)
 		pet.dress(slime)
@@ -379,15 +381,16 @@ func _mind_west() -> void:
 	_write_down()
 
 
-## 셋째 배에는 이쪽에 둘만 남습니다. 주인공이 선착장에 오르면 졸개 오크가 신이 나서 먼저 올라탑니다.
+## 주인공이 선착장에 있으면 졸개 오크가 신이 나서 먼저 올라탑니다. 제 무리가 다 건너간 둘째 배에는 한 번만, 이쪽에 둘만 남은 셋째 배에는 선착장에 오를 때마다입니다.
 func _mind_dock() -> void:
 	var here: bool = world.hero.position.x > _post.position.x - DOCK
 	if not here:
 		_eager = false
-	elif trip == 2 and _docked and not _eager and not seats.has(_rules.shy):
+	elif (trip == 2 or (trip == 1 and not _told.has("hop"))) and _docked and not _eager and not seats.has(_rules.shy):
 		_eager = true
+		_told["hop"] = true
 		_hop_in(folk[_rules.shy], _run)
-		if slime != "" and not _told.has("back"):
+		if trip == 2 and slime != "" and not _told.has("back"):
 			_say("back", 0.5)
 
 
@@ -722,8 +725,6 @@ func _sail() -> void:
 		return
 	_hand_back()
 	_moor()
-	if trip == 1:      # 제 무리가 다 건너가자 신이 난 졸개 오크가 먼저 올라탑니다
-		_hop_in(folk[_rules.shy], _run)
 
 
 ## 밀린 배가 되돌아왔습니다. 그 배에 탔던 사람만 제자리로 돌아갑니다.

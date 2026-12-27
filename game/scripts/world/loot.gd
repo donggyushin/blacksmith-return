@@ -52,16 +52,21 @@ func drop_sack(what: Dictionary, at: Vector2) -> void:
 
 ## 바닥에 남은 것과 고블린이 아직 들고 있는 것을 모두 그 자리에서 돌려받습니다. 이미 받아 날아오는 중인 것은 그대로 날아옵니다.
 func refund() -> void:
-	for foe in world.foes:
-		if foe is Goblin:
-			_earn((foe as Goblin).stolen)
-			(foe as Goblin).stolen = {}
+	take_back(world.foes)
 	for piece: Piece in _pieces.duplicate():
 		if not piece.paid:
 			_earn(piece.what)
 			_drop(piece)
 	_gold = 0
 	_berries = 0
+
+
+## 그 고블린들이 들고 있는 것을 돌려받습니다.
+func take_back(from: Array[Bandit]) -> void:
+	for foe in from:
+		if foe is Goblin:
+			_earn((foe as Goblin).stolen)
+			(foe as Goblin).stolen = {}
 
 
 ## 싸움을 이겼습니다. 바닥에 남은 것은 바로 가방에 들어가고(저장이 이때 되므로), 그림은 조금 뒤에 주인공에게 날아옵니다.

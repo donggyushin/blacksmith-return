@@ -222,7 +222,7 @@ json.dump({"picture": "den.png", "walk": "den_walk.png", "sky": "464058", "lit":
           open(OUT / "den.json", "w"), ensure_ascii=False, separators=(",", ":"))
 Image.fromarray((back[2::4, 2::4] > 0).astype(np.uint8) * 255).save(OUT / "den_back_walk.png", optimize=True)
 LAMPS = json.load(open(OUT / "den.json"))["lamps"]
-json.dump({"picture": "den.png", "walk": "den_back_walk.png", "sky": "464058", "lit": True, "size": [W, H], "start": BACK["start"], "zones": {},
+json.dump({"picture": "den.png", "walk": "den_back_walk.png", "sky": "464058", "lit": True, "size": [W, H], "start": BACK["start"], "face": [0, 1], "zones": {},
            "braziers": BRAZIERS, "campfires": [FIRE], "lamps": LAMPS + BACK["lamps"],
            # 곡은 새 굴, T자 굴과 같은 임시 곡입니다
            "music": ["drums_of_the_deep", -4.0, 8.0], "unarmed": True, "guest": ["reed", *BACK["reed"]], "lead": BACK["lead"], "pace": BACK["pace"], "ghost": ghost,
