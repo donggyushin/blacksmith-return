@@ -11,7 +11,7 @@ import re
 import subprocess
 import sys
 from concurrent.futures import ProcessPoolExecutor
-from functools import lru_cache
+from functools import lru_cache, partial
 from pathlib import Path
 
 import numpy as np
@@ -58,9 +58,15 @@ DOTS = [(p, ("sprite", 0, p.stem.split("_")[2])) for p in sorted((DAY6 / "dots")
 DAY7 = ART / "shorts/day7"
 IDEAS = ((DAY7 / "idea_1.png", "때릴수록 달아오르다", "한 번에 터뜨린다"), (DAY7 / "idea_2.png", "몇 초마다 한 번", "불길을 날린다"), (DAY7 / "idea_3.png", "맞은 적에게", "불이 옮겨붙는다"))
 FIRES = [(None, ("ideas", IDEAS, None))] * 5 + [(None, ("ideas", IDEAS, 0))] * 3
+# 8일차: 감방에 앉은 보스를 뽑은 장들(앉히기 → 고개 들기 → 덴 손 내려다보기)
+AFTER, DAY8 = ART / "round-2026-12-27-after-boss", ART / "shorts/day8"
+SEAT = [(AFTER / "pixellab/clips/breathe/0.png", ("sprite", 7, "앉힌다"))] * 6 + [(AFTER / f"pixellab/clips/up/{i}.png", ("sprite", 7, "고개를 든다")) for i in range(9)] + [
+    (AFTER / f"pixellab/clips/gaze/{i}.png", ("sprite", 7, "덴 손을 본다")) for i in range(9)]
 # music: 곡에서 쓸 자리(초)와 길이. gain: 곡의 크기. back: 마지막 컷의 그림과, 세로로 자를 때 가운데에 둘 가로 자리(0~1)
 # cuts: (장면, 길이(박), 시작할 장, 작은 글, 큰 글[, 글의 세로 자리]). 박을 모두 더하면 네 박자의 마디로 떨어져야 합니다
 # 시작할 장에는 "whirl+20" 처럼 장면이 적어 둔 표시(기록의 PROMO <이름> <장>)에서 몇 장 뒤인지를 적어도 됩니다. 싸움이 조금 달라져도 같은 자리에서 자릅니다
+# parts 는 곡을 갈아 끼우는 자리 [곡, 그 곡의 시각이 music 의 시각보다 얼마나 앞서는지(초), 첫 박, 크기]입니다. 빠르기와 선율이 같은 두 판을 이어, 바꾸는 자리에서도 가락이 끊기지 않습니다
+# pans 는 일러스트 위를 천천히 옆으로 지나가는 컷 {장면: (그림, 처음의 가운데 자리, 마지막 자리)}입니다
 # "title" 은 그림 위에 제목을 얹고, "plan" 은 굴의 지도 위로 숨어 갈 길을 그립니다. pages 에 적은 장면은 그림을 한 박에 하나씩 넘깁니다
 DAYS = {
     "1": {
@@ -207,6 +213,34 @@ DAYS = {
             (6, "밤 11:39", "내 불빛이 보스의 붉은 예고를\n덮어 버렸다. 이러면 못 피한다.\n예고를 불 위로 올렸다.", HIGH),
             (4, "밤 11:44", "그림에서는 벌겋던 대검이\n일어서면 식어 있었다.\n이제 쥐자마자 뜨겁다.", HIGH),
             (5, "밤 11:47", "직접 싸워 봤다.\n일단 괜찮은 것 같다.\n이제 나도 불이 있다.", HIGH),
+        ],
+    },
+    # 곡은 게임에 넣은 그대로입니다: 이긴 뒤에는 오르골 판이 흐르다가, 입구의 나무 더미가 무너지는 순간(52박) 본곡으로 터집니다. 한 박은 0.6818초이고 모두 88박입니다.
+    # won 과 stuck 은 옛 커밋에서 찍은 것입니다. waves 는 소리를 누른 판과 누르기 전 판의 녹음(wave, wave_loud)에서 물결만 그리고, 소리는 틀지 않습니다
+    "8": {
+        "song": ART / "round-2026-12-22-bgm/original/PerituneMaterial_World_OP2.ogg", "music": (45.66, 60.0), "gain": 0.36,
+        "parts": [(ART / "round-2026-12-22-bgm/original/PerituneMaterial_World_OP2.ogg", 0.0, 0, 0.36), (ART / "round-2026-12-22-bgm/original/PerituneMaterial_World_OP2_Musicbox_loop.ogg", 0.20, 4, 0.95),
+                  (ART / "round-2026-12-22-bgm/original/PerituneMaterial_World_OP2.ogg", 0.0, 52, 0.40)],
+        "credit": "음악  World_OP2,  World_OP2 (Music Box)\nPeriTune (peritune.com)  CC BY 4.0", "back": (AFTER / "codex2/B_glove2.png", 0.62),
+        "pages": {"seat": SEAT}, "pans": {"lock": (AFTER / "codex2/A_lock.png", 0.23, 0.66)}, "tag_y": 1640,
+        "tags": {"stuck": "처음", "both": "고친 뒤"},
+        "cuts": [("won", 10, "won-60"), ("crew", 8, 0), ("seat", 4, 0), ("lock", 4, 0), ("lair", 3, "sword-30"), ("lair", 7, "nudge+10"),
+                 ("pile", 8, "sight+36"), ("pile", 8, "fall-327"), ("pile", 8, "fall+0"), ("waves", 8, 0), ("stuck", 2, "fell+16"), ("stuck", 2, "alone+118"), ("both", 2, "rose-30"), ("both", 2, "rose+168"),
+                 ("cell", 3, "gaze+56"), ("pile", 5, "leave-128"),
+                 ("title", 4, 0, "9일차에 계속", "Blacksmith Return")],
+        "head": (5, "AI로 게임 만들기", "8일차"),
+        "cards": [
+            (10, "오늘의 고민", "드디어 보스를 이겼다.\n그런데 아무 일도 안 생긴다.\n이긴 다음엔 뭘 하지?", LOW),
+            (8, "12월 27일  밤 8:35", "할 일을 셋으로 나눠\nAI 셋에게 한꺼번에 맡겼다.", HIGH),
+            (4, "밤 8:54", "죽이지 않고 가두기로 했다.\n앉은 모습부터 새로 그렸다.", HIGH),
+            (4, "밤 9:05", "이번엔 보스가\n내가 갇혔던 감방에 갇힌다.", HIGH),
+            (10, "밤 9:24", "빼앗긴 칼은 보스의 방에.\n금고를 칼로 여는 줄 모르고\n헤매면 리드가 귀띔한다.", HIGH),
+            (8, "나가는 길", "도망친 졸개들이\n입구를 막아 놨다.\n왜 그랬는지는 둘이 떠든다.", HIGH),
+            (8, "나무니까", "되찾은 불의 대검이\n열쇠다. 벨수록 달아오르고\n불을 풀면 타오른다.", HIGH),
+            (8, "그리고", "무너지는 순간 음악도\n오르골에서 주제곡으로\n터지게 했다.", HIGH),
+            (8, "밤 9:31", "AI는 소리를 듣지 못한다.\n대신 숫자로 찾아냈다.\n너무 커서 잘린 소리다.", HIGH),
+            (8, "밤 9:41", "저장을 만들던 AI가 찾았다.\n보스와 같이 쓰러지면\n빈 공터에 혼자 갇힌다.", HIGH),
+            (8, "한 시간 남짓", "이긴 다음의 이야기가\n끝까지 이어졌다.\n이제 동굴 밖으로 나간다.", HIGH),
         ],
     },
 }
@@ -414,6 +448,86 @@ def grip_frame(i, n):
     return grip().crop((x, 0, x + W, H))
 
 
+ART_H = 1326      # 종이 아래에 놓는 일러스트의 높이. 나란히 일하는 셋의 띠(crew_frame)와 같은 자리입니다
+
+
+@lru_cache(maxsize=2)
+def tall_art(path):
+    art = Image.open(path).convert("RGB")
+    return art.resize((round(art.width * ART_H / art.height), ART_H), Image.LANCZOS)
+
+
+def pan_frame(scene, i, n):
+    """일러스트를 일기 종이의 아래에 놓고, 천천히 옆으로 지나갑니다."""
+    path, a, b = DAYS[DAY]["pans"][scene]
+    at = i / n
+    at = at * at * (3 - 2 * at)
+    x = min(max(round(tall_art(path).width * (a + (b - a) * at) - W / 2), 0), tall_art(path).width - W)
+    out = Image.new("RGB", (W, H), "#120c10")
+    out.paste(tall_art(path).crop((x, 0, x + W, ART_H)), (0, 536))
+    return out
+
+
+CREW = (("cell", "talk+30", 0.345, "AI 1   감옥과 보스의 방"), ("pile", "lit-36", 0.70, "AI 2   막힌 입구"), (None, None, 0, "AI 3   저장과 이어하기"))
+STRIP = 434      # 나란히 일하는 셋의 띠 하나의 높이
+
+
+def crew_frame(i, n):
+    """AI 셋이 같은 때에 만든 것을 위아래 세 띠로 함께 보입니다. 셋째는 기록이 생기기 전과 뒤의 시작 화면입니다."""
+    out = Image.new("RGB", (W, H), "#120c10")
+    for k, (scene, first, middle, name) in enumerate(CREW):
+        if scene:
+            shot = Image.open(shots(scene)[start_of(scene, first) + i]).convert("RGB")
+            top = round(shot.height * middle) - STRIP // 4
+            strip = shot.crop((0, top, shot.width, top + STRIP // 2)).resize((W, STRIP), Image.NEAREST)
+        else:
+            shot = Image.open(DAY8 / ("title_new.png" if i < n * 0.45 else "title_saved.png")).convert("RGB")
+            strip = shot.crop((30, 296, 30 + 716, 296 + round(716 * STRIP / W))).resize((W, STRIP), Image.LANCZOS)
+        y = 536 + (STRIP + 12) * k
+        out.paste(strip, (0, y))
+        f, pen = font(44, 700), ImageDraw.Draw(out)
+        pen.rectangle((0, y + STRIP - 66, round(f.getlength(name)) + 52, y + STRIP), fill="#2a1c18")
+        pen.text((26, y + STRIP - 34), name, font=f, fill=GOLD, anchor="lm")
+    return out
+
+
+@lru_cache(maxsize=8)
+def shots(scene):
+    return sorted((SHOTS / scene).glob("*.png"))
+
+
+@lru_cache(maxsize=2)
+def wave(scene):
+    """무너지는 순간의 앞뒤 1.6초를 세로줄마다의 (꼭대기, 바닥, 잘렸는지)로 줄이고, 잘린 표본이 모두 몇 개인지도 셉니다."""
+    x = audio(next((SHOTS / scene).glob("*.wav")), 0, 60)
+    loud = np.abs(x).max(1)
+    middle = int(np.argmax(np.convolve(loud, np.ones(RATE // 10), "same")))
+    seg = x[max(0, middle - int(0.5 * RATE)):middle + int(1.1 * RATE)]
+    cells = np.array_split(seg, 240)
+    return [(c.max(), c.min(), bool((np.abs(c) >= 0.999).any())) for c in cells], int((loud >= 0.999).sum())
+
+
+def wave_frame(i, n):
+    """소리의 물결. 위는 처음, 아래는 고친 뒤이고, 한계에 닿아 잘린 곳은 붉습니다."""
+    out = Image.new("RGB", (W, H), "#1c1519")
+    pen = ImageDraw.Draw(out)
+    for k, (scene, name) in enumerate((("wave_loud", "처음"), ("wave", "고친 뒤"))):
+        cells, cut = wave(scene)
+        middle, high = 910 + 590 * k, 215
+        shown = min(1.0, max(0.0, (i / n - 0.44 * k) / 0.40))
+        for y in (middle - high, middle + high):
+            pen.line((40, y, W - 40, y), fill="#d8362c", width=4)
+        for j, (a, b, clipped) in enumerate(cells[:round(len(cells) * shown)]):
+            x = 60 + j * 4
+            pen.line((x, middle - high * a, x, middle - high * b), fill="#ff4a36" if clipped else "#e6c79a", width=3)
+        done = round(cut * shown)
+        label = font(50, 700)
+        pen.text((60, middle + high + 48), name, font=label, fill=GOLD, anchor="lm")
+        if shown > 0:
+            pen.text((W - 60, middle + high + 48), f"잘린 소리 {done}개", font=label, fill="#ff6a50" if cut else INK, anchor="rm")
+    return out
+
+
 @lru_cache(maxsize=1)
 def wall():
     """대검이 그려진 칸을 모두 이어 붙인 벽과, 칸의 수. 아홉 칸씩 한 줄입니다."""
@@ -491,7 +605,7 @@ def draw(index):
     first = start_of(scene, first)
     n = edges[index + 1] - edges[index]
     if scene == "title":
-        text = words([(big, 104, 600, GOLD, 1330), (small, 58, 600, INK, 1460), (CREDIT, 27, 500, "#cbb79c", 1560)])
+        text = words([(big, 104, 600, GOLD, 1330), (small, 58, 600, INK, 1460), *((line, 27, 500, "#cbb79c", 1560 + 42 * k) for k, line in enumerate(CREDIT.split("\n")))])
     elif index == 0:
         text = words([(small, 104, 700, INK, TEXT_Y), (big, 190, 800, GOLD, TEXT_Y + 170)])
     else:
@@ -501,7 +615,9 @@ def draw(index):
         pages = {p: page(*p) for p in dict.fromkeys(PAGES[scene])}
         turn = max(beat, len(PAGES[scene]))      # 그림이 박보다 많으면 고르게 나눠 넘깁니다(움직이는 그림)
         frames = [pages[PAGES[scene][min(i * turn // n, len(PAGES[scene]) - 1)]] for i in range(n)]
-    made = {"title": title_frame, "plan": plan_frame, "grip": grip_frame, "wall": wall_frame, "bots": bots_frame}.get(scene)
+    made = {"title": title_frame, "plan": plan_frame, "grip": grip_frame, "wall": wall_frame, "bots": bots_frame, "crew": crew_frame, "waves": wave_frame}.get(scene)
+    if scene in DAYS[DAY].get("pans", {}):
+        made = partial(pan_frame, scene)
     slow = SLOW.get(scene, 1)
     assert made or scene in PAGES or len(frames) >= first + math.ceil(n / slow), f"{scene}: {len(frames)}장뿐입니다. {first + math.ceil(n / slow)}장이 필요합니다"
     part = f"{OUT}.{index}.mp4"
@@ -536,8 +652,20 @@ def draw(index):
 def mix():
     """배경음악 위에 장면마다 녹음된 게임 소리를 얹습니다."""
     sound = np.zeros((round(total / FPS * RATE), 2), np.float32)
-    song = audio(SONG, *MUSIC)[:len(sound)]
-    sound[:len(song)] += song * GAIN
+    parts = DAYS[DAY].get("parts", [(SONG, 0.0, 0, GAIN)])
+    for k, (path, ahead, first, gain) in enumerate(parts):
+        a = first * MUSIC[1] / beats
+        b = parts[k + 1][2] * MUSIC[1] / beats if k + 1 < len(parts) else MUSIC[1]
+        ring = 0.5 if k + 1 < len(parts) else 0.0      # 다음 곡이 들어와도 앞 곡의 울림은 잠깐 남습니다
+        song = audio(path, MUSIC[0] + a - ahead, b - a + ring) * gain
+        if k:
+            song[:RATE // 100] *= np.linspace(0, 1, RATE // 100)[:, None]
+        if ring:
+            tail = len(song) - round((b - a) * RATE)
+            song[-tail:] *= (np.linspace(1, 0, tail) ** 2)[:, None]
+        at = round(a * RATE)
+        song = song[:len(sound) - at]
+        sound[at:at + len(song)] += song
     for (scene, _, first, *_), a, b in zip(CUTS, edges, edges[1:]):
         if not list((SHOTS / scene).glob("*.wav")):
             continue

@@ -59,6 +59,13 @@ static var SCENES := {
 	"line": {"sec": 20.0, "flail": "throw", "eye": 0.62, "boss": Vector2(1330, 860), "from": Vector2(0, 360), "ablaze": true, "ring": 460.0},
 	"paint": {"sec": 9.0, "swing": Vector2(0.75, 0.5), "paint": true, "zoom": 3.0, "tough": true, "at": Vector2(1480, 1240), "foes": [Vector2(0, -900)]},
 	"trail": {"sec": 6.0, "swing": Vector2(0.75, 0.5), "ablaze": true, "slow": 0.35, "zoom": 3.0, "tough": true, "at": Vector2(1480, 1240), "foes": [Vector2(0, -900)]},
+	# 8일차. 보스를 이긴 뒤입니다. won 은 넷째 단으로 쓰러뜨리고 할 일이 없어 서성이는 것(옛 판에는 만드는 중이라는 글자가 떴습니다), cell 은 감옥에 가두는 장면,
+	# lair 는 보스의 방에서 칼을 찾고 금고 앞에서 머뭇거리다 베어 여는 것, pile 은 막힌 입구에서 말을 나누고 태우고 나가는 것, both 는 첫 싸움에서 보스와 한꺼번에 쓰러지는 것입니다(옛 판에서는 빈 공터에 갇힙니다)
+	"won": {"sec": 15.0, "flail": "", "eye": 0.41, "boss": Vector2(1300, 1010), "from": Vector2(0, 165), "ablaze": true, "won": true, "hud": true},
+	"cell": {"sec": 60.0, "act": "cell"},
+	"lair": {"sec": 40.0, "act": "lair"},
+	"pile": {"sec": 50.0, "act": "pile"},
+	"both": {"sec": 14.0, "act": "both"},
 }
 ## paint 에서 주인공을 그리는 셰이더. 대검의 여덟 색(hot_blade.gdshader 의 part)만 남기고 몸을 어둡게(alone), 고른 점을 한 가지 색으로(pick) 칠합니다.
 const PICK := "shader_type canvas_item;
@@ -111,8 +118,23 @@ func _begin() -> void:
 	world.coach.done = {"walk": true, "roll": true, "bag": true}
 	var hero := world.hero
 	hero.safe = 0.0
-	if _scene.has("lure"):
+	if _scene.has("lure") or _scene.get("act", "") in ["cell", "lair"]:
 		pass
+	elif _id == "pile":
+		_scene.walk = [Vector2(1100, 1625), Vector2(935, 1655), Vector2(760, 1900), Vector2(610, 1935), Vector2(480, 1965), Vector2(452, 2050)]
+		hero.position = _scene.walk[0]
+		hero.set("heat", 0.72)
+		world.guest.position = hero.position + Vector2(70, -10)
+	elif _id == "both":
+		var boss = world.call("chief")
+		world._seen[world.fight] = true
+		world.fighting = true
+		boss.awake = true
+		boss.only = "sweep"
+		boss.position = Vector2(1300, 1010)
+		boss.set("_pause", 0.7)
+		hero.position = boss.position + Vector2(0, 125)
+		hero.facing = Vector2.UP
 	elif _scene.has("still"):
 		hero.position = _scene.still
 	elif _scene.has("flail"):
@@ -123,7 +145,7 @@ func _begin() -> void:
 		world.fighting = true
 		boss.awake = true
 		boss.only = _scene.flail
-		boss.set("_pause", 0.5)
+		boss.set("_pause", 0.5 if not _scene.has("won") else 9.0)
 		boss.position = _scene.boss
 		hero.position = boss.position + _scene.from
 		hero.facing = Vector2.UP
@@ -249,6 +271,15 @@ func think(dt: float) -> Vector2:
 		return _flail(dt)
 	if _scene.has("lure"):
 		return _lure()
+	match _scene.get("act", ""):
+		"cell":
+			return _cell(dt)
+		"lair":
+			return _lair(dt)
+		"pile":
+			return _pile(dt)
+		"both":
+			return _fall_together(dt)
 	match _id:
 		"tumble":
 			if hero.roll_wait() <= 0.0 and hero.state == "idle" and _time > 0.4:
@@ -340,6 +371,8 @@ func _flail(dt: float) -> Vector2:
 	var boss = world.call("chief")
 	_quiet()
 	hero.hp = Rules.HERO.hp
+	if _scene.has("won"):
+		return _won(boss, dt)
 	if boss == null or not boss.alive():
 		return Vector2.ZERO
 	if boss.moves_done != _moves:
@@ -495,3 +528,166 @@ func _to(stage: String, route: Array, rest: float) -> void:
 	_rest = rest
 	_route.assign(route)
 	print("PROMO %s %d" % [stage, _frame])
+
+
+## 다음 자리로 걷습니다. pace 는 달릴 때를 1 로 본 빠르기입니다.
+func _go(pace := 1.0) -> Vector2:
+	while _route.size() > 1 and world.hero.position.distance_to(_route[0]) < 16.0:
+		_route.remove_at(0)
+	if _route.is_empty() or world.hero.position.distance_to(_route[0]) < 6.0:
+		_route.clear()
+		return Vector2.ZERO
+	return (_route[0] - world.hero.position).normalized() * pace
+
+
+## 대화 창을 숨기고, sec 초씩 읽은 것으로 치고 넘깁니다.
+func _press_on(dt: float, sec: float) -> void:
+	_quiet()
+	var talk = world.get("dialog")
+	talk.visible = false
+	_read = _read + dt if talk.showing() != "" and talk.full() else 0.0
+	if _read > sec:
+		_read = 0.0
+		talk.press()
+
+
+## 불타는 대검의 넷째 단으로 끝내고, 한참 서 있다가 무릎 꿇은 우두머리의 둘레를 서성입니다.
+func _won(boss: Object, dt: float) -> Vector2:
+	var hero := world.hero
+	var at: Vector2 = boss.position
+	world.ending.look = world._camera.position.lerp(_both(), 1.0 - exp(-6.0 * dt))
+	world._camera.position = world.ending.look
+	_rest -= dt
+	if boss.alive():
+		boss.hp = minf(boss.hp, 30.0)
+		if _time > 0.7 and hero.state != "attack":
+			hero.stage = 2
+			hero._grace = 1.0
+			hero.press("attack")
+		return (at - hero.position).normalized() * 0.01
+	match _stage:
+		"":
+			_to("won", [], 2.6)
+		"won":
+			if _rest <= 0.0:
+				_to("stroll", [at + Vector2(150, 60), at + Vector2(150, -30)], 0.0)
+		"stroll":
+			if _route.is_empty():
+				_to("look", [], 0.8)
+				hero.facing = Vector2.LEFT
+		"look":
+			if _rest <= 0.0:
+				_to("back", [at + Vector2(150, 90), at + Vector2(-130, 110), at + Vector2(-150, 10)], 0.0)
+	return _go(0.62)
+
+
+## 감옥: 말을 넘기며 끝까지 봅니다.
+func _cell(dt: float) -> Vector2:
+	_press_on(dt, 1.1)
+	var now: String = world.get("lockup").beat
+	if now != "" and now != _stage:
+		_mark(now)
+	return Vector2.ZERO
+
+
+## 우두머리의 방: 칼을 집고, 금고 앞에서 귀띔을 들을 때까지 머뭇거리다가 세 번 베어 엽니다.
+func _lair(dt: float) -> Vector2:
+	_quiet()
+	var hero := world.hero
+	var finds = world.get("finds")
+	var things: Array = world._data.finds.things
+	var hits: int = finds.get("_hits").get("box", 0)
+	if hits != _moves:
+		_moves = hits
+		print("PROMO hit%d %d" % [hits, _frame])
+	_rest -= dt
+	match _stage:
+		"":
+			if _time > 1.5 and world.speech.showing().is_empty():      # 첫 말은 세로 화면보다 넓어 다 지나간 뒤에 걷습니다
+				_to("walk", [Vector2(1250, 800), Vector2(1010, 790), Fight._point(things[0].at) + Vector2(30, 40)], 0.0)      # 금고를 멀리 돌아, 칼부터 이야기합니다
+		"walk":
+			if finds.found.has("sword"):
+				_to("sword", [], 1.5)
+		"sword":
+			if _rest <= 0.0:
+				_to("cross", [Fight._point(things[1].at) + Vector2(-135, -38)], 0.0)      # 옆에서 벱니다. 앞에서 베면 금고가 몸에 가립니다
+		"cross":
+			if _route.is_empty():
+				hero.facing = Vector2.RIGHT
+				_to("box", [], 0.0)
+		"box":
+			if world.speech.showing().has(things[1].nudge[0][1]):
+				_to("nudge", [], 1.5)
+		"nudge":
+			if _rest <= 0.0 and not finds.found.has("box"):
+				if hero.state == "idle" or hero.state == "attack" and hero._struck:
+					hero.press("attack")
+				return Vector2.RIGHT * 0.01
+			if finds.found.has("box"):
+				_to("open", [], 0.0)
+	return _go(0.8)
+
+
+## 막힌 입구: 걸어가며 말을 나누고, 세 번쯤 베어 다 달아오르면 불을 풀어 태웁니다. 무너진 뒤 빛을 바라보다가 함께 나갑니다.
+func _pile(dt: float) -> Vector2:
+	_quiet()
+	var hero := world.hero
+	var pile = world.get("barricade")
+	var says: Array = world._data.barricade.sight
+	_rest -= dt
+	match _stage:
+		"":
+			if world.speech.showing().has(says[0][1]):
+				_to("sight", _scene.walk.slice(_leg), 0.0)
+			while _leg < _scene.walk.size() - 1 and hero.position.distance_to(_scene.walk[_leg]) < 16.0:
+				_leg += 1
+			return (_scene.walk[_leg] - hero.position).normalized()
+		"sight":
+			if _route.is_empty() and pile.get("_talk") <= 0.0:      # 말을 다 나눈 뒤에 벱니다
+				_to("cut", [], 0.3)
+		"cut":
+			if hero.can_release() and hero.state == "idle":
+				_to("hot", [], 0.25)
+			elif _rest <= 0.0 and not hero.can_release():
+				hero.press("attack")
+				return Vector2.DOWN * 0.01
+		"hot":
+			if _rest <= 0.0:
+				hero.press("skill_1")
+				if pile.cause != "":
+					_to("lit", [], 0.0)
+		"lit":
+			if pile.open:
+				_to("fall", [], 5.7)
+		"fall":
+			if _rest <= 0.0:
+				_to("leave", [Vector2(452, 2235)], 0.0)
+		"leave":
+			if world.passage.busy:
+				_to("out", [Vector2(452, 2400)], 0.0)
+	return _go(0.62)
+
+
+## 첫 싸움: 우두머리의 베기에 쓰러지는 순간 우두머리도 쓰러뜨립니다. 일어난 뒤에 아무도 없으면 빈 공터로 올라가 두리번거립니다.
+func _fall_together(dt: float) -> Vector2:
+	_press_on(dt, 0.9)
+	var hero := world.hero
+	var boss = world.call("chief")
+	_rest -= dt
+	match _stage:
+		"":
+			hero.hp = minf(hero.hp, 1.0)
+			hero.safe = 0.0
+			if not hero.alive():
+				boss.take(boss.hp, Vector2.UP, 0.0, false)
+				_to("fell", [], 0.0)
+			elif boss.state == "warn" and boss.left() < 0.12:
+				hero.press("attack")
+				return Vector2.UP * 0.01
+		"fell":
+			if hero.alive():
+				_to("rose", [], 0.55)
+		"rose":
+			if _rest <= 0.0 and not world.over:
+				_to("alone", [Vector2(1300, 1130), Vector2(1200, 1100), Vector2(1380, 1130)], 0.0)
+	return _go(1.0 if _route.size() > 2 else 0.5) if _stage == "alone" else Vector2.ZERO

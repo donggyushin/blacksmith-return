@@ -30,6 +30,7 @@ case "$day" in
   5) ;;                                                # 옛 판 셋을 아래에서 꺼냅니다
   6) ;;
   7) ;;
+  8) ;;
   *) echo "모르는 일차: $day"; exit 1 ;;
 esac
 if [ "$day" = 5 ]; then
@@ -116,6 +117,31 @@ if [ "$day" = 7 ]; then
   for k in 3 4; do FRAMES=890 film "bot$k" tall --map=den_back --fight=2 --promo --scene=bots --seed="1$k" & done
   wait
   ln -s cover "$work/shots/final"
+  uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
+  exit
+fi
+if [ "$day" = 8 ]; then
+  for old in empty:99d36a1 stuck:dfe2da8 loud:e479728; do   # 보스를 이겨도 아무 일이 없던 판, 함께 쓰러지면 빈 공터에 갇히던 판, 넘치는 소리를 누르지 않던 판
+    { from="${old%:*}"
+      mkdir "$work/$from"
+      git archive -o "$work/$from.tar" "${old#*:}" game
+      tar -xf "$work/$from.tar" --strip-components 1 -C "$work/$from"
+      [ "$from" != loud ] || sed -i '' '/AudioEffectHardLimiter/d; /guard.ceiling_db/d; /add_bus_effect/d' "$work/$from/scripts/core/sound.gd"
+      if [ "$from" = empty ]; then size "$work/$from" 720 1280; else size "$work/$from" 540 960; fi
+      cp game/tests/promo.gd "$work/$from/tests/promo.gd"
+      godot --headless --path "$work/$from" --import > /dev/null 2>&1 || true; } &
+  done
+  wait
+  FRAMES=900 film won empty --map=den_back --fight=2 --promo --scene=won &
+  FRAMES=560 film stuck stuck --map=den --fight=1 --promo --scene=both &
+  FRAMES=560 film both tall --map=den --fight=1 --promo --scene=both &
+  FRAMES=2420 film cell tall --map=jail_back --promo --scene=cell &
+  wait
+  FRAMES=1900 film lair tall --map=lair --promo --scene=lair &
+  FRAMES=1500 film pile tall --map=cave_back --promo --scene=pile &
+  FRAMES=560 film wave tall --map=cave_back --way_out --from=burst &      # 소리의 크기를 견줄 두 판(음악까지 함께)
+  FRAMES=560 film wave_loud loud --map=cave_back --way_out --from=burst &
+  wait
   uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
   exit
 fi
