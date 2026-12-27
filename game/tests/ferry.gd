@@ -128,6 +128,16 @@ func _choose(from: Array, many: int) -> Array:
 # --- 2. 사람처럼 풀기 ---
 
 func _play() -> void:
+	if not await _meet():
+		return
+	if _only == "early":
+		await _leave()
+	elif (_only == "solve" or await _stumble()) and await _cross(["boss", "axe", "club"]) and await _second():
+		await _leave()
+
+
+## 물가로 걸어가 오크들을 만나고, 두 편의 말을 끝까지 듣습니다.
+func _meet() -> bool:
 	var ferry := world.ferry
 	var say: Dictionary = world._data.ferry.say
 	if ferry.beat != "arrive":
@@ -138,7 +148,7 @@ func _play() -> void:
 	if world.passage.busy:
 		return _end("FAIL 만나기 전에 되돌아감")
 	if not await _go_to(Fight._point(world._data.ferry.meet.stand), func() -> bool: return ferry.beat != "arrive"):
-		return
+		return false
 	var lines: Array = []
 	while ferry.beat == "meet":
 		await _frames(1)
@@ -152,88 +162,93 @@ func _play() -> void:
 	_shoot("ready")
 	_pressed = 0
 	_met_at = _clock
-	if _only == "early":
-		await _leave()
-		return
-	if _only != "solve":
-		# 아직 아무도 없는 배에 주인공이 먼저 타려 하면
-		await _stand_by_edge()
+	return true
+
+
+## 처음 푸는 사람이 해 볼 만한 것을 모두 해 봅니다: 먼저 타 보고, 비석을 읽고, 빈 배의 사슬을 풀고, 힌트를 듣고, 잘못 태우고, 태웠던 사람을 내립니다.
+func _stumble() -> bool:
+	var ferry := world.ferry
+	var say: Dictionary = world._data.ferry.say
+	# 아직 아무도 없는 배에 주인공이 먼저 타려 하면
+	await _stand_by_edge()
+	await _tap(KEY_Q)
+	if not await _hears(say.steer[1]):
+		return false
+	_shoot("steer")
+	# 비석을 읽고, 빈 배의 사슬을 풀려고 해 봅니다
+	for row: Array in [[Fight._point(world._data.ferry.stele) + Vector2(0, 26), "sign", say.sign[1]], [ferry._post.position, "early", say.empty[1]]]:
+		if not await _go_to(row[0], func() -> bool: return ferry.target.get("do", "") == row[1]):
+			return false
+		_shoot(row[1])
 		await _tap(KEY_Q)
-		if not await _hears(say.steer[1]):
-			return
-		_shoot("steer")
-		# 비석을 읽고, 빈 배의 사슬을 풀려고 해 봅니다
-		for row: Array in [[Fight._point(world._data.ferry.stele) + Vector2(0, 26), "sign", say.sign[1]], [ferry._post.position, "early", say.empty[1]]]:
-			if not await _go_to(row[0], func() -> bool: return ferry.target.get("do", "") == row[1]):
-				return
-			_shoot(row[1])
-			await _tap(KEY_Q)
-			if not await _hears(row[2]):
-				return
-		if not await _asks([0, "steps", 0], "hint"):
-			return
-		for wrong: Array in [[["reed", "elf", "priest"], "near", [1, 4], 0], [["reed", "elf", "boss"], "near", [2, 3], 1], [["elf", "boss", "axe"], "boat", [1, 2], 2]]:
-			if not await _fail_with(wrong[0], wrong[1], wrong[2]):
-				return
-			if not await _asks([0, "why", wrong[3]], "hint_why"):      # 방금 밀린 까닭에 맞춘 힌트가 먼저 나옵니다
-				return
-		if not await _asks([0, "steps", 1], ""):
-			return
-		# 곁에 선 자리의 사람이 내립니다. 뛰어오르는 사람을 도로 내리게 해도 물가로 돌아옵니다
-		if not await _call("reed") or not await _call("elf") or not await _wait_for("둘 다 앉는다", func() -> bool: return ferry.folk.reed.aboard and ferry.folk.elf.aboard, 5.0):
-			return
-		await _go_to(ferry._ledge(1))
-		if ferry.target != {"do": "off", "who": "elf"}:
-			return _end("FAIL 둘째 자리 곁인데 할 일이 %s" % ferry.target)
-		await _tap(KEY_Q)
-		await _go_to(ferry._ledge(0))
-		if ferry.target != {"do": "off", "who": "reed"}:
-			return _end("FAIL 첫 자리 곁인데 할 일이 %s" % ferry.target)
-		await _tap(KEY_Q)
-		if not await _call("elf") or not await _wait_for("엘프가 뛰어오른다", ferry.folk.elf.airborne, 5.0):
-			return
-		ferry.target = {"do": "off", "who": "elf"}
-		ferry.press()
-		if not await _wait_for("엘프가 제자리로 돌아온다", func() -> bool: return ferry.crew().is_empty() and ferry.folk.elf.position.distance_to(ferry.folk.elf.home) < 2.0, 6.0) \
-				or ferry.boat.lit.any(func(on: bool) -> bool: return on):
-			return
-		if not await _refused():      # 첫 배에 졸개 오크를 태우면 뛰어내려 돌아옵니다
-			return
-	if not await _cross(["boss", "axe", "club"]):
-		return
+		if not await _hears(row[2]):
+			return false
+	if not await _asks([0, "steps", 0], "hint"):
+		return false
+	for wrong: Array in [[["reed", "elf", "priest"], "near", [1, 4], 0], [["reed", "elf", "boss"], "near", [2, 3], 1], [["elf", "boss", "axe"], "boat", [1, 2], 2]]:
+		if not await _fail_with(wrong[0], wrong[1], wrong[2]):
+			return false
+		if not await _asks([0, "why", wrong[3]], "hint_why"):      # 방금 밀린 까닭에 맞춘 힌트가 먼저 나옵니다
+			return false
+	if not await _asks([0, "steps", 1], ""):
+		return false
+	# 곁에 선 자리의 사람이 내립니다. 뛰어오르는 사람을 도로 내리게 해도 물가로 돌아옵니다
+	if not await _call("reed") or not await _call("elf") or not await _wait_for("둘 다 앉는다", func() -> bool: return ferry.folk.reed.aboard and ferry.folk.elf.aboard, 5.0):
+		return false
+	await _go_to(ferry._ledge(1))
+	if ferry.target != {"do": "off", "who": "elf"}:
+		return _end("FAIL 둘째 자리 곁인데 할 일이 %s" % ferry.target)
+	await _tap(KEY_Q)
+	await _go_to(ferry._ledge(0))
+	if ferry.target != {"do": "off", "who": "reed"}:
+		return _end("FAIL 첫 자리 곁인데 할 일이 %s" % ferry.target)
+	await _tap(KEY_Q)
+	if not await _call("elf") or not await _wait_for("엘프가 뛰어오른다", ferry.folk.elf.airborne, 5.0):
+		return false
+	ferry.target = {"do": "off", "who": "elf"}
+	ferry.press()
+	if not await _wait_for("엘프가 제자리로 돌아온다", func() -> bool: return ferry.crew().is_empty() and ferry.folk.elf.position.distance_to(ferry.folk.elf.home) < 2.0, 6.0):
+		return false
+	if ferry.boat.lit.any(func(on: bool) -> bool: return on):
+		return _end("FAIL 다 내렸는데 등불이 켜져 있음 %s" % [ferry.boat.lit])
+	return await _refused()      # 첫 배에 졸개 오크를 태우면 뛰어내려 돌아옵니다
+
+
+## 오크 셋이 건너간 뒤. 둘째 배로 우리 셋을 건네 보내고, 둘뿐이라 뜨지 않는 셋째 배를 봅니다.
+func _second() -> bool:
+	var ferry := world.ferry
+	var say: Dictionary = world._data.ferry.say
 	if not await _wait_for("졸개 오크가 제가 먼저 탄다", func() -> bool: return ferry.crew() == ["runt"] and ferry.folk.runt.aboard, 7.0):
-		return
+		return false
 	_shoot("runt_first")
 	if _only != "solve":
 		if not await _fail_with(["reed", "elf"], "far", [2, 4]):
-			return
+			return false
 		if ferry.crew() != ["runt"] or not ferry.boat.lit[ferry.seats.find("runt")]:
 			return _end("FAIL 되돌아온 뒤 졸개 오크가 앉아 있지 않음 %s %s" % [ferry.seats, ferry.boat.lit])
 		if not await _asks([1, "why", 0], ""):
-			return
+			return false
 	await _stand_by_edge()
 	await _tap(KEY_Q)
 	if not ferry.crew().is_empty():
 		return _end("FAIL 졸개 오크가 내리지 않음 %s" % [ferry.crew()])
 	if not await _cross(["reed", "elf", "priest"]):
-		return
+		return false
 	# 주인공이 물가에 다가가면 졸개 오크가 먼저 타지만, 둘로는 뜨지 않습니다
 	await _stand_by_edge()
 	if ferry.target.get("do", "") != "ride":
 		return _end("FAIL 셋째 배에 주인공이 타지 못함 %s" % ferry.target)
 	await _tap(KEY_Q)
 	if not await _wait_for("둘만 탄다", func() -> bool: return ferry.boat.lit.count(true) == 2, 5.0):
-		return
+		return false
 	await _frames(40)
 	_shoot("short")
 	if not await _hears(say.stuck[1]) or not await _wait_for("도로 내린다", func() -> bool: return not world.over and world.hero.visible, 8.0):
-		return
+		return false
 	for i in 4:      # 힌트를 끝까지 들으면 마지막 것이 되풀이됩니다. 리드는 건너편에 있으므로 화면 밖에서 외칩니다
 		if not await _asks([2, "steps", mini(i, 3)], "hint_far" if i == 0 else ""):
-			return
-	if not await _asks([2, "steps", 3], ""):
-		return
-	await _leave()
+			return false
+	return await _asks([2, "steps", 3], "")
 
 
 ## 서쪽 문으로 되돌아갑니다. 졸개 오크가 냄비를 쳐들고 따라옵니다.
@@ -276,6 +291,10 @@ func _fetch() -> void:
 	await _frames(40)
 	_shoot("hug")
 	_leg = "again"
+	await _go_back()
+
+
+func _go_back() -> void:
 	await _go_to(Vector2(world._data.exits[0].at[0], world._data.exits[0].at[1]), func() -> bool: return world.passage.busy)
 	_let_go()
 
@@ -330,12 +349,15 @@ func _again() -> void:
 			return _end("FAIL 반전에서 하지 않은 말 %s" % line[1])
 	await _frames(60)
 	_shoot("done")
-	# 끝난 뒤에는 동쪽 끝까지 걸어가 맵을 떠납니다
-	if not await _go_to(Vector2(6300, 1270), func() -> bool: return world.passage.busy, 20.0):
-		return
 	print("대목마다 ", " / ".join(_spent))
-	print("누른 횟수 %d, 만남 뒤 다 건널 때까지 %.0f초(슬라임 몰기 %.0f초), 스튜 장면 %.0f초" % [_pressed, crossed - _met_at, _hunted, _clock - crossed])
-	_end("OK")
+	print("누른 횟수 %d, 만남 뒤 다 건널 때까지 %.0f초(슬라임 몰기 %.0f초), 스튜 장면 %.0f초" % [_pressed, crossed - _met_at, _hunted, _clock - crossed - 1.0])
+	await _go_east()
+
+
+## 끝난 뒤에는 동쪽 끝까지 걸어가 맵을 떠납니다.
+func _go_east() -> void:
+	if await _go_to(Vector2(6300, 1270), func() -> bool: return world.passage.busy, 20.0):
+		_end("OK")
 
 
 ## H 를 눌러 들은 말이 hints[at[0]][at[1]][at[2]] 인지.
@@ -594,7 +616,7 @@ func _go_to(at: Vector2, there := Callable(), sec := 14.0) -> bool:
 		left -= get_process_delta_time()
 		await _frames(1)
 	_let_go()
-	_end("FAIL %s 까지 가지 못함(지금 %s, 마디 %s, 할 일 %s)" % [at, world.hero.position, world.ferry.beat, world.ferry.target])
+	_end("FAIL %s 까지 가지 못함(%s)" % [at, _where()])
 	return false
 
 
@@ -654,8 +676,15 @@ func _wait_for(what: String, done: Callable, sec: float, meanwhile := Callable()
 		sec -= get_process_delta_time()
 		await _frames(1)
 	_let_go()
-	_end("FAIL %s 를 기다렸으나 아님(마디 %s, 배 %s, 등불 %s, 저쪽 %s, 마지막 말 %s)" % [what, world.ferry.beat, world.ferry.seats, world.ferry.boat.lit, world.ferry.far, _heard.slice(-3)])
+	_end("FAIL %s 를 기다렸으나 아님(%s)" % [what, _where()])
 	return false
+
+
+## 막힌 자리를 적을 때 쓰는, 지금의 모습.
+func _where() -> String:
+	var out := "주인공 %s, 마지막 말 %s" % [world.hero.position.round(), _heard.slice(-3)]
+	var ferry := world.ferry
+	return out if ferry.folk.is_empty() else out + ", 마디 %s, 할 일 %s, 배 %s, 등불 %s, 저쪽 %s" % [ferry.beat, ferry.target, ferry.seats, ferry.boat.lit, ferry.far]
 
 
 func _frames(many: int) -> void:

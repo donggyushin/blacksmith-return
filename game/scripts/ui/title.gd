@@ -12,7 +12,7 @@ const MUSIC := ["world_op2", -9.5, 8.0]
 const CREAM := Color("f3d9b0")
 const DIM := Color("b9a58c")
 const LEFT := 84.0          # 제목은 벽의 쇠고리 위에, 단추는 모루의 위쪽에 놓아 그림을 가리지 않습니다
-const TESTS := ["--title", "--save", "--loading"]
+const TESTS := ["--title", "--save", "--loading", "--journey"]
 
 var _art := TextureRect.new()
 var _black := ColorRect.new()
@@ -60,7 +60,7 @@ func _ready() -> void:
 	_items[0].grab_focus()
 
 
-## 시작 화면부터 하는 시험(-- --title, -- --save, -- --loading)을 붙입니다. 화면이 바뀌어도 남아 있고, 이 화면을 다시 열어도 또 붙이지 않습니다.
+## 시작 화면부터 하는 시험(-- --title, -- --save, -- --loading, -- --journey)을 붙입니다. 화면이 바뀌어도 남아 있고, 이 화면을 다시 열어도 또 붙이지 않습니다.
 func _start_test() -> void:
 	for arg: String in TESTS:
 		if arg in OS.get_cmdline_user_args() and not get_tree().root.has_node("Test"):
