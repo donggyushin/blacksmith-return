@@ -356,8 +356,26 @@ func _again() -> void:
 
 ## 끝난 뒤에는 동쪽 끝까지 걸어가 맵을 떠납니다.
 func _go_east() -> void:
-	if await _go_to(Vector2(6300, 1270), func() -> bool: return world.passage.busy, 20.0):
+	if await _go_to(Vector2(6300, 1270), func() -> bool: return world.passage.busy, 20.0) and await _over_again():
 		_end("OK")
+
+
+## 맨 끝의 까만 화면에서 Esc 를 눌러 이 맵을 처음부터 다시 합니다. 화면이 다시 밝아지고 걸을 수 있어야 합니다.
+func _over_again() -> bool:
+	_let_go()
+	await _frames(70)
+	_shoot("unmade")
+	await _tap(KEY_ESCAPE, false)
+	if not world.menu.visible:
+		return _end("FAIL 맨 끝의 화면에서 Esc 를 눌러도 멈춤 화면이 열리지 않음")
+	await _tap(KEY_DOWN, false)
+	_shoot("unmade_menu")
+	await _tap(KEY_ENTER, false)
+	await _frames(90)
+	_shoot("over_again")
+	if world.menu.visible or world.passage.busy or world.passage.dark() or world.over or Rules.span(world.hero.position - Fight._point(world._data.start)) > 60.0:
+		return _end("FAIL 맨 끝에서 이 맵을 처음부터 다시 하면 화면이 까맣거나 움직일 수 없음")
+	return true
 
 
 ## H 를 눌러 들은 말이 hints[at[0]][at[1]][at[2]] 인지.
@@ -658,6 +676,7 @@ func _tap(code: Key, counted := true) -> void:
 func _send(code: Key, on: bool) -> void:
 	var event := InputEventKey.new()
 	event.physical_keycode = code
+	event.keycode = code
 	event.pressed = on
 	Input.parse_input_event(event)
 

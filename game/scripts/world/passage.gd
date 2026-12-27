@@ -4,7 +4,8 @@ extends CanvasLayer
 ## 싸우는 중에는 열리지 않습니다(넓은 길에서 쫓기는 중에는 열려, 문으로 달아날 수 있습니다). 짐과 체력, 이미 본 안내는 다음 맵으로 들고 갑니다.
 
 const DARK := 0.55
-const UNMADE := "(밖의 길은 아직 만드는 중입니다)"      # exits 의 to 가 비어 있으면 어두워진 채 이 한 줄로 끝납니다
+const UNMADE := "(마을로 가는 길은 아직 만드는 중입니다)"      # exits 의 to 가 비어 있으면 어두워진 채 이 한 줄로 끝납니다. 지금은 나루터의 동쪽 끝뿐입니다
+const UNMADE_KEY := "Esc 를 누르면 끝내거나, 이 맵을 처음부터 다시 할 수 있습니다"
 const LIGHT := 0.88        # 새 맵이 어둠에서 다 밝아지는 시간
 
 ## 지난 맵에서 들고 온 것. 게임을 막 켰으면 비어 있습니다.
@@ -17,6 +18,8 @@ var busy := false
 var tale := {}
 var _black := ColorRect.new()
 var _dawning := false      # 새 맵이 어둠에서 밝아지는 중
+var _dusk: Tween           # 이 맵이 어두워지는 중
+var _lines: Array[Label] = []      # 맨 끝에 띄운 글(_unmade)
 
 
 func _ready() -> void:
@@ -51,9 +54,22 @@ func step(exits: Array) -> void:
 func _go(to: String) -> void:
 	busy = true
 	_dawning = false
-	var tween := create_tween()
-	tween.tween_property(_black, "modulate:a", 1.0, DARK)
-	tween.tween_callback(_leave.bind(to) if to != "" else _unmade)
+	_dusk = create_tween()
+	_dusk.tween_property(_black, "modulate:a", 1.0, DARK)
+	_dusk.tween_callback(_leave.bind(to) if to != "" else _unmade)
+
+
+## 맵을 처음부터 다시 할 때, 어두워지던 화면과 맨 끝의 한 줄을 걷습니다.
+func reopen() -> void:
+	if not busy:
+		return
+	busy = false
+	if _dusk:
+		_dusk.kill()
+	for line in _lines:
+		line.queue_free()
+	_lines.clear()
+	_dawning = true
 
 
 ## 짐을 챙겨 로딩 화면으로 넘어갑니다.
@@ -63,13 +79,18 @@ func _leave(to: String) -> void:
 
 
 func _unmade() -> void:
-	var line := Label.new()
-	line.text = UNMADE
-	line.add_theme_font_size_override("font_size", 24)
-	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	line.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(line)
+	for row: Array in [[UNMADE, 24, 0.0, 1.0], [UNMADE_KEY, 17, 46.0, 0.55]]:      # 글, 크기, 가운데에서 내려오는 만큼, 밝기
+		var line := Label.new()
+		line.text = row[0]
+		line.add_theme_font_size_override("font_size", row[1])
+		line.modulate.a = row[3]
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		line.set_anchors_preset(Control.PRESET_FULL_RECT)
+		line.offset_top = row[2]
+		line.offset_bottom = row[2]
+		add_child(line)
+		_lines.append(line)
 
 
 ## 짐과 hp 만큼의 체력을 들고, 로딩 화면 없이 바로 to 맵을 엽니다. 화면은 이미 어두워져 있어야 합니다. 이야기가 어둠 속에서 이어지는 자리에서 씁니다.
