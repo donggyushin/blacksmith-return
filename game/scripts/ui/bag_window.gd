@@ -64,7 +64,7 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("ui_accept") or (Input.is_action_just_pressed("attack") and (not Controls.pointing or pointed == chosen)):
 		_use()
 	for i in 2:
-		if Input.is_action_just_pressed("slot_%d" % (i + 1)) and not _here().is_empty():
+		if Input.is_action_just_pressed("slot_%d" % (i + 1)) and _usable():
 			world.hero.bag.assign(i, _here().id)
 			_said = "%s 칸에 넣었습니다." % ["1", "2"][i]
 			_press = 1.0
@@ -95,8 +95,13 @@ func _here() -> Dictionary:
 	return world.hero.bag.cells[chosen]
 
 
+## 고른 것이 쓰거나 단축 칸에 넣을 수 있는 것인지.
+func _usable() -> bool:
+	return not _here().is_empty() and Items.usable(_here().id)
+
+
 func _use() -> void:
-	if _here().is_empty():
+	if not _usable():
 		return
 	var id: String = _here().id
 	_said = "%s을 마셨습니다." % Items.label(id) if world.hero.use(id) else "체력이 이미 가득합니다."
@@ -141,12 +146,17 @@ func _paint() -> void:
 		if not cell.is_empty():
 			var icon := Items.icon(cell.id)
 			_face.draw_texture(icon, (at + Vector2.ONE * CELL * 0.5 - icon.get_size() * 0.5).round())
-			_number(at + Vector2(CELL - 12, CELL - 11), str(cell.count))
+			if Items.usable(cell.id):
+				_number(at + Vector2(CELL - 12, CELL - 11), str(cell.count))
 			var slot := bag.quick.find(cell.id)
 			if slot >= 0:
 				_key(at + Vector2(14, 12), ["1", "2"][slot])
 		if i == chosen:
 			_face.draw_rect(Rect2(at, Vector2.ONE * CELL).grow(2.0), Color(GOLD, 0.75 + 0.25 * _press), false, 3.0)
+	if bag.gold > 0:
+		var coin := Items.icon("gold")
+		_face.draw_texture(coin, (corner + Vector2(66, PANEL.y - 34) - coin.get_size() * 0.5).round())
+		_write(_strong, corner + Vector2(94, PANEL.y - 27), str(bag.gold), 20, GOLD)
 	# 오른쪽: 고른 것의 설명
 	var x := corner.x + 404.0
 	_face.draw_line(Vector2(x - 20, corner.y + 56), Vector2(x - 20, corner.y + PANEL.y - 50), Color(GOLD, 0.25), 2.0)
@@ -156,11 +166,13 @@ func _paint() -> void:
 	else:
 		var big := Items.icon(here.id)
 		_face.draw_texture_rect(big, Rect2(Vector2(x + 6, corner.y + 84), big.get_size() * 2.0), false)
-		_write(_strong, Vector2(x + 76, corner.y + 110), Items.label(here.id), 23, INK)
-		_write(_body, Vector2(x + 76, corner.y + 138), "%d개" % here.count, 17, DIM)
-		_write(_body, Vector2(x + 6, corner.y + 190), Items.TABLE[here.id].about, 18, INK)
-		_hint(Vector2(x + 6, corner.y + 246), ["Enter"], "마시기")
-		_hint(Vector2(x + 6, corner.y + 286), ["1", "2"], "단축 칸에 넣기")
+		var beside := x + maxf(76.0, big.get_width() * 2.0 + 20.0)
+		_write(_strong, Vector2(beside, corner.y + 110), Items.label(here.id), 23, INK)
+		_face.draw_multiline_string(_body, Vector2(x + 6, corner.y + 192), Dialog.lay(_body, Items.TABLE[here.id].about, 18, PANEL.x - 404.0 - 44.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, -1, INK)
+		if _usable():
+			_write(_body, Vector2(beside, corner.y + 138), "%d개" % here.count, 17, DIM)
+			_hint(Vector2(x + 6, corner.y + 246), ["Enter"], "마시기")
+			_hint(Vector2(x + 6, corner.y + 286), ["1", "2"], "단축 칸에 넣기")
 	if _said != "":
 		_write(_body, Vector2(x + 6, corner.y + PANEL.y - 74), _said, 17, GOLD)
 	_hint(Vector2(corner.x + PANEL.x - 128, corner.y + 58), ["I"], "닫기")

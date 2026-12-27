@@ -29,6 +29,8 @@ var heat := 0.0
 ## 불을 푼 뒤 불타는 대검으로 싸울 남은 시간.
 var ablaze := 0.0
 var _hot := HotBlade.new()      # 달아오른 칼날의 그림
+## 지닌 무기의 이름(sword 칼, great 불의 대검). 우두머리의 방에서 칼을 되찾으면 둘이 됩니다.
+var owned: Array[String] = []
 
 
 func setup(world_: Fight) -> void:
@@ -67,6 +69,12 @@ func cool() -> void:
 	heat = Rules.HEAT.start if has_fire() else 0.0
 	ablaze = 0.0
 	_hot.posing = 0
+
+
+## 무기를 얻었습니다.
+func own(id: String) -> void:
+	if not owned.has(id):
+		owned.append(id)
 
 
 ## 연출에서 대검의 불을 보이거나(1) 감추거나(-1) 있는 그대로(0) 둡니다. 열과 남은 불은 바뀌지 않습니다.

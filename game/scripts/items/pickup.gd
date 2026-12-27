@@ -1,6 +1,7 @@
 class_name Pickup
 extends Node2D
 ## 땅에 놓인 아이템. 가까이 가면 줍습니다. position 은 땅에 닿는 점입니다.
+## 이름이 "" 이면 그림 없이 반짝임만 보입니다(뒤져서 찾을 것이 있는 자리. finds.gd).
 
 const NEAR := 44.0
 
@@ -16,20 +17,20 @@ func setup(id_: String, at: Vector2) -> void:
 	if id == "pack":      # 주인공의 가방. 아이템이 아니라 땅에 놓인 물건이라 떠 있지 않습니다
 		_icon.texture = load("res://assets/props/pack.png")
 		_icon.offset = Vector2(0, -_icon.texture.get_height() * 0.5 + 5.0)
-	else:
+	elif id != "":
 		_icon.texture = Items.icon(id)
 	add_child(_icon)
 
 
 func _process(delta: float) -> void:
 	_clock += delta
-	if id != "pack":
+	if id not in ["pack", ""]:
 		_icon.position = Vector2(0, roundf(-24.0 + 3.0 * sin(_clock * 2.6)))
 	queue_redraw()
 
 
 func _draw() -> void:
-	if id == "pack":
+	if id in ["pack", ""]:
 		_twinkle()
 		return
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.45))
@@ -47,8 +48,9 @@ func _draw() -> void:
 
 ## 주울 수 있다는 것을 알리는 옅은 빛과 반짝임. 그림 위에 겹쳐 그립니다.
 func _twinkle() -> void:
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.45))
-	draw_circle(Vector2.ZERO, 26.0, Color(0.02, 0.01, 0.04, 0.4))
+	if id != "":
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.45))
+		draw_circle(Vector2.ZERO, 26.0, Color(0.02, 0.01, 0.04, 0.4))
 	draw_set_transform(Vector2(0, -20))
 	var beat := 0.5 + 0.5 * sin(_clock * 2.6)
 	for i in 4:

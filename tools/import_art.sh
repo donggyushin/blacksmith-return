@@ -24,17 +24,24 @@ uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-pyt
 uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python -I tools/art/jail.py "$art/round-2026-12-23-cave/codex" "$to/map"
 uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python -I tools/art/burrow.py "$art/round-2026-12-23-cave/codex" "$to/map"
 uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python -I tools/art/fork.py "$art/round-2026-12-23-cave/codex" "$to/map"
+uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python -I tools/art/lair.py "$art/round-2026-12-23-cave/codex" "$to/map"
 # 동행 리드는 아직 서 있는 그림 한 장입니다(기획자가 고른 시안 R4 의 칼집을 곧게 고친 것. 그 폴더의 straighten.py)
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/reed_sheets.py
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/sit_sheets.py "$art/round-2026-12-23-den" "$to/characters"
 cp "$art/round-2026-12-22-brazier/codex/brazier.png" "$to/map/brazier.png"
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/hud_art.py "$art/round-2026-12-22-hud-frames" "$to/ui"
+# 가방에 들어갈 물건과 무기의 아이콘, 우두머리의 체력 막대(두 안 가운데 왼쪽 위의 체력 칸과 한 벌인 B1)
+after="$art/round-2026-12-27-after-boss"
+cp "$after/codex4/"icon_{gold,order,ledger,sword,great}.png "$to/ui/"
+for part in frame fill mark; do cp "$after/codex4/B1_$part.png" "$to/ui/boss_$part.png"; done
 mkdir -p "$to/props" && cp "$art/round-2026-12-22-forest-props/out/"{pine,spruce,stump,rock,bush}[1-5].png "$to/props/"
 cp "$art/round-2026-12-22-forest-props/out/props.json" "$to/props/props.json"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/cave_props.py "$art/round-2026-12-23-cave/codex" "$to/props"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/cave_props.py "$art/round-2026-12-23-den/codex" "$to/props" den
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/den_back_props.py "$art/round-2026-12-26-den-back" "$to"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/jail_props.py "$art/round-2026-12-24-jail/codex" "$to/props" "$art/round-2026-12-24-pack/codex"
+uv run -q --no-project --with pillow --with numpy python -I tools/art/lair_props.py "$after/codex3" "$to/props"
+uv run -q --no-project --with pillow --with numpy python -I tools/art/cave_props.py "$after/codex1" "$to/props" exit
 cuts="$art/round-2026-12-22-memory-cuts"
 cp "$cuts/fix/5_smile.png" "$to/ending/cut_smile.png"
 # 우두머리의 컷은 새 생김새(C1)로 다시 그린 것입니다. 대검에 아직 불이 붙지 않은 쪽(A)을 씁니다.
@@ -46,7 +53,7 @@ cp "$cuts/fix/4_now.png" "$to/ending/cut_now.png"
 cp "$art/round-2026-12-23-chief-overpower/codex2/B_front.png" "$to/ending/cut_hand.png"
 cp "$art/round-2026-12-26-grasp/codex/A_grip.png" "$to/ending/cut_grip.png"
 # 우두머리를 가두는 장면의 컷 두 장과, 감방에 앉은 우두머리
-cp "$art/round-2026-12-27-after-boss/codex2/A_lock.png" "$to/ending/cut_lock.png"
-cp "$art/round-2026-12-27-after-boss/codex2/B_glove2.png" "$to/ending/cut_glove.png"
+cp "$after/codex2/A_lock.png" "$to/ending/cut_lock.png"
+cp "$after/codex2/B_glove2.png" "$to/ending/cut_glove.png"
 uv run -q --no-project --with pillow python -I tools/art/chief_sit_sheets.py
 ls "$to"/characters/*/*.png | wc -l

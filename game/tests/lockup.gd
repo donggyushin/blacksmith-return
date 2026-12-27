@@ -3,7 +3,7 @@ extends Node
 ## 공터: 이긴 자리 여러 곳에서 장면을 틀어 봅니다(동행이 곁에 서고, 세 사람이 모두 보이고, 대검이 식는지. 둘째 자리는 우두머리와 함께 쓰러진 판입니다)
 ## → 어두울 때 처음부터 다시 해도 말짱한지 → 어두워진 뒤 감옥(jail_back)이 열리는지.
 ## 감옥: 말의 차례, 말할 때마다 세 사람이 모두 보이는지, 일러스트가 제때 뜨고 걷히는지, 자물쇠가 잠긴 뒤에 조작이 돌아오고 대검을 들고 있는지, 동행이 앞장서 어귀에 서는지
-## → 장면 도중(일러스트가 떠 있을 때, 돌아서 나갈 때)에 처음부터 다시 해도 말짱한지.
+## → 장면 도중(일러스트가 떠 있을 때, 돌아서 나갈 때)에 처음부터 다시 해도 말짱한지 → 리드를 따라 나가면 우두머리의 방(lair)에 함께 서는지.
 ## 감옥만: --map=jail_back --lockup. 끝까지 가면 LOCKUP OK, 어긋나면 LOCKUP FAIL.
 ##   --every=0.1    장면을 그 간격(초)으로 찍습니다(도중에 다시 해 보는 시험은 하지 않음). 주지 않으면 말이 다 나온 때마다 한 장씩 찍습니다.
 ##   --read=0.6     말이 다 나온 뒤 넘기기까지의 시간(초).
@@ -13,7 +13,8 @@ const WON := [[1320, 1400, 1395, 1240], [1300, 1130, 1300, 1040], [1000, 1250, 1
 const TOGETHER := 1        # 이 차례의 자리에서는 주인공이 우두머리와 함께 쓰러집니다
 const HP := 41.0
 
-static var _places := 0      # 맵이 바뀌면 시험도 새로 시작하므로, 공터에서 몇 자리를 봤는지 들고 갑니다
+static var _places := 0      # 맵이 바뀌면 시험도 새로 시작하므로, 공터에서 몇 자리를 봤는지와 감옥에서 걸린 시간을 들고 갑니다
+static var _cell := 0.0
 
 var world: Fight
 var _shots := ""
@@ -44,6 +45,8 @@ func _ready() -> void:
 	if world._data.has("lockup"):
 		_part = "cell"
 		_count = 500
+	elif world._data.has("finds"):
+		_part = "room"
 
 
 func think(dt: float) -> Vector2:
@@ -112,10 +115,19 @@ func _act(hero: Hero, guest: Companion, beat: String) -> Vector2:
 				return _end("FAIL 리드의 말풍선이 없음", 1)
 			var road: Array = world._data.lead
 			if guest.position.distance_to(Fight._point(road[-1])) < 24.0 and _time > 2.0:
-				return _end("OK 공터 %d곳, 감옥 %.1f초" % [_places + 1, _all], 0)
+				_cell = _all
+				_part = "away"
+				_time = 0.0
 			if _time > 12.0:
 				return _end("FAIL 리드가 어귀까지 앞장서지 않음 %s" % guest.position, 1)
 			return (guest.position + Vector2(90, 0) - hero.position).normalized() if hero.position.distance_to(guest.position) > 120.0 else Vector2.ZERO
+		"away":
+			return (Fight._point(world._data.exits[0].at) - hero.position).normalized()
+		"room":
+			if _time > 0.5:
+				if not hero.has_fire() or hero.owned != ["great"] or hero.position.distance_to(guest.position) > 320.0:
+					return _end("FAIL 우두머리의 방에 선 모습이 다름 %s 주인공 %s 리드 %s" % [hero.owned, hero.position, guest.position], 1)
+				return _end("OK 공터 %d곳, 감옥 %.1f초, 우두머리의 방으로 함께 넘어옴" % [_places + 1, _cell], 0)
 	return Vector2.ZERO
 
 

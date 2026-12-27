@@ -55,7 +55,7 @@ func _unmade() -> void:
 ## 짐과 hp 만큼의 체력을 들고 바로 to 맵을 엽니다. 화면은 이미 어두워져 있어야 합니다.
 func carry(to: String, hp: float) -> void:
 	busy = true
-	brought = {"map": to, "hp": hp, "cells": world.hero.bag.cells.duplicate(true), "quick": world.hero.bag.quick.duplicate(), "done": world.coach.done}
+	brought = {"map": to, "hp": hp, "cells": world.hero.bag.cells.duplicate(true), "quick": world.hero.bag.quick.duplicate(), "gold": world.hero.bag.gold, "owned": world.hero.owned.duplicate(), "done": world.coach.done}
 	get_tree().reload_current_scene()
 
 
@@ -66,5 +66,8 @@ func unpack(hero: Hero) -> void:
 	hero.hp = brought.hp
 	hero.bag.cells.assign(brought.cells.duplicate(true))
 	hero.bag.quick.assign(brought.quick)
+	hero.bag.gold = brought.gold
+	if not world.unarmed():      # 무기를 빼앗긴 맵에서는 들고 온 것도 없습니다
+		hero.owned.assign(brought.owned)
 	hero.bag.changed.emit()
 	world.coach.done = brought.done

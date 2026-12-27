@@ -50,20 +50,20 @@ func say(who: String, text: String, auto := 0.0) -> void:
 	_auto = auto
 	_who = Names.WHO[who]
 	_text = text
-	_laid = _lay(text)
+	_laid = lay(_font, text, TEXT, WIDE)
 	_shown = 0.0
 	open = true
 	passed = false
 
 
 ## 한글은 그대로 두면 낱말 가운데에서도 줄이 바뀝니다. 넘치는 낱말을 통째로 다음 줄로 내립니다.
-func _lay(text: String) -> String:
+static func lay(font: Font, text: String, size: int, wide: float) -> String:
 	var out := ""
 	var line := ""
 	for word in text.split(" "):
 		if line == "":
 			line = word
-		elif _font.get_string_size(line + " " + word, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT).x > WIDE:
+		elif font.get_string_size(line + " " + word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > wide:
 			out += line + "\n"
 			line = word
 		else:

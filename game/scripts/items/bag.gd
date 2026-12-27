@@ -11,6 +11,8 @@ const MOST := 99
 var cells: Array[Dictionary] = []
 ## 단축 칸에 넣은 아이템의 이름. 비었으면 "". 순서는 Controls 의 slot_1, slot_2 와 같습니다.
 var quick: Array[String] = ["", ""]
+## 주머니의 금화. 칸을 차지하지 않습니다.
+var gold := 0
 
 
 func _init() -> void:
@@ -23,6 +25,7 @@ func reset() -> void:
 	for i in SIZE:
 		cells[i] = {}
 	quick = ["", ""]
+	gold = 0
 	for id: String in Items.START:
 		add(id, Items.START[id])
 
@@ -35,7 +38,12 @@ func count(id: String) -> int:
 	return total
 
 
-## 넣으면 true. 자리가 없으면 false. 처음 얻은 아이템은 빈 단축 칸에 저절로 들어갑니다.
+func earn(amount: int) -> void:
+	gold += amount
+	changed.emit()
+
+
+## 넣으면 true. 자리가 없으면 false. 처음 얻은 아이템은 쓸 수 있는 것이면 빈 단축 칸에 저절로 들어갑니다.
 func add(id: String, amount := 1) -> bool:
 	var spot := -1
 	for i in SIZE:
@@ -47,7 +55,7 @@ func add(id: String, amount := 1) -> bool:
 	if spot < 0:
 		return false
 	cells[spot] = {"id": id, "count": cells[spot].get("count", 0) + amount}
-	if not quick.has(id) and quick.has(""):
+	if Items.usable(id) and not quick.has(id) and quick.has(""):
 		quick[quick.find("")] = id
 	changed.emit()
 	return true

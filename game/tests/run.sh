@@ -37,6 +37,7 @@ one "대검의 열과 불" "FIRE OK" 4200 -- --map=den_back --fight=1 --fire & p
 one "불을 밟은 우두머리" "FIRE OK" 1800 -- --map=den_back --fight=2 --fire & pids+=($!)
 one "부서지는 짐" "SMASH OK" 6000 -- --map=den --smash & pids+=($!)
 one "막힌 입구를 태우고 나가기" "WAY_OUT OK" 6000 -- --map=cave_back --way_out & pids+=($!)
+one "우두머리의 방" "LAIR OK" 9000 -- --map=lair --lair & pids+=($!)
 one "시작 화면" "TITLE OK" 1200 -- --title & pids+=($!)
 failed=0
 for pid in "${pids[@]}"; do wait "$pid" || failed=1; done

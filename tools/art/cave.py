@@ -19,7 +19,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 from cave_ground import paint, smooth  # noqa: E402
-from sneak_plan import FLAT, RADIUS, STEP, Plan, save_half  # noqa: E402
+from sneak_plan import RADIUS, STEP, Plan, save_half  # noqa: E402
 
 ART, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 W, H = 3000, 2300

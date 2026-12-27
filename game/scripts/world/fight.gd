@@ -34,6 +34,8 @@ var grasp := Grasp.new()
 var comeback := Comeback.new()
 ## 이긴 뒤 우두머리를 감옥에 가두는 장면(맵 json 의 싸움의 defeat 와, 감옥의 lockup).
 var lockup := Lockup.new()
+## 뒤져서 찾는 방(맵 json 의 finds).
+var finds := Finds.new()
 ## 맨손인 맵에서 대검을 되찾았는지.
 var armed := false
 var fight := 0            # 지금(또는 다음) 싸움
@@ -180,7 +182,7 @@ func _ready() -> void:
 	hero.setup(self)
 	if unarmed():
 		hero.go_bare()
-	elif _data.get("great", false) or "--great" in OS.get_cmdline_user_args():      # great 는 대검을 든 채 이어지는 맵입니다
+	elif _first_weapons().has("great"):
 		hero.wield_great()
 	if _data.get("lit", false):
 		var near := Flame.light(460.0, 0.50, Color("9fb0d8"))      # 캄캄한 데서도 주인공의 몸은 보입니다
@@ -220,6 +222,10 @@ func _ready() -> void:
 	add_child(lockup)
 	if _data.has("lockup"):
 		lockup.setup(_data.lockup)
+	finds.world = self
+	add_child(finds)
+	if _data.has("finds"):
+		finds.setup(_data.finds)
 	if _data.has("stroll"):
 		stroll.setup(self, _data.stroll)
 	menu.restart.connect(restart)
@@ -227,7 +233,7 @@ func _ready() -> void:
 		if arg.begins_with("--fight=") and given == "":      # 길을 지나 넘어온 맵에는 쓰지 않습니다
 			_first = clampi(int(arg.trim_prefix("--fight=")), 0, _data.fights.size() - 1)
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -376,6 +382,7 @@ func begin(index: int) -> void:
 	hero.hp = Rules.HERO.hp
 	hero.bag.reset()
 	_lay_items()
+	finds.reset()
 	hero.slide = Vector2.ZERO
 	hero.safe = 0.5
 	hero.facing = Vector2.UP
@@ -393,6 +400,7 @@ func begin(index: int) -> void:
 		guest.place(Vector2(_data.guest[1], _data.guest[2]), Vector2.LEFT)
 		guest.following = not _data.has("wake") and not _data.has("lead")
 		guest.lead(_data.get("lead", []), _data.get("pace", Companion.LEAD))
+	hero.owned.assign(_first_weapons())
 	if _data.get("unarmed", false):
 		_hold_sword(index > 0 and _data.fights[index].get("armed", false))
 	hero.heat = _first_heat(index) if hero.has_fire() else 0.0
@@ -513,6 +521,7 @@ func _process(delta: float) -> void:
 	_pick_up()
 	_smoulder(dt)
 	_mind_edges(dt)
+	finds.step(dt)
 	coach.step(real)
 	speech.step(real)
 	if not hero.alive():
@@ -558,6 +567,13 @@ func open_line(from: Vector2, to: Vector2) -> bool:
 	return true
 
 
+## 이 맵을 시작할 때 지닌 무기. 맵 json 의 unarmed 는 맨손, great 는 대검을 든 채 이어지는 맵입니다. 길을 지나왔으면 들고 온 것으로 바뀝니다(passage.gd).
+func _first_weapons() -> Array:
+	if _data.get("unarmed", false):
+		return []
+	return ["great" if _data.get("great", false) or "--great" in OS.get_cmdline_user_args() else "sword"]
+
+
 ## 칼을 빼앗겨 맨손인 맵인지(맵 json 의 unarmed).
 func unarmed() -> bool:
 	return _data.get("unarmed", false) and not armed
@@ -567,6 +583,7 @@ func unarmed() -> bool:
 func _hold_sword(on: bool) -> void:
 	armed = on
 	if on:
+		hero.own("great")
 		hero.wield_great()
 	else:
 		hero.go_bare()
@@ -707,6 +724,9 @@ func _mind_edges(dt: float) -> void:
 		_hold_back(_data.pack)
 	if _data.has("barred") and _hold_back(_data.barred) and guest:
 		guest.fetch()
+	var stay := finds.hold()
+	if not stay.is_empty():
+		_hold_back(stay)
 
 
 ## 주인공을 rule.edge([x, y, 반지름]) 밖으로 세우고 동행이 rule.ask 를 말합니다. 막았으면 true.
@@ -722,7 +742,7 @@ func _hold_back(rule: Dictionary) -> bool:
 			break
 	if _asked <= 0.0 and guest:
 		_asked = 3.2
-		speech.say(guest, rule.ask, 0.0, 2.2)
+		speech.say(guest, rule.ask, 0.01, 2.2)
 	return true
 
 
@@ -1254,6 +1274,7 @@ func hero_strike(rules: Dictionary) -> void:
 			scars.crack(struck, hero.facing, rules.crack, burning)
 		_shake = maxf(_shake, 4.0)
 	barricade.struck(rules, burning)
+	finds.struck(rules)
 	if burning:
 		_leave_fire(rules.get("fire", ""))
 
@@ -1285,6 +1306,7 @@ func hero_release() -> void:
 		_flying_embers(foe.position + Vector2(0, -70), way, 12)
 	flare()
 	barricade.scorched()
+	finds.struck({"reach": heat.reach, "arc": 360.0})
 
 
 ## 치켜든 대검에서 불이 터지는 모습. 아무도 다치지 않아 연출(comeback.gd)에서도 씁니다.
@@ -1451,6 +1473,10 @@ func quake(at: Vector2, amount: float) -> void:
 	_effects.slam(at)
 	_effects.dust(at, 14)
 	_shake = maxf(_shake, amount)
+
+
+func sparks(at: Vector2, way: Vector2, count: int, power := 1.0) -> void:
+	_effects.sparks(at, way, count, power)
 
 
 func dust(at: Vector2, count: int) -> void:

@@ -1,14 +1,22 @@
 class_name Items
 extends RefCounted
 ## 아이템의 표. 아이템을 더하려면 여기에 한 줄과 assets/ui/icon_<이름>.png 를 넣습니다.
+## heal 이 있는 것만 쓰거나 단축 칸에 넣을 수 있습니다. 나머지는 지니고 다니며 가방에서 읽어 보는 것입니다.
 
 const TABLE := {
 	"potion": {"name": "회복약", "heal": 45.0, "about": "마시면 체력이 45 돌아옵니다."},
+	"order": {"name": "찢어진 명령서", "about": "귀족의 도장이 찍힌 명령서의 반쪽입니다. \"대장간의 일곱 자루를 모두\" 에서 찢겨 나갔습니다."},
+	"ledger": {"name": "약탈 장부", "about": "도적들이 어느 마을 누구에게서 무엇을 빼앗았는지 리드가 몰래 적어 둔 장부입니다."},
 }
 ## 처음에 들고 있는 것.
 const START := {"potion": 3}
 
 static var _icons := {}
+
+
+## 쓰거나 단축 칸에 넣을 수 있는 것인지.
+static func usable(id: String) -> bool:
+	return TABLE[id].has("heal")
 
 
 static func label(id: String) -> String:

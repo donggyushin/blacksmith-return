@@ -59,6 +59,7 @@ static func font(weight: int) -> FontVariation:
 	var made := FontVariation.new()
 	made.base_font = load(FONT)
 	made.variation_opentype = {"wght": weight}
+	made.opentype_features = {"calt": 0}      # 켜 두면 한글 바로 뒤의 "…"만 가운데로 떠서, "……"의 두 글자가 어긋납니다
 	return made
 
 

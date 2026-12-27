@@ -1,0 +1,195 @@
+extends Node
+## 우두머리의 방의 시험.  ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=lair --lair [--shots=폴더]
+## 들어서며 리드가 말하는지 → 챙기지 않은 것이 있으면 나가지 못하고, 리드가 그것을 짚어 말하는지 → 칼 → 금고를 세 번 베어 여는지
+## → 처음부터 다시 하면 모두 되돌아가는지(여기서 한 바퀴 더) → 꼬리표 달린 물건들 → 가방에서 읽히는지 → 나가면 얻은 것을 모두 들고 다음 맵에 서는지.
+## 끝까지 가면 LAIR OK, 어긋나면 LAIR FAIL.
+
+var world: Fight
+var _shots := ""
+var _part := "enter"
+var _time := 0.0
+var _all := 0.0
+var _count := 0
+var _round := 0
+var _road: Array[Vector2] = []
+var _goal := Vector2.INF
+var _said: Array[String] = []
+var _shown: Array = []
+var _wait := 0.0
+var _page := 0
+
+
+func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="):
+			_shots = arg.trim_prefix("--shots=")
+
+
+func think(dt: float) -> Vector2:
+	_time += dt
+	_all += dt
+	_wait -= dt
+	var now := world.speech.showing()
+	for line: String in now:
+		if not _shown.has(line):
+			_said.append(line)
+	_shown = now
+	if not world._data.has("finds"):
+		return _outside(world.hero)
+	if _time > 30.0:
+		return _end("FAIL %s 에서 멈춤 %s, 말 %s" % [_part, world.hero.position, _said.slice(-6)], 1)
+	return _act(world.hero, world._data.finds)
+
+
+func _act(hero: Hero, rules: Dictionary) -> Vector2:
+	var things: Array = rules.things
+	var box: Prop = world.finds._shut.box
+	match _part:
+		"enter":
+			if _time < 1.6:
+				return Vector2.ZERO
+			if _said != _lines(rules.enter) or not hero.has_fire() or hero.owned != ["great"] or hero.bag.gold != 0 or hero.bag.count("order") != 0 \
+					or not world.finds.found.is_empty() or not box.visible or world.finds._open.box.visible or not world.finds._shut.sword.visible:
+				return _end("FAIL %d번째로 들어선 모습이 다름 %s %s 금화 %d" % [_round + 1, _said, hero.owned, hero.bag.gold], 1)
+			_shoot("enter")
+			_go("stay")
+		"stay":
+			return _held(things[0].left, "sword")
+		"sword":
+			if not world.finds.found.has("sword"):
+				return _walk(Fight._point(things[0].at))
+			if hero.owned != ["great", "sword"] or world.finds._shut.sword.visible:
+				return _end("FAIL 칼을 집었는데 들리지 않거나 그 자리에 남음 %s" % [hero.owned], 1)
+			if _time > 0.0 and _wait <= 0.0 and not _shown.is_empty():
+				_wait = 1.2
+				_shoot("sword")
+			if _heard(things[0].talk):
+				_go("past")
+		"past":
+			return _held(things[1].left, "box")
+		"box":
+			if not world.finds.found.has("box"):
+				return _open_box(hero, box, things[1])
+			if box.visible or not world.finds._open.box.visible or hero.bag.gold != int(things[1].gold) or hero.bag.count("order") != 1:
+				return _end("FAIL 금고에서 나온 것이 다름 금화 %d 명령서 %d" % [hero.bag.gold, hero.bag.count("order")], 1)
+			if not _said.has(things[1].first[0][1]):
+				return _end("FAIL 처음 벤 순간의 말이 없음 %s" % [_said], 1)
+			if _wait <= 0.0:
+				_wait = 1.6
+				_shoot("opened")
+			if _heard(things[1].talk):
+				_round += 1
+				_go("again" if _round == 1 else "last")
+		"again":
+			world.restart()
+			_said.clear()
+			_shown.clear()
+			_go("enter")
+		"last":
+			return _held(things[2].left, "stolen")
+		"stolen":
+			if not world.finds.found.has("stolen"):
+				return _walk(Fight._point(things[2].at))
+			if hero.bag.count("ledger") != 1:
+				return _end("FAIL 장부가 가방에 없음", 1)
+			if _wait <= 0.0:
+				_wait = 1.6
+				_shoot("stolen")
+			if _heard(things[2].talk):
+				_go("bag")
+		"bag":      # 창을 열어 넘겨 봅니다. 게임은 멈추지 않습니다
+			if hero.bag.quick != ["potion", ""]:
+				return _end("FAIL 쓸 수 없는 것이 단축 칸에 들어감 %s" % [hero.bag.quick], 1)
+			if _page == 6:
+				world.bag_window.visible = false
+				_go("leave")
+			elif _page % 2 == 0:
+				world.bag_window.chosen = int(_page * 0.5)
+				world.bag_window.visible = true
+			else:
+				_shoot("bag")
+			_page += 1
+		"leave":
+			return _walk(Fight._point(world._data.exits[1].at))
+	return Vector2.ZERO
+
+
+## 나가 보면 리드가 ask 라며 붙잡습니다. 붙잡혔으면 next 로 넘어갑니다.
+func _held(ask: String, next: String) -> Vector2:
+	var way := _walk(Fight._point(world._data.exits[1].at))
+	var edge: Array = world._data.finds.edge
+	if world.passage.busy or world.hero.position.distance_to(Vector2(edge[0], edge[1])) < edge[2] - 6.0:
+		return _end("FAIL 다 챙기지 않았는데 나감 %s" % [world.hero.position], 1)
+	if _said[-1] == ask and _time > 1.0:
+		_shoot("held")
+		_go(next)
+	return way
+
+
+func _open_box(hero: Hero, box: Prop, thing: Dictionary) -> Vector2:
+	if not _heard(thing.hint) or Rules.span(box.position - hero.position) > box.radius + 66.0:
+		return _walk(Fight._point(thing.at))
+	hero.facing = (box.position - hero.position).normalized()
+	if _wait <= 0.0:
+		_wait = 0.9
+		hero.press("attack")
+	elif _wait < 0.55 and _wait > 0.53:
+		_shoot("strike")
+	return Vector2.ZERO
+
+
+## 나온 뒤의 맵에서, 얻은 것을 다 들고 왔는지 봅니다.
+func _outside(hero: Hero) -> Vector2:
+	if _time < 0.5:
+		return Vector2.ZERO
+	if hero.owned != ["great", "sword"] or not hero.has_fire() or hero.bag.gold != 50 or hero.bag.count("order") != 1 or hero.bag.count("ledger") != 1 or hero.bag.count("potion") != 3:
+		return _end("FAIL 다음 맵에 들고 온 것이 다름 %s 금화 %d %s" % [hero.owned, hero.bag.gold, hero.bag.cells.slice(0, 4)], 1)
+	return _end("OK", 0)
+
+
+func _go(part: String) -> void:
+	_part = part
+	_time = 0.0
+	_wait = 0.0
+	_goal = Vector2.INF
+
+
+## 벽과 소품을 돌아 걸어갑니다.
+func _walk(to: Vector2) -> Vector2:
+	var hero := world.hero
+	if _goal != to:
+		_goal = to
+		_road = world.way_to(hero.position, to)
+	while not _road.is_empty() and hero.position.distance_to(_road[0]) < 12.0:
+		_road.remove_at(0)
+	return (_road[0] - hero.position).normalized() if not _road.is_empty() else Vector2.ZERO
+
+
+## 이 말들을 차례대로 모두 했는지.
+func _heard(talk: Array) -> bool:
+	var want := _lines(talk)
+	for i in range(_said.size() - want.size(), -1, -1):
+		if _said.slice(i, i + want.size()) == want:
+			return true
+	return false
+
+
+static func _lines(talk: Array) -> Array[String]:
+	var out: Array[String] = []
+	for line: Array in talk:
+		out.append(line[1])
+	return out
+
+
+func _shoot(label: String) -> void:
+	if _shots == "":
+		return
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_jpg(_shots.path_join("%03d_%s_%s.jpg" % [_count, _part, label]), 0.92)
+	_count += 1
+
+
+func _end(text: String, code: int) -> Vector2:
+	print("LAIR " + text)
+	get_tree().quit(code)
+	return Vector2.ZERO

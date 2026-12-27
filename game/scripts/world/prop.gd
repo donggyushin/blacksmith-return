@@ -72,6 +72,11 @@ func hides(at: Vector2) -> bool:
 	return covered >= HIDDEN
 
 
+## 맞아서 흔들리는 동안 그림만 옮깁니다. 막는 자리는 그대로입니다.
+func nudge(by: Vector2) -> void:
+	_sprite.position = by
+
+
 func fade(clear: bool, dt: float) -> void:
 	_sprite.modulate.a = move_toward(_sprite.modulate.a, CLEAR if clear else 1.0, dt * 4.0)
 
