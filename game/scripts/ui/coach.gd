@@ -16,6 +16,7 @@ const CARDS := {
 }
 const WAIT := 2.5         # 처음에 이만큼 움직이지 않으면 걷는 법을 알려 줍니다
 const STAY := 7.0
+const READ := 2.5         # 이만큼 떠 있었으면 읽은 것으로 봅니다
 const SLOW := 0.12        # 회피를 알려 줄 때의 시간의 빠르기. 적의 칼이 오는 동안 읽을 수 있게 합니다
 const SLOW_FOR := 4.0
 const GOLD := Color("e8c27a")
@@ -95,6 +96,10 @@ func step(dt: float) -> void:
 	_age += dt
 	if world.over or world.cinema.busy or not world.hero.alive() or _age > STAY:
 		now = ""
+	if world.fighting and now != "" and now != "roll":      # 싸움에 필요 없는 안내는 거둡니다. 읽을 틈이 없었으면 싸움이 끝난 뒤에 다시 보입니다
+		if _age < READ:
+			done.erase(now)
+		now = ""
 	if now == "" and not world.over and not world.cinema.busy and world.hero.alive():
 		var need := _need()
 		if need != "" and _open <= 0.0:
@@ -110,6 +115,8 @@ func _need() -> String:
 	var hero := world.hero
 	if not done.has("roll") and world.foes.any(func(f: Bandit) -> bool: return f.alive() and f.warning() and (f.kind == "bow" or Rules.span(f.position - hero.position) < 190.0)):
 		return "roll"
+	if world.fighting:
+		return ""
 	if not done.has("walk") and _still > WAIT:
 		return "walk"
 	if not done.has("bag") and _found:
