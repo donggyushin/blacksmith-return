@@ -356,6 +356,15 @@ func _fail_with(crew: Array, where: String, number: Array) -> bool:
 		return false
 	await _frames(35)
 	_shoot("danger_" + where)
+	if where != "boat":
+		var mob := ["axe", "club"].filter(func(id: String) -> bool: return not crew.has(id)).map(func(id: String) -> Traveler: return ferry.folk[id])
+		var spots: Array = world._data.ferry.charge[where].mob
+		if not await _wait_for("오크들이 우리 코앞까지 달려든다", func() -> bool: return mob.all(func(one: Traveler) -> bool:
+			return one.idle() and one.rage > 0.0 and spots.any(func(spot: Array) -> bool: return one.position.distance_to(Fight._point(spot)) < 8.0)), 6.0):
+			return false
+		_hurry()
+		await _frames(10)
+		_shoot("charge_" + where)
 	await _frames(120)
 	_shoot("scream_" + where)
 	if not await _wait_for("되돌아온다", func() -> bool: return ferry.beat == "load" and ferry.folk.values().all(func(one: Traveler) -> bool: return one.following or one.idle() or one.aboard), 30.0):
@@ -364,6 +373,10 @@ func _fail_with(crew: Array, where: String, number: Array) -> bool:
 	await _frames(50)
 	_shoot("back")
 	_note("%s %d:%d 로 밀림" % [where, number[0], number[1]], from)
+	for one: Traveler in ferry.folk.values():      # 달려들었던 오크들도 제자리로 돌아갔는지
+		if not one.following and not one.aboard and one.position.distance_to(one.away if ferry.far.has(one.id) else one.home) > 6.0:
+			_end("FAIL %s 가 제자리로 돌아가지 않음 %s" % [one.title, one.position])
+			return false
 	if ferry.far.size() != ferry.trip * 3 or not ferry.crew().all(func(id: String) -> bool: return id == "runt"):
 		_end("FAIL 되돌아온 뒤의 자리가 다름 %s %s" % [ferry.crew(), ferry.far])
 		return false

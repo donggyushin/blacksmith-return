@@ -9,6 +9,7 @@ extends CanvasLayer
 const REACH := 100.0         # 이만큼 가까운 사람과 말뚝에 손을 씁니다(바닥의 px)
 const LEDGE := 58.0          # 배에 탄 사람을 부를 수 있는, 물가에서의 거리
 const DOCK := 170.0          # 말뚝에서 이만큼 서쪽부터를 선착장으로 봅니다
+const CHARGE := 470.0        # 수가 많아진 오크들이 달려드는 빠르기
 const BRISK := 3.0           # 건너는 동안 공격 키를 누르고 있으면 이만큼 빨라집니다
 const WHEN := {"near": 0.16, "boat": 0.45, "far": 0.86}      # 밀린 것을 알아채는 때(건너가는 시간의 몫). 이쪽이면 막 떠났을 때, 저쪽이면 다 와 갈 때입니다
 
@@ -752,7 +753,7 @@ func _hand_back(next := "load") -> void:
 
 ## 건너간 사람들이 저쪽에 자리를 잡는 것을 보여 줍니다. 오크들은 가마솥을 걸고, 우리는 그 앞에 얼어붙습니다. 엘프만 태연합니다.
 func _show_far(landed: Array, run: int) -> bool:
-	_gaze = Fight._point(_rules.scare.far)
+	_gaze = Fight._point(_rules.land)
 	var last: Traveler = folk[landed[-1]]
 	if not await _until(last.idle, 4.0, run):
 		return false
@@ -775,7 +776,7 @@ func _hang_pot() -> void:
 	_camp.visible = true
 
 
-## 밀린 자리에서 오크들이 무기를 치켜들고, 밀린 사람들이 비명을 지릅니다. 몇 대 몇인지는 위의 표가 보입니다.
+## 밀린 자리에서 오크들이 무기를 치켜들며 달려들고, 밀린 사람들이 비명을 지릅니다. 몇 대 몇인지는 위의 표가 보입니다.
 func _scare(where: String, run: int) -> bool:
 	beat = "danger"
 	var there: Array = {"boat": crew(), "near": near(), "far": far + crew()}[where]
@@ -790,16 +791,17 @@ func _scare(where: String, run: int) -> bool:
 		var one: Traveler = folk[id]
 		one.rage = 1.0
 		one.motion = ""
-		one.facing = Vector2.DOWN      # 치켜드는 동작은 앞모습뿐이고, 솥도 앞에 내놓습니다
-		if id == "boss" and not _camp.visible:      # 등의 가마솥을 앞에 내놓습니다
-			one.held = "pot"
-	Sound.play("pot_clang", -1.0)
+		one.facing = Vector2.DOWN      # 치켜드는 동작은 앞모습뿐입니다
+		if where == "boat":      # 비좁은 배 위에서는 달려들 데가 없습니다
+			_brandish(one)
 	Sound.play("boat_fright", -4.0)
 	world.shake(5.0)
 	if not _told.has("more"):
 		_told["more"] = true
 		if not await _speak(orcs[0], _rules.more, run):
 			return false
+	if where != "boat" and not await _charge(_rules.charge[where], orcs, ours, run):
+		return false
 	var mean: String = orcs[mini(fails, orcs.size() - 1)]      # 밀릴 때마다 다른 오크가 으르렁거립니다
 	if not await _speak(mean, _rules.threat[mean], run):
 		return false
@@ -814,13 +816,58 @@ func _scare(where: String, run: int) -> bool:
 	return true
 
 
-## 무기를 내리고, 건 적 없는 가마솥은 도로 집니다.
+## 오크들이 우르르 달려들고, 몰린 사람은 달아납니다. spots 의 mob 은 오크들이 앞에서부터 서는 자리이고, 나머지는 사람마다 달아날 자리입니다.
+func _charge(spots: Dictionary, orcs: Array, ours: Array, run: int) -> bool:
+	var going: Array[Traveler] = []
+	for id: String in orcs:
+		if seats.has(id) or id == _rules.shy or (id == "boss" and _camp.visible) or going.size() >= spots.mob.size():
+			continue
+		var orc: Traveler = folk[id]
+		orc.rage = 0.0
+		orc.walk(Fight._point(spots.mob[going.size()]), CHARGE, _brandish.bind(orc))
+		going.append(orc)
+	for id: String in ours:
+		if spots.has(id) and folk.has(id) and not seats.has(id):
+			var one: Traveler = folk[id]
+			one.walk(Fight._point(spots[id]), Traveler.RUN, func() -> void: one.facing = Vector2.LEFT)
+			going.append(one)
+	if spots.has("hero"):
+		_road = world.way_to(world.hero.position, Fight._point(spots.hero))
+	var left := 3.0
+	while left > 0.0 and (not _road.is_empty() or going.any(func(one: Traveler) -> bool: return not one.idle())):
+		Sound.play("chief_land", -14.0, 0.12)      # 쿵쿵거리는 발소리
+		world.shake(2.6)
+		if not await _wait(0.21, run):
+			return false
+		left -= 0.21
+	if spots.has("hero"):
+		world.hero.facing = Vector2(-1.0, 0.15).normalized()
+	return true
+
+
+## 우리 앞에 버티고 서서 무기를 치켜듭니다. 가마솥을 진 대장은 그것을 앞에 쿵 내려놓습니다.
+func _brandish(one: Traveler) -> void:
+	one.rage = 1.0
+	one.facing = Vector2.DOWN
+	world.shake(5.0)
+	if one.id == "boss" and not _camp.visible:
+		one.held = "pot"
+		Sound.play("pot_clang", -1.0)
+	if not one.aboard:
+		world.dust(one.position, 12)
+
+
+## 무기를 내리고 제자리로 돌아갑니다. 건 적 없는 가마솥은 도로 집니다.
 func _calm() -> void:
 	for one: Traveler in folk.values():
 		one.scared = false
 		one.rage = 0.0
-		if one.id != _rules.shy:
-			one.held = ""
+		if one.id == _rules.shy:
+			continue
+		one.held = ""
+		var home := one.away if far.has(one.id) else one.home
+		if not seats.has(one.id) and one.position.distance_to(home) > 4.0:
+			one.walk(home, Traveler.RUN, func() -> void: one.look_at_spot(_camp.position if far.has(one.id) else one.position + Vector2(4.0, 10.0)))
 	if _camp.visible:
 		folk.boss.motion = "stir"
 
