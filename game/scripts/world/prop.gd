@@ -72,6 +72,11 @@ func hides(at: Vector2) -> bool:
 	return covered >= HIDDEN
 
 
+## 그림이 맵에서 차지하는 자리.
+func frame() -> Rect2:
+	return Rect2(position - _foot, _image.get_size())
+
+
 ## 발이 floor_y 에 닿은 사람을 볼 때, 그 점이 이 물건의 그림에 덮이는지.
 func covers(point: Vector2, floor_y: float) -> bool:
 	if broken or floor_y >= position.y:

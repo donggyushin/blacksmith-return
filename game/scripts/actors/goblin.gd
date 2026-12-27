@@ -46,6 +46,8 @@ var _hero_was := Vector2.INF
 var _chased := 0.0           # 주인공이 이쪽으로 달려오고 있는 정도 0~1
 var _fright := 0.0           # 쫓겨서 앞을 보지 못하는 시간. 주인공이 멈춰 서도 조금 더 이어집니다
 var _jam := 0.0              # 달리는데 나아가지 못한 시간
+var _rooms := PackedFloat32Array()      # 지금 자리에서 WAYS 의 쪽마다 트인 정도 0~1
+var _rooms_at := Vector2.INF
 var _shut := Vector2.ZERO    # 막혀서 잠깐 고르지 않는 쪽
 var _shut_in := 0.0
 
@@ -356,9 +358,14 @@ func escape(to: Vector2, blind: bool, lure := Vector2.INF) -> Vector2:
 	var pull := clampf((home.length() - LEASH * 0.6) / (LEASH * 0.4), 0.0, 1.6)
 	var best := _way
 	var most := -INF
+	if _rooms_at != position:      # 동행이 설 자리를 고르며 같은 자리에서 여러 번 묻습니다. 길을 재는 것은 한 번만 합니다
+		_rooms_at = position
+		_rooms.resize(WAYS)
+		for i in WAYS:
+			_rooms[i] = world.walk_way(position, Rules.screen(Vector2.from_angle(TAU * i / WAYS)), 230.0) / 230.0
 	for i in WAYS:
 		var way := Vector2.from_angle(TAU * i / WAYS)
-		var room := world.walk_way(position, Rules.screen(way), 230.0) / 230.0
+		var room := _rooms[i]
 		var score := way.dot(away) * 1.0 + room * 1.5 + way.dot(_way) * 0.35 + way.dot(home.normalized()) * pull - way.dot(shy)
 		score -= maxf(0.0, 0.3 - room) * 16.0      # 구석에 몰려도 벽을 보고 뛰지 않습니다
 		if _shut_in > 0.0 and way.dot(_shut) > 0.6:
