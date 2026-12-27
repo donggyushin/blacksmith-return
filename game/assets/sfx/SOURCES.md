@@ -1,6 +1,6 @@
 # 효과음의 출처
 
-여기 적지 않은 소리는 `tools/sound/make_sfx.py` 로 합성한 것입니다. 길에서 만나는 몬스터의 소리(`slime_*`, `goblin_*`, `sling_*`, `snatch`, `coin`, `coins`, `pebble_hit`, `sack_drop`)는 `tools/sound/monster_sfx.py` 로 합성했습니다.
+여기 적지 않은 소리는 `tools/sound/make_sfx.py` 로 합성한 것입니다. 길에서 만나는 몬스터의 소리(`slime_*`, `goblin_*`, `sling_*`, `snatch`, `coin`, `coins`, `pebble_hit`, `sack_drop`, `trip`)는 `tools/sound/monster_sfx.py` 로 합성했습니다.
 
 | 파일 | 원본 | 허락 | 확인한 날 |
 | --- | --- | --- | --- |

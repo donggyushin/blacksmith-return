@@ -93,7 +93,9 @@ func _run() -> void:
 	await _until(func() -> bool: return not world.fighting, 8.0)
 	_check("멀리 달아나면 그만 쫓고, 빼앗긴 것이 돌아온다 %d" % hero.bag.gold, not world.fighting and _awake().is_empty() and hero.bag.gold == 60 and _pack(1).size() == 2)
 	await _until(func() -> bool: return thief.state == "idle", 4.0)
-	_check("고블린은 그 자리에서 다시 논다 (%s)" % thief.state, thief.state == "idle" and thief.stolen.is_empty())
+	await _until(func() -> bool: return _pack(1).all(func(foe: Bandit) -> bool: return Rules.span(foe._home - foe.position) < 130.0), 20.0)
+	var gone := _pack(1).map(func(foe: Bandit) -> int: return int(Rules.span(foe._home - foe.position)))
+	_check("놀던 자리로 돌아가 다시 논다 %s (%s)" % [gone, thief.state], gone.max() < 130 and thief.stolen.is_empty() and _awake().is_empty())
 
 	# 쓰러져 다시 하기
 	var camp := Fight._point(world._data.camps[1])

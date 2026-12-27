@@ -22,8 +22,15 @@ DIRS = "south south-east east north-east north north-west west south-west".split
 TURN = {DIRS[i]: DIRS[i - 1] for i in range(8)}
 CELL = 256
 FOOT = (128, 200)
-# 동작: (PixelLab 의 동작 이름, 방향마다 (시작 장, 장 수). 없으면 처음부터 모두)
-MOTIONS = {"idle": ("idle", {}), "run": ("run", {}), "walk": ("walk_a", {"south": (15, 9)})}
+# 동작: (PixelLab 의 동작 이름, 방향마다 (시작 장, 장 수) 또는 쓸 장의 목록. 없으면 처음부터 모두)
+# 발 걸기(trip)는 달아나는 고블린의 앞에 다리를 쭉 뻗는 그림입니다. 차례는 companion.gd 의 _show 와 같습니다: 내밀기 하나, 뻗고 있기 셋(되풀이), 거두기 둘.
+# 북서쪽과 북동쪽은 다리를 너무 높이 차올린 장이 많아, 낮게 뻗은 장(5 와 13, 3 과 12)만 씁니다
+MOTIONS = {
+    "idle": ("idle", {}), "run": ("run", {}), "walk": ("walk_a", {"south": (15, 9)}),
+    "trip": ("trip", {
+        "south": [2, 4, 7, 10, 13, 14], "south-east": [2, 4, 7, 10, 14, 15], "east": [2, 4, 7, 10, 13, 14], "north-east": [2, 3, 12, 3, 13, 14],
+        "north": [2, 5, 8, 11, 14, 15], "north-west": [4, 5, 13, 5, 4, 14], "west": [2, 5, 8, 11, 15, 2], "south-west": [3, 5, 8, 11, 14, 15]}),
+}
 # 몇 방향만 뽑은 동작. 나머지 줄은 비워 둡니다. 걷기는 주인공과 나란히 걸으며 말하는 장면에 쓰고, 왼발을 앞에 디딘 장부터
 # 두 걸음(아홉 장)입니다. 남쪽으로 걸을 때 디딘 발은 화면에서 한 바퀴에 약 52px 뒤로 갑니다(장마다 약 6px)
 ONLY = {"walk": ["south"]}
@@ -62,8 +69,9 @@ def build(name: str) -> None:
     rows = {}
     for d in ONLY.get(name, DIRS):
         files = sorted(glob.glob(str(state() / "animations" / source / TURN[d] / "*.png")))
-        start, count = picks.get(d, (0, len(files)))
-        rows[d] = [files[(start + i) % len(files)] for i in range(count)]
+        pick = picks.get(d, (0, len(files)))
+        chosen = pick if isinstance(pick, list) else [(pick[0] + i) % len(files) for i in range(pick[1])]
+        rows[d] = [files[i] for i in chosen]
     sheet = Image.new("RGBA", (max(len(r) for r in rows.values()) * CELL, len(DIRS) * CELL))
     for j, d in enumerate(DIRS):
         if d not in rows:

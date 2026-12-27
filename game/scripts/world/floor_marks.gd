@@ -8,6 +8,8 @@ var world: Fight
 func _draw() -> void:
 	for spot: Dictionary in world.puddles():
 		_draw_puddle(spot)
+	if world.guest and world.guest.ready_to_trip > 0.0:
+		_draw_catch(world.guest)
 	for foe in world.foes:
 		if foe.sneaky and not foe.awake and foe.alive() and not world.cinema.busy:
 			_draw_sight(foe)
@@ -35,6 +37,29 @@ func _draw_puddle(spot: Dictionary) -> void:
 		if absf(y + tall * 0.4) < 2.0:      # 윗쪽의 밝은 줄 하나
 			draw_rect(Rect2((spot.at / 2.0).round() * 2.0 + Vector2(-half * 0.55, y), Vector2(half * 0.6, 2.0)), Color(1, 1, 1, 0.4 * minf(1.0, left * 2.0)))
 		y += 2.0
+
+
+## 동행이 발을 걸 채비를 한 자리. 훔쳐 달아나는 고블린을 이 고리 안으로 몰면 걸려 넘어집니다. 적의 예고(붉은빛)와 헷갈리지 않게 천천히 도는 흰 점선입니다.
+## 꽃과 풀이 많은 밝은 땅에서도 보이게, 바닥을 옅게 눌러 깔고 점선에 어두운 테를 두릅니다. 채비가 끝나면 고리가 퍼져 나가 눈길을 끕니다.
+func _draw_catch(mate: Companion) -> void:
+	var full := mate.ready_to_trip
+	var far: float = Rules.MATE.reach * (0.6 + 0.4 * full)
+	var disc := PackedVector2Array()
+	for i in 32:
+		disc.append(mate.position + Rules.screen(Vector2.from_angle(TAU * i / 32.0)) * far)
+	draw_colored_polygon(disc, Color(0.07, 0.07, 0.03, 0.26 * full))
+	for layer: Array in [[Color(0.10, 0.07, 0.03, 0.75), 8.0], [Color(1.0, 0.98, 0.88), 4.0]]:
+		for i in 8:
+			var points := PackedVector2Array()
+			for k in 6:
+				points.append(mate.position + Rules.screen(Vector2.from_angle(TAU * (i + k * 0.12) / 8.0 + world.clock * 0.9)) * far)
+			draw_polyline(points, Color(layer[0], layer[0].a * full), layer[1])
+	if full >= 1.0:
+		var wave := fposmod(world.clock, 1.0)
+		var points := PackedVector2Array()
+		for i in 33:
+			points.append(mate.position + Rules.screen(Vector2.from_angle(TAU * i / 32.0)) * far * (1.0 + 0.45 * wave))
+		draw_polyline(points, Color(1.0, 0.98, 0.88, 0.75 * (1.0 - wave)), 3.0)
 
 
 ## 눈치채지 못한 적의 시야. 안에 머무는 동안 눈에서부터 차오릅니다.
