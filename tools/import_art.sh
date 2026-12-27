@@ -33,6 +33,10 @@ uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/a
 # 가방에 들어갈 물건과 무기의 아이콘, 우두머리의 체력 막대(두 안 가운데 왼쪽 위의 체력 칸과 한 벌인 B1)
 after="$art/round-2026-12-27-after-boss"
 cp "$after/codex4/"icon_{gold,order,ledger,sword,great}.png "$to/ui/"
+# 세계의 지도. 기획자가 아직 고르지 않아 C 를 임시로 넣었습니다. A_ink.png 나 B_painted.png 로 바꾸려면 아래의 이름만 고칩니다
+world="$art/round-2026-12-27-world-map/codex"
+cp "$world/icon_map.png" "$to/ui/"
+uv run -q --no-project --with pillow --with numpy python -I tools/art/world_map.py "$world/C_pixel.png" "$to/ui/world_map.png"
 for part in frame fill mark; do cp "$after/codex4/B1_$part.png" "$to/ui/boss_$part.png"; done
 mkdir -p "$to/props" && cp "$art/round-2026-12-22-forest-props/out/"{pine,spruce,stump,rock,bush}[1-5].png "$to/props/"
 cp "$art/round-2026-12-22-forest-props/out/props.json" "$to/props/props.json"
@@ -40,7 +44,7 @@ uv run -q --no-project --with pillow --with numpy python -I tools/art/cave_props
 uv run -q --no-project --with pillow --with numpy python -I tools/art/cave_props.py "$art/round-2026-12-23-den/codex" "$to/props" den
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/den_back_props.py "$art/round-2026-12-26-den-back" "$to"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/jail_props.py "$art/round-2026-12-24-jail/codex" "$to/props" "$art/round-2026-12-24-pack/codex"
-uv run -q --no-project --with pillow --with numpy python -I tools/art/lair_props.py "$after/codex3" "$to/props"
+uv run -q --no-project --with pillow --with numpy python -I tools/art/lair_props.py "$after/codex3" "$to/props" "$world"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/cave_props.py "$after/codex1" "$to/props" exit
 cuts="$art/round-2026-12-22-memory-cuts"
 cp "$cuts/fix/5_smile.png" "$to/ending/cut_smile.png"

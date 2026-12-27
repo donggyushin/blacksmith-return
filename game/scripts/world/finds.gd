@@ -22,6 +22,7 @@ var _hits := {}
 var _told := {}
 var _lines: Array = []    # 이어서 할 말
 var _talk := ""           # 지금 하는 말의 이름
+var _kept := false        # 지금 하는 말이 얻고 하는 말인지
 var _wait := 0.0
 var _puzzled := 0.0
 var _rattle := {}         # 이름 → 흔들릴 남은 시간
@@ -54,6 +55,7 @@ func reset(already: Array = []) -> void:
 	_rattle.clear()
 	_lines.clear()
 	_talk = ""
+	_kept = false
 	_puzzled = 0.0
 	for id: String in _glints:
 		_show(id)
@@ -148,17 +150,23 @@ func _find(thing: Dictionary) -> void:
 	if thing.has("gold"):
 		bag.earn(int(thing.gold))
 		world.hud.notice("icon_gold", "금화 +%d" % int(thing.gold))
-	_say(thing.id, thing.get("talk", []) + (_rules.get("done", []) if found.size() == _rules.things.size() else []), 0.35)
+	_say(thing.id, thing.get("talk", []) + (_rules.get("done", []) if found.size() == _rules.things.size() else []), 0.35, true)
 
 
 ## lines 를 after 초 뒤부터 이어서 말합니다. 같은 말(key)은 한 번만 하지만, 다른 말에 끊겨 다 하지 못한 것은 나중에 다시 합니다.
-func _say(key: String, lines: Array, after := 0.0) -> void:
-	if _told.has(key):
+## 얻고 하는 말(keep)은 다시 할 때가 없어 끊기지 않습니다. 그동안 또 얻으면 그 말은 뒤에 이어지고, 귀띔 같은 다른 말은 나오지 않습니다.
+func _say(key: String, lines: Array, after := 0.0, keep := false) -> void:
+	var held := _kept and not quiet()
+	if _told.has(key) or (held and not keep):
+		return
+	_told[key] = true
+	if held:
+		_lines.append_array(lines)
 		return
 	if not _lines.is_empty():
 		_told.erase(_talk)
-	_told[key] = true
 	_talk = key
+	_kept = keep
 	_lines = lines.duplicate()
 	_wait = after
 

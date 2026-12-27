@@ -42,6 +42,9 @@ FINDS = {
         {"id": "stolen", "at": [470, 900], "near": 150, "gains": ["ledger"], "left": "잠깐, 장부. 저 안쪽 꼬리표 붙은 짐 옆에 있어.",
          "talk": [["reed", "그건 전부 남의 집 물건이야. 꼬리표, 내가 달아 놨어."], ["hero", "몰래 이런 걸 하고 있었어?"], ["reed", "장부도 있지. 어느 마을 누구네 건지 다 적혀 있어."],
                   ["hero", "……이걸 다 지고 다니자고?"], ["reed", "배달은 안 해. 찾으러 오라고 하면 되지."]]},
+        # 벽에 꽂힌 지도. 책상 뒤로 돌아가야 닿고, 칼의 자리와는 겹치지 않습니다
+        {"id": "map", "at": [860, 474], "near": 95, "shut": "lair_map", "gains": ["map"], "left": "잠깐, 지도. 길도 모르면서 어딜 가.",
+         "talk": [["reed", "오, 지도네. 그것도 왕국이 멀쩡하던 시절 거야."], ["hero", "우리 지금 어디쯤인데?"], ["reed", "나가서 보자. 여긴 어두워서 글자도 안 보여."]]},
     ],
     "edge": [1700, 740, 180], "done": [["reed", "다 챙겼네. 이제 나가자."]],
 }
@@ -50,7 +53,7 @@ LAMPS = [[850, 505, 420, 0.75, "ffb26a"], [470, 560, 520, 0.40, "c99a86"], [480,
 # 소품 [그림, x, y, 뒤집기, 밝기]
 PROPS = [
     ["lair_bed", 455, 610, False, 1], ["lair_tub", 345, 760, False, 1], ["lair_desk", 850, 545, False, 1], ["lair_sword", 948, 556, False, 1],
-    ["lair_box", 1155, 560, False, 1], ["lair_stolen", 470, 960, False, 1],
+    ["lair_box", 1155, 560, False, 1], ["lair_stolen", 470, 960, False, 1], ["lair_map", 850, 412, False, 1],
     ["den_banner", 640, 470, False, 1], ["den_banner", 1040, 470, True, 1], ["den_weapon_rack", 1290, 610, False, 1],
     ["cave_barrel", 1085, 1010, False, 1], ["cave_crates", 1180, 990, True, 1], ["cave_rock2", 690, 1040, False, 1], ["cave_stalagmite2", 285, 880, True, 1], ["cave_rock4", 1385, 610, True, 1],
     ["cave_stalagmite1", 1430, 865, False, 1]]

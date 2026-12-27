@@ -16,6 +16,7 @@ const KEYS := {
 	"slot_1": [KEY_1],
 	"slot_2": [KEY_2],
 	"bag": [KEY_I, KEY_TAB],
+	"map": [KEY_M],
 	"restart": [KEY_R],      # 끝 화면에서만 읽으므로 기술 키와 겹쳐도 됩니다
 	"pause": [KEY_ESCAPE],
 }

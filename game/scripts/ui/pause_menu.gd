@@ -4,8 +4,9 @@ extends CanvasLayer
 
 signal restart
 
-## 가방 창이 열려 있으면 Esc 는 가방을 닫습니다.
+## 가방 창이나 지도 창이 열려 있으면 Esc 는 그 창을 닫습니다.
 var bag: BagWindow
+var map: MapWindow
 
 var _buttons: Array[Button] = []
 var _settings := Settings.new()
@@ -57,7 +58,7 @@ func _add(column: VBoxContainer, text: String, action: Callable) -> void:
 
 
 func _process(_delta: float) -> void:
-	if Input.is_action_just_pressed("pause") and not (bag and bag.busy) and not _settings.busy:
+	if Input.is_action_just_pressed("pause") and not (bag and bag.busy) and not (map and map.busy) and not _settings.busy:
 		if visible:
 			close()
 		else:
