@@ -247,6 +247,17 @@ func _catch(x: float, why: String) -> void:
 	Sound.loop("fire_loop", -1.0)
 
 
+## 이미 다 타서 트여 있던 모습으로 둡니다(이어하기).
+func burn_down() -> void:
+	cause = "floor"
+	open = true
+	_t = BURN + SMOULDER      # 남은 불도 사그라진 뒤입니다
+	_pile.visible = false
+	_ashes.visible = true
+	_shut(_coal_blocks)
+	world.play_tune(_rules.get("music", []), 1.0)
+
+
 ## 불기둥과 그 빛. 붙은 자리에서 가까운 것부터 차례로 솟고, 무너지면 양옆의 낮은 것만 남아 사그라집니다.
 func _blaze() -> void:
 	var lit := 0.0

@@ -11,8 +11,10 @@
 # - --headless 이면 창이 없으므로 그대로 실행합니다. macOS 가 아니거나 clang 이 없으면 경고하고 그대로 실행합니다.
 # - --audio-driver 를 주지 않으면 Dummy 를 붙입니다(사람이 쓰는 컴퓨터에서 시험 소리가 나지 않게).
 # - --show·--behind 는 `--` 앞(Godot 인자)에서만 읽습니다. `--` 뒤는 시험 스크립트의 인자라 그대로 넘깁니다.
+# - BLACKSMITH_TEST 를 켜 두어, 인자 없이 게임을 열어도 플레이어의 저장 파일을 읽거나 쓰지 않습니다(scripts/core/save.gd).
 # 종료 코드와 출력은 Godot 그대로입니다(exec).
 set -uo pipefail
+export BLACKSMITH_TEST=1
 here="$(cd "$(dirname "$0")" && pwd)"
 
 show="${GODOT_TEST_SHOW:-0}"

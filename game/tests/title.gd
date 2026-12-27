@@ -103,6 +103,10 @@ func _click(at: Vector2) -> void:
 		await _wait(0.06)
 
 
+func _exit_tree() -> void:
+	DirAccess.remove_absolute(Save.path())      # 게임이 열리며 저장한 것
+
+
 func _wait(sec: float) -> Signal:
 	return get_tree().create_timer(sec).timeout
 

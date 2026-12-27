@@ -1,0 +1,480 @@
+extends Node
+## 저장과 이어하기의 시험.  ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --save [--shots=폴더]
+## 시작 화면(기록 없음) → 시작하기 → 깨진 파일들 → 맵마다 저장하고 껐다 켠 것처럼 시작 화면으로 나갔다가 "이어하기"를 눌러, 나가기 전과 같은지 봅니다.
+## 장면 도중에 나가면 그 장면부터 다시 나오는지, 다 본 장면은 다시 나오지 않는지, 이긴 싸움을 또 하지 않는지도 봅니다. 끝으로 두 "처음부터"를 눌러 봅니다.
+## 다 맞으면 SAVE OK, 어긋나면 SAVE FAIL.
+## 조각만 연 판:  ... -- --map=mountain --save  (이기고 맵을 넘어가도 아무것도 저장하지 않는지)
+## 적은 한 번에 쓰러뜨리고 주인공은 옮겨 놓습니다. 싸움과 잠입과 장면 자체는 다른 시험이 봅니다.
+
+const TITLE := "res://scenes/title.tscn"
+
+var world: Fight
+var _shots := ""
+var _failed := 0
+var _count := 0
+
+
+func _ready() -> void:
+	Engine.time_scale = 2.0      # 긴 장면을 기다리는 시간을 줄입니다. 한 프레임이 1/30초로, 게임이 한 번에 나아가는 가장 큰 걸음입니다
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="):
+			_shots = arg.trim_prefix("--shots=")
+	if Array(OS.get_cmdline_user_args()).any(func(arg: String) -> bool: return arg.begins_with("--map=")):
+		await _piece()
+	else:
+		await _first()
+		await _broken()
+		await _mountain()
+		await _cave()
+		await _den()
+		await _jail()
+		await _den_back()
+		await _lair()
+		await _way_out()
+		await _every_map()
+		await _again()
+	print("SAVE OK" if _failed == 0 else "SAVE FAIL %d" % _failed)
+	get_tree().quit(_failed)
+
+
+func _exit_tree() -> void:
+	DirAccess.remove_absolute(Save.path())
+
+
+# --- 시작 화면 ---
+
+func _first() -> void:
+	await _frames(100)
+	_check("기록이 없으면 시작하기가 골라져 있다", _entries() == ["시작하기", "설정", "끝내기"] and _chosen() == "시작하기")
+	await _shoot("title_new")
+	_check("시험은 진짜 기록을 쓰지 않는다 " + Save.path(), Save.path() != Save.FILE and not FileAccess.file_exists(Save.path()))
+	await _tap(KEY_ENTER)
+	await _opened()
+	_check("시작하면 첫 맵이 열리고 바로 저장된다", _map() == Fight.FIRST_MAP and Save.read().get("map", "") == Fight.FIRST_MAP)
+	await _until(func() -> bool: return world.hud._saved > 0.35)
+	_check("저장한 순간 불씨가 켜진다", world.hud.visible and world.hud._saved < Hud.SAVED)
+	await _shoot("saved_start", 1)
+
+
+## 깨졌거나 판이 다른 파일은 없는 것으로 칩니다.
+func _broken() -> void:
+	var good := FileAccess.get_file_as_string(Save.path())
+	var bad := {
+		"빈 파일": "",
+		"엉뚱한 글": "이것은 저장 파일이 아닙니다\n{}",
+		"쓰다가 끊긴 파일": good.left(good.length() / 2),
+		"한 글자가 바뀐 파일": good.replace("i:3", "i:9"),
+		"판이 다른 파일": _signed({"version": Save.VERSION + 1, "map": Fight.FIRST_MAP}),
+		"없는 맵의 파일": _signed({"version": Save.VERSION, "map": "nowhere"}),
+		"짜임이 다른 파일": _signed([1, 2, 3]),
+	}
+	for what: String in bad:
+		_check(what + "은 시험이 바꾼 것이다", bad[what] != good)
+		_put(bad[what].to_utf8_buffer())
+		_check(what + "은 없는 것으로 친다", Save.read().is_empty())
+	_put(PackedByteArray([0, 255, 254, 10, 200, 0, 7]))
+	await _quit()
+	_check("깨진 파일이 있으면 시작하기만 있다", _entries()[0] == "시작하기")
+	await _tap(KEY_ENTER)
+	await _opened()
+	_check("깨진 파일이 있어도 새로 시작하고, 새 기록으로 바뀐다", _map() == Fight.FIRST_MAP and Save.read().get("map", "") == Fight.FIRST_MAP)
+	# 나중에 칸이 더해져도, 그 칸이 없는 옛 파일은 처음 값으로 읽힙니다
+	_put(_signed({"version": Save.VERSION, "map": "den"}).to_utf8_buffer())
+	await _reopen()
+	_check("적혀 있지 않은 칸은 처음 값이다", _map() == "den" and world.fight == 0 and world.hero.bag.count("potion") == Items.START.potion)
+
+
+## 두 "처음부터". 멈춤 화면의 것은 이 맵의 처음이고, 시작 화면의 것은 기록을 지우고 새로 시작하는 것입니다.
+func _again() -> void:
+	world.hero.bag.take("potion")      # 처음 가방과 다른 짐을 들고 들어섭니다
+	await _go("den_back")
+	var came := _state()
+	world.coach.did("roll")
+	came["짐"].done.roll = true      # 이미 본 안내는 되돌아가지 않습니다
+	world.begin(1)
+	world.hero.bag.take("potion")
+	await _frames(5)
+	await _reopen()
+	_check("들어설 때의 짐과 지금의 짐을 따로 저장한다", world.fight == 1 and world.hero.bag.cells != came["짐"].cells)
+	world.menu.restart.emit()
+	await _frames(5)
+	_check("멈춤 화면의 처음부터는 맵의 처음과 들어설 때의 짐으로 돌아간다", _state() == came)
+	await _same("멈춤 화면의 처음부터")
+	var kept := FileAccess.get_file_as_string(Save.path())
+	await _quit()
+	_check("기록이 있으면 이어하기가 맨 위에 골라져 있다", _entries() == ["이어하기", "처음부터", "설정", "끝내기"] and _chosen() == "이어하기")
+	await _shoot("title_saved")
+	for how: Callable in [_tap.bind(KEY_ESCAPE), _tap.bind(KEY_ENTER), _click.bind(false)]:
+		await _tap(KEY_DOWN)
+		await _tap(KEY_ENTER)
+		_check("처음부터를 누르면 묻는다", _ask().visible and get_tree().current_scene is Title)
+		await _shoot("ask_no")
+		await how.call()
+		_check("그만두면 기록이 그대로 있고 처음부터로 돌아온다", not _ask().visible and _chosen() == "처음부터" and FileAccess.get_file_as_string(Save.path()) == kept)
+		await _tap(KEY_UP)
+	await _tap(KEY_DOWN)
+	await _tap(KEY_ENTER)
+	await _tap(KEY_LEFT)
+	await _shoot("ask_yes")
+	await _tap(KEY_ENTER)
+	await _opened()
+	_check("지우고 처음부터 시작한다", _map() == Fight.FIRST_MAP and world.fight == 0 and world.hero.bag.count("potion") == Items.START.potion \
+		and world.coach.done.is_empty() and Save.read().map == Fight.FIRST_MAP and Save.read().fight == 0)
+
+
+# --- 맵마다 ---
+
+func _mountain() -> void:
+	await _go(Fight.FIRST_MAP)
+	world.hero.bag.take("potion")
+	await _reopen()
+	_check("맵에 들어서서 바로 껐으면 맵의 처음에서 이어진다", world.hero.position == Fight._point(world._data.start) and world.hero.bag.count("potion") == Items.START.potion)
+	var first := world._pickups[0].position
+	world.hero.position = first
+	await _frames(5)
+	world.hero.bag.assign(1, "potion")
+	world.hero.bag.cells[5] = world.hero.bag.cells[0]
+	world.hero.bag.cells[0] = {}
+	world.coach.did("walk")
+	_check("물건을 주웠다", world.hero.bag.count("potion") == Items.START.potion + 1 and world.hero.bag.quick == (["", "potion"] as Array[String]))
+	await _meet()
+	await _same("싸움 앞의 장면을 본 뒤")
+	_check("그 싸움 앞에서 이어지고, 본 장면은 다시 나오지 않는다", _at_retry(0) and world._seen.has(0) and not world.cinema.busy)
+	world.hero.bag.take("potion")
+	_beat()
+	await _frames(5)
+	await _same("싸움에서 이긴 뒤")
+	_check("이긴 보초는 다시 나오지 않는다", world.fight == 1 and world.foes.is_empty() and _at_retry(0))
+
+
+func _cave() -> void:
+	await _go("cave")
+	for foe: Bandit in world.foes.slice(0, 2):
+		world.remove(foe)
+	world.hero.position = world._pickups[0].position
+	await _frames(3)
+	world.hero.position = Fight._point(world._data.camps[1])
+	await _frames(5)
+	await _same("두 번째 쉼터")
+	_check("지나온 쉼터에서 이어지고, 쓰러뜨린 보초만 없다", world.hero.position.distance_to(Fight._point(world._data.camps[1])) < 30.0 \
+		and world.foes.map(func(foe: Bandit) -> int: return foe.number) == [2, 3, 4, 5, 6, 7])
+	_beat()
+	await _until(func() -> bool: return world.fight == 1)
+	await _frames(3)
+	await _same("보초를 모두 쓰러뜨린 굴")
+
+
+func _den() -> void:
+	await _go("den")
+	await _meet()
+	await _same("졸개들의 잡담을 들은 뒤")
+	_beat()
+	await _until(func() -> bool: return world.ending.beat == "talk")
+	await _same("우두머리가 드러나는 장면 도중")
+	_check("그 장면의 처음부터 다시 나온다 " + world.ending.beat, world.fight == 1 and world.over and world.ending.beat == "quiet")
+	await _until(func() -> bool: return not world.over)
+	await _frames(3)
+	await _same("우두머리와 마주 선 뒤")
+	_check("장면 없이 우두머리 앞에서 이어진다", world.fight == 1 and not world.over and _at_retry(1) and world.chief().hp == Rules.CHIEF.hp)
+	_beat()
+	await _until(func() -> bool: return world.ending.beat == "unleash")
+	await _same("압도하는 장면 도중")
+	_check("우두머리를 다시 이기지 않아도 그 장면부터 나온다 " + world.ending.beat, world.over and world.ending.beat == "kneel" and not world.chief().alive())
+	await _opened(world.get_instance_id(), 200.0)
+
+
+func _jail() -> void:
+	_check("장면이 끝나면 다음 맵이 열리고 저장된다", _map() == "jail" and Save.read().map == "jail" and not Save.read().begun)
+	await _until(func() -> bool: return not world.over)
+	await _frames(3)
+	await _same("눈을 뜨는 장면을 다 본 뒤")
+	_check("장면 없이 문이 열려 있고 동행이 따라온다", world.door_open() and world.guest.following and not world.packed and world._pickups.size() == 1)
+	world.hero.position = Fight._point(world._data.pack.at)
+	await _frames(5)
+	await _same("가방을 챙긴 뒤")
+	_check("가방을 지니고 있다", world.packed and world._pickups.is_empty() and world.door_open())
+
+
+func _den_back() -> void:
+	await _go("den_back")
+	await _same("돌아온 공터에 들어선 뒤")
+	for tries in 2:
+		var goal: Array = world._data.fights[0].lure.goal
+		world.hero.position = Vector2(goal[0], goal[1])
+		if tries == 0:
+			await _until(func() -> bool: return world.armed)
+			await _reopen()
+			_check("대검을 쥐는 장면 도중에 끄면 쥐기 전에서 이어진다", world.fight == 0 and world.unarmed() and not world.over)
+	await _until(func() -> bool: return world.armed and not world.over)
+	await _frames(3)
+	await _same("대검을 쥔 뒤")
+	_check("대검을 든 채 보초들 앞에서 이어진다", world.armed and world.fight == 1 and world.hero.has_fire() and _at_retry(1) and world.foes.size() == 4)
+	await _until(func() -> bool: return world.fighting)
+	_check("화면이 다 밝아진 뒤에 싸움이 시작된다", not world.passage.dark() and world.hero.hp == Rules.HERO.hp)
+	_beat()
+	await _until(func() -> bool: return world.comeback.beat == "talk")
+	await _same("우두머리가 돌아오는 장면 도중")
+	_check("그 장면의 처음부터 다시 나온다 " + world.comeback.beat, world.fight == 2 and world.over and world.comeback.beat == "hush")
+	await _until(func() -> bool: return not world.over)
+	await _frames(3)
+	await _same("돌아온 우두머리와 마주 선 뒤")
+	_check("장면 없이 우두머리 앞에서 이어진다", world.fight == 2 and world.comeback.beat == "" and not world.over and _at_retry(2) and world.chief().hp == Rules.FLAIL.hp)
+	# 우두머리와 함께 쓰러졌습니다. 일어나기 전에 꺼도 이긴 것입니다
+	world.hero.position = world.chief().position + Vector2(0, 120)
+	await _until(func() -> bool: return world.fighting)
+	_beat()
+	world.hero.safe = 0.0
+	world.hero_hit(9999.0, Vector2.DOWN)
+	await _frames(5)
+	_check("함께 쓰러져 있는 동안에도 이긴 것이 저장된다", not world.hero.alive() and Save.read().fight == 2 and Save.read().won)
+	await _reopen()
+	_check("일어나서, 가두는 장면이 처음부터 나온다 " + world.lockup.beat, world.hero.hp == Rules.HERO.hp and world.over and world.lockup.beat == "kneel")
+	await _until(func() -> bool: return world.lockup.beat == "mercy")
+	await _same("가두는 장면 도중")
+	await _opened(world.get_instance_id(), 120.0)
+	_check("가두는 장면이 끝나면 다음 맵이 열리고 저장된다", _map() == "jail_back" and Save.read().map == "jail_back" and not Save.read().begun)
+
+
+## 뒤지는 방. 찾은 것은 찾은 채이고, 거기서 얻은 것도 지니고 있습니다.
+func _lair() -> void:
+	await _go("lair")
+	var gold := world.hero.bag.gold
+	for id: String in ["box", "sword"]:
+		for thing: Dictionary in world._data.finds.things:
+			if thing.id == id:
+				world.finds._find(thing)
+		await _frames(5)
+		await _same("%s 을(를) 찾은 뒤" % id)
+	_check("찾은 것이 다시 나오지 않고, 얻은 것을 지니고 있다 %s" % [world.finds.found], world.finds.found == (["box", "sword"] as Array[String]) and not world.finds._shut.box.visible \
+		and world.hero.bag.gold > gold and world.hero.bag.count("order") == 1 and world.hero.owned == (["great", "sword"] as Array[String]))
+
+
+## 막힌 길. 더미가 다 타서 트인 뒤에는 도로 막히지 않습니다.
+func _way_out() -> void:
+	await _go("cave_back")
+	var at := world.barricade._at
+	for done: bool in [false, true]:
+		world.hero.position = at + Vector2(0, -200)
+		world.barricade._catch(at.x, "floor")
+		await _until(func() -> bool: return world.barricade.open if done else world.barricade._t > 1.0)
+		await _frames(5)
+		if done:
+			await _same("막은 더미를 태운 뒤")
+			world.hero.position = at + Vector2(0, -160)
+			world.cut_to(world.hero.position)
+			await _shoot("burnt")
+		else:
+			await _reopen()
+		_check("더미가 타는 도중에 끄면 막힌 채이고, 다 탄 뒤에 끄면 트인 채다", world.barricade.open == done and world.open_line(at + Vector2(0, -120), at + Vector2(0, 40)) == done \
+			and (Sound.music_id == world._data.barricade.music[0]) == done)
+
+
+## 맵 폴더에 있는 모든 맵에서, 들어서서 껐다 켜도 같은지. 맵이 열리며 장면이 나오면 도중에 꺼 보고, 다 본 뒤에도 꺼 봅니다. 새 맵을 더해도 저절로 봅니다.
+func _every_map() -> void:
+	for file in DirAccess.get_files_at("res://assets/map"):
+		if not file.ends_with(".json"):
+			continue
+		var map := file.get_basename()
+		await _go(map)
+		await _frames(2)
+		await _same(map + " 맵에 들어선 뒤")
+		if world.over:
+			await _until(func() -> bool: return not world.over)
+			await _frames(3)
+			await _same(map + " 맵이 열리며 나오는 장면을 다 본 뒤")
+
+
+## -- --map=... 으로 연 판. 이기고 맵을 넘어가도 기록을 만들지 않습니다.
+func _piece() -> void:
+	await _opened()
+	_check("저장할 파일이 없다", Save.path() == "" and Save.read().is_empty() and not world.save.is_processing())
+	_beat()
+	await _frames(10)
+	_check("이겨도 저장하지 않는다", world.fight == 1 and world.save._kept.is_empty() and world.hud._saved >= Hud.SAVED)
+	await _go("cave")
+	await _frames(10)
+	_check("맵을 넘어가도 저장하지 않는다", _map() == "cave" and world.save._kept.is_empty())
+	var mine := Array(DirAccess.get_files_at("user://")).filter(func(file: String) -> bool: return file.contains(str(OS.get_process_id())))
+	_check("이 시험이 만든 파일이 없다 %s" % [mine], mine.is_empty())
+
+
+# --- 거들기 ---
+
+## 지금 모습을 적어 두고, 껐다 켜서 이어한 뒤와 견줍니다. 이어하기만 했으면 기록도 그대로여야 합니다.
+func _same(when: String) -> void:
+	var before := _state()
+	var kept := FileAccess.get_file_as_string(Save.path())
+	await _reopen()
+	var after := _state()
+	var off := before.keys().filter(func(id: String) -> bool: return before[id] != after[id])
+	_check("%s: 껐다 켜도 같다" % when, off.is_empty() and world.hero.hp == Rules.HERO.hp and FileAccess.get_file_as_string(Save.path()) == kept)
+	for id: String in off:
+		print("     %s: %s → %s" % [id, before[id], after[id]])
+	_count += 1
+	if not world.over:      # 장면은 기다리는 동안 흘러가므로 찍지 않습니다
+		await _shoot("resume_%02d_%s_%d" % [_count, _map(), world.fight])
+
+
+func _state() -> Dictionary:
+	var goods := world.passage.belongings().duplicate(true)      # 들고 다니는 것이 늘어도 저절로 견줍니다
+	goods.erase("hp")      # 이어하면 가득 찹니다
+	return {
+		"맵": _map(),
+		"싸움": world.fight,
+		"짐": goods,
+		"찾은 것": world.finds.found.duplicate(),
+		"탄 더미": world.barricade.open,
+		"가방 챙김": world.packed,
+		"대검": world.armed,
+		"맨손": world.unarmed(),
+		"그림": world.hero.figure.who,
+		"문": world.door_open(),
+		"본 장면": world._seen.duplicate(),
+		"장면 중": world.over or world.cinema.busy,
+		"땅의 물건": world._pickups.map(func(pickup: Pickup) -> Vector2: return pickup.position),
+	}
+
+
+## 게임을 껐다 켜서 "이어하기"를 누릅니다.
+func _reopen() -> void:
+	await _quit()
+	if _chosen() != "이어하기":
+		_check("이어하기가 골라져 있다", false)
+		return
+	await _tap(KEY_ENTER)
+	await _opened()
+	await _frames(3)
+	await _until(func() -> bool: return world._stop <= 0.0)      # 화면이 다 밝아질 때까지는 멈춰 있습니다
+
+
+## 게임을 껐다 켠 것처럼, 메모리에 남은 것을 모두 잊고 시작 화면을 엽니다.
+func _quit() -> void:
+	_stop_scenes()
+	Passage.brought = {}
+	Save.opened = {}
+	get_tree().change_scene_to_file(TITLE)
+	await _until(func() -> bool: return get_tree().current_scene is Title)
+	await _frames(5)
+
+
+## 나오던 장면이 사라진 판을 붙잡고 있지 않게 모두 멈춥니다. 같은 프레임에 떠나므로 저장은 되지 않습니다.
+func _stop_scenes() -> void:
+	if is_instance_valid(world):
+		world.begin(mini(world.fight, maxi(world._data.fights.size() - 1, 0)))
+
+
+## 지금 판을 버리고, 짐을 그대로 들고 map 맵으로 갑니다.
+func _go(map: String) -> void:
+	var old := world.get_instance_id()
+	var goods := world.passage.belongings()
+	_stop_scenes()
+	world.passage.unpack(world.hero, goods)
+	world.passage.carry(map, 57.0)
+	await _opened(old)
+
+
+## 새 판이 열릴 때까지 기다립니다. old 는 떠나온 판의 번호입니다(판은 사라지므로 번호로 견줍니다).
+func _opened(old := 0, sec := 60.0) -> void:
+	await _until(func() -> bool: return get_tree().current_scene is Fight and get_tree().current_scene.get_instance_id() != old, sec)
+	world = get_tree().current_scene as Fight
+
+
+## 싸움 앞의 장면을 끝까지 봅니다.
+func _meet() -> void:
+	world.hero.position = Fight._point(world._data.fights[world.fight].scene.from)
+	await _until(func() -> bool: return world.cinema.busy)
+	await _until(func() -> bool: return not world.cinema.busy)
+	await _frames(3)
+
+
+## 지금 싸움의 적을 모두 쓰러뜨립니다.
+func _beat() -> void:
+	for foe: Bandit in world.foes.duplicate():
+		foe.take(9999.0, Vector2.DOWN, 0.0, false)
+
+
+func _at_retry(fight: int) -> bool:
+	return world.hero.position.distance_to(Fight._point(world._data.fights[fight].retry)) < 30.0
+
+
+func _map() -> String:
+	return Passage.brought.get("map", Fight.FIRST_MAP)
+
+
+func _entries() -> Array:
+	return (get_tree().current_scene as Title)._items.map(func(item: Button) -> String: return item.text)
+
+
+func _chosen() -> String:
+	var item := get_viewport().gui_get_focus_owner() as Button
+	return item.text if item else ""
+
+
+func _ask() -> Ask:
+	return (get_tree().current_scene as Title)._ask
+
+
+## what 을 저장 파일의 모양(첫 줄은 온전한지 보는 값)으로 적습니다.
+func _signed(what: Variant) -> String:
+	var text := JSON.stringify(JSON.from_native(what))
+	return text.md5_text() + "\n" + text
+
+
+func _put(bytes: PackedByteArray) -> void:
+	var file := FileAccess.open(Save.path(), FileAccess.WRITE)
+	file.store_buffer(bytes)
+	file.close()
+
+
+## done 이 될 때까지, 뜨는 대화를 넘기고 누르라는 것을 누르며 기다립니다.
+func _until(done: Callable, sec := 60.0) -> void:
+	for i in int(sec * 60.0):
+		if done.call():
+			return
+		await get_tree().process_frame
+		if world and is_instance_valid(world) and world.is_inside_tree() and i % 6 == 0:
+			if world.hero.alive() and not world.fighting:
+				world.hero.safe = 1.0
+			world.dialog.press()
+			world.cinema.skip()
+			world.grasp.press()
+	_check("%.0f초를 기다려도 되지 않음 %s" % [sec, done], false)
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await get_tree().process_frame
+
+
+func _tap(code: Key) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.physical_keycode = code
+		event.keycode = code
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await _frames(5)
+
+
+## 묻는 창의 대답을 마우스로 누릅니다.
+func _click(yes: bool) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.position = get_viewport().get_screen_transform() * _ask()._spot(yes).get_center()
+		Input.parse_input_event(event)
+		await _frames(5)
+
+
+## 화면이 다 밝아지기를 기다렸다가 찍습니다.
+func _shoot(id: String, wait := 70) -> void:
+	if _shots != "":
+		await _frames(wait)
+		get_viewport().get_texture().get_image().save_png(_shots.path_join(id + ".png"))
+
+
+func _check(what: String, ok: bool) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+	if not ok:
+		_failed += 1

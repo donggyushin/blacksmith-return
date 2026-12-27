@@ -22,6 +22,8 @@ var cinema := Cinema.new()
 var speech := Speech.new()
 var dialog := Dialog.new()
 var passage := Passage.new()
+## 저절로 저장하고, "이어하기"로 열었으면 저장한 자리로 옮깁니다.
+var save := Save.new()
 ## 나란히 걸으며 말을 나누는 연출(맵 json 의 stroll).
 var stroll := Stroll.new()
 ## 동행이 보초들의 등을 돌려 놓는 놀이(맵 json 의 싸움의 lure).
@@ -242,6 +244,7 @@ func _ready() -> void:
 	if _data.fights.any(func(rules: Dictionary) -> bool: return rules.enemies.any(func(foe: Array) -> bool: return foe[0] == "chief_flail")):
 		FlailChief.warm()
 	restart()
+	add_child(save)      # 맵이 처음 모습으로 열린 뒤에 붙입니다
 
 
 static func _point(pair: Array) -> Vector2:

@@ -1,6 +1,7 @@
 class_name Title
 extends Control
 ## 게임을 켜면 처음 나오는 화면. 일러스트 위에 제목과 "시작하기", "설정", "끝내기"가 있습니다. 화살표와 Enter, 또는 마우스로 고릅니다.
+## 저장한 기록(core/save.gd)이 있으면 "시작하기" 대신 "이어하기"와 "처음부터"가 있고, "처음부터"는 기록을 지워도 되는지 한 번 묻습니다.
 ## 맵이나 다른 시험을 여는 인자(-- --map=... 등)가 있으면 이 화면을 건너뜁니다.
 ## 화풍을 고르는 동안: ./tools/title_styles.sh 로 열면 ←→ 로 그림을 바꿔 볼 수 있습니다.
 
@@ -11,6 +12,7 @@ const MUSIC := ["world_op2", -9.5, 8.0]
 const CREAM := Color("f3d9b0")
 const DIM := Color("b9a58c")
 const LEFT := 84.0          # 제목은 벽의 쇠고리 위에, 단추는 모루의 위쪽에 놓아 그림을 가리지 않습니다
+const TESTS := ["--title", "--save"]
 
 var _art := TextureRect.new()
 var _black := ColorRect.new()
@@ -19,23 +21,20 @@ var _style := 0
 var _note := Label.new()
 var _items: Array[Button] = []
 var _settings := Settings.new()
+var _ask := Ask.new()
 var _clock := 0.0
 var _leaving := false
 
 
 func _ready() -> void:
-	var test := false
+	_start_test()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--styles="):
 			var folder := arg.trim_prefix("--styles=")
 			for file in DirAccess.get_files_at(folder):
 				if file.ends_with(".png") and file.left(1).is_valid_int():
 					_styles.append(folder.path_join(file))
-		elif arg == "--title":
-			test = true
-		elif arg.begins_with("--shots=") and test:
-			pass
-		else:
+		elif not (arg in TESTS or arg.begins_with("--shots=")):
 			get_tree().change_scene_to_file.call_deferred(GAME)
 			return
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -59,10 +58,16 @@ func _ready() -> void:
 	_show_style(0)
 	Sound.music(MUSIC[0], MUSIC[1], MUSIC[2])
 	_items[0].grab_focus()
-	if test:
-		var node: Node = load("res://tests/title.gd").new()
-		node.set("title", self)
-		get_tree().root.add_child.call_deferred(node)
+
+
+## 시작 화면부터 하는 시험(-- --title, -- --save)을 붙입니다. 화면이 바뀌어도 남아 있고, 이 화면을 다시 열어도 또 붙이지 않습니다.
+func _start_test() -> void:
+	for arg: String in TESTS:
+		if arg in OS.get_cmdline_user_args() and not get_tree().root.has_node("Test"):
+			var node: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
+			node.name = "Test"
+			node.set("title", self)
+			get_tree().root.add_child.call_deferred(node)
 
 
 ## 글자가 놓이는 왼쪽을 어둡게 눌러, 어떤 그림 위에서도 읽힙니다.
@@ -121,7 +126,9 @@ func _words() -> void:
 	column.add_theme_constant_override("separation", 10)
 	add_child(column)
 	column.position = Vector2(LEFT + 4.0, 306)
-	for row: Array in [["시작하기", _begin], ["설정", _settings.open], ["끝내기", func() -> void: get_tree().quit()]]:
+	var saved := Save.read()
+	var rows := [["시작하기", _begin]] if saved.is_empty() else [["이어하기", _begin.bind(saved)], ["처음부터", _ask.open.bind("지금까지의 기록을 지우고\n처음부터 시작할까요?", "처음부터 시작", "취소")]]
+	for row: Array in rows + [["설정", _settings.open], ["끝내기", func() -> void: get_tree().quit()]]:
 		var item := Button.new()
 		item.text = row[0]
 		item.flat = true
@@ -138,8 +145,13 @@ func _words() -> void:
 		item.draw.connect(_mark.bind(item))
 		column.add_child(item)
 		_items.append(item)
-	_settings.closed.connect(func() -> void: _items[1].grab_focus())
+	_settings.closed.connect(func() -> void: _items[-2].grab_focus())
 	add_child(_settings)
+	_ask.answered.connect(func(yes: bool) -> void:
+		_items[1].grab_focus()
+		if yes:
+			_begin())
+	add_child(_ask)
 	_note.add_theme_font_size_override("font_size", 18)
 	_note.add_theme_color_override("font_color", CREAM)
 	_note.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -176,10 +188,12 @@ func _process(delta: float) -> void:
 			_show_style(_style - 1)
 
 
-func _begin() -> void:
+## saved 는 이어 할 기록입니다. 비어 있으면 처음부터 시작하고, 앞의 기록은 첫 맵이 열리며 새 기록으로 바뀝니다.
+func _begin(saved := {}) -> void:
 	if _leaving:
 		return
 	_leaving = true
+	Save.open(saved)
 	var tween := create_tween()
 	tween.tween_property(_black, "modulate:a", 1.0, 0.8)
 	tween.tween_callback(func() -> void: get_tree().change_scene_to_file(GAME))

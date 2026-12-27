@@ -5,6 +5,7 @@ extends CanvasLayer
 
 const DARK := 0.55
 const UNMADE := "(밖의 길은 아직 만드는 중입니다)"      # exits 의 to 가 비어 있으면 어두워진 채 이 한 줄로 끝납니다
+const LIGHT := 0.88        # 새 맵이 어둠에서 다 밝아지는 시간
 
 ## 지난 맵에서 들고 온 것. 게임을 막 켰으면 비어 있습니다.
 static var brought := {}
@@ -23,7 +24,7 @@ func _ready() -> void:
 	add_child(_black)
 	if not brought.is_empty():
 		_black.modulate.a = 1.0
-		create_tween().tween_property(_black, "modulate:a", 0.0, DARK * 1.6)
+		create_tween().tween_property(_black, "modulate:a", 0.0, LIGHT)
 
 
 func step(exits: Array) -> void:
@@ -55,19 +56,30 @@ func _unmade() -> void:
 ## 짐과 hp 만큼의 체력을 들고 바로 to 맵을 엽니다. 화면은 이미 어두워져 있어야 합니다.
 func carry(to: String, hp: float) -> void:
 	busy = true
-	brought = {"map": to, "hp": hp, "cells": world.hero.bag.cells.duplicate(true), "quick": world.hero.bag.quick.duplicate(), "gold": world.hero.bag.gold, "owned": world.hero.owned.duplicate(), "done": world.coach.done}
+	brought = belongings()
+	brought.map = to
+	brought.hp = hp
 	get_tree().reload_current_scene()
 
 
-## 들고 온 짐을 주인공에게 돌려줍니다.
-func unpack(hero: Hero) -> void:
-	if brought.is_empty():
-		return
-	hero.hp = brought.hp
-	hero.bag.cells.assign(brought.cells.duplicate(true))
-	hero.bag.quick.assign(brought.quick)
-	hero.bag.gold = brought.gold
+## 맵이 바뀌어도 들고 다니는 것. 저장(core/save.gd)도 이것을 그대로 적습니다. 무기나 돈처럼 새로 더하는 것은 여기와 unpack 에 한 줄씩 적습니다.
+func belongings() -> Dictionary:
+	var hero := world.hero
+	return {"hp": hero.hp, "cells": hero.bag.cells.duplicate(true), "quick": hero.bag.quick.duplicate(), "gold": hero.bag.gold, "owned": hero.owned.duplicate(), "done": world.coach.done}
+
+
+## 들고 온 짐(goods)을 주인공에게 돌려줍니다. 적혀 있지 않은 것은 그대로 둡니다.
+func unpack(hero: Hero, goods := brought) -> void:
+	hero.hp = goods.get("hp", hero.hp)
+	hero.bag.cells.assign(goods.get("cells", hero.bag.cells).duplicate(true))
+	hero.bag.quick.assign(goods.get("quick", hero.bag.quick))
+	hero.bag.gold = goods.get("gold", hero.bag.gold)
 	if not world.unarmed():      # 무기를 빼앗긴 맵에서는 들고 온 것도 없습니다
-		hero.owned.assign(brought.owned)
+		hero.owned.assign(goods.get("owned", hero.owned))
 	hero.bag.changed.emit()
-	world.coach.done = brought.done
+	world.coach.done = goods.get("done", world.coach.done)
+
+
+## 맵이 열리거나 닫히느라 화면이 어두운지.
+func dark() -> bool:
+	return _black.modulate.a > 0.2

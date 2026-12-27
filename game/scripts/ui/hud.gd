@@ -21,6 +21,8 @@ const SLOTS := [
 const HEALTH_AT := Vector2(16, 14)
 const BAR := Vector2(160, 8)
 const BAR_AT := Vector2(58, 29)
+const SAVED := 1.2         # 저장했다고 알리는 불씨가 켜졌다 꺼지는 시간
+const SAVED_AT := Vector2(34, -34)      # 왼쪽 아래 모서리에서 잰 그 불씨의 가운데
 const TEXT_X := 58.0
 const MATE_AT := Vector2(16, 66)
 const BURNT := 0.55        # 우두머리가 불에 탄 만큼이 막대에 남아 있는 시간
@@ -38,6 +40,7 @@ var _boss_hold := 0.0     # 불에 탄 만큼이 사라지지 않고 막대에 �
 var _boss_in := 0.0       # 우두머리의 체력 칸이 나타난 정도(0~1)
 var _toasts: Array[Dictionary] = []
 var _press := {}          # 행동 이름 → 눌린 느낌(1 → 0)
+var _saved := SAVED       # 마지막으로 저장한 뒤 지난 시간
 var _art := {}
 var _cap_box := StyleBoxTexture.new()
 var _body: FontVariation
@@ -93,6 +96,11 @@ func pressed(id: String) -> void:
 	_press[id] = 1.0
 
 
+## 방금 저장했습니다. 왼쪽 아래 구석에 작은 불씨가 켜졌다 꺼집니다. 장면이 나오는 동안에는 화면 틀과 함께 보이지 않습니다.
+func saved() -> void:
+	_saved = 0.0
+
+
 ## 주운 것을 잠깐 알립니다.
 func toast(id: String, amount: int) -> void:
 	_toasts.append({"icon": Items.icon(id), "text": "%s +%d" % [Items.label(id), amount], "t": 0.0})
@@ -111,6 +119,8 @@ func _process(delta: float) -> void:
 	var now: float = world.hero.hp / Rules.HERO.hp
 	_lag = maxf(now, move_toward(_lag, now, delta * 0.5))
 	_red = maxf(0.0, _red - delta * 2.5)
+	if not world.passage.dark():      # 맵이 어둠에서 열리면, 밝아진 뒤에 켜집니다
+		_saved += delta
 	var chief := world.chief()
 	_boss_in = move_toward(_boss_in, 1.0 if chief != null and world.fighting else 0.0, delta * 2.5)
 	if chief != null and _boss_in > 0.0:
@@ -139,6 +149,8 @@ func _paint() -> void:
 		if world.packed or not (slot.id == "bag" or slot.has("quick")):      # 가방을 빼앗긴 동안에는 가방과 단축 칸이 없습니다
 			_slot(slot)
 	_notes()
+	if _saved < SAVED:
+		_spark(Vector2(0, _face.size.y) + SAVED_AT, _saved / SAVED)
 	if _red > 0.0:
 		var size := _face.size
 		for i in 8:
@@ -286,6 +298,19 @@ func _heat(at: Vector2, r: float) -> void:
 	if lit > 0:
 		var corner := (at - icon.get_size() * 0.5).round()
 		_face.draw_texture_rect_region(icon, Rect2(corner + Vector2(0, tall - lit), Vector2(icon.get_width(), lit)), Rect2(0, tall - lit, icon.get_width(), lit))
+
+
+## 저장했다고 알리는 불씨. x 는 0(켜짐)에서 1(꺼짐)까지입니다. 확 켜졌다가 천천히 꺼지며 불티 몇 개가 오릅니다.
+func _spark(at: Vector2, x: float) -> void:
+	var power := minf(x * 9.0, 1.0) * minf((1.0 - x) * 2.2, 1.0)
+	for i in 4:
+		_face.draw_circle(at, 9.0 + i * 5.0, Color(1.0, 0.5, 0.16, power * (0.16 - i * 0.034)), true, -1.0, true)
+	var ember: Texture2D = _art.ember
+	_face.draw_texture_rect(ember, Rect2((at - ember.get_size()).round(), ember.get_size() * 2.0), false, Color(1.0, 1.0, 1.0, power))
+	for i in 3:
+		var rise := x * 1.5 - i * 0.22
+		if rise > 0.0 and rise < 1.0:
+			_face.draw_rect(Rect2((at + Vector2(7.0 * sin(i * 2.4 + rise * 3.0), -10.0 - 26.0 * rise)).round(), Vector2(2, 2)), Color(1.0, 0.82, 0.5, power * (1.0 - rise)))
 
 
 func _notes() -> void:
