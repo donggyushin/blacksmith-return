@@ -2,16 +2,21 @@ class_name Remarks
 extends Node
 ## 걷다가 저절로 나누는 짧은 말(맵 json 의 remarks). 걸음을 멈추지 않고 말풍선으로 나오며, 하나씩 한 번만 합니다.
 ## 맵 json: "remarks": [{"at": [x, y], "near": 거리, "say": [["guest", "말"], ["hero", "말"], ...]}, ...]
-##   after 를 적으면 그 차례의 싸움을 이긴 뒤에만 합니다(0 이 첫 싸움). at 이 없고 after 만 있으면 이기자마자 합니다.
-## 싸우는 동안과 장면이 나오는 동안에는 말하지 않습니다. 나누던 말이 싸움에 끊기면 남은 말은 버립니다.
+##   after 를 적으면 그 차례의 싸움을 이긴 뒤에만 합니다(0 이 첫 싸움. 넓은 길에서는 무리의 번호). at 이 없고 after 만 있으면 이기자마자 합니다.
+## 싸우는 동안과 장면이 나오는 동안에는 말하지 않습니다. 나누던 말이 싸움에 끊기면, 싸움이 끝난 뒤에 처음부터 한 번 더 합니다(그새 멀리 갔으면 버림).
+##   cue 를 적으면 걷다가 나누는 말이 아니라, 그 일이 처음 벌어진 순간에 외치는 말입니다. 싸우는 중에도 바로 나옵니다:
+##   split(칼에 벤 슬라임이 둘로 갈라짐), pack0·pack1·…(넓은 길에서 그 번호의 무리가 처음 덤빔). 부르는 쪽은 cue(이름)입니다.
 
 const PAUSE := 0.2          # 말과 말 사이
+const AWAY := 900.0         # 끊긴 말의 자리에서 이보다 멀어졌으면 다시 하지 않습니다
 
 var world: Fight
 var said := {}
 var _list: Array = []
 var _queue: Array = []
 var _wait := 0.0
+var _now := -1              # 지금 나누는 말의 차례
+var _cut := -1              # 싸움에 끊겨, 끝난 뒤에 다시 할 말의 차례
 
 
 func setup(list: Array) -> void:
@@ -22,6 +27,10 @@ func step(dt: float) -> void:
 	if _list.is_empty():
 		return
 	if world.fighting:
+		if not _queue.is_empty() and _now != _cut:      # 한 말은 한 번만 되풀이합니다
+			_cut = _now
+			_queue.clear()
+			said.erase(_cut)
 		_queue.clear()
 		_wait = 0.8
 		return
@@ -39,13 +48,32 @@ func step(dt: float) -> void:
 		_wait = stay + PAUSE
 
 
+## name_ 의 일이 막 벌어졌습니다. 그에 맞는 말이 있고 아직 하지 않았으면 그 자리에서 외칩니다.
+func cue(name_: String) -> void:
+	for i in _list.size():
+		if _list[i].get("cue", "") != name_ or said.has(i) or world.over or not world.hero.alive():
+			continue
+		said[i] = true
+		var line: Array = _list[i].say[0]
+		world.speech.say(world.hero if line[0] == "hero" else world.guest, line[1], 0.35, Speech.reading(line[1]) + 0.4)
+		return
+
+
 func _next() -> void:
+	if _cut >= 0 and not said.has(_cut):
+		said[_cut] = true
+		var talk: Dictionary = _list[_cut]
+		if not talk.has("at") or Rules.span(world.hero.position - Fight._point(talk.at)) < AWAY:
+			_now = _cut
+			_queue = talk.say.duplicate()
+			return
 	for i in _list.size():
 		var talk: Dictionary = _list[i]
-		if said.has(i) or world.fight <= talk.get("after", -1):
+		if talk.has("cue") or said.has(i) or not world.won(talk.get("after", -1)):
 			continue
 		if talk.has("at") and Rules.span(world.hero.position - Fight._point(talk.at)) > talk.near:
 			continue
 		said[i] = true
+		_now = i
 		_queue = talk.say.duplicate()
 		return

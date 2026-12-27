@@ -24,6 +24,14 @@ var _act := "rest"       # 앉아서 하는 몸짓(SIT)
 var _act_t := 0.0
 var _struck := false
 var _wait := 0.0
+## 예고하는 동안 방향이나 떨어질 자리를 굳혔는지. 바닥의 표시(floor_marks.gd)가 밝아집니다.
+var locked := false
+## 방금(또는 이제 막) 맞는 것: cut 칼날, hot 대검의 날, fire 불, bump 날아온 몸. 때리는 쪽(Fight)이 take 앞에 적습니다. 슬라임이 갈라질지 터질지를 이것으로 정합니다.
+var wound := "cut"
+## 맞았을 때 불티가 튀는 높이.
+var core := 70.0
+## 주인공과 겹쳤을 때 한 프레임에 비켜나는 거리. 하늘에서 떨어지는 슬라임은 조금씩 비켜나 순간이동처럼 보이지 않게 합니다.
+var budge := INF
 ## 마지막으로 맞은 뒤 지난 시간. 맞고 있는 도적보다 옆의 도적이 먼저 덤빕니다.
 var rested := 9.0
 var _heavy_from := Vector2.ZERO
@@ -105,6 +113,41 @@ func rise(at: Vector2) -> void:
 
 func warning() -> bool:
 	return state == "warn"
+
+
+## 바닥에 그릴 예고. 판정과 같은 값을 줍니다. shape 는 fan(부채꼴이나 동그라미) 또는 lane(곧은 줄)입니다. 비어 있으면 종류마다 정해진 모양을 그립니다.
+func marks() -> Array[Dictionary]:
+	return []
+
+
+## 맵 json 에 적힌 꾸밈(적의 줄의 넷째 칸이 {} 일 때). 슬라임의 색과 크기입니다.
+func adorn(_look: Dictionary) -> void:
+	pass
+
+
+## 한 번에 한 명씩 덤비는 차례(Fight.my_turn)를 기다리는 적인지.
+func queues() -> bool:
+	return kind == "sword"
+
+
+## 넓게 돌아다니는 적인지. 길을 찾을 때(Fight.way_to) 막힌 자리로 치지 않습니다.
+func roams() -> bool:
+	return false
+
+
+## 제 차례를 쥐고 있는지. 덤비고 난 뒤나 쓰러졌을 때는 다음 적에게 넘어갑니다.
+func keeps_turn() -> bool:
+	return state not in ["flung", "lie", "dead", "stagger", "rest"]
+
+
+## 머리 위를 지나가고 있어 주인공과 부딪히지 않는지.
+func overhead() -> bool:
+	return solid and air > 0.0
+
+
+## 맞은 자리에서 튀는 것. count 와 power 는 세게 맞을수록 큽니다.
+func spatter(way: Vector2, count: int, power: float) -> void:
+	world.sparks(position + Vector2(0, -core), way, count, power)
 
 
 ## 눈치채지 못한 채 베이면 한 번에 쓰러지는지.
@@ -305,6 +348,11 @@ func _think_bow(dt: float, to: Vector2) -> void:
 func _walk(dt: float, spot: Vector2, pace := 1.0) -> void:
 	var way := (spot - position).normalized() + world.apart(self)
 	position = world.settle(position + way.limit_length(1.0) * float(rules.speed) * pace * dt)
+
+
+## 그만 쫓고 여기서 다시 제 할 일을 합니다(Rules.WILD). 하던 동작은 끝까지 합니다.
+func calm() -> void:
+	awake = false
 
 
 func can_be_hit() -> bool:

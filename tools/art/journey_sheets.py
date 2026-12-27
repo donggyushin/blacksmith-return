@@ -29,6 +29,9 @@ PICK = {
 SWAP = {
     ("orc_runt_pot", "slam"): {"north": ("north-west", False), "north-east": ("north-west", True)},
     ("orc_boss_bare", "walk"): {"west": ("east", True)},      # 서쪽은 걷는 동안 국자가 몽둥이로 바뀜
+    # 북쪽 계열은 도끼가 몽둥이로 바뀌고 남서쪽은 도끼가 사라져, 옆과 맞은편의 그림으로 대신함
+    ("orc_boss", "run"): {"west": ("east", True), "south-west": ("south-east", True)},      # 서쪽 계열은 식칼이 사라지거나 작은 칼로 바뀜
+    ("orc_axe", "run"): {"north-east": ("east", False), "north-west": ("west", False), "south-west": ("south-east", True)},
 }
 # 다른 이름의 인물로 뽑은 동작을 그 사람의 시트로 넣습니다: 이름: [(뽑은 이름, 동작)]. 발의 자리는 뽑은 인물의 것으로 맞춥니다
 ALSO = {"elf": [("elf_sit", "sit")]}

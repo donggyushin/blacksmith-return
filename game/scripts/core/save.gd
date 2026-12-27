@@ -33,7 +33,7 @@ const FIELDS := {
 	"taken": [],         # 이미 주운 물건이 놓여 있던 자리
 	"found": [],         # 뒤지는 방에서 이미 찾은 것(Finds.found)
 	"burnt": false,      # 길을 막은 더미가 타서 트였는지(Barricade.open)
-	"fallen": [],        # 몰래 지나가는 굴에서 이미 쓰러뜨린 보초의 차례
+	"fallen": [],        # 몰래 지나가는 굴이나 넓은 길에서 이미 쓰러뜨린 적의 차례
 }
 
 ## 시작 화면이 연 기록. 게임이 열리면 이어하고 비웁니다.
@@ -45,6 +45,7 @@ var _fight := 0          # 마지막으로 조작할 수 있던 때의 싸움과
 var _seen := {}
 var _met := false
 var _begun := false
+var _fallen := []
 
 
 ## 저장할 파일. 조각만 열어 해 보는 판(-- --map=... 등)과 시험은 플레이어의 기록을 읽지도 쓰지도 않으므로 "" 입니다.
@@ -113,16 +114,19 @@ func _enter() -> void:
 	_seen = {}
 	_met = false
 	_begun = not (world.over or world.cinema.busy)
+	_fallen = []
 	_keep()
 
 
 func _process(_delta: float) -> void:
 	var calm := world.hero.alive() and not (world.over or world.cinema.busy or world.passage.busy)
 	if calm:
-		_met = (world.fighting and not _rules(world.fight).get("sneak", false)) or (_met and world.fight == _fight)
+		_met = (world.fighting and not Fight.loose(_rules(world.fight))) or (_met and world.fight == _fight)
 		_fight = world.fight
 		_seen = world._seen.duplicate()
 		_begun = true
+		if not world.fighting:      # 무리 하나를 다 이긴 뒤에 한 번만 저장합니다
+			_fallen = _count()
 	var place := _place()
 	if (calm or place.won) and place != _kept:
 		_keep()
@@ -145,21 +149,28 @@ func _place() -> Dictionary:
 		"found": world.finds.found.duplicate(),
 		"burnt": world.barricade.open,
 		"seen": _seen,
+		"fallen": _fallen,
 	}
+
+
+## 굴이나 넓은 길에서 이미 쓰러뜨린 적의 차례.
+func _count() -> Array:
+	var rules := _rules(world.fight)
+	if not Fight.loose(rules):
+		return []
+	var living := world.foes.filter(func(foe: Bandit) -> bool: return foe.alive()).map(func(foe: Bandit) -> int: return foe.number)
+	return range(rules.enemies.size()).filter(func(number: int) -> bool: return not living.has(number))
 
 
 func _keep() -> void:
 	_kept = _place()
 	var laid := world._pickups.map(func(pickup: Pickup) -> Vector2: return pickup.position)
-	var living := world.foes.filter(func(foe: Bandit) -> bool: return foe.alive()).map(func(foe: Bandit) -> int: return foe.number)
-	var guards: int = _rules(_kept.fight).enemies.size() if _rules(_kept.fight).get("sneak", false) else 0
 	var what := _kept.merged({
 		"version": VERSION,
 		"map": Passage.brought.get("map", Fight.FIRST_MAP),
 		"entry": Passage.brought,
 		"goods": world.passage.belongings(),
 		"taken": world._data.get("items", []).map(func(row: Array) -> Vector2: return Vector2(row[1], row[2])).filter(func(at: Vector2) -> bool: return not laid.has(at)),
-		"fallen": range(guards).filter(func(number: int) -> bool: return not living.has(number)),
 	})
 	if _write(what):
 		world.hud.saved()
@@ -205,6 +216,7 @@ func _resume(saved: Dictionary) -> void:
 	_seen = world._seen.duplicate()
 	_met = saved.met
 	_begun = saved.begun
+	_fallen = saved.fallen.duplicate()
 	for id: String in _place():      # 이어하기만 했을 때는 다시 저장하지 않습니다
 		_kept[id] = saved[id]
 
