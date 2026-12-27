@@ -20,8 +20,20 @@ OUT = Path(__file__).resolve().parents[2] / "game/assets/characters"
 DIRS = "south south-east east north-east north north-west west south-west".split()
 # 이름: 칸의 크기
 CELL = {"elf": 256, "priest": 256, "orc_boss": 352, "orc_boss_bare": 352, "orc_axe": 352, "orc_club": 320, "orc_runt": 256, "orc_runt_pot": 256, "orc_runt_hug": 256}
-# 몇 장만 골라 쓰는 동작: (이름, 동작): 장의 차례
-PICK = {}
+# 몇 장만 골라 쓰는 줄: (이름, 동작): {방향: 장의 차례}. 냄비를 내리찍는 동작은 여덟 방향이 모두 넷째 장(3)에 땅에 닿게 맞춥니다
+PICK = {
+    ("orc_runt_pot", "slam"): {"south-east": [0, 2, 3, 4, 5, 6, 7, 8, 8], "west": [0, 0, 1, 2, 3, 4, 5, 6, 7]},
+    ("priest", "panic"): {"south-east": [0, 1, 3, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},      # 셋째 장의 머리에 노란 얼룩이 있어 건너뜀
+}
+# 못 쓸 방향을 다른 방향으로 대신하는 줄: (이름, 동작): {방향: (가져올 방향, 뒤집는지)}
+SWAP = {
+    ("orc_runt_pot", "slam"): {"north": ("north-west", False), "north-east": ("north-west", True)},
+    ("orc_boss_bare", "walk"): {"west": ("east", True)},      # 서쪽은 걷는 동안 국자가 몽둥이로 바뀜
+}
+# 다른 이름의 인물로 뽑은 동작을 그 사람의 시트로 넣습니다: 이름: [(뽑은 이름, 동작)]. 발의 자리는 뽑은 인물의 것으로 맞춥니다
+ALSO = {"elf": [("elf_sit", "sit")]}
+# 앞쪽 다섯 방향만 뽑은 동작. 뒤를 보는 세 줄은 서 있는(앉은) 그림 한 장으로 채웁니다. 그 밖에 남쪽만 뽑은 동작(roar, thump, stir)은 나머지 줄이 비어 있습니다
+FILL = {"sit", "panic"}
 # 그림에 멋대로 들어간 불빛을 지울 동작. 몸에는 이런 주황이 없습니다
 EMBERS = {("orc_boss_bare", "stir")}
 # 머리 위로 든 냄비의 윗변이 PixelLab 의 칸 위쪽에 닿아 테두리가 잘린 그림. 테두리 한 줄을 덧그립니다
@@ -68,36 +80,59 @@ def anchor(root):
     return spots, float(np.median(lows))
 
 
-def build(name):
-    root = next((ART / name).glob("*/rotations")).parent
+def folders(root):
+    """뽑은 동작의 이름과 폴더. 이름은 낱말 하나만 씁니다(PixelLab 이 뒤에 번호를 붙임)."""
+    found = {}
+    for folder in sorted((root / "animations").glob("*")) if (root / "animations").is_dir() else []:
+        found.setdefault(re.split(r"[-_ ]", folder.name.lower())[0], folder)
+    return found
+
+
+def pack(name, motion, root, folder):
+    """한 동작을 여덟 줄의 시트로 묶습니다. folder 가 없으면 서 있는 그림 한 장입니다."""
     cell = CELL[name]
     foot = (cell // 2, 200 + (cell - 256) // 2)
     spots, low = anchor(root)
-    sources = {}
-    for folder in sorted((root / "animations").glob("*")) if (root / "animations").is_dir() else []:
-        sources.setdefault(re.split(r"[-_ ]", folder.name.lower())[0], folder)
-    if "idle" not in sources:      # 숨쉬기를 뽑기 전에는 서 있는 그림 한 장
-        sources["idle"] = None
-    for motion, folder in sources.items():
-        rows = []
-        for d in DIRS:
-            files = [root / "rotations" / f"{d}.png"] if folder is None else sorted((folder / d).glob("*.png")) if (folder / d).is_dir() else []
-            if files and (name, motion) in PICK:
-                files = [files[k] for k in PICK[name, motion]]
-            rows.append(files)
-        sheet = np.zeros((cell * len(DIRS), cell * max(len(r) for r in rows), 4), np.uint8)
-        cut = 0
-        for j, (d, files) in enumerate(zip(DIRS, rows)):
-            for i, file in enumerate(files):
-                a = clean(Image.open(file), (name, motion) in EMBERS, name in LID)
-                h, w = a.shape[:2]
-                x, y = round(foot[0] - spots[d] - w / 2), round(foot[1] + 4 - low - h / 2)
-                l, u, r, b = max(x, 0), max(y, 0), min(x + w, cell), min(y + h, cell)
-                cut += int((a[..., 3] > 0).sum() - (a[u - y:b - y, l - x:r - x, 3] > 0).sum())
-                sheet[j * cell + u:j * cell + b, i * cell + l:i * cell + r] = a[u - y:b - y, l - x:r - x]
-        (OUT / name).mkdir(parents=True, exist_ok=True)
-        Image.fromarray(sheet).save(OUT / name / f"{motion}.png", optimize=True)
-        print(f"{name}/{motion} {sheet.shape[1]}x{sheet.shape[0]} 장 {[len(r) for r in rows]}" + (f"  칸 밖으로 잘린 점 {cut}" if cut else ""))
+    rows = []
+    for d in DIRS:
+        source, flip = SWAP.get((name, motion), {}).get(d, (d, False))
+        files = [root / "rotations" / f"{source}.png"] if folder is None else sorted((folder / source).glob("*.png")) if (folder / source).is_dir() else []
+        picks = PICK.get((name, motion), {}).get(d)
+        rows.append(([files[k] for k in picks] if files and picks else files, -spots[source] if flip else spots[source], flip))
+    most = max(len(r[0]) for r in rows)
+    if motion in FILL:
+        rows = [r if r[0] else ([root / "rotations" / f"{d}.png"] * most, r[1], False) for r, d in zip(rows, DIRS)]
+    sheet = np.zeros((cell * len(DIRS), cell * most, 4), np.uint8)
+    cut = 0
+    for j, (files, spot, flip) in enumerate(rows):
+        for i, file in enumerate(files):
+            a = clean(Image.open(file), (name, motion) in EMBERS, name in LID)
+            if flip:
+                a = a[:, ::-1]
+            h, w = a.shape[:2]
+            x, y = round(foot[0] - spot - w / 2), round(foot[1] + 4 - low - h / 2)
+            l, u, r, b = max(x, 0), max(y, 0), min(x + w, cell), min(y + h, cell)
+            cut += int((a[..., 3] > 0).sum() - (a[u - y:b - y, l - x:r - x, 3] > 0).sum())
+            sheet[j * cell + u:j * cell + b, i * cell + l:i * cell + r] = a[u - y:b - y, l - x:r - x]
+    (OUT / name).mkdir(parents=True, exist_ok=True)
+    Image.fromarray(sheet).save(OUT / name / f"{motion}.png", optimize=True)
+    print(f"{name}/{motion} {sheet.shape[1]}x{sheet.shape[0]} 장 {[len(r[0]) for r in rows]}" + (f"  칸 밖으로 잘린 점 {cut}" if cut else ""))
+
+
+def root_of(name):
+    return next((ART / name).glob("*/rotations")).parent
+
+
+def build(name):
+    root = root_of(name)
+    found = folders(root)
+    found.setdefault("idle", None)      # 숨쉬기를 뽑기 전에는 서 있는 그림 한 장
+    for motion, folder in found.items():
+        pack(name, motion, root, folder)
+    for other, motion in ALSO.get(name, []):
+        if (ART / other).is_dir():
+            pack(name, motion, root_of(other), folders(root_of(other)).get(motion))
+    spots, low = anchor(root)
     top = min(np.where(clean(Image.open(root / "rotations" / f"{d}.png"))[..., 3].any(1))[0][0] - Image.open(root / "rotations" / f"{d}.png").height / 2 for d in DIRS)
     print(f"{name} 키 {round(low - top)}  발의 가운데 {[round(v) for v in spots.values()]}")
 
