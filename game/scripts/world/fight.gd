@@ -41,6 +41,12 @@ var lockup := Lockup.new()
 var plan := Plan.new()
 ## 뒤져서 찾는 방(맵 json 의 finds).
 var finds := Finds.new()
+## 절벽 너머로 멀리 내려다보이는 계곡(맵 json 의 vista). 없으면 null.
+var vista: Vista
+## 바람에 실려 떠다니는 꽃잎과 홀씨, 구름 그림자(맵 json 의 breeze). 없으면 null.
+var breeze: Breeze
+## 걷다가 저절로 나누는 짧은 말(맵 json 의 remarks).
+var remarks := Remarks.new()
 ## 맨손인 맵에서 대검을 되찾았는지.
 var armed := false
 var fight := 0            # 지금(또는 다음) 싸움
@@ -122,6 +128,7 @@ func _ready() -> void:
 		if arg.begins_with("--map=") and given == "":
 			map = arg.trim_prefix("--map=")
 	_data = JSON.parse_string(FileAccess.get_file_as_string(MAP % map))
+	passage.tale = Save.opened.get("goods", Passage.brought).get("tale", {}).duplicate(true)      # 장면들이 setup 에서 읽을 수 있게 먼저 채웁니다
 	map_size = _point(_data.size)
 	for id: String in _data.zones:
 		var points := PackedVector2Array()
@@ -149,6 +156,10 @@ func _ready() -> void:
 	clear.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	_marks.material = clear
 	_effects.material = clear
+	if _data.has("vista"):
+		vista = Vista.new()
+		add_child(vista)
+		vista.setup(_data.vista)
 	add_child(_ground)
 	if _data.has("water"):
 		var creek := Sprite2D.new()
@@ -156,6 +167,7 @@ func _ready() -> void:
 		creek.centered = false
 		creek.material = ShaderMaterial.new()
 		creek.material.shader = preload("res://assets/shaders/creek.gdshader")
+		creek.material.set_shader_parameter("day", 1.0 if dusk.get_luminance() > 0.97 else 0.0)
 		add_child(creek)
 	add_child(_marks)
 	scars.material = clear
@@ -168,6 +180,10 @@ func _ready() -> void:
 	flames.show_behind_parent = true      # 적의 예고가 내 불빛 위에 보입니다
 	_marks.add_child(flames)
 	add_child(_sorted)
+	if _data.has("breeze"):
+		breeze = Breeze.new()
+		add_child(breeze)
+		breeze.setup(_data.breeze)
 	add_child(_effects)
 	if _data.has("gate"):
 		_make_gate()
@@ -239,12 +255,15 @@ func _ready() -> void:
 		finds.setup(_data.finds)
 	if _data.has("stroll"):
 		stroll.setup(self, _data.stroll)
+	remarks.world = self
+	remarks.setup(_data.get("remarks", []))
+	add_child(remarks)
 	menu.restart.connect(restart)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--fight=") and given == "":      # 길을 지나 넘어온 맵에는 쓰지 않습니다
 			_first = clampi(int(arg.trim_prefix("--fight=")), 0, _data.fights.size() - 1)
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--road"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -328,7 +347,7 @@ func restart() -> void:
 	if _first > 0:
 		hero.position = _point(_data.fights[_first].retry)
 		_camera.position = hero.position
-	passage.unpack(hero)
+	passage.unpack(hero, Save.opened.get("goods", Passage.brought))      # 이어하기로 막 열었으면 저장한 때의 짐입니다
 	if _data.has("wake"):
 		ending.wake(_data.wake)
 	if _data.has("lockup"):
@@ -538,6 +557,11 @@ func _process(delta: float) -> void:
 		lure.step(dt)
 	_marks.queue_redraw()
 	_follow(dt)
+	if vista:
+		vista.step(dt, eye())
+	if breeze:
+		breeze.step(dt, eye())
+	remarks.step(dt)
 	_see_through(real)
 	_pick_up()
 	_smoulder(dt)
@@ -1479,6 +1503,12 @@ func remove(foe: Bandit) -> void:
 ## 지금 카메라의 자리.
 func view() -> Vector2:
 	return _camera.position
+
+
+## 화면의 가운데에 보이는 맵의 자리. 카메라가 맵의 가장자리에서 멈춘 것까지 셉니다.
+func eye() -> Vector2:
+	var half := get_viewport_rect().size * 0.5 / _camera.zoom
+	return _camera.position.clamp(half, (map_size - half).max(half))
 
 
 ## 카메라를 그 자리로 바로 옮깁니다(장면이 바뀔 때).

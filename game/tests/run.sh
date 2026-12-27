@@ -37,6 +37,8 @@ one "대검의 열과 불" "FIRE OK" 4200 -- --map=den_back --fight=1 --fire & p
 one "불을 밟은 우두머리" "FIRE OK" 1800 -- --map=den_back --fight=2 --fire & pids+=($!)
 one "우두머리와 함께 쓰러짐" "CHIEF OK" 1500 -- --map=den --fight=1 --chief --together & pids+=($!)
 one "부서지는 짐" "SMASH OK" 6000 -- --map=den --smash & pids+=($!)
+one "나루터 가는 길" "ROAD OK" 12000 -- --map=frontier --road & pids+=($!)
+one "호수로 돌아가는 길" "ROAD OK" 12000 -- --map=frontier --road --side & pids+=($!)
 one "막힌 입구를 태우고 나가기" "WAY_OUT OK" 6000 -- --map=cave_back --way_out & pids+=($!)
 one "우두머리의 방" "LAIR OK" 12000 -- --map=lair --lair & pids+=($!)
 one "아침에 지도를 펴고 길 고르기" "PLAN OK" 9000 -- --map=mountain_back --plan & pids+=($!)

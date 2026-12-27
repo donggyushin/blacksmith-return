@@ -393,7 +393,7 @@ EXITS = [{"at": [MOUTH[0], MOUTH[1] + 14], "near": 42, "to": "cave"}]
 BACK = {
     "start": [1564, 424], "reed": [1586, 414],
     "plan": {
-        "hero": [1530, 592], "mate": [1636, 574], "to": "",
+        "hero": [1530, 592], "mate": [1636, 574], "to": "frontier",
         "talk": [
             ["hero", "바깥이다! 공기 맛있다!"],
             ["hero", "……그래서, 여기가 어디쯤이야?", "open"],

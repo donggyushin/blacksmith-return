@@ -21,5 +21,5 @@ const ROADS := {
 const MAPS := {
 	"mountain": "den", "hideout": "den", "cave": "den", "den": "den", "jail": "den", "burrow": "den", "fork": "den",
 	"den_back": "den", "jail_back": "den", "lair": "den", "cave_back": "den", "mountain_back": "den",
-	"frontier": "frontier", "ferry": "ferry",
+	"frontier": "frontier", "frontier_back": "frontier", "ferry": "ferry",
 }

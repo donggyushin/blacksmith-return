@@ -29,4 +29,11 @@ const OF := {
 		"곧 해가 뜬다. 바깥 공기가 이렇게 그리울 줄이야."]},
 	"mountain_back": {"land": "도적들의 산", "name": "굴 밖의 아침", "art": ["mountain_back"], "lines": [
 		"아침이다! 이제 어디로 갈까?"]},
+	"frontier": {"land": "나루터 가는 길", "name": "거인 버섯의 숲", "art": ["frontier_a", "frontier_b"], "lines": [
+		"집채만 한 버섯이 줄지어 서 있다. 여기가 정말 위험한 숲일까?",
+		"통통, 통통. 풀숲에서 무언가 튀어 오르는 소리가 난다."]},
+	"frontier_back": {"land": "나루터 가는 길", "name": "절벽의 꽃밭", "art": ["frontier_b"], "lines": [
+		"왔던 길에 뭐가 있었더라? 잘 떠올려 보자."]},
+	"ferry": {"land": "협곡 위", "name": "하늘 나루터", "art": ["ferry"], "lines": [
+		"강은 저 아래에 있는데, 배는 하늘에 떠 있다."]},
 }

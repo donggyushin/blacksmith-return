@@ -5,8 +5,9 @@
     <표>.py x y --plan <그림>                  땅의 모양과 걸을 자리만 작은 그림으로 봅니다(몇 초). 자리나 길을 고치면 이것부터 봅니다
 
 표에 적는 것: NAME, W, H(화면의 크기), VH(땅의 앞뒤. H 에 가장 높은 땅의 높이와 100 을 더한 값 이상), SPOTS, REACH(걸어서 닿는지 볼 자리의 이름들), TERRACES, SKY, RAMPS, TRAILS,
-CREEKS, LAKES, FORDS, FALLS, LANDMARKS, sunny(land), place(x, y, 햇살), DATA(맵 json 에 그대로 들어갈 것). 없어도 되는 것: STONES, BAKED, PRINTS, GROWTH, SEEN, ALWAYS.
-절벽 너머의 하늘은 비워 둡니다(투명). 게임이 그 뒤에 하늘과 떠 있는 섬을 그립니다(scripts/world/heaven.gd).
+CREEKS, LAKES, FORDS, FALLS, LANDMARKS, sunny(land), place(x, y, 햇살), DATA(맵 json 에 그대로 들어갈 것). 없어도 되는 것: STONES, BAKED, PRINTS, GROWTH, SEEN, ALWAYS,
+ALSO(같은 땅을 쓰는 다른 맵: {이름: DATA 에서 바꿀 것}. 값이 None 인 칸은 뺍니다).
+절벽 너머는 비워 둡니다(투명). 게임이 그 뒤에 멀리 내려다보이는 계곡을 그립니다(scripts/world/vista.gd, tools/art/valley.py).
 눈에 띄는 물건은 LANDMARKS 에 손으로 놓고, 나무·꽃·바위는 GROWTH 의 표대로 흩뿌립니다. 사람이 뒤로 지나갈 수 있는 것은 게임의 물건(props)이 되고,
 나머지는 땅의 그림에 함께 굽습니다. 맵 json 은 손으로 고치지 않습니다.
 
@@ -24,7 +25,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import journey_props
 
-VOID = -430.0                                        # 하늘로 떨어지는 곳의 높이
+VOID = -430.0                                        # 절벽 너머로 떨어지는 곳의 높이
 WATER = -40.0
 # 둘레의 땅을 물들이는 것: 이름: (가로 반지름, 더하는 빛)
 GLOW = {"shroom_teal_big": (330, (0.42, 0.24, 0.02)), "shroom_coral_big": (310, (0.42, 0.24, 0.02)), "shroom_teal_mid": (170, (0.34, 0.20, 0.02)), "shroom_coral_mid": (160, (0.34, 0.20, 0.02)), "crystal_b": (130, (0.02, 0.16, 0.34)), "pedestal": (90, (0.02, 0.14, 0.28))}
@@ -371,9 +372,9 @@ def band(land, light, y0, y1):
         foam = 1 - np.hypot((x - fx) / (half + 44), (sy - low) / 32) + 0.30 * noise(x, sy, 9, 34) + 0.16 * noise(x, sy, 4, 35)      # 떨어진 물이 부서지는 자리
         image = np.where((foam > 0.42)[..., None], np.array([250, 254, 255]), np.where((foam > 0.20)[..., None], np.array([198, 238, 244]), image))
         fall |= pour | (foam > 0.20)
-    # 하늘로 떨어지는 절벽은 아래로 갈수록 옅은 구름빛에 잠깁니다
+    # 골짜기로 떨어지는 절벽은 아래로 갈수록 멀리 있는 땅의 푸르스름한 빛(valley.py 의 HAZE)에 잠깁니다
     haze = (smooth(-lift, 40, 400) * wall)[..., None]
-    image = image * (1 - 0.72 * haze) + np.array([176, 202, 240]) * 0.72 * haze
+    image = image * (1 - 0.72 * haze) + np.array([136, 178, 188]) * 0.72 * haze
     alpha = np.where(see.open[y0:y1], 0.0, 1 - smooth(-lift, 300, 424) * wall)
     return np.clip(image, 0, 255).astype(np.uint8), (alpha * 255).astype(np.uint8), (wet | fall)
 
@@ -603,7 +604,8 @@ def make(m, kit, out):
     image[alpha == 0] = 0
     data = {"picture": f"{m.NAME}.webp", "walk": f"{m.NAME}_walk.png", "water": f"{m.NAME}_water.png", "sky": "ffffff", "size": [W, H], "zones": {}} | m.DATA
     data["props"] = [[n, x, y, f, 1.0] for n, x, y, f in live] + data.get("props", [])
-    json.dump(data, open(out / f"{m.NAME}.json", "w"), ensure_ascii=False, separators=(",", ":"))
+    for name, change in ({m.NAME: {}} | getattr(m, "ALSO", {})).items():
+        json.dump({k: v for k, v in (data | change).items() if v is not None}, open(out / f"{name}.json", "w"), ensure_ascii=False, separators=(",", ":"))
     Image.fromarray(np.dstack([image, alpha])).save(out / f"{m.NAME}.webp", quality=93, method=4, alpha_quality=100)
     Image.fromarray((wet * 255).astype(np.uint8)).save(out / f"{m.NAME}_water.png", optimize=True)
     Image.fromarray((cv2.resize(walk, (W // 4, H // 4), interpolation=cv2.INTER_AREA) > 0).astype(np.uint8) * 255).save(out / f"{m.NAME}_walk.png", optimize=True)
