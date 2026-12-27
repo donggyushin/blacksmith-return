@@ -38,6 +38,7 @@ func _ready() -> void:
 			await _lair()
 			await _way_out()
 			await _road()
+			await _ferry()
 		if "maps" in parts:
 			await _every_map()
 		if "first" in parts:
@@ -329,6 +330,52 @@ func _road() -> void:
 	_check("금화를 빼앗긴 채 끈다 %d" % world.hero.bag.gold, world.hero.bag.gold < gold)
 	await _reopen()
 	_check("빼앗긴 것은 돌아와 있다 %d" % world.hero.bag.gold, world.hero.bag.gold == gold and world.hero.bag.count("berry") == 1 and not world.fighting)
+
+
+## 하늘 나룻배. 어디까지 건넜는지가 배가 한 번 건널 때마다 저장되고, 건너는 도중에 끄면 그 배부터 다시 태웁니다.
+func _ferry() -> void:
+	await _go("ferry")
+	world.hero.position = world.settle(Fight._point(world._data.ferry.meet.stand))
+	await _until(func() -> bool: return world.ferry.beat == "load")
+	await _frames(3)
+	await _same("나루터에서 만난 뒤")
+	_check("만남은 다시 나오지 않는다 (%s)" % world.ferry.beat, world.ferry.beat == "load" and world.ferry.trip == 0)
+	await _ride(["boss", "axe", "club"])
+	await _until(func() -> bool: return world.ferry.beat == "load" and world.ferry.trip == 1)
+	await _frames(3)
+	await _same("첫 배가 건너간 뒤")
+	_check("오크 셋은 저쪽에서 솥을 걸고 있다 %s" % [world.ferry.far], world.ferry.trip == 1 and world.ferry.far.size() == 3 \
+		and world.ferry.folk.boss.position == world.ferry.folk.boss.away and world.ferry._camp.visible)
+	await _ride(["reed", "elf", "priest"])
+	await _until(func() -> bool: return world.ferry.boat.along() > 0.5)
+	await _reopen()
+	_check("건너는 도중에 껐으면 그 배부터 다시 태운다 %s" % [world.ferry.near()], world.ferry.beat == "load" and world.ferry.trip == 1 and world.ferry.near().size() == 5)
+	await _go("frontier_back")
+	await _frames(5)
+	var kind: String = world.herd.critters[1].kind
+	world.herd._catch(world.herd.critters[1])
+	await _until(func() -> bool: return world.herd.beat == "tag")
+	await _frames(3)
+	await _same("이전 맵에서 슬라임을 잡은 뒤")
+	_check("졸개 오크가 잡은 슬라임을 안고 있다", world.herd.runt.held == "catch" and world.passage.tale.ferry.slime == kind and not world.herd.critters[1].visible)
+	await _go("ferry")
+	await _frames(5)
+	var came := _state()
+	_check("슬라임을 데리고 돌아온 나루터는 건너던 자리 그대로다", world.ferry.trip == 1 and world.ferry.slime != "" and world.ferry.folk.runt.held == "catch")
+	await _ride(["reed", "elf", "priest"])
+	await _until(func() -> bool: return world.ferry.beat == "load" and world.ferry.trip == 2)
+	world.menu.restart.emit()
+	await _frames(5)
+	_check("멈춤 화면의 처음부터는 이 맵에 들어올 때의 자리로 돌아간다 (배 %d)" % world.ferry.trip, _state() == came and world.ferry.trip == 1 and world.ferry.near().size() == 5)
+
+
+## 나룻배에 crew 를 태우고 사슬을 풉니다. 태우는 것과 사슬을 푸는 것 자체는 tests/ferry.gd 가 봅니다.
+func _ride(crew: Array) -> void:
+	for id: String in crew:
+		if not world.ferry.seats.has(id):
+			world.ferry._board(world.ferry.folk[id])
+	await _until(world.ferry.full)
+	world.ferry._sail()
 
 
 ## 맵 폴더에 있는 모든 맵에서, 들어서서 껐다 켜도 같은지. 맵이 열리며 장면이 나오면 도중에 꺼 보고, 다 본 뒤에도 꺼 봅니다. 새 맵을 더해도 저절로 봅니다.
