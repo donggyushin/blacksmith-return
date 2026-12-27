@@ -777,7 +777,7 @@ func _run_by(thief: Goblin, since: float) -> void:
 	mate.ready_to_trip = 1.0 if since >= Rules.MATE.ready else 0.0
 	mate.position = world.settle(_spot + Vector2(60, 0))
 	mate._post = mate.position
-	mate._steps.clear()
+	mate._way.clear()
 	thief.position = mate.position - Vector2(120, 0)
 	hero.position = mate.position - Vector2(320, 0)
 	thief._hero_was = Vector2.INF

@@ -62,7 +62,7 @@ var _calls := 0
 var _called: Goblin      # 이번에 부른 고블린. 한 번 훔칠 때마다 한 번만 부릅니다
 var _post := Vector2.INF      # 싸우는 동안 서 있을 자리
 var _post_in := 0.0
-var _steps: Array[Vector2] = []
+var _way: Array[Vector2] = []
 var _aim := false           # 지금 몰면 훔친 고블린이 이쪽으로 달려올지(_leads). 0.1초마다 다시 봅니다
 var _aim_in := 0.0
 var _slack := 0.0           # 고리가 맞지 않게 된 뒤 지난 시간
@@ -285,7 +285,7 @@ func _stand_down() -> void:
 	_called = null
 	_post = Vector2.INF
 	_post_in = 0.0
-	_steps.clear()
+	_way.clear()
 	_aim = false
 	ready_to_trip = 0.0
 	_leg = 0.0
@@ -354,11 +354,11 @@ func _stand_by(dt: float, hero: Hero) -> Vector2:
 			var hub := world.settle(hero.position + _drift * SOON)
 			if _post == Vector2.INF or not _fine(hub):
 				_go_post(_pick_post(hub), hub, 105.0)
-	while not _steps.is_empty() and position.distance_to(_steps[0]) < 12.0:
-		_steps.remove_at(0)
-	if _steps.is_empty():
+	while not _way.is_empty() and position.distance_to(_way[0]) < 12.0:
+		_way.remove_at(0)
+	if _way.is_empty():
 		return Vector2.ZERO
-	return (_steps[0] - position).normalized()
+	return (_way[0] - position).normalized()
 
 
 ## 내가 at 에 서 있을 때, 주인공이 지금 몰면 고블린이 그리로 달려올지. 구석에서는 셋이 한 줄이 아니어도 그리로 빠져나옵니다.
@@ -371,12 +371,12 @@ func _leads(thief: Goblin, at: Vector2) -> bool:
 ## 고블린과 어깨를 나란히 하고 달리면, 바로 옆에 있는데 왜 잡지 않는지 어색해 보입니다.
 func _go_post(at: Vector2, around: Vector2, room: float) -> void:
 	_post = at
-	_steps = [at]
+	_way = [at]
 	if _straight(at, around, room):
 		return
-	_steps = world.way_to(position, at, around, room)
-	while _steps.size() > 1 and _straight(_steps[1], around, room):      # 곧게 갈 수 있는 데까지는 곧게 갑니다
-		_steps.remove_at(0)
+	_way = world.way_to(position, at, around, room)
+	while _way.size() > 1 and _straight(_way[1], around, room):      # 곧게 갈 수 있는 데까지는 곧게 갑니다
+		_way.remove_at(0)
 
 
 func _straight(to: Vector2, around: Vector2, room: float) -> bool:
@@ -392,7 +392,7 @@ func _straight(to: Vector2, around: Vector2, room: float) -> bool:
 func _wait_for(thief: Goblin, hero: Hero) -> void:
 	if _comes(thief) or (_aim and ready_to_trip > 0.0):      # 이쪽으로 달려오고 있거나, 지금 몰면 이쪽으로 옵니다. 그대로 서서 기다립니다
 		_post = position
-		_steps.clear()
+		_way.clear()
 		return
 	var at := _post
 	var off := Rules.ground(_post - thief.position)

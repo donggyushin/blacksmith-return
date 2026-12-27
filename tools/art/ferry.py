@@ -40,9 +40,10 @@ TRAILS = [("gate", (760, 1500, 0), 60), ((760, 1500, 0), "field", 0), ("field", 
 CREEKS = [(30, [(1560, 700), (1540, 900), (1530, 1010)]), (34, [(1530, 1060), (1640, 1110), (1800, 1120)]), (36, [(5120, 700), (5140, 960)]), (30, [(5140, 1080), (5000, 1120), (4860, 1130)])]
 LAKES, FORDS = [(1530, 1050, 110, 44), (5150, 1080, 130, 48), (420, 2250, 250, 90)], []
 FALLS = [(1530, 34, 800, 1040), (5140, 40, 790, 1060)]
+STELE = (1496, 1272)                                  # "셋이 타면 뜬다"가 새겨진 비석
 # 손으로 놓는 물건: (이름, x, 화면 y, 뒤집기)
 LANDMARKS = [
-    ("gate", 360, 1230, False), ("griffin_l", 100, 1290, False), ("griffin_r", 618, 1290, False), ("signpost", 1190, 1262, False), ("stele", 1496, 1272, False),
+    ("gate", 360, 1230, False), ("griffin_l", 100, 1290, False), ("griffin_r", 618, 1290, False), ("signpost", 1190, 1262, False), ("stele", *STELE, False),
     ("pedestal", 700, 1392, False), ("pedestal", 1010, 1170, True), ("pedestal", 1618, 1246, False), ("pedestal", 1606, 1512, True),
     ("cherry", 1330, 1196, False), ("cherry", 1240, 1920, True), ("cherry", 1090, 620, False), ("cherry", 1540, 700, True), ("oak_a", 700, 1760, False), ("oak_b", 1500, 1860, True), ("oak_a", 240, 1660, True),
     ("column_b", 1200, 640, False), ("column_c", 1400, 800, False), ("rock_b", 560, 1240, False), ("rock_c", 1250, 2200, False), ("crystal_b", 1690, 1200, False), ("crystal_b", 860, 2150, True),
@@ -70,7 +71,7 @@ def by_camp(x, y):
 FOLK = [
     {"id": "reed", "name": "리드", "side": "us", "who": "reed", "near": [1424, 1296], "far": by_camp(-164, 96), "legs": 58, "face": [-17, -157, 40], "bowl": [26, -54]},
     {"id": "elf", "name": "엘프", "side": "us", "who": "elf", "near": [1484, 1430], "far": by_camp(84, 104), "legs": 60, "face": [-20, -160, 40], "bowl": [-26, -62]},
-    {"id": "priest", "name": "성직자", "side": "us", "who": "priest", "near": [1572, 1330], "far": by_camp(-48, 116), "legs": 52, "face": [-18, -150, 40]},
+    {"id": "priest", "name": "성직자", "side": "us", "who": "priest", "near": [1572, 1330], "far": by_camp(152, 122), "legs": 52, "face": [-18, -150, 40]},
     {"id": "boss", "name": "대장 오크", "side": "orc", "who": "orc_boss", "near": [1330, 1612], "far": by_camp(8, -62), "legs": 86, "face": [-38, -221, 80], "looks": {"pot": "orc_boss_bare"}},
     {"id": "axe", "name": "도끼 오크", "side": "orc", "who": "orc_axe", "near": [1520, 1650], "far": by_camp(-206, -78), "legs": 84, "face": [-37, -229, 80], "bowl": [74, 8]},
     {"id": "club", "name": "몽둥이 오크", "side": "orc", "who": "orc_club", "near": [1120, 1650], "far": by_camp(214, -72), "legs": 78, "face": [-40, -223, 80], "bowl": [-70, 8]},
@@ -97,6 +98,7 @@ SAY = {
     "steer": ["reed", "네가 타면 사슬은 누가 풀어?"],
     "sign": ["hero", "“셋이 타면 뜬다.”"],
     "few": ["hero", "아직 %s이야. 셋이 타야 떠."],
+    "empty": ["hero", "빈 배야. 셋이 타야 떠."],
     "full": ["reed", "좋아, 등불 셋! 사슬을 풀어 줘."],
     "clingy": ["runt", "번쩍이 칼이랑 탄다! 취익!"],
     "calm": ["elf", "저녁 시간인가 봐요."],
@@ -116,18 +118,18 @@ SAY = {
 MORE = "하나, 둘, 많이! 우리가 더 많다! 취이익!"
 THREAT = {"boss": "솥에 넣자! 취익!", "axe": "잡아먹자! 취익!", "club": "쿵! 쿵! 저녁이다!", "runt": "저녁! 저녁! 취익!"}
 SCREAM = {"priest": "으아악! 저, 저는 맛없습니다!", "reed": "이봐, 그것 좀 내려놓고 얘기하지?", "hero": "잠깐, 나는 질겨!"}
-# 다 건너간 뒤의 반전([누가, 말, 말하기 전에 일어나는 일: open 뚜껑을 엶, sway 휘청, give 산딸기를 건넴, bowls 그릇을 나눠 줌, ouch 이가 아픔, heal 낫게 해 줌, cheer 모두 신이 남]). 모두 초안입니다
+# 다 건너간 뒤의 반전([누가, 말, 말하기 전에 일어나는 일: open 뚜껑을 엶, sway 휘청, give 버섯과 당근을 건넴, bowls 스튜가 되어 그릇을 나눠 줌, ouch 이가 아픔, heal 낫게 해 줌, cheer 모두 신이 남, again 솥을 돌아봄]). 모두 초안입니다
 FEAST = [
     ["axe", "대장. 솥, 물뿐이다. 인간, 넣자. 취익.", "open"],
     ["priest", "오, 올 것이 왔군요……. 부디, 아프지 않게…….", "sway"],
     ["boss", "인간… 하나, 둘, 많이. 우리도 많이. 같다. 못 넣는다."],
-    ["elf", "그럼 이걸 넣어 보세요. 오는 길에 딴 산딸기예요.", "give"],
+    ["elf", "그럼 이걸 넣어 보세요. 오는 길에 캔 버섯이랑 당근이에요.", "give"],
     ["boss", "……인간, 맛없다. 국, 맛있다! 취익! 같이 먹자!", "bowls"],
     ["runt", "아야야! 이빨! 취이익!", "ouch"],
     ["priest", "……입을 벌려 보세요. 깨물면 안 됩니다.", "heal"],
     ["runt", "안 아프다! 흰옷 인간, 좋다!", "cheer"],
     ["elf", "이제 오크도 같은 편인가요?"],
-    ["priest", "……한 그릇만 더 주십시오."],
+    ["priest", "……한 그릇만 더 주십시오.", "again"],
 ]
 # 힌트(H). 배마다 [왜 막혔는지(밀린 자리와, 거기 있던 우리 편의 수. 0 은 몇이든)에 맞춘 말들, 누를 때마다 하나씩 더 알려 주는 말들]. 리드가 말하고, 곁에 없으면 주인공이 혼자 생각합니다. 모두 초안입니다
 HINTS = [
@@ -148,11 +150,11 @@ HERD = {
 }
 FERRY = {
     "seats": 3,                                       # 딱 이만큼 타야 뜹니다
-    "steer": "hero", "steer_far": by_camp(160, 118),  # 사슬을 푸는 사람(맨 마지막 배에만 탐)과, 건너가서 설 자리
+    "steer": "hero", "steer_far": by_camp(-48, 116),  # 사슬을 푸는 사람(맨 마지막 배에만 탐)과, 건너가서 설 자리
     "hero": {"id": "hero", "name": "", "side": "us", "who": "hero_great", "near": [0, 0], "far": [0, 0], "legs": 58, "face": [-22, -153, 40], "bowl": [-30, -54]},      # 배에 탄 주인공
     "shy": "runt",                                    # 제 무리가 이쪽에 남아 있는 동안은 타지 않고, 다 건너가면 제가 먼저 올라탑니다
     "boat": {"near": [NEAR_DECK[0] + 340, EDGE + 172], "far": [FAR_DECK[0] + 122, EDGE + 172], "time": 6.6, "back": 3.0},
-    "deck": [NEAR_DECK, FAR_DECK], "post": [NEAR_DECK[0] + 14, EDGE + 14], "chalk": [1150, 1376],
+    "deck": [NEAR_DECK, FAR_DECK], "post": [NEAR_DECK[0] + 14, EDGE + 14], "chalk": [1150, 1376], "stele": STELE,
     "near_edge": [[NEAR_DECK[0] + 50, EDGE], [NEAR_DECK[0] + DECK[0] - 40, EDGE]], "far_edge": [[FAR_DECK[0] + 40, EDGE], [FAR_DECK[0] + DECK[0] - 50, EDGE]],
     "pot": CAMP, "folk": FOLK,
     "west": 980,                                      # 주인공이 이보다 서쪽으로 가면 이전 맵으로 돌아가려는 것으로 보고, 졸개 오크와 이쪽에 남은 리드가 따라옵니다
@@ -165,7 +167,7 @@ FERRY = {
     "land": [5010, 1380],                             # 건너간 사람들이 저쪽에 자리를 잡는 동안 카메라의 자리
     "dock": [1870, 1430],                             # 선착장에서 태우는 동안 카메라가 당겨 가는 자리. 배와 사람들이 함께 보입니다
     "meet": {"from": 1010, "stand": [1212, 1392], "side": [1136, 1340], "look": [1410, 1442], "talk": MEET},      # 주인공의 x 가 from 을 넘으면 만납니다
-    "feast": {"look": by_camp(20, -48), "slime": by_camp(330, 90), "talk": FEAST},      # 카메라의 자리, 냄비에서 풀려난 슬라임이 노는 자리
+    "feast": {"look": by_camp(20, -48), "slime": by_camp(196, 204), "heal": by_camp(196, 78), "talk": FEAST},      # 카메라의 자리, 냄비에서 풀려난 슬라임이 노는 자리, 성직자가 졸개 오크를 낫게 해 주는 자리
     "onward": {"stand": [5910, 1318], "look": [5740, 1330]},      # 다 먹은 뒤 리드가 앞서 달려가 다음 길(동쪽 끝)을 알려 주는 자리와, 그때의 카메라. 돌계단은 구경하는 언덕으로 가는 곁길입니다
     "say": SAY, "more": MORE, "threat": THREAT, "scream": SCREAM, "hints": HINTS, "herd": HERD,
 }

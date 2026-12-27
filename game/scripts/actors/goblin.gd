@@ -22,7 +22,7 @@ const RUN_LAP := 168.0       # 달리기 한 바퀴(두 걸음)에 가는 거리
 const CREEP_LAP := 74.0      # 살금살금 한 바퀴
 const BREATH := 7.0
 const WAYS := 16             # 달아날 쪽을 고를 때 살펴보는 방향의 수
-const LEASH := 640.0         # 처음 선 자리에서 이보다 멀리는 되도록 달아나지 않습니다. 다른 데로 끌고 다니지 않게 합니다
+const LEASH := 640.0         # 놀던 자리에서 이보다 멀리는 되도록 달아나지 않습니다. 다른 데로 끌고 다니지 않게 합니다
 const FADE := 0.7            # 자루를 흘리고 숲으로 사라지는 시간
 const SPLAT := 0.62          # 발에 걸려 엎어질 때 배가 땅에 닿는 때(trip 의 몇 할)
 
@@ -36,8 +36,7 @@ var _hops := 0
 var _tease_in := 0.0
 var _hop_from := Vector2.ZERO
 var _hop_to := Vector2.ZERO
-var _home := Vector2.ZERO    # 본디 놀던 자리. 그만 쫓으면 여기로 돌아옵니다
-var _strayed := false        # 쫓다가 그만두고 돌아가는 중
+var _home := Vector2.ZERO
 var _said := {}              # 말마다 마지막으로 외친 때
 var _road: Array[Vector2] = []      # 턱이나 벽 너머로 갈 때 돌아가는 길
 var _road_in := 0.0
@@ -66,11 +65,6 @@ func setup(world_: Fight, kind_: String) -> void:
 	_hops = rules.get("hops", 1)
 	_breath = fmod(position.x * 0.011, 1.6)
 	seat = randf() * TAU
-
-
-func calm() -> void:
-	super()
-	_strayed = true
 
 
 func knife() -> bool:
@@ -142,11 +136,9 @@ func step(dt: float) -> void:
 					_think_knife(dt, to)
 				else:
 					_think_sling(dt, to)
-			elif _strayed and not awake:      # 그 자리에 눌러앉으면 쉼터나 길목을 막습니다
-				_walk(dt, _home, 0.7)
-				if position != before:
-					facing = (position - before).normalized()
-				_strayed = Rules.span(_home - position) > 14.0
+			elif not awake and Rules.span(_home - position) > 40.0:      # 쫓다가 놓쳤으면 놀던 자리로 돌아갑니다
+				facing = (_home - position).normalized()
+				_walk(dt, _home, 0.6)
 		"warn":
 			locked = t >= rules.warn - rules.lock
 			if not locked:

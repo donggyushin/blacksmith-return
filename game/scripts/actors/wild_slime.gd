@@ -142,19 +142,26 @@ func _settle_down() -> void:
 	enter("idle")
 
 
-## 아직 모르고 놉니다. 제자리 둘레에서 통통 튑니다. 멀리까지 쫓아갔다가 그만두었으면 튀어서 돌아갑니다.
+## 아직 모르고 놉니다. 제자리 둘레에서 통통 튑니다. 쫓다가 놓쳤으면 놀던 자리로 튀어 돌아갑니다.
 func _play() -> void:
-	if Rules.span(_home - position) > ROAM * 1.5:
-		var way := _toward(_home)
-		facing = Rules.screen(way).normalized()
-		_leap(world.settle(position + Rules.screen(way) * float(rules.hop)), rules.hop_time, rules.hop_high, "hop")
-		_wait = 0.08
-		return
 	var spot := _home + Rules.screen(Vector2.from_angle(randf() * TAU)) * randf_range(0.0, ROAM)
+	var away := Rules.span(_home - position) > ROAM * 2.0
+	if away:
+		spot = position + Rules.screen(_way_round(_home)) * float(rules.hop)
 	if Rules.span(spot - position) > 12.0:
 		facing = (spot - position).normalized()
 	_leap(world.settle(spot), rules.hop_time, rules.hop_high * randf_range(0.7, 1.1), "hop")
-	_wait = randf_range(0.5, 1.3)
+	_wait = randf_range(0.1, 0.3) if away else randf_range(0.5, 1.3)
+
+
+## to 로 가는 쪽(바닥에서 잰 단위 벡터). 턱이나 벽 너머면 돌아가는 길을 따라 한 번에 튈 만큼 앞을 봅니다.
+func _way_round(to: Vector2) -> Vector2:
+	var way := Rules.ground(to - position).normalized()
+	for spot: Vector2 in world.way_to(position, to):
+		if spot.distance_to(position) > rules.hop or not world.open_line(position, spot):
+			break
+		way = Rules.ground(spot - position).normalized()
+	return way
 
 
 ## 멀면 다가가고, 가까우면 둘레를 맴돌다가, 틈이 나면 덮칩니다.
@@ -175,24 +182,12 @@ func _think(to: Vector2) -> void:
 	elif world.open_line(position, world.hero.position):
 		way = way.rotated(randf_range(-0.45, 0.45))
 	else:
-		way = _toward(world.hero.position)
+		way = _way_round(world.hero.position)
 	way = (way + Rules.ground(world.apart(self)) * 1.2).normalized()
 	var spot := position + Rules.screen(way) * float(rules.hop)
 	if world.settle(spot).distance_to(spot) > 24.0:      # 막힌 쪽이면 다음에는 반대로 맴돕니다
 		_spin = -_spin
 	_leap(world.settle(spot), rules.hop_time, rules.hop_high, "hop")
-
-
-## goal 로 갈 때 튈 쪽(바닥의 단위 벡터). 턱이나 벽 너머면 돌아가는 길을 따릅니다.
-func _toward(goal: Vector2) -> Vector2:
-	var way := Rules.ground(goal - position).normalized()
-	if world.open_line(position, goal):
-		return way
-	for spot: Vector2 in world.way_to(position, goal):
-		if spot.distance_to(position) > rules.hop or not world.open_line(position, spot):
-			break
-		way = Rules.ground(spot - position).normalized()
-	return way
 
 
 func _may_pounce() -> bool:

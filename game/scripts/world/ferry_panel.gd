@@ -12,7 +12,7 @@ const FACE := 40.0           # 얼굴 그림의 크기
 const CELL := Vector2(162, 72)
 const GAP := 6.0
 const TOP := 12.0
-const DOES := {"board": "태우기", "off": "내리기", "ride": "타기", "steer": "타기", "cast": "사슬 풀기", "sign": "읽기"}
+const DOES := {"board": "태우기", "off": "내리기", "ride": "타기", "steer": "타기", "cast": "사슬 풀기", "early": "사슬 풀기", "sign": "읽기"}
 
 var ferry: Ferry
 var _strong: FontVariation

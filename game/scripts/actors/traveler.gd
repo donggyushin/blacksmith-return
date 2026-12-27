@@ -8,6 +8,7 @@ const ART := "res://assets/ferry/%s.png"
 const RUN := 380.0
 const HEAVY := 0.76       # 걷는 그림뿐인 거구는 이만큼 느리게 갑니다
 const TRUDGE := 150.0     # 걷는 그림 한 바퀴에 가는 거리(리드의 키일 때)
+const LAPS := {"orc_axe": 163.0, "orc_club": 132.0}      # 달리는 그림 한 바퀴에 가는 거리(리드의 키일 때). 디딘 발이 미끄러지지 않게 그림에서 잰 값이고, 적지 않으면 LAP 입니다
 const BOUNCE := 9.0
 const LEAP := 0.42        # 한 번 뛰는 시간
 const REED := 166.0       # 리드의 키. 보폭은 키에 맞춰 늘고 줍니다
@@ -251,7 +252,7 @@ func _done() -> void:
 
 
 func _gait() -> Array:
-	return ["run", LAP, facing] if figure.columns("run") > 0 else ["walk", TRUDGE, facing]
+	return ["run", LAPS.get(figure.who, LAP), facing] if figure.columns("run") > 0 else ["walk", TRUDGE, facing]
 
 
 ## 멈춰 있는 동안 그릴 동작.

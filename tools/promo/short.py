@@ -5,6 +5,7 @@
 컷은 음악의 박자에 맞춰 바뀝니다. 끝과 처음이 이어져 되풀이해 틀어도 음악이 끊기지 않습니다.
 글과 순서는 DAYS 에서 그 날의 cuts 만 고치면 됩니다.
 """
+import itertools
 import json
 import math
 import re
@@ -65,12 +66,18 @@ SEAT = [(AFTER / "pixellab/clips/breathe/0.png", ("sprite", 7, "앉힌다"))] * 
 # 9일차: 맵마다 다른 로딩 그림
 LOADING = ART / "round-2026-12-27-loading/codex2"
 DOORS = [LOADING / f"{n}.png" for n in ("mountain_a", "cave", "den", "jail", "burrow", "fork", "den_back", "jail_back", "lair", "cave_back", "mountain_back", "mountain_b")]
+JOURNEY = ART / "round-2026-12-28-journey"          # 10일차부터의 여정
+# 10일차: 같은 땅을 그린 지도 셋. 도트, 양피지의 잉크, 옅게 색을 입힌 것
+MAPS = [ART / "round-2026-12-27-world-map/codex/C_pixel.png", ART / "round-2026-12-28-journey/codex/maps/styles/A_ink.png", ART / "round-2026-12-28-journey/codex/maps/styles/B_tint.png"]
 # music: 곡에서 쓸 자리(초)와 길이. gain: 곡의 크기. back: 마지막 컷의 그림과, 세로로 자를 때 가운데에 둘 가로 자리(0~1)
 # cuts: (장면, 길이(박), 시작할 장, 작은 글, 큰 글[, 글의 세로 자리]). 박을 모두 더하면 네 박자의 마디로 떨어져야 합니다
 # 시작할 장에는 "whirl+20" 처럼 장면이 적어 둔 표시(기록의 PROMO <이름> <장>)에서 몇 장 뒤인지를 적어도 됩니다. 싸움이 조금 달라져도 같은 자리에서 자릅니다
 # parts 는 곡을 갈아 끼우는 자리 [곡, 그 곡의 시각이 music 의 시각보다 얼마나 앞서는지(초), 첫 박, 크기]입니다. 빠르기와 선율이 같은 두 판을 이어, 바꾸는 자리에서도 가락이 끊기지 않습니다
 # pans 는 일러스트 위를 천천히 옆으로 지나가는 컷 {장면: (그림, 처음의 가운데 자리, 마지막 자리)}입니다
 # pairs 는 가로로 긴 그림을 위아래로 둘씩 놓고 한 박에 하나씩 갈아 끼우는 컷 {장면: 그림들}, strip 은 찍은 장 셋을 나란히 놓고 가운데가 바뀌는 컷입니다
+# wipes 는 같은 자리를 그린 그림들을, 빛나는 금이 쓸고 지나가며 차례로 바꾸는 컷 {장면: (그림들, 바뀌는 때 [(시작, 끝)...], 처음의 가운데 자리, 마지막 자리)}입니다.
+# 그림 대신 찍은 장면의 이름을 적으면 그 장면들을 같은 장끼리 겹칩니다. 마지막 두 값 대신 몇 번째 장부터인지를 적습니다
+# casts 는 시안을 풀밭에 세우는 컷 {장면: [(그림, 몇 배, 발의 x, y, 나오는 박, 들어가는 박)...]}입니다
 # dark 는 까만 장이 있어도 되는 장면(맵을 넘어가는 장면)입니다
 # "title" 은 그림 위에 제목을 얹고, "plan" 은 굴의 지도 위로 숨어 갈 길을 그립니다. pages 에 적은 장면은 그림을 한 박에 하나씩 넘깁니다
 DAYS = {
@@ -262,6 +269,69 @@ DAYS = {
             (14, "밤 11:14", "그 틈에 그림을 걸자.\n맵마다 다른 그림으로,\n밝고 재미있게.", HIGH),
             (10, "밤 11:38", "그림을 보는 동안\n뒤에서 다음 맵을 읽는다.", HIGH),
             (10, "읽는 만큼", "대검이 칼끝부터 달아오른다.\n이제 회색 화면은 없다.", HIGH),
+        ],
+    },
+    # 한 박은 0.535714초이고 모두 60박(15마디)입니다. map_old 는 그림만 예전의 것으로 갈아 끼운 같은 화면입니다
+    "10": {
+        "song": ART / "round-2026-12-22-bgm/mountain/original/2_OverWorld_Folk.mp3", "music": (2.397, 32.143), "gain": 0.40,
+        "credit": "음악  OverWorld Folk  PeriTune (peritune.com)  CC BY 4.0", "back": (JOURNEY / "loading/frontier_a.png", 0.42),
+        "wipes": {"wipe": (MAPS, [(0.03, 0.22), (0.52, 0.72)], 0.30, 0.42)},
+        "cuts": [("map_old", 10, 0), ("wipe", 14, 0), ("map", 20, 0), ("woods", 8, 40), ("title", 8, 0, "11일차에 계속", "Blacksmith Return")],
+        "head": (5, "AI로 게임 만들기", "10일차"),
+        "cards": [
+            (10, "오늘의 고민", "세계의 지도를 그려 넣었는데\n장난감 지도 같다.\n모험을 떠날 맛이 안 난다.", LOW),
+            (7, "12월 27일  밤 11:42", "낡은 양피지에\n잉크로 다시 그렸다.\n멋진데, 갈 곳이 안 보인다.", HIGH),
+            (7, "밤 11:59", "채색한 지도의 빛깔을\n그 위에 아주 옅게 얹었다.\n이거다.", HIGH),
+            (10, "새벽 0:06", "이제 지도를 펼치면\n갈 길이 붉은 점선으로\n꾹꾹 찍힌다.", HIGH),
+            (10, "그리고", "길을 고르면\n정말 그 길로 떠난다.", HIGH),
+            (8, "그 길의 끝에는", "버섯이 집보다 큰 숲이 있다.", HIGH),
+        ],
+    },
+    # 한 박은 0.48초이고 모두 72박(18마디)입니다. plant 는 plant.py 가 그린 것이고, valleys 의 셋은 절벽 아래의 그림만 다른 같은 걸음입니다
+    "11": {
+        "song": ART / "round-2026-12-22-bgm/mountain/original/4_Winds_Embrace.mp3", "music": (0.26, 34.56), "gain": 0.60,
+        "credit": "음악  Winds_Embrace  PeriTune (peritune.com)  CC BY 4.0", "back": (JOURNEY / "loading/ferry_a.png", 0.62),
+        "wipes": {"valleys": (("brow_sky", "brow_code", "brow"), [(0.27, 0.41), (0.60, 0.74)], 64)},
+        "cuts": [("small", 10, 20), ("plant", 24, 0), ("valleys", 14, 0), ("bones", 8, 96), ("arrive", 8, 30), ("title", 8, 0, "12일차에 계속", "Blacksmith Return")],
+        "head": (5, "AI로 게임 만들기", "11일차"),
+        "cards": [
+            (10, "오늘의 고민", "갈 길은 정했는데 걸어갈\n땅이 없다. 임시로 만든\n나루터는 좁고, 하늘섬 같다.", LOW),
+            (9, "12월 28일  새벽 0:26", "지도에 길부터 긋고\n높낮이를 적으면\n코드가 땅을 빚는다.", HIGH),
+            (15, "새벽 0:44", "화면 스물다섯 장 넓이에\n버섯과 나무와 꽃과 바위를\n1,117개 심었다.", HIGH),
+            (14, "새벽 2:00", "절벽 아래의 하늘도\n강이 흐르는 골짜기로 바꿨다.\n이제야 높은 데 온 것 같다.", LOW),
+            (8, "그래서", "용의 갈비뼈 밑을 지나", HIGH),
+            (8, "길 끝까지 가면", "하늘을 나는 배가 기다린다.", LOW),
+        ],
+    },
+    # 한 박은 0.48초이고 모두 66박입니다. hues 는 게임의 셰이더와 같은 셈으로 색을 돌립니다
+    "12": {
+        "song": ART / "round-2026-12-22-bgm/mountain/original/3_Nostalgic_Jig.mp3", "music": (16.366, 31.68), "gain": 0.36,
+        "credit": "음악  Nostalgic_Jig  PeriTune (peritune.com)  CC BY 4.0", "back": (JOURNEY / "loading/frontier_b.png", 0.42),
+        "duel": (("duel_sword", "칼", 300), ("duel_great", "대검", 300)), "slow": {"trip": 2},
+        "cuts": [("split", 12, 0), ("hues", 10, 0), ("burst", 10, 12), ("duel", 8, 0), ("thief", 10, "robbed-64"), ("trip", 8, "robbed+88"), ("title", 8, 0, "13일차에 계속", "Blacksmith Return")],
+        "head": (5, "AI로 게임 만들기", "12일차"),
+        "cards": [
+            (12, "오늘의 고민", "길에서 만날 첫 몬스터.\n칼로 벴더니 둘로 늘었다.\n그럼 어떻게 이기지?", LOW),
+            (10, "12월 27일  밤 11:54", "파란 슬라임 하나만 그리고\n빛깔은 코드로 돌린다.\n그래서 일곱 가지.", HIGH),
+            (10, "답은 무기", "불의 대검으로 치면\n갈라지지 않고 터진다.\n두 자루를 바꿔 들 까닭.", LOW),
+            (8, "봇에게 똑같이 시켜 보니", "대검이 두 배쯤 빠르다.", 870),
+            (10, "고블린은", "때리러 온 게 아니라\n지갑을 털러 왔다.", LOW),
+            (8, "그럴 땐", "리드 쪽으로 몬다.\n발은 리드가 건다.", LOW),
+        ],
+    },
+    # 한 박은 0.489초(왈츠 반 마디)이고 모두 66박입니다. 답은 보이지 않습니다
+    "13": {
+        "song": ART / "round-2026-12-22-bgm/original/Peritune_Whistling_Winds_loop.ogg", "music": (0.22, 32.28), "gain": 0.42,
+        "credit": "음악  Whistling_Winds  PeriTune (peritune.com)  CC BY 4.0", "back": (JOURNEY / "loading/ferry_a.png", 0.62),
+        "casts": {"orcs": [(JOURNEY / "codex/orc1.png", 2, 540, 1240, 0, 5), *((JOURNEY / f"orcs/try2/ref_{who}.png", 2, x, y, 5 + 0.5 * k, 99) for k, (who, x, y) in enumerate((("boss", 300, 1330), ("axe", 790, 1330), ("club", 340, 1800), ("runt", 780, 1800))))]},
+        "cuts": [("aboard", 12, "full+24"), ("rush", 12, "danger-10"), ("count", 12, 0), ("orcs", 12, 0), ("dock", 10, 0), ("title", 8, 0, "14일차에 계속", "Blacksmith Return")],
+        "head": (5, "AI로 게임 만들기", "13일차"),
+        "cards": [
+            (12, "오늘의 고민", "오크와 한배를 타야 한다.\n배는 꼭 셋이 타야 뜨고,\n오크가 더 많아지면 솥행이다.", LOW),
+            (12, "이렇게 된다", "다치지는 않는다.\n배가 놀라 되돌아올 뿐.", HIGH),
+            (12, "너무 쉬우면 안 되니까", "첫 배에 태울 셋은 스무 가지.\n모두 해 보고, 맞는 것이\n하나뿐이게 만들었다.", HIGH),
+            (12, "그리고 오크", "처음 그린 오크 가족은\n너무 착해 보였다.\n그래서 진짜 몬스터로.", HIGH),
+            (10, "마지막 문제", "모두 여덟. 셋씩 타면\n하나가 모자란다.\n누구를 태우지?", HIGH),
         ],
     },
 }
@@ -489,6 +559,44 @@ def pan_frame(scene, i, n):
     return out
 
 
+def wipe_frame(scene, i, n):
+    """같은 자리를 그린 그림들을 차례로 바꿉니다. 화면은 천천히 옆으로 흐릅니다."""
+    arts, turns, *way = DAYS[DAY]["wipes"][scene]
+    at = i / n
+
+    def seen(one):
+        if isinstance(one, str):
+            return cover(Image.open(shots(one)[way[0] + i]).convert("RGB"))
+        return crop_art(one, way[0] + (way[1] - way[0]) * at)
+    out = seen(arts[0])
+    for art, (start, end) in zip(arts[1:], turns):
+        part = min(max((at - start) / (end - start), 0), 1)
+        x = round((W + 60) * part * part * (3 - 2 * part)) - 30
+        if x <= -30:
+            break
+        out.paste(seen(art).crop((0, 0, max(x, 0), H)), (0, 0))
+        if part < 1:
+            pen = ImageDraw.Draw(out, "RGBA")
+            for wide, alpha in ((44, 34), (24, 70), (10, 190), (4, 255)):
+                pen.rectangle((x - wide // 2, 0, x + wide // 2, H), fill=(255, 236, 178, alpha))
+    return out
+
+
+def crop_art(path, middle):
+    """가로로 긴 그림(16:9)에서 화면만큼. 찢어진 테두리는 들어오지 않게 조금 크게 봅니다."""
+    art = big_art(path)
+    x = min(max(round(art.width * middle - W / 2), 0), art.width - W)
+    y = (art.height - H) // 2
+    return art.crop((x, y, x + W, y + H))
+
+
+@lru_cache(maxsize=6)
+def big_art(path):
+    art = Image.open(path).convert("RGB")
+    k = H * 1.08 / art.height
+    return art.resize((round(art.width * k), round(art.height * k)), Image.LANCZOS)
+
+
 def pairs_frame(scene, i, n):
     """가로로 긴 그림을 위아래로 둘씩 놓고, 한 박에 하나씩 번갈아 갈아 끼웁니다. 새로 들어온 그림은 살짝 밝았다가 가라앉습니다."""
     arts, beat = DAYS[DAY]["pairs"][scene], total / beats
@@ -508,6 +616,154 @@ def pairs_frame(scene, i, n):
 def flat_art(path):
     art = Image.open(path).convert("RGB")
     return art.resize((W, round(art.height * W / art.width)), Image.LANCZOS)
+
+
+# 색마다 [색상(도), 채도, 밝기]. game/scripts/actors/wild_slime.gd 의 COLORS 와 같고, 뒤의 둘은 화면에서 설 자리입니다
+HUES = [(203, 1.0, 1.0, 540, 1010), (128, 0.78, 1.0, 250, 1210), (335, 0.62, 1.05, 830, 1210), (46, 0.86, 1.06, 540, 1390), (274, 0.66, 1.0, 235, 1600), (8, 0.80, 1.02, 845, 1600), (172, 0.70, 1.0, 540, 1760)]
+
+
+@lru_cache(maxsize=8)
+def dyed(k):
+    """k 번째 색의 튀는 그림 열세 장(남쪽)과 앉아 숨 쉬는 여덟 장. 게임의 셰이더(figure.gd 의 dye)와 같은 셈입니다."""
+    hue, rich, bright = HUES[k][:3]
+    out = []
+    for name, count in (("hop", 13), ("idle", 8)):
+        a = np.array(Image.open(GAME / f"assets/characters/slime/{name}.png").convert("RGBA").crop((0, 0, 160 * count, 160)))
+        hsv = np.array(Image.fromarray(a[..., :3]).convert("HSV")).astype(np.float32) / 255
+        body = (hsv[..., 0] > 0.472) & (hsv[..., 0] < 0.695)
+        new = np.stack([(hsv[..., 0] + (hue - 203) / 360) % 1, np.minimum(hsv[..., 1] * rich, 1), np.minimum(hsv[..., 2] * bright, 1)], -1)
+        rgb = np.array(Image.fromarray(np.uint8(new * 255), "HSV").convert("RGB"))
+        a[..., :3] = np.where(body[..., None], rgb, a[..., :3])
+        sheet = Image.fromarray(a)
+        out.append([sheet.crop((160 * c, 0, 160 * c + 160, 160)).resize((800, 800), Image.NEAREST) for c in range(count)])
+    return out
+
+
+@lru_cache(maxsize=1)
+def lawn():
+    """슬라임이 뛰어놀 풀밭. 나루터까지 가는 길의 풀 그림을 두 배로 깝니다."""
+    grass = Image.open(JOURNEY / "kit/t_meadow.png").convert("RGB")
+    tile = grass.resize((grass.width * 2, grass.height * 2), Image.NEAREST)
+    out = Image.new("RGB", (W, H))
+    out.paste(tile.crop((200, 60, 200 + W, 60 + H)), (0, 0))
+    return out
+
+
+def hues_frame(i, n):
+    """파란 슬라임 하나로 시작해, 박자마다 다른 빛깔이 하나씩 뛰어 들어옵니다."""
+    out = lawn().copy()
+    step = n / 10                                          # 이 컷은 열 박입니다
+    pen = ImageDraw.Draw(out, "RGBA")
+    here = []
+    for k, (_, _, _, x, y) in enumerate(HUES):
+        age = i - (0 if k == 0 else (1.6 + k) * step)
+        if age >= 0:
+            here.append((y, k, x, age))
+    for y, k, x, age in sorted(here):
+        lap = step * 2                                     # 두 박에 한 번 튑니다
+        t = (age + (0 if k else lap * 0.5)) % lap / lap
+        up = max(math.sin(math.pi * min(max((t - 0.22) / 0.46, 0), 1)), 0)
+        cell = 1 if t < 0.10 else 2 if t < 0.22 else 3 + int((t - 0.22) / 0.46 * 6) if t < 0.68 else min(9 + int((t - 0.68) / 0.32 * 4), 12)
+        come = min(age / (step * 0.9), 1.0) if k else 1.0   # 화면 아래에서 뛰어 들어옵니다
+        sx, sy = x + (1 - come) * (540 - x) * 0.4, y + 70 + (1 - come) ** 2 * 620
+        wide = 128 * (1 - 0.35 * up)
+        pen.ellipse((sx - wide, sy - 30 * (1 - 0.3 * up), sx + wide, sy + 30 * (1 - 0.3 * up)), fill=(10, 30, 20, 120))
+        im = dyed(k)[0][min(cell, 12)]
+        out.paste(im, (round(sx - 400), round(sy - 775 - 150 * up)), im)
+    return out
+
+
+def duel_frame(i, n):
+    """같은 자리의 같은 적을 위는 칼로, 아래는 대검으로 잡습니다. 다 잡으면 멎는 시계를 얹습니다. (장면, 이름, 화면의 위쪽 자리)는 DAYS 의 duel 입니다."""
+    out = Image.new("RGB", (W, H), "#120c10")
+    pen = ImageDraw.Draw(out)
+    for k, (scene, name, top) in enumerate(DAYS[DAY]["duel"]):
+        shots = duel_shots(scene)
+        won = start_of(scene, "won+0")
+        at = min(i * 2, len(shots) - 1)
+        im = Image.open(shots[at]).convert("RGB").crop((0, top, 720, top + 636)).resize((W, 954), Image.NEAREST)
+        out.paste(im, (0, k * 966))
+        done = at >= won
+        text = f"{name}  {min(at, won) / 60:.1f}초"
+        x, y = 80, (752, 1078)[k]                          # 가운데의 글 바로 위와 아래
+        wide = pen.textlength(text, font=font(64, 800))
+        pen.rounded_rectangle((x, y, x + wide + 56, y + 92), 14, fill="#f6efdc" if done else "#2c2428", outline="#120c10", width=6)
+        pen.text((x + 28, y + 46), text, font=font(64, 800), fill="#8a3a1c" if done else "#fff4e0", anchor="lm")
+    return out
+
+
+@lru_cache(maxsize=4)
+def duel_shots(scene):
+    return sorted((SHOTS / scene).glob("*.png"))
+
+
+def cast_frame(scene, i, n):
+    """시안을 풀밭에 세웁니다. (그림, 몇 배, 발의 x, y, 나오는 박, 들어가는 박)마다 위에서 뛰어내렸다가 왼쪽으로 걸어 나갑니다."""
+    out = lawn().copy()
+    pen = ImageDraw.Draw(out, "RGBA")
+    beat = i / n * next(c[1] for c in CUTS if c[0] == scene)
+    for path, scale, x, y, begin, end in DAYS[DAY]["casts"][scene]:
+        age, left = (beat - begin) / 0.7, (beat - end) / 0.6
+        if age <= 0 or left >= 1:
+            continue
+        im = standee(path, scale)
+        up = 900 * (1 - age) ** 2 if age < 1 else 46 * math.sin(math.pi * min((age - 1) / 0.6, 1))
+        gone = 1300 * max(left, 0) ** 2
+        wide = im.width * 0.36
+        pen.ellipse((x - gone - wide, y - 26, x - gone + wide, y + 26), fill=(10, 30, 20, 110))
+        out.paste(im, (round(x - gone - im.width / 2), round(y - up - im.height + 8)), im)
+    return out
+
+
+@lru_cache(maxsize=16)
+def standee(path, scale):
+    im = Image.open(path).convert("RGBA")
+    im = im.crop(im.getbbox())
+    return im.resize((im.width * scale, im.height * scale), Image.NEAREST)
+
+
+@lru_cache(maxsize=1)
+def folk():
+    """나루터의 첫 배에 태워 볼 수 있는 여섯의 얼굴. 게임의 표(ferry_panel.gd)와 같은 자리를 오려 냅니다."""
+    rows = {r["id"]: r for r in json.loads((GAME / "assets/map/ferry.json").read_text())["ferry"]["folk"]}
+    out = []
+    for who in ("reed", "elf", "priest", "boss", "axe", "club"):
+        row = rows[who]
+        sheet = Image.open(GAME / f"assets/characters/{row['who']}/idle.png").convert("RGBA")
+        cell = {"orc_boss": 352, "orc_axe": 352, "orc_club": 320}.get(row["who"], 256)
+        x, y = 128 + (cell - 256) // 2 + row["face"][0], 200 + (cell - 256) // 2 + row["face"][1]
+        box = Image.new("RGBA", (82, 82), "#e8dcc0" if row["side"] == "us" else "#b9a58c")
+        box.alpha_composite(sheet.crop((x, y, x + row["face"][2], y + row["face"][2])).resize((82, 82), Image.LANCZOS))
+        out.append(box)
+    return out
+
+
+def count_frame(i, n):
+    """첫 배에 태울 셋을 고르는 스무 가지를 하나씩 뒤집어 봅니다. 맞는 하나는 끝까지 뒤집지 않습니다(답을 미리 보이지 않게)."""
+    out = Image.new("RGB", (W, H), "#2c2428")
+    pen = ImageDraw.Draw(out)
+    trios = [t for t in itertools.combinations(range(6), 3)]
+    trios = [trios[(k * 7 + 3) % 20] for k in range(20)]
+    wrong = 0
+    for k, trio in enumerate(trios):
+        x, y = 36 + (k % 3) * 344, 640 + (k // 3) * 176
+        if k >= 18:
+            x += 172                                       # 마지막 줄의 둘은 가운데로
+        age = (i / n - 0.10 - 0.036 * k) / 0.05
+        right = trio == (3, 4, 5)
+        pen.rounded_rectangle((x, y, x + 320, y + 150), 14, fill="#f6efdc" if age > 0.5 and not right else "#4a3b36", outline="#f2c879" if right and i / n > 0.86 else "#120c10", width=6)
+        if right or age <= 0.5:
+            shown = i / n > 0.86 and right
+            pen.text((x + 160, y + 75), "?", font=font(104 if shown else 84, 800), fill=GOLD if shown else "#8a7466", anchor="mm")
+            continue
+        for j, who in enumerate(trio):
+            out.paste(folk()[who], (x + 22 + j * 97, y + 34))
+        wrong += 1
+        if age > 1:
+            pen.ellipse((x + 262, y - 18, x + 334, y + 54), fill="#e0402e", outline="#120c10", width=6)
+            for one in ((x + 282, y + 2, x + 314, y + 34), (x + 314, y + 2, x + 282, y + 34)):
+                pen.line(one, fill="#fff4e0", width=11)
+    return out
 
 
 def strip_frame(i, n):
@@ -676,11 +932,15 @@ def draw(index):
         pages = {p: page(*p) for p in dict.fromkeys(PAGES[scene])}
         turn = max(beat, len(PAGES[scene]))      # 그림이 박보다 많으면 고르게 나눠 넘깁니다(움직이는 그림)
         frames = [pages[PAGES[scene][min(i * turn // n, len(PAGES[scene]) - 1)]] for i in range(n)]
-    made = {"title": title_frame, "plan": plan_frame, "grip": grip_frame, "wall": wall_frame, "bots": bots_frame, "crew": crew_frame, "waves": wave_frame, "strip": strip_frame}.get(scene)
+    made = {"title": title_frame, "plan": plan_frame, "grip": grip_frame, "wall": wall_frame, "bots": bots_frame, "crew": crew_frame, "waves": wave_frame, "strip": strip_frame, "hues": hues_frame, "count": count_frame, "duel": duel_frame}.get(scene)
     if scene in DAYS[DAY].get("pans", {}):
         made = partial(pan_frame, scene)
     if scene in DAYS[DAY].get("pairs", {}):
         made = partial(pairs_frame, scene)
+    if scene in DAYS[DAY].get("wipes", {}):
+        made = partial(wipe_frame, scene)
+    if scene in DAYS[DAY].get("casts", {}):
+        made = partial(cast_frame, scene)
     slow = SLOW.get(scene, 1)
     assert made or scene in PAGES or len(frames) >= first + math.ceil(n / slow), f"{scene}: {len(frames)}장뿐입니다. {first + math.ceil(n / slow)}장이 필요합니다"
     part = f"{OUT}.{index}.mp4"

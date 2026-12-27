@@ -8,7 +8,9 @@ extends CanvasLayer
 
 const REACH := 100.0         # 이만큼 가까운 사람과 말뚝에 손을 씁니다(바닥의 px)
 const LEDGE := 58.0          # 배에 탄 사람을 부를 수 있는, 물가에서의 거리
+const STONE := 66.0          # 비석은 이만큼 다가서야 읽습니다. 둘레에 선 사람을 태우는 일을 가로채지 않습니다
 const DOCK := 170.0          # 말뚝에서 이만큼 서쪽부터를 선착장으로 봅니다
+const SHADE := Vector2(190, 84)      # 골짜기 바닥에 떨어진 배의 그림자. 배의 바로 아래에서 햇빛의 반대쪽으로 비껴난 만큼
 const CHARGE := 470.0        # 수가 많아진 오크들이 달려드는 빠르기
 const BRISK := 3.0           # 건너는 동안 공격 키를 누르고 있으면 이만큼 빨라집니다
 const WHEN := {"near": 0.16, "boat": 0.45, "far": 0.86}      # 밀린 것을 알아채는 때(건너가는 시간의 몫). 이쪽이면 막 떠났을 때, 저쪽이면 다 와 갈 때입니다
@@ -49,6 +51,7 @@ var _why := ""                    # 방금 밀린 까닭에 맞춘 힌트. 다�
 var _west := false                # 서쪽 문으로 되돌아가는 중인지
 var _eager := false               # 셋째 배에 졸개 오크가 제가 먼저 올라탔는지
 var _road: Array[Vector2] = []    # 연출에서 주인공이 걸어갈 길
+var _shade := Node2D.new()        # 골짜기 바닥의 배 그림자
 var _gaze := Vector2.INF          # 연출이 정한 카메라의 자리
 var _pan: Tween                   # 카메라의 자리를 천천히 옮기는 중이면 그것
 var _double := Traveler.new()     # 배에 탄 주인공. 진짜 주인공은 걸을 자리에 묶여 있어, 타는 동안 숨기고 대신 태웁니다
@@ -57,6 +60,7 @@ var _pot := Sprite2D.new()
 var _steam := Node2D.new()
 var _post := Sprite2D.new()
 var _chain := Node2D.new()
+var _stele := Node2D.new()        # 비석의 이름표가 뜨는 자리
 var _heal := 0.0                  # 성직자의 치료가 빛나는 남은 시간
 var _idle := 0.0                  # 처음 태우기까지 망설인 시간
 
@@ -160,8 +164,14 @@ func setup(rules: Dictionary) -> void:
 	_post.offset = Vector2(0, -_post.texture.get_height() * 0.5 + 4.0)
 	_post.position = Fight._point(rules.post)
 	people.add_child(_post)
+	if world.vista:
+		_shade.draw.connect(_paint_shade)
+		world.vista.add_child(_shade)
+		world.vista.move_child(_shade, 1)      # 골짜기 바닥 위, 안개 아래
 	_chain.draw.connect(_paint_chain)
 	_post.add_child(_chain)
+	_stele.position = Fight._point(rules.stele) - Vector2(0, 38)
+	people.add_child(_stele)
 	_camp.position = Fight._point(rules.pot) + Vector2(0, 1)
 	people.add_child(_camp)
 	var fire := Flame.column(Vector2(0, 6), 66.0, 74.0)
@@ -300,6 +310,8 @@ func step(dt: float) -> void:
 	_brisk = world.over and beat in ["sail", "danger"] and Input.is_action_pressed("attack")
 	var pace := dt * (BRISK if _brisk else 1.0)
 	boat.step(pace)
+	if world.vista:
+		_shade.position = (world.vista.below(boat.position) + SHADE).round()
 	if pet.visible:
 		pet.step(dt)
 	for one: Traveler in folk.values() + [_double]:
@@ -381,7 +393,7 @@ func _mind_dock() -> void:
 
 # --- 손짓 ---
 
-## 가장 가까운 할 일. do: board 태우기, off 내리기, ride 주인공이 타기, steer 아직 탈 차례가 아님, cast 사슬 풀기, sign 말뚝의 글 읽기.
+## 가장 가까운 할 일. do: board 태우기, off 내리기, ride 주인공이 타기, steer 아직 탈 차례가 아님, cast 사슬 풀기, early 아직 풀 때가 아님, sign 비석 읽기.
 func _find() -> Dictionary:
 	if world.over or not _docked or beat != "load" or world.hero.position.x < _rules.west:
 		return {}
@@ -413,7 +425,11 @@ func _find() -> Dictionary:
 			best = {"do": "steer", "who": "hero"}
 	var post := Rules.span(_post.position - hero.position)
 	if post < REACH and post < least:
-		best = {"do": "ride" if mine else ("cast" if full() else "sign"), "who": "post"}
+		best = {"do": "ride" if mine else ("cast" if full() else "early"), "who": "post"}
+		least = post
+	var stone := Rules.span(Fight._point(_rules.stele) - hero.position)
+	if stone < STONE and stone < least:
+		best = {"do": "sign", "who": "stele"}
 	return best
 
 
@@ -461,8 +477,10 @@ func press() -> void:
 		"cast":
 			_sail()
 		"sign":
+			_say("sign")
+		"early":
 			if crew().is_empty():
-				_say("sign")
+				_say("empty")
 			else:
 				var line: String = _rules.say.few[1] % ["하나", "둘"][mini(crew().size(), 2) - 1]
 				world.speech.clear()
@@ -970,7 +988,8 @@ func _feast(run: int) -> void:
 	for line: Array in _rules.feast.talk:
 		match line[2] if line.size() > 2 else "":
 			"open":
-				_pot.texture = load(SkyBoat.ART % "cauldron_open")
+				var plain: String = SkyBoat.ART % "cauldron_water"      # 뚜껑을 열면 아직 맹물입니다
+				_pot.texture = load(plain if ResourceLoader.exists(plain) else SkyBoat.ART % "cauldron_open")
 				Sound.play("pot_clang", -8.0)
 				folk.axe.rage = 1.0
 			"sway":
@@ -987,6 +1006,8 @@ func _feast(run: int) -> void:
 				priest.scared = false
 				priest.sway = 0.0
 				elf.walk(elf.away, 220.0)
+				_pot.texture = load(SkyBoat.ART % "cauldron_open")
+				Sound.play("slime_land", -10.0)
 				folk.boss.motion = ""
 				for one: Traveler in [priest, folk.reed, elf, _double, runt, folk.axe, folk.club]:
 					one.held = "bowl"
@@ -998,12 +1019,14 @@ func _feast(run: int) -> void:
 				runt.scared = true
 			"heal":
 				priest.held = ""
-				priest.walk(runt.position + Vector2(-64, 8), 220.0)
-				if not await _until(priest.idle, 2.0, run):
+				priest.walk(Fight._point(_rules.feast.heal), 260.0)
+				if not await _until(priest.idle, 3.0, run):
 					return
 				priest.look_at_spot(runt.position)
 				_heal = 1.8
 				Sound.play("lamp", -4.0)
+			"again":
+				priest.look_at_spot(_camp.position)
 			"cheer":
 				runt.scared = false
 				for id: String in ["boss", "axe", "club", "runt"]:
@@ -1068,12 +1091,18 @@ func _paint_steam() -> void:
 			var color := Color(1.0, 0.93, 0.62, minf(_heal * 2.0, 1.0) * sin(PI * x))
 			_steam.draw_rect(Rect2(spot - Vector2(1, 5), Vector2(2, 10)), color)
 			_steam.draw_rect(Rect2(spot - Vector2(5, 1), Vector2(10, 2)), color)
-	if _pot.texture != load(SkyBoat.ART % "cauldron_open"):
+	if _pot.texture == load(SkyBoat.ART % "cauldron"):
 		return
 	for i in 7:
 		var x := fposmod(age * 0.42 + i / 7.0, 1.0)
 		var at := Vector2(sin(i * 2.4) * 40.0 + 8.0 * sin(age * 1.7 + i), -158.0 - 84.0 * x)      # 솥의 아가리에서 피어오름
 		_steam.draw_circle((at * 0.5).round() * 2.0, 7.0 + 12.0 * x, Color(1.0, 0.98, 0.94, 0.22 * sin(PI * x)))
+
+
+## 까마득한 골짜기 바닥을 지나가는 배의 그림자. 뱃머리(오른쪽)가 뾰족합니다. 나무 한 그루가 16px 인 곳이라, 작고 옅어야 깊어 보입니다.
+func _paint_shade() -> void:
+	for row: Array in [[-6, -14, 14], [-4, -20, 22], [-2, -24, 28], [0, -24, 32], [2, -20, 24], [4, -14, 14]]:      # [y, 왼쪽 끝, 오른쪽 끝]
+		_shade.draw_rect(Rect2(row[1], row[0], row[2] - row[1], 2), Color(0.0, 0.235, 0.275, 0.43))
 
 
 ## 말뚝에서 배의 고물까지 늘어진 쇠사슬. 묶여 있는 동안에만 보입니다.
@@ -1089,11 +1118,11 @@ func _paint_chain() -> void:
 		_chain.draw_circle(at.round(), 4.4, Color("8c8795") if i % 2 == 0 else Color("5d5866"))
 
 
-## 이름표를 달 사람이나 말뚝.
+## 이름표를 달 사람이나 말뚝, 비석.
 func mark() -> Node2D:
 	if folk.has(target.who):
 		return folk[target.who]
-	return _post if target.who == "post" else world.hero
+	return {"post": _post, "stele": _stele}.get(target.who, world.hero)
 
 
 func post() -> Node2D:

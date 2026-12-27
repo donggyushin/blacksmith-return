@@ -350,7 +350,7 @@ func _walk(dt: float, spot: Vector2, pace := 1.0) -> void:
 	position = world.settle(position + way.limit_length(1.0) * float(rules.speed) * pace * dt)
 
 
-## 그만 쫓습니다(Rules.WILD). 하던 동작은 끝까지 하고, 길의 몬스터는 본디 놀던 자리로 돌아갑니다.
+## 그만 쫓고 다시 제 할 일을 합니다(Rules.WILD). 하던 동작은 끝까지 하고, 놀던 자리로 돌아갑니다.
 func calm() -> void:
 	awake = false
 

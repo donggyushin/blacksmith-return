@@ -69,6 +69,27 @@ static var SCENES := {
 	# 9일차. 문으로 걸어 들어가 다음 맵이 열리는 것을, 맵을 넘어가며 이어서 찍습니다. 적은 맵마다 문의 반대쪽 어디에서 걸어올지입니다. 적히지 않은 맵에 닿으면 잠깐 머물고 끝납니다.
 	# 로딩 화면이 없던 옛 판에서도 같은 연기를 합니다. 화면이 어두워진 장과 회색인 장은 tools/promo/marks.py 가 그림을 보고 찾습니다
 	"gate": {"sec": 30.0, "gate": {"mountain": Vector2(0, 200), "cave": Vector2(0, 220), "burrow": Vector2(230, 0), "frontier": Vector2(0, 200)}},
+	# 10일차. 세계의 지도를 펼칩니다. steps 는 [몇 초에, WorldMap 의 함수, 넘길 값]이고, 그림은 --picture=<그림 파일> 로 갈아 끼웁니다(예전의 지도)
+	"map_old": {"sec": 7.0, "steps": [[0.0, "unroll", [0.7]], [1.2, "focus", [Vector2(0.27, 0.6), 1.5, 3.4]], [2.9, "focus", [Vector2(0.60, 0.42), 3.8, 3.4]]]},
+	"map": {"sec": 13.0, "steps": [[0.0, "mark", ["den", true]], [0.0, "unroll", [0.7]], [1.0, "focus", [Vector2(0.22, 0.66), 1.1, 3.3]], [2.0, "mark", ["village"]], [2.1, "trace", ["ferry", 3.2]],
+		[2.4, "focus", [Vector2(0.38, 0.64), 1.7, 3.3]], [3.9, "ring", ["ferry"]], [4.3, "focus", [Vector2(0.52, 0.62), 1.6, 3.3]], [6.2, "focus", [Vector2(0.24, 0.70), 1.0, 3.3]],
+		[7.2, "travel", ["ferry", Vector2(0.38, 0.62), 2.9]], [7.5, "focus", [Vector2(0.38, 0.64), 2.6, 3.3]]]},
+	# 11일차. 나루터까지 가는 길입니다. trek 은 동행과 함께 걷는 길이고, 길의 몬스터와 길에서 나누는 말은 빼고 찍습니다
+	"woods": {"sec": 9.0, "trek": [Vector2(760, 3060), Vector2(1180, 2960), Vector2(1760, 2800), Vector2(2380, 2720)]},
+	"root": {"sec": 6.0, "trek": [Vector2(2385, 2560), Vector2(2390, 2330), Vector2(2170, 1940)]},
+	"bones": {"sec": 9.0, "trek": [Vector2(2700, 1780), Vector2(2960, 1790), Vector2(3300, 1700), Vector2(3338, 1400), Vector2(3340, 1050)]},
+	"brow": {"sec": 9.0, "trek": [Vector2(4400, 1510), Vector2(4560, 1490), Vector2(4560, 1080), Vector2(4830, 660)]},
+	"arrive": {"sec": 6.0, "trek": [Vector2(5330, 1130), Vector2(5700, 1080), Vector2(5850, 860)]},
+	# 12일차. 길의 몬스터입니다. 적과 자리는 --foes, --spot(tests/monsters.gd 의 muster)으로 적고, 싸우는 솜씨도 그 봇의 것을 빌립니다. pack 은 드는 무기, still 은 그만큼은 가만히 서 있는 것(고블린이 낚아채는 동안)
+	"split": {"sec": 14.0, "pack": "sword"},
+	"burst": {"sec": 14.0, "pack": "great"},
+	"thief": {"sec": 14.0, "pack": "sword", "gold": 60, "daze": true, "hud": true},
+	"pack": {"sec": 20.0, "pack": "sword", "gold": 60, "slip": 0.2},      # 봇 여럿을 나란히 보일 때. 무기는 --arm 으로 바꿉니다
+	# 13일차. 하늘 나룻배입니다. crew 는 차례로 올라탈 셋, trip 은 배가 몇 번 건너간 뒤인지, at 은 주인공이 설 자리입니다. 셋을 먼저 보내면 혼자 남아 몰립니다. 만나서 나누는 말(이름표가 보임)은 건너뜁니다
+	"rush": {"sec": 22.0, "crew": ["reed", "elf", "priest"], "trip": 0, "at": Vector2(1700, 1420), "gaze": Vector2(1570, 1370)},      # gaze 는 몰리는 동안 카메라가 볼 자리
+	"aboard": {"sec": 22.0, "crew": ["axe", "boss", "elf"], "trip": 0, "at": Vector2(1700, 1420), "lift": 100.0},      # 오크 둘 곁에 태연히 앉은 엘프. lift 만큼 배를 화면 위쪽에 담습니다
+	"dock": {"sec": 12.0, "crew": [], "trip": 0, "at": Vector2(1290, 1400), "to": Vector2(1600, 1420), "panel": true},      # 아직 아무도 타지 않은 배 앞으로 걸어갑니다
+	"small": {"sec": 6.0, "trek": [Vector2(420, 420), Vector2(700, 350), Vector2(1040, 480)]},      # 좁고 하늘섬 같던 첫 나루터
 }
 ## paint 에서 주인공을 그리는 셰이더. 대검의 여덟 색(hot_blade.gdshader 의 part)만 남기고 몸을 어둡게(alone), 고른 점을 한 가지 색으로(pick) 칠합니다.
 const PICK := "shader_type canvas_item;
@@ -97,6 +118,7 @@ var _frame := 0
 var _moves := 0
 var _act := ""            # 주인공이 하고 있는 동작(_flail 이 적어 둠)
 var _acts := {}
+var _sheet: Control       # 화면 가득 펼친 세계의 지도. 지도가 없던 옛 판에서도 이 파일을 읽을 수 있게 형을 적지 않습니다
 
 
 func _ready() -> void:
@@ -140,6 +162,55 @@ func _begin() -> void:
 		boss.set("_pause", 0.7)
 		hero.position = boss.position + Vector2(0, 125)
 		hero.facing = Vector2.UP
+	elif _scene.has("steps"):
+		var over := CanvasLayer.new()
+		over.layer = 90
+		add_child(over)
+		_sheet = load("res://scripts/ui/world_map.gd").new()
+		_sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--picture="):
+				_sheet.set("art", ImageTexture.create_from_image(Image.load_from_file(arg.trim_prefix("--picture="))))
+		over.add_child(_sheet)
+		hero.position = Vector2(-4000, -4000)
+	elif _scene.has("crew"):
+		var ferry = world.ferry
+		world.passage.tale["ferry"] = Ferry.after(_scene.trip, world._data.ferry)
+		ferry.reset()
+		ferry.set("_told", {"full": true})
+		hero.position = _scene.at
+		hero.facing = Vector2.RIGHT
+	elif _scene.has("pack"):
+		_pro = load("res://tests/monsters.gd").new()
+		_pro.set("world", world)
+		_pro.set("_slip", _scene.get("slip", 0.0))
+		for id: String in ["sword", "great"]:
+			hero.own(id)
+		hero.wield("great" if "--arm=great" in OS.get_cmdline_user_args() else _scene.pack)
+		hero.bag.gold = _scene.get("gold", 0)
+		world.fighting = true
+		for foe: Bandit in world.foes:
+			foe.awake = true
+	elif _scene.has("trek"):
+		for foe: Bandit in world.foes.duplicate():
+			world.remove(foe)
+		world.fight = world._data.fights.size()
+		if world.get("remarks"):                     # 예전 판에는 없던 것들은 있는지 물어보고 씁니다
+			world.remarks.setup([])
+		if _id == "small":                                # 배와 사람들은 그대로 두고, 퍼즐만 멈춥니다
+			var still = load("res://scripts/world/ferry.gd").new()
+			still.world = world
+			world.add_child(still)
+			world.ferry = still
+		for arg in OS.get_cmdline_user_args():          # 절벽 아래의 그림을 갈아 끼웁니다(예전의 골짜기)
+			if arg.begins_with("--picture="):
+				var far: Node = world.vista.get("_floor")
+				far.get_child(0).texture = ImageTexture.create_from_image(Image.load_from_file(arg.trim_prefix("--picture=")))
+				far.get_child(1).hide()
+		_scene.walk = _scene.trek
+		hero.position = _scene.trek[0]
+		hero.facing = (_scene.trek[1] - _scene.trek[0]).normalized()
+		world.guest.position = hero.position - hero.facing * 90.0
 	elif _scene.has("still"):
 		hero.position = _scene.still
 	elif _scene.has("gate"):
@@ -297,6 +368,49 @@ func think(dt: float) -> Vector2:
 			return _fall_together(dt)
 	if _scene.has("gate"):
 		return hero.facing if _scene.sec > 2.0 else Vector2.ZERO
+	if _scene.has("crew"):
+		_quiet()
+		var ferry = world.ferry
+		world.hud.visible = false
+		ferry.panel.visible = _scene.has("panel")
+		if _scene.has("to"):
+			return (_scene.to - hero.position).normalized() if hero.position.distance_to(_scene.to) > 14.0 else Vector2.ZERO
+		if _stage != "" and _scene.has("lift"):
+			ferry.set("_gaze", ferry.boat.position + Vector2(0, _scene.lift - 90.0))
+		if _stage == "danger" and _scene.has("gaze"):
+			ferry.set("_gaze", _scene.gaze)
+		if ferry.beat == "load" and _stage == "" and _time > 0.35 + 0.42 * _leg and _leg <= _scene.crew.size():
+			ferry.call("_board", ferry.folk[_scene.crew[_leg - 1]])
+			_leg += 1
+		elif _stage == "" and ferry.crew().size() == 3 and ferry.crew().all(func(id: String) -> bool: return ferry.folk[id].aboard):
+			_mark("full")
+			ferry.call("_sail")
+		elif _stage == "full" and ferry.beat == "danger":
+			_mark("danger")
+		return Vector2.ZERO
+	if _scene.has("pack"):
+		_quiet()
+		if _stage != "won" and _time > 0.5 and not world.foes.any(func(foe: Bandit) -> bool: return foe.alive()):
+			_mark("won")
+		if _scene.has("daze") and _stage == "":      # 털릴 때까지는 어리둥절 서 있습니다
+			if hero.bag.gold < int(_scene.gold):
+				_mark("robbed")
+			return Vector2.ZERO
+		_pro.set("_tap", _pro.get("_tap") - dt)
+		return _pro.call("_fight", dt)
+	if _scene.has("trek"):
+		if _leg >= _scene.walk.size():
+			return Vector2.ZERO
+		if hero.position.distance_to(_scene.walk[_leg]) < 14.0:
+			_leg += 1
+			return hero.facing
+		return (_scene.walk[_leg] - hero.position).normalized()
+	if _scene.has("steps"):
+		while not _scene.steps.is_empty() and _scene.steps[0][0] <= _time:
+			var step: Array = _scene.steps.pop_front()
+			_sheet.callv(step[1], step[2])
+			print("PROMO %s %d" % [step[1], _frame])
+		return Vector2.ZERO
 	match _id:
 		"tumble":
 			if hero.roll_wait() <= 0.0 and hero.state == "idle" and _time > 0.4:
