@@ -228,12 +228,14 @@ func _arrive(to: String) -> bool:
 	var kept := Save.read()
 	_check("%s 에 들어서자마자 저장됐다" % to, kept.get("map", "") == to and kept.get("goods", {}) == goods)
 	# 카메라와 사람들
-	var far := 0.0
+	var half := world.get_viewport_rect().size * 0.5
+	var inside := INF      # 주인공의 발에서 가장 가까운 화면 가장자리까지
 	var leap := 0.0
 	var last := world.eye()
 	while _clock - _entered < WATCH and not world.passage.busy:
 		await _frames(1)
-		far = maxf(far, (world.eye() - world.hero.position).length() if not world.over else 0.0)
+		var away := (world.eye() - world.hero.position).abs()
+		inside = minf(inside, minf(half.x - away.x, half.y - away.y) if not world.over else INF)
 		leap = maxf(leap, world.eye().distance_to(last))
 		last = world.eye()
 	_film = false
@@ -249,7 +251,7 @@ func _arrive(to: String) -> bool:
 	for mate in mates:
 		var gap := mate.position.distance_to(world.hero.position)
 		_check("%s: %s 가 곁의 걸을 수 있는 자리에 서 있다 %.0f" % [to, mate.get_script().get_global_name(), gap], gap > 30.0 and gap < 260.0 and world.settle(mate.position).distance_to(mate.position) < 6.0)
-	_check("%s: 카메라가 튀지 않고 주인공이 화면 안에 있다(멀어도 %.0f, 한 장에 %.1f)" % [to, far, leap], far < 330.0 and leap < 14.0)
+	_check("%s: 카메라가 튀지 않고 주인공이 화면 안에 있다(가장자리까지 %.0f, 한 장에 %.1f)" % [to, inside, leap], inside > 100.0 and leap < 14.0)
 	_check("%s: 그 맵의 곡이 흐른다 %s" % [to, Sound.music_id], Sound.music_id == world._data.music[0])
 	print("%s → %s %.1f초, 곡 %s" % [from, to, gone, "이어짐" if tune == Sound.music_id else "%s → %s" % [tune, Sound.music_id]])
 	return true

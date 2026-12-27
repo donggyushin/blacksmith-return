@@ -10,6 +10,7 @@ const REACH := 100.0         # 이만큼 가까운 사람과 말뚝에 손을 �
 const LEDGE := 58.0          # 배에 탄 사람을 부를 수 있는, 물가에서의 거리
 const STONE := 66.0          # 비석은 이만큼 다가서야 읽습니다. 둘레에 선 사람을 태우는 일을 가로채지 않습니다
 const DOCK := 170.0          # 말뚝에서 이만큼 서쪽부터를 선착장으로 봅니다
+const RISE := 200.0          # 처음 들어설 때 카메라를 이만큼 위에 둡니다
 const SHADE := Vector2(190, 84)      # 골짜기 바닥에 떨어진 배의 그림자. 배의 바로 아래에서 햇빛의 반대쪽으로 비껴난 만큼
 const CHARGE := 470.0        # 수가 많아진 오크들이 달려드는 빠르기
 const BRISK := 3.0           # 건너는 동안 공격 키를 누르고 있으면 이만큼 빨라집니다
@@ -246,6 +247,7 @@ func _pick_up() -> void:
 		if arg.begins_with("--trip=") and was.is_empty():
 			was = after(int(arg.trim_prefix("--trip=")), _rules)
 	if was.is_empty():
+		world.cut_to(view())
 		return
 	trip = was.trip
 	fails = was.fails
@@ -344,6 +346,8 @@ func view() -> Vector2:
 	if beat in ["sail", "danger"] or _double.visible:
 		return boat.position + Vector2(0, -90)
 	var here := world.hero.position + Vector2(0, -50) + world.hero.facing * 26.0
+	if beat == "arrive":      # 처음에는 눈을 들어 높은 돌문을 다 보이고, 걸어가는 동안 제 높이로 내려옵니다. 남쪽의 오크들은 그동안 화면 아래에 숨습니다
+		return here + Vector2(0, -RISE) * smoothstep(_rules.meet.from, _rules.door[0] + 100.0, world.hero.position.x)
 	if beat != "load":
 		return here
 	return here.lerp(Fight._point(_rules.dock), 0.7 * smoothstep(DOCK * 2.4, DOCK * 0.6, _post.position.x - world.hero.position.x))
