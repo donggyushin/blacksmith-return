@@ -42,7 +42,7 @@ LAKES, FORDS = [(1530, 1050, 110, 44), (5150, 1080, 130, 48), (420, 2250, 250, 9
 FALLS = [(1530, 34, 800, 1040), (5140, 40, 790, 1060)]
 # 손으로 놓는 물건: (이름, x, 화면 y, 뒤집기)
 LANDMARKS = [
-    ("gate", 360, 1230, False), ("griffin_l", 100, 1290, False), ("griffin_r", 618, 1290, False), ("signpost", 1190, 1262, False),
+    ("gate", 360, 1230, False), ("griffin_l", 100, 1290, False), ("griffin_r", 618, 1290, False), ("signpost", 1190, 1262, False), ("stele", 1496, 1272, False),
     ("pedestal", 700, 1392, False), ("pedestal", 1010, 1170, True), ("pedestal", 1618, 1246, False), ("pedestal", 1606, 1512, True),
     ("cherry", 1330, 1196, False), ("cherry", 1240, 1920, True), ("cherry", 1090, 620, False), ("cherry", 1540, 700, True), ("oak_a", 700, 1760, False), ("oak_b", 1500, 1860, True), ("oak_a", 240, 1660, True),
     ("column_b", 1200, 640, False), ("column_c", 1400, 800, False), ("rock_b", 560, 1240, False), ("rock_c", 1250, 2200, False), ("crystal_b", 1690, 1200, False), ("crystal_b", 860, 2150, True),
@@ -54,7 +54,7 @@ LANDMARKS = [
 BAKED = [("stairs_cliff", 880, 1180), ("stairs_cliff", 5560, 1176)]      # 높은 땅으로 오르는 돌계단의 아래 끝
 
 # --- 놀이 --------------------------------------------------------------------
-DECK = (440, 200)                                     # 선착장(assets/ferry/deck.png)의 크기
+DECK = (440, 200)                                     # 선착장의 판자(172)와 앞쪽 들보(28)까지의 크기. 그림(assets/ferry/deck.png)에는 그 아래로 받침대가 더 있습니다
 BEAM = 28                                             # 그 아래쪽의, 밟지 못하는 앞쪽 들보의 두께
 NEAR_DECK, FAR_DECK = (1646, 1258), (4514, 1258)      # 왼쪽 위
 EDGE = NEAR_DECK[1] + DECK[1] - BEAM                  # 뱃전 쪽 끝에 설 때의 발의 y
@@ -83,7 +83,7 @@ MEET = [
     ["hero", "……저 사람은 금 위에 앉아 있는데?"],
     ["elf", "안녕하세요. 이쪽도 저쪽도 볕이 좋아서요."],
     ["boss", "취익! 인간, 비켜라. 배, 우리 먼저."],
-    ["priest", "말뚝에 적혀 있잖습니까! 이 배는 딱 셋이 타야 뜹니다. 둘도 안 되고, 넷도 안 돼요."],
+    ["priest", "비석에 새겨져 있잖습니까! 이 배는 딱 셋이 타야 뜹니다. 둘도 안 되고, 넷도 안 돼요."],
     ["boss", "우리… 하나, 둘, 많이. 너희도… 많이. 취익. 못 싸운다."],
     ["reed", "수가 같으면 안 덤비네. 그럼 하나만 지키면 돼. 우리가 있는 데서 오크가 더 많아지면 안 돼. 저쪽이든, 배 위든."],
     ["priest", "오크와 한배를 타자고요? 우리는 같은 편이고 오크는 적이잖아요!"],
@@ -171,7 +171,7 @@ FERRY = {
 }
 DATA = {
     "vista": {"at": [3300, 1400], "look": [1800, 1050]}, "breeze": [{"kind": "petal", "in": [0, 0, W, H]}],
-    "music": ["skye_cuillin", -7.5, 8.0], "start": SPOTS["gate"][:2], "great": True, "guest": ["reed", 262, 1352], "ferry": FERRY, "fights": [],
+    "music": ["whistling_winds", -12.5, 0.0], "start": SPOTS["gate"][:2], "great": True, "guest": ["reed", 262, 1352], "ferry": FERRY, "fights": [],
     "items": [["potion", 1210, 700], ["potion", 560, 2060], ["potion", 5330, 700], ["potion", 5930, 1990]],
     "exits": [{"at": [360, 1210], "near": 46, "to": "frontier_back"}] + [{"at": [6352, y], "near": 60, "to": ""} for y in (1210, 1270, 1330)],
 }

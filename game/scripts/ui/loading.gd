@@ -16,6 +16,8 @@ const HIDE := 0.35         # 그림이 다시 어두워지는 시간
 const CLOSER := 0.05       # 그림이 다가오는 만큼
 const EDGE := 72.0         # 글자와 대검이 화면의 끝에서 떨어진 만큼
 const WIDE := 430.0        # 대검의 너비
+const NARROW := 900.0      # 화면이 이보다 좁으면(세로 화면) 글자를 LIFT 만큼 올려 대검의 위에 놓습니다
+const LIFT := 88.0
 const GUARD := 0.661       # 대검의 그림에서 날이 끝나는 자리(가로 0~1)
 const STAR := Vector2(0.712, 0.5)      # 날밑의 별이 있는 자리
 const CREAM := Color("fdf1d8")
@@ -211,7 +213,7 @@ func _veil() -> TextureRect:
 	veil.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	veil.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	veil.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	veil.offset_top = -270.0
+	veil.offset_top = -270.0 - _lift()
 	return veil
 
 
@@ -225,8 +227,15 @@ func _word(low: Control, text: String, size: int, weight: int, color: Color, y: 
 	word.add_theme_constant_override("shadow_offset_x", 0)
 	word.add_theme_constant_override("shadow_offset_y", 2)
 	word.add_theme_constant_override("shadow_outline_size", 6)
-	word.position = Vector2(EDGE, y)
+	word.position = Vector2(EDGE, y - _lift())
+	if _lift() > 0.0:
+		word.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		word.size.x = get_viewport().get_visible_rect().size.x - EDGE * 2.0
 	low.add_child(word)
+
+
+func _lift() -> float:
+	return LIFT if get_viewport().get_visible_rect().size.x < NARROW else 0.0
 
 
 func _lay_sword(low: Control) -> void:

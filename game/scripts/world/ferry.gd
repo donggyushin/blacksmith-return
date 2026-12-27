@@ -164,7 +164,7 @@ func setup(rules: Dictionary) -> void:
 	_post.add_child(_chain)
 	_camp.position = Fight._point(rules.pot) + Vector2(0, 1)
 	people.add_child(_camp)
-	var fire := Flame.column(Vector2(0, 2), 24.0, 58.0)
+	var fire := Flame.column(Vector2(0, 6), 66.0, 74.0)
 	fire.power = 1.0
 	_camp.add_child(fire)
 	_pot.texture = load(SkyBoat.ART % "cauldron")
@@ -1072,8 +1072,8 @@ func _paint_steam() -> void:
 		return
 	for i in 7:
 		var x := fposmod(age * 0.42 + i / 7.0, 1.0)
-		var at := Vector2(sin(i * 2.4) * 40.0 + 8.0 * sin(age * 1.7 + i), -112.0 - 74.0 * x)
-		_steam.draw_circle((at * 0.5).round() * 2.0, 8.0 + 10.0 * x, Color(1.0, 0.98, 0.94, 0.42 * sin(PI * x)))
+		var at := Vector2(sin(i * 2.4) * 40.0 + 8.0 * sin(age * 1.7 + i), -158.0 - 84.0 * x)      # 솥의 아가리에서 피어오름
+		_steam.draw_circle((at * 0.5).round() * 2.0, 7.0 + 12.0 * x, Color(1.0, 0.98, 0.94, 0.22 * sin(PI * x)))
 
 
 ## 말뚝에서 배의 고물까지 늘어진 쇠사슬. 묶여 있는 동안에만 보입니다.

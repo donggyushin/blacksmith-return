@@ -31,6 +31,7 @@ case "$day" in
   6) ;;
   7) ;;
   8) ;;
+  9) ;;
   *) echo "모르는 일차: $day"; exit 1 ;;
 esac
 if [ "$day" = 5 ]; then
@@ -142,6 +143,24 @@ if [ "$day" = 8 ]; then
   FRAMES=560 film wave tall --map=cave_back --way_out --from=burst &      # 소리의 크기를 견줄 두 판(음악까지 함께)
   FRAMES=560 film wave_loud loud --map=cave_back --way_out --from=burst &
   wait
+  uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
+  exit
+fi
+if [ "$day" = 9 ]; then
+  mkdir "$work/gray"                                   # 로딩 화면이 없던 판
+  git archive -o "$work/gray.tar" 7220e43 game
+  tar -xf "$work/gray.tar" --strip-components 1 -C "$work/gray"
+  size "$work/gray" 540 960
+  cp game/tests/promo.gd "$work/gray/tests/promo.gd"
+  godot --headless --path "$work/gray" --import > /dev/null 2>&1 || true
+  FRAMES=420 film gate_old gray --map=mountain --promo --scene=gate &
+  FRAMES=760 film gate tall --map=mountain --promo --scene=gate &
+  wait
+  for one in gate_old gate; do                         # 회색 장을 0.3초로 늘립니다
+    uv run -q --no-project --with pillow python tools/promo/marks.py "$work/shots/$one" "$work/$one.log" 18
+    mv "$work/shots/$one" "$work/$one.raw"
+    ln -s "${one}_held" "$work/shots/$one"
+  done
   uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
   exit
 fi
