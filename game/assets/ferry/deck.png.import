@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cvmrkh4wqyol3"
-path="res://.godot/imported/post.png-12ab9f2cd7a112f62d4c865524ca6c75.ctex"
+uid="uid://b2cogitca6iu1"
+path="res://.godot/imported/deck.png-5315f86f62d9f34f0c6c1b13c8517166.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ferry/post.png"
-dest_files=["res://.godot/imported/post.png-12ab9f2cd7a112f62d4c865524ca6c75.ctex"]
+source_file="res://assets/ferry/deck.png"
+dest_files=["res://.godot/imported/deck.png-5315f86f62d9f34f0c6c1b13c8517166.ctex"]
 
 [params]
 

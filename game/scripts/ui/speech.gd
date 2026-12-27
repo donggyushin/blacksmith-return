@@ -9,9 +9,12 @@ const PAPER := Color("f7efdf")
 const INK := Color("2a1c18")
 const EDGE := 14.0
 const HEALTH := Vector2(300, 118)      # 체력 칸이 차지하는 왼쪽 위의 자리
+const ARROW := 22.0       # 화면 밖의 사람을 가리키는 화살촉의 자리
 
 ## 연출의 검은 띠가 덮은 높이(cinema.gd 가 적습니다). 말풍선은 띠 안쪽에만 놓입니다.
 var bar := 0.0
+## 화면 틀. 숨어 있는 동안에는 체력 칸의 자리에도 말풍선을 놓습니다.
+var hud: Hud
 var _face := Control.new()
 var _said: Array[Dictionary] = []
 var _font: FontVariation
@@ -27,8 +30,9 @@ func _ready() -> void:
 
 
 ## who 는 머리의 높이(head)를 아는 사람입니다(Actor 또는 Companion).
-func say(who: Node2D, text: String, after := 0.0, stay := STAY) -> void:
-	_said.append({"who": who, "text": text, "t": -after, "stay": stay})
+## tag 는 말하는 사람의 이름입니다. 적어 두면, 그 사람이 화면 밖에 있을 때 이름과 그쪽을 가리키는 화살촉을 함께 그립니다(멀리서 외치는 말).
+func say(who: Node2D, text: String, after := 0.0, stay := STAY, tag := "") -> void:
+	_said.append({"who": who, "text": text, "t": -after, "stay": stay, "tag": tag})
 
 
 ## 읽는 데 걸리는 만큼 말풍선이 머무는 시간.
@@ -43,6 +47,11 @@ func clear() -> void:
 ## 지금 보이는 말들.
 func showing() -> Array:
 	return _said.filter(func(line: Dictionary) -> bool: return line.t >= 0.0).map(func(line: Dictionary) -> String: return line.text)
+
+
+## 지금 말하고 있는 사람들.
+func talking() -> Array:
+	return _said.filter(func(line: Dictionary) -> bool: return line.t >= 0.0).map(func(line: Dictionary) -> Node2D: return line.who)
 
 
 func step(dt: float) -> void:
@@ -77,11 +86,18 @@ func place(line: Dictionary) -> Rect2:
 	var wide := _font.get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
 	var size := Vector2(roundf(wide) + 36.0, 46.0)
 	var at := _tip(line) + Vector2(-size.x * 0.5, -size.y - 12.0)
-	at.x = clampf(at.x, EDGE, _face.size.x - size.x - EDGE)
+	var edge := EDGE + (ARROW if _away(line) != 0.0 else 0.0)
+	at.x = clampf(at.x, edge, _face.size.x - size.x - edge)
 	at.y = clampf(at.y, bar + EDGE, _face.size.y - bar - size.y - EDGE)
-	if bar <= 0.0 and at.x < HEALTH.x and at.y < HEALTH.y:
+	if bar <= 0.0 and hud.visible and at.x < HEALTH.x and at.y < HEALTH.y:
 		at.y = HEALTH.y       # 연출 중에는 화면 틀이 숨어 있어 피하지 않아도 됩니다
 	return Rect2(at, size)
+
+
+## 이름을 적어 둔 사람이 화면 밖에 있으면 그쪽(-1 왼쪽, 1 오른쪽). 화면 안이면 0.
+func _away(line: Dictionary) -> float:
+	var x := _tip(line).x
+	return 0.0 if line.tag == "" or (x >= 0.0 and x <= _face.size.x) else signf(x - _face.size.x * 0.5)
 
 
 ## 지금 보이는 말풍선이 모두 검은 띠 안쪽에 있는지. 시험이 봅니다.
@@ -112,6 +128,15 @@ func _bubble(line: Dictionary) -> void:
 			if half > 3.0:
 				_face.draw_rect(Rect2(roundf(x) - half + 3.0, at.y + size.y - 3.0 + i * 3.0, half * 2.0 - 6.0, 3.0), paper)
 	_face.draw_string(_font, at + Vector2(18, 31), line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, ink)
+	var side := _away(line)
+	if side != 0.0:
+		var from := at + Vector2(size.x + 5.0 if side > 0.0 else -5.0, size.y * 0.5)
+		for i in 5:
+			_face.draw_rect(Rect2(roundf(from.x + side * i * 3.0) - 1.5, from.y - 13.0 + i * 3.0, 3.0, 26.0 - i * 6.0), paper)
+		var wide := _font.get_string_size(line.tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 16.0
+		var name_at := (at + Vector2(size.x - wide - 8.0 if side > 0.0 else 8.0, -17)).round()
+		_slab(Rect2(name_at, Vector2(wide, 22)), ink)
+		_face.draw_string(_font, name_at + Vector2(8, 16), line.tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, paper)
 
 
 func _slab(rect: Rect2, color: Color) -> void:

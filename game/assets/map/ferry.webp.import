@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cy6qcmbeqgngl"
-path="res://.godot/imported/orc_mom.png-f5f267746b491c026b4af39259ede7a3.ctex"
+uid="uid://c33j0tpj8a55r"
+path="res://.godot/imported/ferry.webp-a77c48d2c8ca3f4405fa71fd8cde1f02.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ferry/orc_mom.png"
-dest_files=["res://.godot/imported/orc_mom.png-f5f267746b491c026b4af39259ede7a3.ctex"]
+source_file="res://assets/map/ferry.webp"
+dest_files=["res://.godot/imported/ferry.webp-a77c48d2c8ca3f4405fa71fd8cde1f02.ctex"]
 
 [params]
 

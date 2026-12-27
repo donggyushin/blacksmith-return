@@ -198,7 +198,7 @@ func step(dt: float) -> void:
 		var went := position - before
 		if went.length() > 0.2 * _speed * dt:
 			facing = facing.slerp(went.normalized(), 1.0 - exp(-14.0 * dt)).normalized() if facing.dot(went) > -0.9 else went.normalized()
-		_lap = fposmod(_lap + went.length() / (figure.gait(facing, LAP, WALK_LAP)[1] * stride), 1.0)
+		_lap = fposmod(_lap + went.length() / (_gait()[1] * stride), 1.0)
 		_still = 0.0
 	else:
 		_speed = 0.0
@@ -255,9 +255,14 @@ func _drop_crumb(hero: Hero) -> void:
 		_trail.append(hero.position)
 
 
+## 지금 걸음을 그릴 [동작, 한 바퀴에 가는 거리, 그릴 방향].
+func _gait() -> Array:
+	return figure.gait(facing, LAP, WALK_LAP)
+
+
 func _show() -> void:
 	if _speed > 12.0 and figure.columns("run") > 0:
-		var gait := figure.gait(facing, LAP, WALK_LAP)
+		var gait := _gait()
 		figure.show_frame(gait[0], int(_lap * maxi(figure.row_frames(gait[0], gait[2]), 1)), gait[2])
 	else:
 		_lap = 0.0

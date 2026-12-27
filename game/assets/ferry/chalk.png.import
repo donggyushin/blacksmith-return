@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://5r1cwedn4cgh"
-path="res://.godot/imported/ladle.png-0b73104738b925c907c9252705e6f751.ctex"
+uid="uid://cdn5fkdi6h7fb"
+path="res://.godot/imported/chalk.png-adeea628407396dab280b8c6451ffe35.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ferry/ladle.png"
-dest_files=["res://.godot/imported/ladle.png-0b73104738b925c907c9252705e6f751.ctex"]
+source_file="res://assets/ferry/chalk.png"
+dest_files=["res://.godot/imported/chalk.png-adeea628407396dab280b8c6451ffe35.ctex"]
 
 [params]
 

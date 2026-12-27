@@ -1,363 +1,214 @@
-"""하늘 나룻배의 나루터를 그립니다(기획서 4.7.3). 임시 그림입니다: 땅은 색칠한 것이고, 사람·배·말뚝은 시안과 목표 그림에서 오린 한 장짜리입니다.
+"""하늘 나룻배의 나루터(ferry)의 표입니다(기획서 4.7.3). 땅을 그리는 방법은 journey_ground.py 에 있고, 놀이는 scripts/world/ferry.gd 입니다.
 
-    uv run --no-project --with pillow --with numpy --with scipy --with opencv-python-headless \
-        python tools/art/ferry.py <시안 폴더(round-2026-12-28-journey/codex)> <game/assets 폴더>
+    uv run --no-project --with pillow --with numpy --with scipy --with opencv-python-headless \\
+        python tools/art/ferry.py <재료 폴더(round-2026-12-28-journey/kit)> game/assets/map [--plan <그림>]
 
-나오는 것: map/ferry.png, map/ferry_walk.png, map/ferry.json, ferry/*.png(오린 그림). 놀이는 scripts/world/ferry.gd 입니다.
-자리는 나루터가 한 화면에 다 보일 때의 화면 좌표(1280x720)로 적고, M 이 맵의 좌표로 옮깁니다. 왼쪽으로 숲 어귀의 빈터(PEN)가 더 있습니다.
-배가 양쪽 절벽의 만(灣)에 들어와 섭니다. 협곡만 건너면 배의 길이(340)만큼 갈 곳이 없어서, 만을 파 480px 을 건너게 했습니다.
+서쪽 절벽(들어온 하늘 문, 나루터의 풀밭, 선착장) → 협곡 → 동쪽 절벽(선착장, 오크들이 솥을 거는 자리, 마을로 가는 길)입니다.
+양쪽 절벽에서 바위 곶이 협곡으로 뻗어 있고, 배는 곶의 남쪽에 나란히 섭니다. 사람들은 곶의 남쪽 끝에서 배로 뛰어오릅니다.
+자리나 길을 고치면 --plan 부터 봅니다(몇 초). 좌표는 (x, 화면 y) 입니다.
 """
-import json
 import sys
 from pathlib import Path
 
-import cv2
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy import ndimage
 
-ART, OUT = Path(sys.argv[1]), Path(sys.argv[2])
-OX, W, H = 660, 2180, 860                            # 나루터 화면의 왼쪽 끝, 맵의 크기. 놀이는 위쪽 720 에서만 하고, 아래쪽은 대화 창에 가려지는 만남 장면에서만 보입니다
-VIEW = 720
+sys.path.insert(0, str(Path(__file__).parent))
+import journey_ground
 
+NAME = "ferry"
+W, H, VH = 6400, 2800, 3300
+REACH = ["gate", "far_dock"]
 
-def M(x, y):
-    return [x + OX, y]
-
-
-# --- 자리와 규칙 ------------------------------------------------------------
-WATER = 515                                           # 만의 북쪽 물가
-LEFT = [(-OX, 0), (452, 0), (462, 120), (470, 250), (470, WATER), (300, WATER), (300, H), (-OX, H)]
-RIGHT = [(990, 0), (W - OX, 0), (W - OX, H), (1140, H), (1140, WATER), (970, WATER), (970, 250), (980, 120)]
-PEN = [[210, 300], [640, 292], [742, 300], [742, 392], [640, 420], [632, 672], [218, 672]]      # 숲 어귀의 빈터(맵 좌표). 슬라임은 이 밖으로 나가지 않습니다
-WALK_LEFT = [(-455, 285), (-20, 278), (456, 278), (456, WATER - 9), (288, WATER - 9), (288, 712), (0, 712), (0, 430), (-22, 424), (-22, 690), (-455, 690)]
-WALK_RIGHT = [(984, 278), (W - OX - 10, 278), (W - OX - 10, 500), (1330, 520), (1290, 690), (1154, 690), (1154, WATER - 9), (984, WATER - 9)]
-# 사람들. side 는 어느 편인지(us 우리, orc 오크), who 는 그림의 이름(characters/ 의 인물 시트, 아직 없으면 ferry/ 의 한 장), near·far 는 이쪽과 저쪽에서 설 자리,
-# legs 는 배에 앉으면 뱃전에 가려지는 다리의 길이, looks 는 도중에 바뀌는 모습
-FOLK = [
-    {"id": "reed", "name": "리드", "side": "us", "who": "reed", "near": M(300, 350), "far": M(1012, 478), "legs": 58},
-    {"id": "elf", "name": "엘프", "side": "us", "who": "elf", "near": M(240, 452), "far": M(1170, 476), "legs": 60},
-    {"id": "priest", "name": "성직자", "side": "us", "who": "priest", "near": M(405, 345), "far": M(1092, 490), "legs": 52},
-    {"id": "dad", "name": "오크 아빠", "side": "orc", "who": "orc_dad", "near": M(88, 590), "far": M(1184, 345), "legs": 73, "looks": ["orc_dad_bare"]},
-    {"id": "mom", "name": "오크 엄마", "side": "orc", "who": "orc_mom", "near": M(232, 690), "far": M(1082, 320), "legs": 68},
-    {"id": "bro", "name": "오크 형", "side": "orc", "who": "orc_brother", "near": M(140, 708), "far": M(1012, 354), "legs": 60},
-    {"id": "kid", "name": "오크 막내", "side": "orc", "who": "orc_kid", "near": M(190, 520), "far": M(1296, 420), "legs": 36},
+# 자리: (x, 화면 y, 높이, 가로 반지름, 세로 반지름)
+SPOTS = {
+    "gate": (360, 1330, 0, 250, 140), "field": (1190, 1480, 0, 580, 300), "dock": (1660, 1368, 0, 200, 104), "pier": (1880, 1360, 0, 200, 78),
+    "lookout": (1330, 700, 160, 360, 140), "pond": (640, 2040, 0, 330, 180), "tip": (1130, 2090, 0, 230, 120),
+    "far_pier": (4720, 1360, 0, 200, 78), "far_dock": (4950, 1368, 0, 200, 104), "camp": (5320, 1440, 0, 460, 270), "road": (5900, 1290, 0, 260, 130),
+    "slope": (5760, 1960, 0, 400, 210), "ledge": (5380, 690, 170, 280, 130),
+}
+TERRACES = [
+    (160, [(-200, -200), (-200, 1080), (120, 1065), (460, 1040), (800, 985), (1050, 965), (1330, 975), (1600, 960), (1790, 900), (1900, 760), (2000, 400), (2060, -200)]),
+    (170, [(4500, -200), (4560, 380), (4680, 700), (4840, 880), (5060, 960), (5400, 965), (5700, 930), (6000, 940), (6600, 960), (6600, -200)]),
 ]
-# 만남의 대화([누가, 말, 말하기 전에 일어나는 일]. grab 은 막내가 주인공의 대검에 달라붙음). 규칙 둘과 성직자와 엘프의 문답은 기획자가 정한 것이고 나머지는 초안입니다
+# 비어 있는 곳(골짜기가 내려다보임). 두 땅은 남쪽으로 내민 곶입니다: 이 시점에서는 남쪽을 보는 절벽만 보이므로, 가장자리가 비스듬히 물러나 바위 면이 넓게 보입니다
+SKY = [(2130, -200), (2070, 400), (1960, 800), (1850, 1010), (1720, 1120), (1690, 1270), (2020, 1280), (2038, 1440), (1650, 1470), (1630, 1620), (1530, 1850), (1400, 2060), (1320, 2230), (1100, 2300), (900, 2330), (600, 2420), (250, 2470), (-200, 2480), (-200, 3500),
+       (6600, 3500), (6600, 2430), (6250, 2400), (5950, 2280), (5600, 2220), (5330, 2060), (5130, 1860), (4990, 1640), (4955, 1470), (4562, 1440), (4580, 1280), (4915, 1270), (4900, 1130), (4780, 1020), (4640, 800), (4520, 400), (4440, -200)]
+RAMPS = [("stone", 200, [(880, 1165, 0), (880, 995, 160)]), ("stone", 200, [(5560, 1165, 0), (5560, 985, 170)])]
+TRAILS = [("gate", (760, 1500, 0), 60), ((760, 1500, 0), "field", 0), ("field", "dock", 30), ("dock", "pier", 0), ((880, 1420, 0), (880, 1180, 0), 0), ((880, 830, 160), "lookout", -30), ((900, 1640, 0), "pond", 40), ("pond", "tip", 50),
+          ("far_pier", "far_dock", 0), ("far_dock", "camp", 30), ("camp", "road", -40), ("road", (6520, 1270, 0), 20), ((5560, 1330, 0), (5560, 1180, 0), 0), ((5560, 800, 170), "ledge", -20), ("camp", "slope", 60)]
+CREEKS = [(30, [(1560, 700), (1540, 900), (1530, 1010)]), (34, [(1530, 1060), (1640, 1110), (1800, 1120)]), (36, [(5120, 700), (5140, 960)]), (30, [(5140, 1080), (5000, 1120), (4860, 1130)])]
+LAKES, FORDS = [(1530, 1050, 110, 44), (5150, 1080, 130, 48), (420, 2250, 250, 90)], []
+FALLS = [(1530, 34, 800, 1040), (5140, 40, 790, 1060)]
+# 손으로 놓는 물건: (이름, x, 화면 y, 뒤집기)
+LANDMARKS = [
+    ("gate", 360, 1230, False), ("griffin_l", 100, 1290, False), ("griffin_r", 618, 1290, False), ("signpost", 1190, 1262, False),
+    ("pedestal", 700, 1392, False), ("pedestal", 1010, 1170, True), ("pedestal", 1618, 1246, False), ("pedestal", 1606, 1512, True),
+    ("cherry", 1330, 1196, False), ("cherry", 1240, 1920, True), ("cherry", 1090, 620, False), ("cherry", 1540, 700, True), ("oak_a", 700, 1760, False), ("oak_b", 1500, 1860, True), ("oak_a", 240, 1660, True),
+    ("column_b", 1200, 640, False), ("column_c", 1400, 800, False), ("rock_b", 560, 1240, False), ("rock_c", 1250, 2200, False), ("crystal_b", 1690, 1200, False), ("crystal_b", 860, 2150, True),
+    ("camp", 5290, 1450, False), ("signpost", 5130, 1230, True), ("pedestal", 4998, 1262, False), ("pedestal", 5012, 1500, True), ("pedestal", 5690, 1220, False), ("pedestal", 6120, 1390, True),
+    ("ruin_arch", 5960, 1150, False), ("column_a", 5700, 1180, False), ("column_a", 6210, 1180, True), ("column_b", 6060, 1430, False), ("ruin_wall", 5880, 1640, False), ("ruin_stone", 5480, 640, True),
+    ("cherry", 5420, 1190, False), ("cherry", 5680, 1810, True), ("cherry", 5960, 1880, False), ("cherry", 5240, 640, True), ("oak_a", 5740, 1560, True), ("oak_b", 5180, 1880, False), ("rock_c", 5480, 2140, True), ("crystal_b", 5060, 1190, False),
+]
+
+BAKED = [("stairs_cliff", 880, 1180), ("stairs_cliff", 5560, 1176)]      # 높은 땅으로 오르는 돌계단의 아래 끝
+
+# --- 놀이 --------------------------------------------------------------------
+DECK = (440, 200)                                     # 선착장(assets/ferry/deck.png)의 크기
+BEAM = 28                                             # 그 아래쪽의, 밟지 못하는 앞쪽 들보의 두께
+NEAR_DECK, FAR_DECK = (1646, 1258), (4514, 1258)      # 왼쪽 위
+EDGE = NEAR_DECK[1] + DECK[1] - BEAM                  # 뱃전 쪽 끝에 설 때의 발의 y
+CAMP = (5290, 1450)                                   # 저쪽의 모닥불. 먼저 건너간 오크들이 가마솥을 거는 자리
+
+
+def by_camp(x, y):
+    return [CAMP[0] + x, CAMP[1] + y]
+
+
+# 사람들. side 는 어느 편인지(us 우리, orc 오크), who 는 인물 시트의 이름(assets/characters/), near·far 는 이쪽과 저쪽에서 설 자리, legs 는 배에 앉으면 뱃전에 가려지는 다리의 길이,
+# face 는 화면 위의 표에 쓸 얼굴의 자리(발에서 잰 왼쪽 위 x, y 와 한 변), looks 는 무엇을 들면 갈아입을 시트(pot 앞에 내놓은 가마솥, lid 머리 위로 쳐든 냄비, catch 슬라임을 담아 안은 냄비)
+FOLK = [
+    {"id": "reed", "name": "리드", "side": "us", "who": "reed", "near": [1424, 1296], "far": by_camp(-164, 96), "legs": 58, "face": [-17, -157, 40]},
+    {"id": "elf", "name": "엘프", "side": "us", "who": "elf", "near": [1484, 1430], "far": by_camp(84, 104), "legs": 60, "face": [-20, -160, 40]},
+    {"id": "priest", "name": "성직자", "side": "us", "who": "priest", "near": [1572, 1330], "far": by_camp(-48, 116), "legs": 52, "face": [-18, -150, 40]},
+    {"id": "boss", "name": "대장 오크", "side": "orc", "who": "orc_boss", "near": [1330, 1612], "far": by_camp(8, -62), "legs": 86, "face": [-38, -221, 80], "looks": {"pot": "orc_boss_bare"}},
+    {"id": "axe", "name": "도끼 오크", "side": "orc", "who": "orc_axe", "near": [1520, 1650], "far": by_camp(-206, -78), "legs": 84, "face": [-37, -229, 80]},
+    {"id": "club", "name": "몽둥이 오크", "side": "orc", "who": "orc_club", "near": [1120, 1650], "far": by_camp(214, -72), "legs": 78, "face": [-40, -223, 80]},
+    {"id": "runt", "name": "졸개 오크", "side": "orc", "who": "orc_runt", "near": [1214, 1494], "far": by_camp(262, 62), "legs": 34, "face": [-35, -119, 60], "looks": {"lid": "orc_runt_pot", "catch": "orc_runt_hug"}},
+]
+# 만남의 대화([누가, 말, 말하기 전에 일어나는 일]. grab 은 졸개 오크가 주인공의 대검에 달라붙음). 규칙 둘과, 같은 편과 적에 대한 문답은 기획자가 정한 것이고 나머지는 초안입니다.
+# 오크는 말이 짧고 셈이 서툽니다: 낱말만 잇고, 셋이 넘으면 "많이"이고, 사이사이에 "취익" 하는 콧소리가 섞입니다
 MEET = [
-    ["priest", "머, 멈추세요! 그 금 보이시죠? 금 이쪽은 우리, 저쪽은 오크입니다!"],
+    ["priest", "머, 멈추세요! 그 금 너머는 오크입니다, 오크!"],
     ["hero", "……저 사람은 금 위에 앉아 있는데?"],
     ["elf", "안녕하세요. 이쪽도 저쪽도 볕이 좋아서요."],
-    ["priest", "말뚝에 적혀 있습니다. 이 배는 딱 셋이 타야 뜹니다. 둘도 안 되고, 넷도 안 돼요."],
-    ["reed", "우리 넷에 오크 넷이라. 그럼 섞어 타면 되겠네."],
-    ["priest", "섞다니요! 우리는 같은 편이고 오크는 적이잖아요!"],
+    ["boss", "취익! 인간, 비켜라. 배, 우리 먼저."],
+    ["priest", "말뚝에 적혀 있잖습니까! 이 배는 딱 셋이 타야 뜹니다. 둘도 안 되고, 넷도 안 돼요."],
+    ["boss", "우리… 하나, 둘, 많이. 너희도… 많이. 취익. 못 싸운다."],
+    ["reed", "수가 같으면 안 덤비네. 그럼 하나만 지키면 돼. 우리가 있는 데서 오크가 더 많아지면 안 돼. 저쪽이든, 배 위든."],
+    ["priest", "오크와 한배를 타자고요? 우리는 같은 편이고 오크는 적이잖아요!"],
     ["elf", "왜 저희는 같은 편이고, 오크는 적이 되는 거죠?"],
     ["priest", "그, 그거야……. 그러니까……."],
-    ["reed", "하나만 지키면 돼. 어디서든 오크가 우리보다 많아지면 안 돼. 저쪽이든, 배 위든."],
-    ["hero", "어? 이 꼬마는 왜 내 대검에 매달려?", "grab"],
-    ["reed", "반했나 보네. 넌 남아서 사슬을 풀어 줘. 저 무거운 걸 풀 사람은 대장장이뿐이야."],
+    ["runt", "번쩍이 칼! 좋다! 취익!", "grab"],
+    ["reed", "반했나 보네. 넌 그 녀석하고 남아서 사슬을 풀어 줘. 저 무거운 걸 풀 사람은 대장장이뿐이야."],
 ]
-# 놀이 도중의 말풍선. 오크의 말은 사람 말이 아닌 소리로만 적습니다
+# 놀이 도중의 말풍선. 모두 초안입니다
 SAY = {
     "steer": ["reed", "네가 타면 사슬은 누가 풀어?"],
     "sign": ["hero", "“셋이 타면 뜬다.”"],
     "few": ["hero", "아직 %s이야. 셋이 타야 떠."],
     "full": ["reed", "좋아, 등불 셋! 사슬을 풀어 줘."],
-    "clingy": ["hero", "……대검이 그렇게 좋아?"],
-    "calm": ["elf", "저녁을 함께 먹자고 하시네요."],
-    "bored": ["hero", "……슬라임? 구경하러 왔나 보네."],
-    "landed": ["priest", "저, 저 냄비는 대체 뭡니까!"],
+    "clingy": ["runt", "번쩍이 칼이랑 탄다! 취익!"],
+    "calm": ["elf", "저녁 시간인가 봐요."],
+    "even": ["orc", "어? 또 같다. 못 싸운다. 취익……."],
+    "landed": ["priest", "저, 저 솥은 대체 뭡니까!"],
+    "soup": ["boss", "국 끓인다. 고기, 없다. 취익."],
     "stuck": ["hero", "……둘로는 꿈쩍도 안 하네."],
-    "short": ["reed", "하나만 더 있으면 되는데!"],
-    "read": ["hero", "“셋이 타면 뜬다.” ……‘세 사람’이라고는 안 써 있네?"],
-    "idea": ["hero", "꼬마야, 저기서 냄비 들고 기다려. 내가 그쪽으로 몰게!"],
-    "afraid": ["reed", "그 녀석, 네 대검을 무서워해! 반대쪽에서 몰아!"],
-    "got": ["hero", "잡았다! 이제 셋이야!"],
+    "wait": ["runt", "번쩍이 칼! 어디 가나! 취익!"],
+    "back": ["runt", "말랑이도 탄다! 취익!"],
+    "got": ["runt", "잡았다! 말랑말랑! 취익!"],
+    "three": ["hero", "좋아, 이제 셋이야!"],
+    "here": ["runt", "취익! 이리! 이리!"],
+    "early": ["reed", "나루터는 저쪽이야."],
 }
-# 다 건너간 뒤의 반전([누가, 말, 말하기 전에 일어나는 일: open 뚜껑을 엶, sway 휘청, bowls 그릇을 나눠 줌, steady 정신을 차림, cheer 모두 신이 남]).
-# 엘프와 주인공의 세 마디는 기획서의 것이고 나머지는 초안입니다
+# 수가 밀렸을 때: 맨 먼저 알아챈 오크의 말, 그다음 오크들의 말, 밀린 우리의 비명
+MORE = "하나, 둘, 많이! 우리가 더 많다! 취이익!"
+THREAT = {"boss": "솥에 넣자! 취익!", "axe": "잡아먹자! 취익!", "club": "쿵! 쿵! 저녁이다!", "runt": "저녁! 저녁! 취익!"}
+SCREAM = {"priest": "으아악! 저, 저는 맛없습니다!", "reed": "이봐, 그 식칼 좀 내려놓지?", "hero": "잠깐, 나는 질겨!"}
+# 다 건너간 뒤의 반전([누가, 말, 말하기 전에 일어나는 일: open 뚜껑을 엶, sway 휘청, give 산딸기를 건넴, bowls 그릇을 나눠 줌, ouch 이가 아픔, heal 낫게 해 줌, cheer 모두 신이 남]). 모두 초안입니다
 FEAST = [
-    ["dad", "우르가!", "open"],
+    ["axe", "대장. 솥, 물뿐이다. 인간, 넣자. 취익.", "open"],
     ["priest", "오, 올 것이 왔군요……. 부디, 아프지 않게…….", "sway"],
-    ["bro", "쿠르릉!", "bowls"],
-    ["priest", "……네? 스튜요?", "steady"],
-    ["elf", "말씀드렸잖아요. 저녁을 함께 먹자고 하신다고."],
-    ["hero", "……오크 말을 할 줄 알아?!"],
-    ["elf", "네. 아무도 묻지 않으셔서요."],
-    ["reed", "며칠 만의 따뜻한 밥이네. ……한 그릇 더."],
-    ["kid", "꾸우!", "cheer"],
+    ["boss", "인간… 하나, 둘, 많이. 우리도 많이. 같다. 못 넣는다."],
+    ["elf", "그럼 이걸 넣어 보세요. 오는 길에 딴 산딸기예요.", "give"],
+    ["boss", "……인간, 맛없다. 국, 맛있다! 취익! 같이 먹자!", "bowls"],
+    ["runt", "아야야! 이빨! 취이익!", "ouch"],
+    ["priest", "……입을 벌려 보세요. 깨물면 안 됩니다.", "heal"],
+    ["runt", "안 아프다! 흰옷 인간, 좋다!", "cheer"],
+    ["elf", "이제 오크도 같은 편인가요?"],
+    ["priest", "……한 그릇만 더 주십시오."],
 ]
-SCREAM = {"priest": "으아악! 저, 저 냄비는 뭡니까!", "reed": "이봐, 그 국자 좀 내려놓지?", "hero": "잠깐, 나는 맛없어!"}
-ROAR = ["우르가!", "우가우가!", "쿠르릉!", "꾸우!"]
-# 같은 배를 자꾸 잘못 태울 때 리드의 귀띔. [몇 번째부터, 밀린 자리("" 는 어디든), 거기 있던 우리 편의 수(0 은 몇이든), 말]. 뒤의 것이 먼저입니다
-HINTS = [[
-    [3, "near", 1, "우리만 먼저 가면 네가 혼자 남잖아."],
-    [3, "near", 2, "우리가 둘이나 타면, 남은 둘이 오크 셋하고 있어야 해."],
-    [3, "boat", 0, "배 위에서도 밀리면 안 된다니까."],
-    [4, "", 0, "꼭 우리가 먼저여야 해?"],
-], [
-    [2, "far", 0, "저 꼬마까지 건너가면 저쪽 오크는 넷이야."],
-    [3, "far", 0, "꼬마를 내려 줘. 배 곁에서 부르면 내려."],
-]]
+# 힌트(H). 배마다 [왜 막혔는지(밀린 자리와, 거기 있던 우리 편의 수. 0 은 몇이든)에 맞춘 말들, 누를 때마다 하나씩 더 알려 주는 말들]. 리드가 말하고, 곁에 없으면 주인공이 혼자 생각합니다. 모두 초안입니다
+HINTS = [
+    {"why": [["near", 1, "우리 셋이 먼저 가면, 넌 혼자 오크 넷하고 남잖아."], ["near", 2, "우리가 둘이나 타면, 남은 둘이 오크 셋하고 있어야 해."], ["boat", 0, "배 위도 마찬가지야. 가는 동안에도 밀리면 안 돼."]],
+     "steps": ["배는 셋이 타야 떠. 셋을 태우고, 말뚝의 사슬을 풀어 줘.", "꼭 우리가 먼저 타야 할까?", "우리가 한 명도 없는 데서는, 오크가 몇이든 상관없잖아.", "저 졸개는 네 대검에서 안 떨어질걸. 나머지 오크 셋을 먼저 보내자."]},
+    {"why": [["far", 0, "졸개까지 건너가면 저쪽 오크는 넷이야."]],
+     "steps": ["저쪽엔 벌써 오크가 셋이야. 몇이 가야 안 밀릴까?", "졸개는 내려 줘. 배 곁에서 부르면 내려.", "나랑 엘프랑 성직자, 우리 셋이 갈게."]},
+    {"why": [], "steps": ["셋, 셋, 그러면 둘. ……하나가 모자라네.", "꼭 사람이어야 할까? 자리만 채우면 배는 뜰 텐데.", "문 앞 꽃밭에서 통통 튀던 녀석들, 기억나?", "졸개한테 냄비가 있잖아. 몰아 주면 덥석 잡을걸."],
+     "done": "셋이야! 그 말랑한 녀석이랑 같이 타."},
+]
+# 이전 맵(frontier_back)의 꽃밭에서 슬라임을 몰 때의 말(scripts/world/herd.gd). hints 는 [리드가 곁에 있을 때, 없어서 주인공이 혼자 생각할 때]
+HERD = {
+    "here": ["runt", "이리 몰아라! 이리! 취익!"],
+    "got": ["runt", "잡았다! 말랑말랑! 취익!"],
+    "home": ["hero", "좋아, 배로 돌아가자."],
+    "hints": [["겁이 많은 녀석들이네. 다가가면 반대쪽으로 뛰어.", "졸개의 맞은편으로 돌아가서 몰아 봐."],
+              ["(다가가면 반대쪽으로 달아나는구나.)", "(졸개의 맞은편으로 돌아가서 몰면 되겠어.)"]],
+}
 FERRY = {
     "seats": 3,                                       # 딱 이만큼 타야 뜹니다
-    "steer": "hero",                                  # 사슬을 푸는 사람. 맨 마지막 배에만 탑니다
-    "steer_far": M(1242, 490),                        # 그 사람이 건너가서 설 자리
-    "shy": "kid",                                     # 제 식구가 이쪽에 남아 있는 동안은 타지 않고, 다 건너가면 제가 먼저 올라탑니다
-    "boat": {"near": M(480, 600), "far": M(960, 600), "time": 4.0, "back": 2.0},
-    "post": M(276, 566), "near_edge": [M(312, WATER - 10), M(452, WATER - 10)], "far_edge": [M(988, WATER - 10), M(1124, WATER - 10)],
-    "pot": M(1118, 400),                              # 먼저 건너간 오크들이 냄비를 거는 자리
-    "folk": FOLK,
-    "slime": {"watch": M(50, 338), "pen": PEN, "trap": [560, 590]},      # 구경하는 자리, 달아나는 빈터, 막내가 냄비를 들고 기다리는 자리. 주인공이 오는 쪽(동쪽)에 있어, 돌아가서 몰아야 합니다
-    "view": [M(640, 0)[0], 720, 760, 440, VIEW // 2],   # 나루터를 볼 때와 빈터를 볼 때의 카메라의 x, 주인공의 x 가 어디서 어디까지 가는 동안 옮겨 가는지, 카메라의 y
-    "score": {"near": M(214, 90), "far": M(1128, 466)},       # 몇 대 몇인지 띄우는 자리. 저쪽은 오크들의 머리가 화면 끝에 닿아 발치, 곧 우리가 내릴 자리에 띄웁니다. 배는 그 머리 위입니다
-    "meet": {"from": M(120, 0)[0], "stand": M(196, 378), "side": M(300, 350), "look": M(430, 455), "talk": MEET},      # 주인공의 x 가 from 을 넘으면 만납니다
-    "feast": {"look": M(880, 0)[0], "slime": M(1400, 462), "talk": FEAST},      # 카메라의 x(맵의 오른쪽 끝), 냄비에서 풀려난 슬라임이 노는 자리
-    "say": SAY, "scream": SCREAM, "roar": ROAR, "hints": HINTS,
+    "steer": "hero", "steer_far": by_camp(160, 118),  # 사슬을 푸는 사람(맨 마지막 배에만 탐)과, 건너가서 설 자리
+    "hero": {"id": "hero", "name": "", "side": "us", "who": "hero_great", "near": [0, 0], "far": [0, 0], "legs": 58, "face": [-22, -153, 40]},      # 배에 탄 주인공
+    "shy": "runt",                                    # 제 무리가 이쪽에 남아 있는 동안은 타지 않고, 다 건너가면 제가 먼저 올라탑니다
+    "boat": {"near": [NEAR_DECK[0] + 340, EDGE + 172], "far": [FAR_DECK[0] + 122, EDGE + 172], "time": 6.6, "back": 3.0},
+    "deck": [NEAR_DECK, FAR_DECK], "post": [NEAR_DECK[0] + 14, EDGE + 14], "chalk": [1150, 1376],
+    "near_edge": [[NEAR_DECK[0] + 50, EDGE], [NEAR_DECK[0] + DECK[0] - 40, EDGE]], "far_edge": [[FAR_DECK[0] + 40, EDGE], [FAR_DECK[0] + DECK[0] - 50, EDGE]],
+    "pot": CAMP, "folk": FOLK,
+    "west": 980,                                      # 주인공이 이보다 서쪽으로 가면 이전 맵으로 돌아가려는 것으로 보고, 졸개 오크와 이쪽에 남은 리드가 따라옵니다
+    "door": [360, 1210, 80],                          # 들어온 문 [x, y, 반지름]. 만나기 전에는 되돌아가지 못합니다
+    "scare": {"near": [1480, 1430], "far": [5010, 1380]},      # 이쪽과 저쪽이 밀렸을 때 카메라의 자리
+    "dock": [1870, 1430],                             # 선착장에서 태우는 동안 카메라가 당겨 가는 자리. 배와 사람들이 함께 보입니다
+    "meet": {"from": 1010, "stand": [1212, 1392], "side": [1136, 1340], "look": [1410, 1396], "talk": MEET},      # 주인공의 x 가 from 을 넘으면 만납니다
+    "feast": {"look": by_camp(20, -48), "slime": by_camp(330, 90), "talk": FEAST},      # 카메라의 자리, 냄비에서 풀려난 슬라임이 노는 자리
+    "say": SAY, "more": MORE, "threat": THREAT, "scream": SCREAM, "hints": HINTS, "herd": HERD,
 }
-PROPS = [["pine%d" % (1 + (i * 3 + i // 4) % 4), 40 + i * 92 + (i * 37) % 30, 226 + (i * 53) % 30, i % 2 == 0, 0.92 + 0.02 * (i % 4)] for i in range(12)]
-PROPS += [["pine%d" % (1 + (i * 5) % 4), 84 + i * 96, 150 + (i * 41) % 34, i % 2 == 1, 0.78] for i in range(11)]
-PROPS += [["pine%d" % (1 + i % 4), OX + 1024 + i * 96, 232 + (i * 31) % 22, i % 2 == 1, 0.96] for i in range(6)]
-PROPS += [["pine%d" % (1 + (i * 3) % 4), OX + 1066 + i * 100, 156 + (i * 29) % 30, i % 2 == 0, 0.8] for i in range(5)]
-PROPS += [["spruce1", 70, 420, False, 0.92], ["spruce2", 118, 330, True, 0.92], ["bush1", 160, 560, False, 1], ["bush3", 150, 650, True, 1], ["rock2", 105, 560, False, 1],
-          ["bush2", 652, 470, False, 1], ["rock1", 655, 540, True, 1], ["bush4", 648, 600, False, 1], ["rock3", 652, 664, False, 1], ["bush1", 640, 716, True, 1],
-          ["bush3", 250, 716, False, 1], ["bush2", 360, 718, True, 1], ["rock4", 460, 716, False, 1], ["bush4", 560, 718, False, 1], ["stump2", 430, 470, False, 1],
-          ["rock2", OX + 1350, 560, True, 1], ["bush1", OX + 1420, 520, False, 1], ["bush3", OX + 1340, 660, True, 1], ["bush2", OX + 1500, 540, False, 1]]
+DATA = {
+    "vista": {"at": [3300, 1400], "look": [1800, 1050]}, "breeze": [{"kind": "petal", "in": [0, 0, W, H]}],
+    "music": ["skye_cuillin", -7.5, 8.0], "start": SPOTS["gate"][:2], "great": True, "guest": ["reed", 262, 1352], "ferry": FERRY, "fights": [],
+    "items": [["potion", 1210, 700], ["potion", 560, 2060], ["potion", 5330, 700], ["potion", 5930, 1990]],
+    "exits": [{"at": [360, 1210], "near": 46, "to": "frontier_back"}] + [{"at": [6352, y], "near": 60, "to": ""} for y in (1210, 1270, 1330)],
+}
 
 
-# --- 오린 그림 ---------------------------------------------------------------
-def poly(size, points):
-    im = Image.new("1", size)
-    ImageDraw.Draw(im).polygon([tuple(p) for p in points], fill=1)
-    return np.array(im)
+def sunny(land):
+    """나루터는 온통 햇살 받은 풀밭입니다. 선착장 밑만 0 으로 두어 꽃이 판자 위에 피지 않게 합니다."""
+    lawn = np.ones(land.X.shape, np.float32)
+    for x, y in (NEAR_DECK, FAR_DECK):
+        lawn[(land.X > x - 14) & (land.X < x + DECK[0] + 14) & (land.V > y - 6) & (land.V < y + DECK[1] + 30)] = 0
+    return lawn
 
 
-def save(name, rgba):
-    im = Image.fromarray(rgba.astype(np.uint8), "RGBA") if isinstance(rgba, np.ndarray) else rgba
-    (OUT / "ferry").mkdir(exist_ok=True)
-    im.save(OUT / "ferry" / f"{name}.png")
-    return im
+def place(x, y, sun):
+    return "" if sun < 0.5 else "cliff" if y < 1000 else "meadow"
 
 
-def cut_boat(view):
-    """목표 그림의 배를 오려 뒤(안쪽)와 앞(뱃전과 배 밑)으로 나눕니다. 그 사이에 사람이 앉습니다.
-    등불은 뒤쪽 난간에 있으면 앉은 사람에게 가려지므로, 지우고 앞쪽 뱃전에 따로 답니다."""
-    im = np.array(view)[215:390, 500:870].astype(int)
-    h, w = im.shape[:2]
-    r, g, b = im[..., 0], im[..., 1], im[..., 2]
-    sky = (b >= r) & ((r * 3 + g * 6 + b) / 10 > 52)
-    sky &= ~poly((w, h), [(26, 104), (66, 114), (262, 114), (296, 116), (262, 138), (210, 151), (163, 157), (110, 152), (66, 140), (40, 126)])      # 배 밑의 푸른 무늬
-    part, _ = ndimage.label(sky)
-    edge = set(part[0]) | set(part[-1]) | set(part[:, 0]) | set(part[:, -1])
-    gone = np.isin(part, [i for i in edge if i]) & sky
-    gone[:44] |= sky[:44]                             # 난간 사이로 보이는 하늘
-    solid, count = ndimage.label(~gone)
-    gone |= solid != 1 + np.argmax(ndimage.sum(~gone, solid, range(1, count + 1)))      # 배 밑에 흩날리던 반짝임
-    rgba = np.dstack([im, np.where(gone, 0, 255)])
-    lamps = [rgba[12:55, x:x + 26].copy() for x in (78, 149, 221)]
-    for x in (78, 149, 221):                          # 뒤쪽 난간의 등불을 옆의 난간으로 덮습니다
-        for i in range(26):
-            rgba[10:56, x + i] = rgba[10:56, x + 26 + i % 17]
-    front = poly((w, h), [(10, 70), (31, 70), (33, 84), (60, 98), (67, 111), (256, 111), (270, 98), (286, 80), (300, 64), (290, 46), (304, 30), (369, 26), (369, 174), (0, 174), (0, 74)])
-    back = rgba.copy()
-    back[..., 3] = np.where(front, 0, rgba[..., 3])
-    near = rgba.copy()
-    near[..., 3] = np.where(front, rgba[..., 3], 0)
-    save("boat_back", back)
-    save("boat_front", near)
-    lamp = lamps[1]
-    lamp[..., 3] = 255 * poly((26, 43), [(8, 2), (15, 2), (19, 6), (19, 15), (20, 18), (23, 24), (23, 32), (20, 37), (15, 40), (8, 40), (4, 37), (1, 32), (1, 24), (4, 18), (5, 15), (5, 5)])
-    save("lamp_off", lamp)
-    lit = lamp.astype(float)
-    bright = lit[..., :3].mean(2, keepdims=True) / 255
-    glass = (bright > 0.18) & (np.arange(43)[:, None, None] > 17)      # 유리알 안쪽만 환해지고 검은 살은 남습니다
-    lit[..., :3] = np.where(glass, np.clip(np.array([255, 214, 96]) * 0.92 + np.array([60, 90, 150]) * bright, 0, 255), np.clip(lit[..., :3] * 1.1, 0, 255))
-    save("lamp_on", lit)
-
-
-def cut_people():
-    family = Image.open(ART / "orc1.png").convert("RGBA")
-    inked = np.array(family)[..., 3].any(0)
-    part, count = ndimage.label(inked)
-    out = []
-    for i in range(1, count + 1):
-        xs = np.where(part == i)[0]
-        one = family.crop((xs[0], 0, xs[-1] + 1, family.height))
-        out.append(one.crop(one.getbbox()))
-    dad, mom, bro, kid = out
-    # 아빠가 등에 진 냄비를 떼어 냅니다. 몸의 윗선은 6배로 키워 보며 짚은 것입니다
-    body = np.array(dad).astype(int)
-    line = [(0, 257), (0, 150), (4, 128), (8, 118), (15, 109), (25, 98), (34, 92), (38, 79), (50, 77), (56, 79), (57, 75), (52, 65), (64, 67), (62, 55), (65, 47), (78, 41), (84, 40),
-            (100, 49), (108, 55), (106, 66), (116, 64), (112, 77), (118, 77), (128, 78), (134, 92), (142, 98), (151, 108), (159, 119), (163, 132), (163, 257)]
-    mine = poly(dad.size, line)
-    bare = body.copy()
-    bare[..., 3] = np.where(mine, body[..., 3], 0)
-    save("orc_dad", Image.open(ART / "orc_dad.png").convert("RGBA"))
-    bare = Image.fromarray(bare.astype(np.uint8), "RGBA")
-    save("orc_dad_bare", bare.crop(bare.getbbox()))
-    pot = Image.new("RGBA", (150, 122))
-    draw = ImageDraw.Draw(pot)
-    draw.polygon([(24, 28), (126, 28), (141, 62), (143, 80), (134, 102), (116, 117), (34, 117), (16, 102), (7, 80), (9, 62)], fill=(76, 66, 78, 255), outline=(24, 18, 26, 255))
-    grain = np.array(pot)
-    dots = np.random.default_rng(3).integers(-7, 8, (61, 75)).repeat(2, 0).repeat(2, 1)
-    shade = np.clip(1.25 - np.abs(np.linspace(-1, 1, 150)) ** 2 * 0.55, 0, 2)[None, :, None]
-    inside = (grain[..., 3] > 0) & (grain[..., 0] > 40)
-    grain[inside, :3] = np.clip(grain[..., :3] * shade + dots[..., None], 0, 255)[inside]
-    top = body[:92, 7:157].copy()                     # 뚜껑과 손잡이, 테두리는 시안의 것
-    rope = (top[..., 0] - top[..., 2] > 46)
-    keep = (top[..., 3] > 0) & ~mine[:92, 7:157] & ~rope
-    grain[:92][keep] = top[keep]
-    pot = Image.fromarray(grain, "RGBA")
-    save("pot", pot)
-    stew = pot.copy()                                 # 뚜껑을 연 냄비
-    a = np.array(stew)
-    a[:27, :, 3] = 0
-    stew = Image.fromarray(a, "RGBA")
-    draw = ImageDraw.Draw(stew)
-    draw.ellipse((13, 14, 137, 44), fill=(58, 48, 60, 255), outline=(24, 18, 26, 255), width=2)
-    draw.ellipse((22, 19, 128, 41), fill=(172, 98, 44, 255), outline=(96, 50, 26, 255), width=2)
-    for x, y, r, color in ((44, 30, 6, (226, 150, 62)), (70, 25, 5, (238, 196, 110)), (92, 33, 7, (206, 70, 44)), (110, 27, 4, (120, 164, 70)), (60, 35, 4, (120, 164, 70)), (80, 29, 4, (226, 150, 62))):
-        draw.ellipse((x - r, y - r * 0.6, x + r, y + r * 0.6), fill=color + (255,))
-    save("pot_open", stew)
-    small = pot.resize((64, 52), Image.LANCZOS)
-    a = np.array(small)
-    a[..., 3] = np.where(a[..., 3] > 120, 255, 0)
-    save("pot_small", a)
-    save("orc_mom", mom)
-    save("orc_brother", bro)
-    save("orc_kid", kid)
-    for name, sheet in (("elf", "elf7_a"), ("priest", "priest1"), ("slime", "slime1")):
-        save(name, Image.open(ART / f"{sheet}.png").convert("RGBA"))
-
-
-def size_of(who):
-    """[키, 너비]. 인물 시트가 있으면 남쪽을 보고 선 첫 장에서, 없으면 오린 그림에서 잽니다."""
-    sheet = OUT / f"characters/{who}/idle.png"
-    if not sheet.exists():
-        return list(Image.open(OUT / f"ferry/{who}.png").size)[::-1]
-    sheet = Image.open(sheet).convert("RGBA")
+def size_of(assets, who):
+    """인물 시트에서 남쪽을 보고 선 첫 장의 [키, 너비]."""
+    sheet = Image.open(assets / f"characters/{who}/idle.png").convert("RGBA")
     cell = sheet.height // 8
-    box = sheet.crop((0, 0, cell, cell)).getbbox()
-    return [200 + (cell - 256) // 2 - box[1], box[2] - box[0]]
+    x0, y0, x1, _ = sheet.crop((0, 0, cell, cell)).getbbox()
+    return [200 + (cell - 256) // 2 - y0, x1 - x0]
 
 
-def cut_things(view):
-    post = np.array(view)[300:374, 457:490].astype(int)
-    r, g, b = post[..., 0], post[..., 1], post[..., 2]
-    sky = (b >= r) & ((r * 3 + g * 6 + b) / 10 > 60)
-    keep = poly((33, 74), [(4, 6), (10, 2), (24, 2), (29, 8), (29, 24), (32, 27), (32, 40), (29, 44), (29, 68), (24, 72), (9, 72), (4, 68), (4, 44), (1, 40), (1, 27), (4, 24)])
-    save("post", np.dstack([post, np.where(keep & ~sky, 255, 0)]))
-    ladle = Image.new("RGBA", (18, 58))
-    d = ImageDraw.Draw(ladle)
-    d.line([(9, 14), (9, 57)], fill=(60, 44, 36, 255), width=6)
-    d.line([(9, 14), (9, 56)], fill=(196, 160, 110, 255), width=2)
-    d.ellipse((0, 0, 17, 15), fill=(214, 220, 230, 255), outline=(50, 44, 56, 255), width=2)
-    save("ladle", ladle)
-    bowl = Image.new("RGBA", (34, 20))
-    d = ImageDraw.Draw(bowl)
-    d.pieslice((1, -14, 32, 18), 0, 180, fill=(168, 112, 62, 255), outline=(60, 36, 24, 255), width=2)
-    d.rectangle((0, 1, 33, 5), fill=(208, 154, 96, 255), outline=(60, 36, 24, 255))
-    save("bowl", bowl)
-
-
-# --- 땅 -----------------------------------------------------------------------
-def blocks(rng, size, cell, octaves=4):
-    """도트에 맞춘 구름무늬. cell 은 한 칸의 px."""
-    w, h = size[0] // cell + 1, size[1] // cell + 1
-    out = np.zeros((h, w), np.float32)
-    for o in range(octaves):
-        n = 2 ** (o + 2)
-        small = rng.random((max(2, h * n // 256 + 2), max(2, w * n // 256 + 2)), dtype=np.float32)
-        out += cv2.resize(small, (w, h), interpolation=cv2.INTER_CUBIC) / 2 ** o
-    out = (out - out.min()) / (out.max() - out.min())
-    return out.repeat(cell, 0).repeat(cell, 1)[:size[1], :size[0]]
-
-
-def tones(field, colors, cuts):
-    out = np.zeros(field.shape + (3,), np.float32)
-    out[:] = colors[0]
-    for color, cut in zip(colors[1:], cuts):
-        out[field > cut] = color
-    return out
-
-
-def paint(view):
-    rng = np.random.default_rng(11)
-    # 협곡은 목표 그림의 하늘에서 배가 있던 띠를 빼고 이어 붙입니다. 멀리 있는 것이라 조금 흐릿합니다
-    strip = np.array(view)[:, 492:884].astype(np.float32)
-    k = 1.32
-    top, low = strip[:218], strip[392:]
-    wide = int(strip.shape[1] * k)
-    top = cv2.resize(top, (wide, int(218 * k)), interpolation=cv2.INTER_LINEAR)
-    low = cv2.resize(low, (wide, int(low.shape[0] * k)), interpolation=cv2.INTER_LINEAR)
-    lap = 36
-    fade = np.linspace(0, 1, lap)[:, None, None]
-    sky = np.concatenate([top[:-lap], top[-lap:] * (1 - fade) + low[:lap] * fade, low[lap:]])[:VIEW]
-    sky = cv2.resize(sky, (wide, VIEW))
-    sky = np.concatenate([sky, sky[VIEW - 1:2 * VIEW - H - 1:-1]])      # 아래로는 거울처럼 이어 갑니다
-    image = np.zeros((H, W, 3), np.float32)
-    x0 = OX + 720 - wide // 2
-    for x in range(W):                                # 양옆의 절벽 밑까지 거울처럼 이어 갑니다
-        i = (x - x0) % (2 * wide)
-        image[:, x] = sky[:, i if i < wide else 2 * wide - 1 - i]
-    image = image * 0.94 + np.array([190, 214, 240]) * 0.06
-
-    land = poly((W, H), [(x + OX, y) for x, y in LEFT]) | poly((W, H), [(x + OX, y) for x, y in RIGHT])
-    # 절벽의 벽. 남쪽을 보는 가장자리 밑으로 바위가 드러납니다
-    rock = blocks(rng, (W, H), 3)
-    streak = np.tile(rng.random((1, W // 5 + 1), dtype=np.float32), (H, 1)).repeat(5, 1)[:, :W]
-    face = np.zeros((H, W), np.float32)
-    for y in range(1, H):
-        face[y] = np.where(land[y - 1] & ~land[y], 1.0, np.where(land[y], 0.0, np.maximum(0.0, face[y - 1] - 1 / 190)))
-    side = ndimage.distance_transform_edt(~land) < 13
-    cliff = tones(rock * 0.55 + streak * 0.45, [(66, 58, 78), (92, 80, 98), (124, 108, 118), (152, 134, 134)], [0.36, 0.52, 0.68])
-    cover = np.clip(face * 1.7, 0, 1)
-    image = image * (1 - cover[..., None]) + cliff * (0.55 + 0.45 * face[..., None]) * cover[..., None]
-    image[side & ~land] = cliff[side & ~land] * 0.72
-    grass = tones(blocks(rng, (W, H), 4), [(96, 142, 66), (110, 158, 74), (124, 172, 84), (138, 184, 94)], [0.34, 0.5, 0.7])
-    specks = blocks(rng, (W, H), 2, 6)
-    grass[specks > 0.86] = (166, 204, 112)
-    walk = poly((W, H), [(x + OX, y) for x, y in WALK_LEFT]) | poly((W, H), [(x + OX, y) for x, y in WALK_RIGHT])
-    deep = ndimage.distance_transform_edt(~walk)
-    grass *= (1 - 0.42 * np.clip(deep / 60, 0, 1))[..., None]      # 들어갈 수 없는 숲은 어둡습니다
-    # 사람이 다닌 흙길: 숲 어귀에서 뱃전까지, 건너편에서 동쪽으로
-    path = Image.new("L", (W, H))
-    d = ImageDraw.Draw(path)
-    for points in ([(330, 470), (560, 350), (740, 350), (880, 410), (990, 482), (1080, 488)], [(OX + 1010, 486), (OX + 1180, 420), (OX + 1330, 384), (W, 380)]):
-        d.line(points, fill=255, width=62, joint="curve")
-    trail = cv2.GaussianBlur(np.array(path).astype(np.float32) / 255, (0, 0), 9) + (blocks(rng, (W, H), 4) - 0.5) * 0.6
-    dirt = tones(blocks(rng, (W, H), 3), [(188, 148, 98), (204, 166, 114), (218, 184, 132)], [0.42, 0.62])
-    grass[trail > 0.5] = dirt[trail > 0.5]
-    image[land] = grass[land]
-    rim = land & (ndimage.distance_transform_edt(land) < 4)
-    image[rim] = (62, 88, 46)
-    for _ in range(170):                              # 풀숲의 작은 꽃
-        x, y = int(rng.integers(150, W - 20)), int(rng.integers(262, H - 8))
-        if land[y - 2:y + 5, x - 2:x + 5].all() and trail[y, x] < 0.3:
-            color = [(255, 246, 236), (250, 214, 96), (206, 176, 236)][int(rng.integers(3))]
-            image[y:y + 2, x - 2:x + 4] = color
-            image[y - 2:y + 4, x:x + 2] = color
-    # 성직자가 땅에 그은 금. "우리"와 "오크"의 자리를 가릅니다
-    chalk = Image.new("L", (W, H))
-    ImageDraw.Draw(chalk).line([tuple(M(8, 398)), tuple(M(120, 420)), tuple(M(236, 462)), tuple(M(290, 500))], fill=255, width=5, joint="curve")
-    dust = (np.array(chalk) > 0) & (rng.random((H // 2 + 1, W // 2 + 1)).repeat(2, 0).repeat(2, 1)[:H, :W] > 0.16)
-    image[dust] = (244, 240, 226)
-    return np.clip(image, 0, 255).astype(np.uint8), walk
+def lay_decks(out):
+    """선착장은 바위 곶의 울퉁불퉁한 끝을 덮으므로, 걸을 자리도 판자의 모양대로 고칩니다. 사람들이 설 자리가 땅 위인지도 봅니다."""
+    walk = Image.open(out / f"{NAME}_walk.png").convert("L")
+    pen, k = ImageDraw.Draw(walk), walk.width / W
+    for x, y in (NEAR_DECK, FAR_DECK):
+        pen.rectangle([(x - 20) * k, (y - 40) * k, (x + DECK[0] + 20) * k, (EDGE + 40) * k], fill=0)
+        pen.rectangle([(x - 24) * k, (y + 14) * k, (x + DECK[0] + 24) * k, (EDGE + 2) * k], fill=255)
+    pen.rectangle([(NEAR_DECK[0] + DECK[0] - 12) * k, 0, (NEAR_DECK[0] + DECK[0] + 90) * k, H * k], fill=0)      # 판자의 협곡 쪽 끝
+    pen.rectangle([(FAR_DECK[0] - 90) * k, 0, (FAR_DECK[0] + 12) * k, H * k], fill=0)
+    walk.save(out / f"{NAME}_walk.png", optimize=True)
+    for one in FOLK:
+        for x, y in (one["near"], one["far"]):
+            assert walk.getpixel((int(x * k), int(y * k))) > 127, f"{one['name']}의 자리가 땅 밖입니다: {x, y}"
 
 
 if __name__ == "__main__":
-    target = Image.open(ART / "view3_ferry.png").convert("RGB")
-    cut_boat(target)
-    cut_people()
-    cut_things(target)
-    ground, open_ = paint(target)
-    Image.fromarray(ground).save(OUT / "map/ferry.png")
-    Image.fromarray((open_[::4, ::4] * 255).astype(np.uint8)).save(OUT / "map/ferry_walk.png")
-    for one in FOLK:                                  # 설 자리가 땅 위인지
-        one["size"] = {who: size_of(who) for who in [one["who"]] + one.pop("looks", [])}
-        for spot in (one["near"], one["far"]):
-            assert open_[int(spot[1]), int(spot[0])], f"{one['name']}의 자리가 땅 밖입니다: {spot}"
-    json.dump({"picture": "ferry.png", "walk": "ferry_walk.png", "sky": "fbf6f2", "music": ["skye_cuillin", -7.5, 8.0], "size": [W, H], "start": [470, 372], "zones": {},
-               "great": True, "guest": ["reed", 580, 352], "ferry": FERRY, "exits": [{"at": [W - 40, y], "near": 46, "to": ""} for y in (330, 380, 430)],
-               "fights": [], "items": [], "props": PROPS}, open(OUT / "map/ferry.json", "w"), ensure_ascii=False, separators=(",", ":"))
-    print("만들었습니다", (W, H))
+    if "--plan" not in sys.argv:
+        for person in FOLK + [FERRY["hero"]]:
+            person["size"] = {who: size_of(Path(sys.argv[2]).parent, who) for who in [person["who"], *person.get("looks", {}).values()]}
+    journey_ground.run(sys.modules[__name__])
+    if "--plan" not in sys.argv:
+        lay_decks(Path(sys.argv[2]))

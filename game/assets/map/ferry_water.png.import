@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dhu7hwh8xuhb6"
-path="res://.godot/imported/orc_dad.png-015e62e74932471ca9e9dd3870308e65.ctex"
+uid="uid://bebd0s5tc0dex"
+path="res://.godot/imported/ferry_water.png-5bfe56fb81c5de2a459214eedbc4e2d2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ferry/orc_dad.png"
-dest_files=["res://.godot/imported/orc_dad.png-015e62e74932471ca9e9dd3870308e65.ctex"]
+source_file="res://assets/map/ferry_water.png"
+dest_files=["res://.godot/imported/ferry_water.png-5bfe56fb81c5de2a459214eedbc4e2d2.ctex"]
 
 [params]
 

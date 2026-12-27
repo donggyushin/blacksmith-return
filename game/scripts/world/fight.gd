@@ -43,6 +43,8 @@ var plan := Plan.new()
 var finds := Finds.new()
 ## 하늘 나룻배의 퍼즐(맵 json 의 ferry).
 var ferry := Ferry.new()
+## 꽃밭의 순한 슬라임과, 그 하나를 몰아 냄비에 담는 놀이(맵 json 의 critters, herd).
+var herd := Herd.new()
 ## 절벽 너머로 멀리 내려다보이는 계곡(맵 json 의 vista). 없으면 null.
 var vista: Vista
 ## 바람에 실려 떠다니는 꽃잎과 홀씨, 구름 그림자(맵 json 의 breeze). 없으면 null.
@@ -226,6 +228,10 @@ func _ready() -> void:
 	add_child(ferry)
 	if _data.has("ferry"):
 		ferry.setup(_data.ferry)
+	herd.world = self
+	add_child(herd)
+	if _data.has("critters") and _data.has("meadow"):
+		herd.setup(_data)
 	add_child(hud)
 	coach.world = self
 	add_child(coach)
@@ -237,6 +243,7 @@ func _ready() -> void:
 	add_child(map_window)
 	menu.map = map_window
 	add_child(menu)
+	speech.hud = hud
 	add_child(speech)
 	add_child(dialog)
 	cinema.world = self
@@ -426,6 +433,7 @@ func begin(index: int) -> void:
 	_lay_items()
 	finds.reset()
 	ferry.reset()
+	herd.reset()
 	hero.slide = Vector2.ZERO
 	hero.safe = 0.5
 	hero.facing = Vector2.UP
@@ -526,6 +534,9 @@ func _process(delta: float) -> void:
 			hero.press("attack")
 		elif Input.is_action_pressed("attack"):
 			hero.hold_attack()
+		if Input.is_action_just_pressed("hint"):
+			ferry.hint()
+			herd.hint()
 		if not over and Input.is_action_just_pressed("swap"):
 			hero.press("swap")
 		for i in 2:
@@ -563,7 +574,7 @@ func _process(delta: float) -> void:
 		_keep_apart()
 		_check()
 		if fight >= _data.fights.size() or _data.fights[fight].get("sneak", false):      # 몰래 지나가는 굴은 보초를 남기고 떠날 수 있습니다
-			passage.step(_data.get("exits", []))
+			passage.step([] if ferry.shut() else _data.get("exits", []))
 	if guest:
 		guest.step(dt)
 		lure.step(dt)
@@ -580,6 +591,7 @@ func _process(delta: float) -> void:
 	_mind_edges(dt)
 	finds.step(dt)
 	ferry.step(dt)
+	herd.step(dt)
 	coach.step(real)
 	speech.step(real)
 	if not hero.alive():
@@ -787,9 +799,9 @@ func _mind_edges(dt: float) -> void:
 		_hold_back(_data.pack)
 	if _data.has("barred") and _hold_back(_data.barred) and guest:
 		guest.fetch()
-	var stay := finds.hold()
-	if not stay.is_empty():
-		_hold_back(stay)
+	for stay: Dictionary in [finds.hold(), ferry.hold()]:
+		if not stay.is_empty():
+			_hold_back(stay)
 
 
 ## 주인공을 rule.edge([x, y, 반지름]) 밖으로 세우고 동행이 rule.ask 를 말합니다. 막았으면 true.

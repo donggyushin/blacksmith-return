@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ddhj2e2dyavmn"
-path="res://.godot/imported/orc_dad_bare.png-8fe4bda536ce139a8228df8a3ab4dd75.ctex"
+uid="uid://cpglk7b6mxkcq"
+path="res://.godot/imported/post_chain.png-632e2374a8b1e10cb5f90b5572ba9e1e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ferry/orc_dad_bare.png"
-dest_files=["res://.godot/imported/orc_dad_bare.png-8fe4bda536ce139a8228df8a3ab4dd75.ctex"]
+source_file="res://assets/ferry/post_chain.png"
+dest_files=["res://.godot/imported/post_chain.png-632e2374a8b1e10cb5f90b5572ba9e1e.ctex"]
 
 [params]
 

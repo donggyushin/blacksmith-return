@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b8bb6qjwdjvnp"
-path="res://.godot/imported/priest.png-37228623304800d74c939ecc2bc2d371.ctex"
+uid="uid://3cy630uldapn"
+path="res://.godot/imported/boat.png-1bcb00cbd6a88d371659b636979b5c06.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ferry/priest.png"
-dest_files=["res://.godot/imported/priest.png-37228623304800d74c939ecc2bc2d371.ctex"]
+source_file="res://assets/ferry/boat.png"
+dest_files=["res://.godot/imported/boat.png-1bcb00cbd6a88d371659b636979b5c06.ctex"]
 
 [params]
 

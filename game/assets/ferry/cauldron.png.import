@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://8efvkbbrtlvf"
-path="res://.godot/imported/boat_back.png-2454004712e96b46eff48dcb8310a349.ctex"
+uid="uid://dxnngjk82roq1"
+path="res://.godot/imported/cauldron.png-aa74d95595baae4ec82173df8c1b1dec.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ferry/boat_back.png"
-dest_files=["res://.godot/imported/boat_back.png-2454004712e96b46eff48dcb8310a349.ctex"]
+source_file="res://assets/ferry/cauldron.png"
+dest_files=["res://.godot/imported/cauldron.png-aa74d95595baae4ec82173df8c1b1dec.ctex"]
 
 [params]
 

@@ -1,13 +1,19 @@
 class_name SkyBoat
 extends Node2D
-## 공중에 떠 있는 나룻배(assets/ferry/boat_*.png). 뒤(안쪽)와 앞(뱃전과 배 밑)의 두 장이고 그 사이에 사람이 앉습니다.
+## 공중에 떠 있는 나룻배. 빈 배(assets/ferry/boat.png)와 그 앞쪽 뱃전(boat_front.png)의 두 장이고, 그 사이에 사람이 앉습니다.
 ## position 은 가까운 쪽 뱃전의 가운데입니다. 자리마다 앞쪽 뱃전에 등불이 하나씩 달려 있고, 사람이 앉으면 켜집니다.
 
 const ART := "res://assets/ferry/%s.png"
-const ORIGIN := Vector2(182, 112)      # 그림 안에서 position 이 되는 점
-const SEATS: Array[Vector2] = [Vector2(51, -7), Vector2(-21, -6), Vector2(-92, -5)]      # 앉는 자리. 첫 사람이 뱃머리 쪽입니다
-const LAMP_Y := 12.0                   # 등불의 가운데
-const FLOAT := 26.0                    # 떠난 배가 떠오르는 높이
+const FLOAT := 30.0                    # 떠난 배가 떠오르는 높이
+
+# 그림(640x300)에 맞춘 값입니다. 배의 그림을 바꾸면 여기만 고칩니다. 자리는 모두 position 에서 잽니다.
+const ORIGIN := Vector2(315, 193)      # 그림 안에서 position 이 되는 점
+const BENCH := Vector2(88, -12)        # 뱃머리 쪽 걸상
+const GAP := 124.0                     # 걸상 사이
+const LAMP_Y := 21.0                   # 앞쪽 뱃전에 매단 등불의 가운데
+const STERN := Vector2(-276, -58)      # 쇠사슬을 맨 고물
+const KEEL := Vector2(-24, 56)         # 배 밑의 빛과 가루
+const SEATS: Array[Vector2] = [BENCH, BENCH - Vector2(GAP, 0), BENCH - Vector2(GAP * 2.0, 0)]      # 첫 사람이 뱃머리 쪽입니다
 
 ## 자리마다 등불이 켜져 있는지.
 var lit: Array[bool] = [false, false, false]
@@ -31,7 +37,7 @@ var _jolt := 0.0
 
 func _ready() -> void:
 	y_sort_enabled = true      # 앞뒤의 두 장이 사람들과 함께 앞뒤로 정렬됩니다
-	for row: Array in [[_back, "boat_back", -44.0], [_front, "boat_front", 1.0]]:
+	for row: Array in [[_back, "boat", -76.0], [_front, "boat_front", 1.0]]:
 		var part: Sprite2D = row[0]
 		part.texture = load(ART % row[1])
 		part.centered = false
@@ -45,11 +51,11 @@ func _ready() -> void:
 		lamp.position = Vector2(seat.x, LAMP_Y - 1.0)
 		_front.add_child(lamp)
 		_lamps.append(lamp)
-	_dust.amount = 40
+	_dust.amount = 60
 	_dust.lifetime = 1.1
 	_dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	_dust.emission_rect_extents = Vector2(120, 8)
-	_dust.position = Vector2(-10, 34)
+	_dust.emission_rect_extents = Vector2(200, 12)
+	_dust.position = KEEL
 	_dust.direction = Vector2(0, 1)
 	_dust.spread = 25.0
 	_dust.gravity = Vector2(0, 60)
@@ -140,9 +146,9 @@ func _paint_glow() -> void:
 			var at := Vector2(SEATS[i].x, LAMP_Y)
 			var beat := 1.0 + 0.06 * sin(_clock * 5.0 + i) + 0.6 * _pop[i]
 			for k in 4:
-				_glow.draw_circle(at, (17.0 + k * 7.0) * beat, Color(1.0, 0.86, 0.36, 0.26 - k * 0.045))
+				_glow.draw_circle(at, (24.0 + k * 10.0) * beat, Color(1.0, 0.86, 0.36, 0.26 - k * 0.045))
 	if power > 0.0:
 		for k in 3:
-			_glow.draw_set_transform(Vector2(-14, 32), 0.0, Vector2(1.0, 0.24))
-			_glow.draw_circle(Vector2.ZERO, 96.0 + k * 26.0, Color(0.62, 0.86, 1.0, power * (0.24 - k * 0.06)))
+			_glow.draw_set_transform(KEEL, 0.0, Vector2(1.0, 0.24))
+			_glow.draw_circle(Vector2.ZERO, 166.0 + k * 40.0, Color(0.62, 0.86, 1.0, power * (0.24 - k * 0.06)))
 		_glow.draw_set_transform(Vector2.ZERO)

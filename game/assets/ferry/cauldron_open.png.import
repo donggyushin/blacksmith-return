@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://j3grd18dl1tv"
-path="res://.godot/imported/orc_kid.png-9893749124dcd59933515cbee94f9bfe.ctex"
+uid="uid://blvq24ksr4ut0"
+path="res://.godot/imported/cauldron_open.png-ace87061890b55053fccf2eab8836502.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ferry/orc_kid.png"
-dest_files=["res://.godot/imported/orc_kid.png-9893749124dcd59933515cbee94f9bfe.ctex"]
+source_file="res://assets/ferry/cauldron_open.png"
+dest_files=["res://.godot/imported/cauldron_open.png-ace87061890b55053fccf2eab8836502.ctex"]
 
 [params]
 
