@@ -45,6 +45,7 @@ func play(boss: FlailChief, scene: Dictionary) -> void:
 	# 1. 조용해집니다. 동행이 곁으로 달려옵니다
 	beat = "hush"
 	world.over = true
+	hero.wield("great")     # 칼로 이겼어도(-- --both), 치켜들 것은 대검입니다
 	hero.pose_fire(-1)      # 보초들과 싸우던 불이 남아 있어도, 치켜들 때 다시 솟게 감춰 둡니다. 남은 불은 싸움이 시작되면 이어집니다
 	boss.veil()
 	stage.open()

@@ -65,7 +65,7 @@ func carry(to: String, hp: float) -> void:
 ## 맵이 바뀌어도 들고 다니는 것. 저장(core/save.gd)도 이것을 그대로 적습니다. 무기나 돈처럼 새로 더하는 것은 여기와 unpack 에 한 줄씩 적습니다.
 func belongings() -> Dictionary:
 	var hero := world.hero
-	return {"hp": hero.hp, "cells": hero.bag.cells.duplicate(true), "quick": hero.bag.quick.duplicate(), "gold": hero.bag.gold, "owned": hero.owned.duplicate(), "done": world.coach.done}
+	return {"hp": hero.hp, "cells": hero.bag.cells.duplicate(true), "quick": hero.bag.quick.duplicate(), "gold": hero.bag.gold, "owned": hero.owned.duplicate(), "held": hero.held, "done": world.coach.done}
 
 
 ## 들고 온 짐(goods)을 주인공에게 돌려줍니다. 적혀 있지 않은 것은 그대로 둡니다.
@@ -76,6 +76,8 @@ func unpack(hero: Hero, goods := brought) -> void:
 	hero.bag.gold = goods.get("gold", hero.bag.gold)
 	if not world.unarmed():      # 무기를 빼앗긴 맵에서는 들고 온 것도 없습니다
 		hero.owned.assign(goods.get("owned", hero.owned))
+		if hero.owned.has(goods.get("held", "")):      # 옛 기록에는 든 무기가 적혀 있지 않습니다. 그때는 이 맵이 들려 준 것을 그대로 듭니다
+			hero.wield(goods.held)
 	hero.bag.changed.emit()
 	world.coach.done = goods.get("done", world.coach.done)
 

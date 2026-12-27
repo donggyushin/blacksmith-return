@@ -235,7 +235,7 @@ func _ready() -> void:
 		if arg.begins_with("--fight=") and given == "":      # 길을 지나 넘어온 맵에는 쓰지 않습니다
 			_first = clampi(int(arg.trim_prefix("--fight=")), 0, _data.fights.size() - 1)
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -339,6 +339,7 @@ func _retry() -> void:
 		begin(fight)
 		return
 	var bag := hero.bag
+	var arms := {"owned": hero.owned.duplicate(), "held": hero.drawn}      # 그 싸움을 시작할 때 든 무기부터 듭니다
 	var left := _pickups.map(func(p: Pickup) -> Vector2: return p.position)
 	hero.bag = Bag.new()
 	var living := foes.filter(func(f: Bandit) -> bool: return f.alive()).map(func(f: Bandit) -> int: return f.number)
@@ -351,6 +352,7 @@ func _retry() -> void:
 		while bag.count(id) < Items.START[id]:
 			bag.add(id)
 	hero.bag = bag
+	passage.unpack(hero, arms)
 	_keep_items(left)
 	hero.position = _point(rules.retry) if _camp == Vector2.INF else _camp
 	_camera.position = hero.position
@@ -406,7 +408,9 @@ func begin(index: int) -> void:
 	hero.owned.assign(_first_weapons())
 	if _data.get("unarmed", false):
 		_hold_sword(index > 0 and _data.fights[index].get("armed", false))
-	hero.heat = _first_heat(index) if hero.has_fire() else 0.0
+	else:
+		hero.wield(hero.owned[0])
+	hero.heat = _first_heat(index)      # 칼을 든 채 들어서도, 지닌 대검의 열은 처음의 것입니다
 	if armed and guest:      # 싸우는 동안 동행은 물러나 있습니다
 		guest.lead([])
 		guest.place(_point(_data.fights[index].guest), Vector2.RIGHT)
@@ -479,6 +483,8 @@ func _process(delta: float) -> void:
 			hero.press("attack")
 		elif Input.is_action_pressed("attack"):
 			hero.hold_attack()
+		if not over and Input.is_action_just_pressed("swap"):
+			hero.press("swap")
 		for i in 2:
 			if not over and packed and Input.is_action_just_pressed("slot_%d" % (i + 1)):
 				hero.use_quick(i)
@@ -571,9 +577,12 @@ func open_line(from: Vector2, to: Vector2) -> bool:
 
 
 ## 이 맵을 시작할 때 지닌 무기. 맵 json 의 unarmed 는 맨손, great 는 대검을 든 채 이어지는 맵입니다. 길을 지나왔으면 들고 온 것으로 바뀝니다(passage.gd).
+## `-- --both` 는 어느 맵에서나 칼과 대검을 모두 지닌 채 바꿔 들어 보는 인자입니다.
 func _first_weapons() -> Array:
 	if _data.get("unarmed", false):
 		return []
+	if "--both" in OS.get_cmdline_user_args():
+		return ["great", "sword"]
 	return ["great" if _data.get("great", false) or "--great" in OS.get_cmdline_user_args() else "sword"]
 
 
@@ -587,6 +596,8 @@ func _hold_sword(on: bool) -> void:
 	armed = on
 	if on:
 		hero.own("great")
+		if "--both" in OS.get_cmdline_user_args():
+			hero.own("sword")
 		hero.wield_great()
 	else:
 		hero.go_bare()
@@ -806,6 +817,7 @@ func _check() -> void:
 	fighting = false
 	if fight + 1 < _data.fights.size():
 		var kept := [hero.position, hero.hp, hero.bag, hero.state, hero.t, hero.stage, _camera.position, hero.facing, hero.heat, hero.ablaze]
+		var arms := {"owned": hero.owned.duplicate(), "held": hero.held}
 		var mate := guest.position if guest else Vector2.ZERO
 		var dying := foes.duplicate()
 		var left := _pickups.map(func(p: Pickup) -> Vector2: return p.position)
@@ -830,6 +842,7 @@ func _check() -> void:
 		hero.facing = kept[7]
 		hero.heat = kept[8]        # 대검의 열과 남은 불도 식지 않고 이어집니다
 		hero.ablaze = kept[9]
+		passage.unpack(hero, arms)
 		if armed and guest:
 			guest.place(mate, Vector2.RIGHT)
 		if _come_back():
@@ -1247,7 +1260,7 @@ func hero_strike(rules: Dictionary) -> void:
 	var heavy: bool = slam or rules.get("fling", false)
 	var hits := 0
 	var ambush := false
-	var burning := hero.ablaze > 0.0
+	var burning := hero.ablaze > 0.0 and hero.has_fire()      # 불은 대검으로 벤 것에만 붙습니다
 	for foe: Bandit in foes.duplicate():
 		if not foe.can_be_hit() or not Rules.in_arc(hero.position, hero.facing, foe.position, foe.radius, rules.reach, rules.arc):
 			continue

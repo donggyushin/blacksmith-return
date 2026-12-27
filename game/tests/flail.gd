@@ -3,6 +3,7 @@ extends "res://tests/chief.gd"
 ## 짐을 부수며 조금 싸우다 쓰러져 다시 하기(짐이 되돌아와야 함) → 네 가지 공격을 모두 읽고 피하며 이기기. 끝까지 가면 FLAIL OK, 어긋나면 FLAIL FAIL.
 ## 난이도를 잴 때의 인자(--tries, --slip, --lag, --mash, --seed, --why)는 tests/chief.gd 와 같습니다.
 ##   "--set=hp:1400;slip.hits:3;throw.warn:[0.7,1.0]"   파일을 고치지 않고 Rules.FLAIL 과 FLAIL_MOVES 의 값을 바꿔 재 봅니다.
+##   --mix=3        칼과 대검을 바꿔 가며 싸웁니다(--both 와 함께). 세 번 휘두를 때마다 바꿉니다. 0 이면 칼만 씁니다.
 ##   --film         주인공은 맞지 않고 서 있고, 우두머리의 모습을 --every(초, 기본 0.1)마다 찍습니다. --only=<공격> 과 함께 씁니다.
 ##   --around       --film 과 함께. 공격마다 주인공이 우두머리의 둘레를 45도씩 돌아, 여덟 방향의 자세와 사슬을 봅니다.
 ##                  --every 도 주면 공격이 시작될 때부터 끝날 때까지 우두머리의 둘레만 오려 촘촘히 찍습니다(<방향>_<장>_<상태>_<시간>.jpg).
@@ -29,6 +30,10 @@ var _state := ""
 var _tuned: FlailChief
 var _released := 0           # 대검의 불을 푼 횟수
 var _hero_state := ""
+var _mix := -1               # 몇 번 휘두를 때마다 무기를 바꿀지
+var _swings := 0
+var _swinging := false
+var _swaps := 0
 var _burn := false
 var _burn_left := 0.0
 var _burn_shots := 0
@@ -43,6 +48,8 @@ func _ready() -> void:
 			_around = true
 		elif arg == "--burn":
 			_burn = true
+		elif arg.begins_with("--mix="):
+			_mix = int(arg.trim_prefix("--mix="))
 		elif arg.begins_with("--every="):
 			_every = float(arg.trim_prefix("--every="))
 			_dense = true
@@ -107,6 +114,8 @@ func think(dt: float) -> Vector2:
 		get_viewport().get_texture().get_image().save_jpg(_shots.path_join("burn_%03d.jpg" % _burn_shots), 0.92)
 		_burn_shots += 1
 	_look_at(chief)
+	if _mix >= 0 and world.fighting:
+		_mix_up()
 	if _tries > 0:
 		return _measure(chief)
 	match _part:
@@ -269,6 +278,20 @@ func _play(chief: Chief) -> Vector2:
 	return _cut(foe, to, d)
 
 
+## 무기를 바꿔 가며 싸웁니다. 바꾼 뒤에 칠 수 있는 때는 사람과 똑같이 Hero 가 정합니다.
+func _mix_up() -> void:
+	var hero := world.hero
+	var struck := hero.state == "attack" and hero._struck
+	if struck and not _swinging:
+		_swings += 1
+	_swinging = struck
+	if (hero.held == "great") if _mix == 0 else (_swings >= _mix):
+		if hero._swap_left <= 0.0:
+			_swaps += 1
+		_swings = 0
+		hero.press("swap")
+
+
 ## 닿으면 베고, 멀면 다가갑니다. swing 이 false 면 다가가기만 합니다.
 func _cut(foe: FlailChief, to: Vector2, d: float, swing := true) -> Vector2:
 	if not foe.can_be_hit():
@@ -394,6 +417,7 @@ func _end(text: String, code: int) -> Vector2:
 		var parts: Array[String] = []
 		for id: String in _spent:
 			parts.append("%s %d%%" % [id, roundi(_spent[id] / maxf(_fought, 1.0) * 100.0)])
-		print("  맞은 것: %s, 1분에 벤 횟수 %d, 보낸 시간 %s" % [_hurt_by, roundi(_cuts / maxf(_fought, 1.0) * 60.0), ", ".join(parts)])
+		print("  맞은 것: %s, 1분에 벤 횟수 %d%s, 보낸 시간 %s" % [_hurt_by, roundi(_cuts / maxf(_fought, 1.0) * 60.0),
+			", 무기를 바꾼 횟수 %d" % _swaps if _mix >= 0 else "", ", ".join(parts)])
 	get_tree().quit(code)
 	return Vector2.ZERO

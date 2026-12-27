@@ -201,6 +201,26 @@ def plaque():
     print("plaque", plain.size, "gem", g.getbbox(), a_cut.shape)
 
 
+def slash():
+    """공격 아이콘에서 칼을 걷어 낸 초승달. 무기가 둘이면 게임이 그 위에 지금 든 무기의 아이콘을 얹습니다.
+    칼에 가렸던 자리는 같은 둘레를 따라 가장 가까운 초승달의 빛깔로 메웁니다."""
+    a = np.array(Image.open(OUT / "icon_attack.png")).astype(int)
+    gold = (a[..., 3] > 0) & (a[..., 0] > 170) & (a[..., 1] > 90) & (a[..., 0] - a[..., 2] > 70)
+    label, _ = ndimage.label(gold, np.ones((3, 3)))
+    size = np.bincount(label.ravel())
+    size[0] = 0
+    moon = np.isin(label, np.argsort(size)[-2:])          # 칼이 둘로 갈라놓은 두 조각. 손잡이의 금빛은 뺍니다
+    y, x = np.mgrid[:a.shape[0], :a.shape[1]] - (len(a) - 1) / 2
+    turn, far = np.degrees(np.arctan2(y, x)) % 360, np.hypot(y, x)
+    gap = ~moon & (abs(turn - 135) < 17) & (far > 19.4) & (far < 30.2)      # 왼쪽 아래(135도)로 칼이 지나갑니다
+    out = np.where(moon[..., None], a, 0)
+    for spot in np.argwhere(gap):
+        off = np.where(abs(far[moon] - far[tuple(spot)]) < 0.75, abs(turn[moon] - turn[tuple(spot)]), 999)
+        out[tuple(spot)] = a[moon][off.argmin()]
+    Image.fromarray(out.astype(np.uint8)).save(OUT / "icon_slash.png")
+    print("icon_slash", out.shape[1::-1])
+
+
 def crop(name, out):
     image = load(name)
     image = image.crop(image.getbbox())
@@ -225,4 +245,5 @@ crop("cap_9", "key")
 crop("key_0", "key_small")
 for name, n in PICK.items():
     crop(f"{name}_{n}", f"icon_{name}")
+slash()
 crop(HEAT.with_suffix(""), "icon_skill_1")

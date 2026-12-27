@@ -3,6 +3,7 @@ extends Node
 ## 시작 화면(기록 없음) → 시작하기 → 깨진 파일들 → 맵마다 저장하고 껐다 켠 것처럼 시작 화면으로 나갔다가 "이어하기"를 눌러, 나가기 전과 같은지 봅니다.
 ## 장면 도중에 나가면 그 장면부터 다시 나오는지, 다 본 장면은 다시 나오지 않는지, 이긴 싸움을 또 하지 않는지도 봅니다. 끝으로 두 "처음부터"를 눌러 봅니다.
 ## 다 맞으면 SAVE OK, 어긋나면 SAVE FAIL.
+## 서로 기대지 않는 세 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나가는 길까지), --part=maps(모든 맵).
 ## 조각만 연 판:  ... -- --map=mountain --save  (이기고 맵을 넘어가도 아무것도 저장하지 않는지)
 ## 적은 한 번에 쓰러뜨리고 주인공은 옮겨 놓습니다. 싸움과 잠입과 장면 자체는 다른 시험이 봅니다.
 
@@ -16,23 +17,30 @@ var _count := 0
 
 func _ready() -> void:
 	Engine.time_scale = 2.0      # 긴 장면을 기다리는 시간을 줄입니다. 한 프레임이 1/30초로, 게임이 한 번에 나아가는 가장 큰 걸음입니다
+	var parts := ["first", "back", "maps"]
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			_shots = arg.trim_prefix("--shots=")
+		elif arg.begins_with("--part="):
+			parts = [arg.trim_prefix("--part=")]
 	if Array(OS.get_cmdline_user_args()).any(func(arg: String) -> bool: return arg.begins_with("--map=")):
 		await _piece()
 	else:
 		await _first()
-		await _broken()
-		await _mountain()
-		await _cave()
-		await _den()
-		await _jail()
-		await _den_back()
-		await _lair()
-		await _way_out()
-		await _every_map()
-		await _again()
+		if "first" in parts:
+			await _broken()
+			await _mountain()
+			await _cave()
+			await _den()
+			await _jail()
+		if "back" in parts:
+			await _den_back()
+			await _lair()
+			await _way_out()
+		if "maps" in parts:
+			await _every_map()
+		if "first" in parts:
+			await _again()
 	print("SAVE OK" if _failed == 0 else "SAVE FAIL %d" % _failed)
 	get_tree().quit(_failed)
 
@@ -247,11 +255,32 @@ func _lair() -> void:
 		await _same("%s 을(를) 찾은 뒤" % id)
 	_check("찾은 것이 다시 나오지 않고, 얻은 것을 지니고 있다 %s" % [world.finds.found], world.finds.found == (["box", "sword"] as Array[String]) and not world.finds._shut.box.visible \
 		and world.hero.bag.gold > gold and world.hero.bag.count("order") == 1 and world.hero.owned == (["great", "sword"] as Array[String]))
+	# 칼로 바꿔 들고 하나를 더 찾습니다. 저장하는 때에 든 무기도 함께 적힙니다
+	world.hero.press("swap")
+	await _until(func() -> bool: return world.hero.held == "sword")
+	for thing: Dictionary in world._data.finds.things:
+		if not world.finds.found.has(thing.id):
+			world.finds._find(thing)
+	await _frames(5)
+	await _same("칼로 바꿔 든 뒤")
+	_check("칼을 든 채 이어진다", world.hero.held == "sword" and not world.hero.has_fire() and world.hero.other() == "great")
+	# 든 무기가 적혀 있지 않은 옛 기록(무기를 바꿀 수 없던 때의 것)
+	var old := Save.read()
+	for goods: Dictionary in [old.goods, old.entry]:
+		_check("옛 기록에서 든 무기를 지웠다", goods.erase("held"))
+	_put(_signed(old).to_utf8_buffer())
+	await _reopen()
+	_check("옛 기록도 읽힌다. 지닌 것은 그대로이고, 맵이 들려 준 대검을 든다", _map() == "lair" and world.hero.held == "great" and world.hero.figure.who == "hero_great" \
+		and world.hero.owned == (["great", "sword"] as Array[String]) and world.finds.found.size() == world._data.finds.things.size())
+	world.hero.press("swap")      # 다음 맵에는 칼을 든 채 들어섭니다
+	await _until(func() -> bool: return world.hero.held == "sword")
 
 
 ## 막힌 길. 더미가 다 타서 트인 뒤에는 도로 막히지 않습니다.
 func _way_out() -> void:
 	await _go("cave_back")
+	await _same("칼을 든 채 다음 맵에 들어선 뒤")
+	_check("다음 맵에도 칼을 든 채 들어서고, 그대로 이어진다", world.hero.held == "sword" and world.hero.other() == "great")
 	var at := world.barricade._at
 	for done: bool in [false, true]:
 		world.hero.position = at + Vector2(0, -200)

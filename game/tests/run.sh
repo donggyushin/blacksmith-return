@@ -39,8 +39,11 @@ one "우두머리와 함께 쓰러짐" "CHIEF OK" 1500 -- --map=den --fight=1 --
 one "부서지는 짐" "SMASH OK" 6000 -- --map=den --smash & pids+=($!)
 one "막힌 입구를 태우고 나가기" "WAY_OUT OK" 6000 -- --map=cave_back --way_out & pids+=($!)
 one "우두머리의 방" "LAIR OK" 9000 -- --map=lair --lair & pids+=($!)
+one "무기 바꾸기" "SWAP OK" 14000 -- --map=lair --swap & pids+=($!)
 one "시작 화면" "TITLE OK" 1200 -- --title & pids+=($!)
-one "저장과 이어하기" "SAVE OK" 20000 -- --save & pids+=($!)
+one "저장과 이어하기(감옥까지)" "SAVE OK" 12000 -- --save --part=first & pids+=($!)
+one "저장과 이어하기(돌아온 공터부터)" "SAVE OK" 12000 -- --save --part=back & pids+=($!)
+one "저장과 이어하기(모든 맵)" "SAVE OK" 12000 -- --save --part=maps & pids+=($!)
 one "조각만 연 판은 저장하지 않음" "SAVE OK" 3000 -- --map=mountain --save & pids+=($!)
 failed=0
 for pid in "${pids[@]}"; do wait "$pid" || failed=1; done

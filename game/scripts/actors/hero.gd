@@ -7,6 +7,8 @@ signal died
 const LAP := 215.0      # 달리기 한 바퀴(두 걸음)에 가는 거리. 짧으면 종종걸음, 길면 미끄러져 보입니다
 const WALK_LAP := 52.0  # 천천히 걷는 그림(walk.png)의 한 바퀴. 발이 디딘 만큼은 45 이고, 종종걸음이 되지 않게 조금 늘렸습니다
 const BREATH := 6.0     # 서 있을 때 1초에 넘기는 장
+const GLINT := 0.6       # 무기를 바꿀 때 번쩍이는 세기. 맞았을 때(1)보다 옅어야 다친 것으로 보이지 않습니다
+const WEAPONS := {"sword": [Rules.SWORD, "hero"], "great": [Rules.GREATSWORD, "hero_great"]}      # 무기마다의 공격표와 그림
 
 var blows := Rules.SWORD    # 든 무기의 공격표. wield 로 바꿉니다
 var stage := 0          # 지금(또는 방금) 친 단, 0 부터
@@ -19,6 +21,8 @@ var _roll_wait := 0.0
 var _grace := 0.0       # 다음 단으로 이을 수 있는 남은 시간
 var _want := ""         # 미리 누른 행동
 var _want_left := 0.0
+var _swap_left := 0.0   # 미리 누른 무기 바꾸기가 살아 있는 시간. 바꾸는 데는 시간이 걸리지 않으므로, 미리 누른 다른 행동(_want)을 지우지 않고 따로 받아 둡니다
+var _strike_wait := 0.0 # 바꿔 든 무기로 칠 수 있을 때까지 남은 시간
 var _lap := 0.0
 var _roll_way := Vector2.DOWN
 ## 연출이 직접 고른 동작과 장(감옥에서 누워 있다가 일어나는 모습). 비어 있지 않으면 조작을 받지 않고 그대로 그립니다.
@@ -29,8 +33,12 @@ var heat := 0.0
 ## 불을 푼 뒤 불타는 대검으로 싸울 남은 시간.
 var ablaze := 0.0
 var _hot := HotBlade.new()      # 달아오른 칼날의 그림
-## 지닌 무기의 이름(sword 칼, great 불의 대검). 우두머리의 방에서 칼을 되찾으면 둘이 됩니다.
+## 지닌 무기의 이름(sword 칼, great 불의 대검). 우두머리의 방에서 칼을 되찾으면 둘이 되고, 그때부터 바꿔 들 수 있습니다.
 var owned: Array[String] = []
+## 지금 든 무기. 맨손이면 "" 입니다.
+var held := "sword"
+## 싸우고 있지 않던 때에 마지막으로 든 무기. 쓰러져 그 싸움을 다시 할 때 이것부터 듭니다.
+var drawn := "sword"
 
 
 func setup(world_: Fight) -> void:
@@ -43,16 +51,28 @@ func setup(world_: Fight) -> void:
 	_hot.setup(self)
 
 
-## 불의 대검을 듭니다. 대검 그림에 없는 동작은 칼 든 그림으로 그립니다.
-func wield_great() -> void:
-	blows = Rules.GREATSWORD
-	figure.who = "hero_great"
+## 무기를 손에 듭니다. 그 그림에 없는 동작은 칼 든 그림으로 그립니다. 대검의 열과 남은 불은 건드리지 않습니다.
+func wield(id: String) -> void:
+	held = id
+	blows = WEAPONS[id][0]
+	figure.who = WEAPONS[id][1]
 	figure.spare = "hero"
+
+
+## 불의 대검을 새로 듭니다. 열은 처음의 것입니다.
+func wield_great() -> void:
+	wield("great")
 	cool()
+
+
+## 바꿔 들 무기. 지닌 것이 하나뿐이면 "" 입니다.
+func other() -> String:
+	return owned[(owned.find(held) + 1) % owned.size()] if owned.size() > 1 else ""
 
 
 ## 칼을 빼앗겨 맨손입니다. 맨손 그림에 아직 없는 동작은 칼 든 그림으로 그립니다.
 func go_bare() -> void:
+	held = ""
 	blows = Rules.SWORD
 	figure.who = "hero_bare"
 	figure.spare = "hero"
@@ -61,7 +81,7 @@ func go_bare() -> void:
 
 ## 불의 대검을 들고 있는지. 열과 불은 이 무기에만 있습니다.
 func has_fire() -> bool:
-	return blows == Rules.GREATSWORD
+	return held == "great"
 
 
 ## 대검의 열을 처음으로 되돌리고 불을 끕니다(무기를 바꾸거나 싸움을 다시 시작할 때).
@@ -112,12 +132,15 @@ func can_release() -> bool:
 
 ## 누른 것은 화면이 멈춘 동안에도 받아 둡니다.
 func press(action: String) -> void:
+	if action == "swap":
+		_swap_left = Rules.HERO.buffer
+		return
 	if action == "attack" and _want in ["roll", "skill_1"]:
 		return       # 미리 누른 구르기나 기술을 뒤이은 공격이 지우지 않게 합니다
 	if action == "skill_1" and not can_release():
 		return       # 아직 달아오르지 않았습니다. 미리 누른 공격을 지우지 않습니다
 	_want = action
-	_want_left = Rules.HERO.buffer
+	_want_left = Rules.HERO.buffer + (_strike_wait if action == "attack" else 0.0)
 
 
 ## 공격을 누르고 있으면 다음 단으로 계속 잇습니다. 먼저 누른 구르기를 지우지 않습니다.
@@ -131,6 +154,8 @@ func step(dt: float, move: Vector2, aim: Vector2) -> void:
 	safe = maxf(0.0, safe - dt)
 	_roll_wait = maxf(0.0, _roll_wait - dt)
 	_grace = maxf(0.0, _grace - dt)
+	_strike_wait = maxf(0.0, _strike_wait - dt)
+	_swap_left -= dt
 	_want_left -= dt
 	if _want_left <= 0.0:
 		_want = ""
@@ -138,6 +163,8 @@ func step(dt: float, move: Vector2, aim: Vector2) -> void:
 		ablaze = maxf(0.0, ablaze - dt)
 		if ablaze <= 0.0:
 			_hot.die_down()
+	if not world.fighting:
+		drawn = held
 	if staged != "":
 		figure.modulate.a = 1.0
 		figure.show_frame(staged, staged_frame, facing)
@@ -147,12 +174,14 @@ func step(dt: float, move: Vector2, aim: Vector2) -> void:
 		_show(move)
 		_hot.follow(dt)
 		return
+	if _swap_left > 0.0 and other() != "" and _want != "skill_1" and not world.over and state in ["idle", "attack"]:
+		_swap()
 	# 구르기는 공격 도중 언제든 끊고 나갑니다.
 	if _want == "roll" and _roll_wait <= 0.0 and state in ["idle", "attack"]:
 		_start_roll(move)
 	elif _want == "skill_1" and can_release() and state in ["idle", "attack"]:      # 불을 푸는 것도 휘두르던 것을 끊고 바로 나갑니다
 		_start_release(move)
-	elif _want == "attack" and (state == "idle" or (state == "attack" and t >= blows[stage].next)):
+	elif _want == "attack" and _strike_wait <= 0.0 and (state == "idle" or (state == "attack" and t >= blows[stage].next)):
 		_start_attack(move, aim)
 	match state:
 		"idle":
@@ -192,6 +221,27 @@ func step(dt: float, move: Vector2, aim: Vector2) -> void:
 				enter("idle")
 	_show(move)
 	_hot.follow(dt)
+
+
+## 지닌 다른 무기로 바꿔 듭니다. 휘두르던 것은 구르기처럼 언제든 끊고, 바꿔 든 무기는 1단부터 칩니다.
+func _swap() -> void:
+	_swap_left = 0.0
+	if state == "attack":
+		if _struck:      # 이미 벤 뒤에 끊었으면, 본디 다음 단을 이을 수 있던 때부터 칩니다. 바꿔 드는 것으로 더 빨리 칠 수는 없습니다
+			_strike_wait = maxf(_strike_wait, blows[stage].next - t)
+			if _want == "attack":      # 미리 눌러 둔 공격이 그동안 잊히지 않게
+				_want_left += _strike_wait
+		enter("idle")
+	stage = 0
+	_grace = 0.0
+	wield(other())
+	world.coach.did("swap")
+	world.hud.pressed("swap")
+	world.hud.pressed("attack")
+	_flash = GLINT
+	figure.flash(_flash)      # 바뀐 그 프레임부터 번쩍입니다
+	Sound.play("chief_thrust", -8.0)
+	Sound.play(blows[0].get("sound", "swing1"), -5.0)      # 바꿔 든 무기의 첫 공격 소리를 옅게
 
 
 ## 대검을 낮게 끌어모았다가 머리 위로 치켜들며 불을 풉니다.

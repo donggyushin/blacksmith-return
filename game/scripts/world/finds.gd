@@ -82,13 +82,18 @@ func step(dt: float) -> void:
 		if found.has(thing.id) or Rules.span(Fight._point(thing.at) - world.hero.position) > thing.near:
 			continue
 		if thing.has("hits"):
-			if _lines.is_empty() and _wait <= 0.0:      # 하던 말이 끝난 뒤에 말합니다
+			if quiet():      # 하던 말이 끝난 뒤에 말합니다
 				_say(thing.id + "?", thing.get("hint", []))
 				_puzzled += dt
 				if _puzzled > PUZZLED and not _hits.has(thing.id):
 					_say(thing.id + "~", thing.get("nudge", []))
 		else:
 			_find(thing)
+
+
+## 하던 말이 모두 끝났는지.
+func quiet() -> bool:
+	return _lines.is_empty() and _wait <= 0.0
 
 
 ## 주인공이 휘둘렀습니다. 닿은 자리에 베어서 여는 것이 있으면 흔들리다가 열립니다.

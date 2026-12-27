@@ -118,6 +118,7 @@ func _ready() -> void:
 	await _frames(240)
 	_check("끝 장면 도중에도 처음부터 할 수 있다", world.ending.beat == "" and not world.over and world.hud.visible \
 		and world.hero.position == Vector2(960, 2360) and world.sky.color == Fight.DUSK)
+	await _swap()
 	await _heat()
 	print("INPUT OK" if _failed == 0 else "INPUT FAIL %d" % _failed)
 	get_tree().quit(_failed)
@@ -143,6 +144,63 @@ func _assist() -> void:
 		if round[1] != 0:
 			_key(round[1], false)
 		_check("%s (본 쪽 %s, 적 체력 %d)" % [round[0], hero.facing, foe.hp], (hero.facing.x < -0.8 and foe.hp < 60.0) == round[2])
+
+
+## 무기를 바꾸는 A 와 마우스 휠. 휠은 한 번 굴려도 여러 칸이 잇달아 들어옵니다.
+func _swap() -> void:
+	var hero := world.hero
+	await _tap(KEY_A)
+	_wheel(MOUSE_BUTTON_WHEEL_UP)
+	await _frames(20)
+	_check("무기가 하나뿐이면 A 와 휠은 아무 일도 하지 않는다", hero.held == "sword" and hero.state == "idle")
+	hero.own("great")
+	_key(KEY_A, true)
+	_key(KEY_A, false)
+	await _frames(2)
+	_check("A 를 누르면 바로 바뀐다", hero.held == "great")
+	await _tap(KEY_A)
+	_check("다시 누르면 되돌아온다", hero.held == "sword")
+	_key(KEY_A, true)
+	await _frames(40)
+	_key(KEY_A, false)
+	_check("누르고 있어도 한 번만 바뀐다", hero.held == "great")
+	for round: Array in [["위로", MOUSE_BUTTON_WHEEL_UP, "sword"], ["아래로", MOUSE_BUTTON_WHEEL_DOWN, "great"]]:
+		for i in 6:
+			_wheel(round[1])
+			await _frames(i % 3)
+		await _frames(20)
+		_check("휠을 %s 굴리면 여러 칸이 들어와도 한 번만 바뀐다" % round[0], hero.held == round[2])
+	_key(KEY_A, true)      # 같은 프레임에 누른 공격이 묻히지 않습니다
+	_key(KEY_Q, true)
+	_key(KEY_A, false)
+	_key(KEY_Q, false)
+	await _frames(2)
+	_check("A 와 Q 를 함께 누르면 바꿔 든 무기로 벤다", hero.held == "sword" and hero.state == "attack" and hero.stage == 0)
+	await _frames(60)
+	_key(KEY_Q, true)
+	await _frames(12)
+	await _tap(KEY_A)
+	await _frames(30)
+	_check("Q 를 누른 채 바꾸면 바꿔 든 무기로 이어 벤다", hero.held == "great" and hero.state == "attack")
+	_key(KEY_Q, false)
+	await _frames(70)
+	await _tap(KEY_ESCAPE)
+	await _tap(KEY_A)
+	_wheel(MOUSE_BUTTON_WHEEL_UP)
+	await _frames(6)
+	await _tap(KEY_ESCAPE)
+	await _frames(20)
+	_check("멈춘 동안 누른 것은 듣지 않는다", hero.held == "great" and not get_tree().paused)
+	await _tap(KEY_A)
+	hero.owned.erase("great")
+
+
+func _wheel(way: MouseButton) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = way
+		event.pressed = down
+		Input.parse_input_event(event)
 
 
 ## 불의 대검을 들려 주고 W 를 누릅니다. 다 달아올랐을 때만 불이 풀려야 합니다.
