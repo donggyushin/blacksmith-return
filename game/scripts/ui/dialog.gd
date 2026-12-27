@@ -7,6 +7,7 @@ extends CanvasLayer
 const SIZE := Vector2(920, 128)
 const FLOOR := 14.0          # 화면 아래 끝에서 띄우는 높이
 const TEXT := 29
+const WIDE := SIZE.x - 80.0  # 한 줄의 너비
 const NAME := 21
 const FAST := 34.0           # 1초에 나오는 글자 수
 const PAPER := Color("17110f")
@@ -22,6 +23,7 @@ var passed := true
 var _face := Control.new()
 var _who := {}
 var _text := ""
+var _laid := ""      # 줄을 나눈 _text. 빈칸 하나를 줄바꿈 하나로 바꾼 것이라 글자 수는 같습니다
 var _shown := 0.0
 var _rise := 0.0
 var _clock := 0.0
@@ -48,9 +50,25 @@ func say(who: String, text: String, auto := 0.0) -> void:
 	_auto = auto
 	_who = Names.WHO[who]
 	_text = text
+	_laid = _lay(text)
 	_shown = 0.0
 	open = true
 	passed = false
+
+
+## 한글은 그대로 두면 낱말 가운데에서도 줄이 바뀝니다. 넘치는 낱말을 통째로 다음 줄로 내립니다.
+func _lay(text: String) -> String:
+	var out := ""
+	var line := ""
+	for word in text.split(" "):
+		if line == "":
+			line = word
+		elif _font.get_string_size(line + " " + word, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT).x > WIDE:
+			out += line + "\n"
+			line = word
+		else:
+			line += " " + word
+	return out + line
 
 
 func close() -> void:
@@ -116,8 +134,8 @@ func _paint() -> void:
 	_slab(tag.grow(-3.0), Color(tint.darkened(0.62), ease_))
 	_face.draw_string(_strong, tag.position + Vector2(17, 26), label, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME, Color(tint.lightened(0.35), ease_))
 	# 말. 창보다 길면 줄을 바꿉니다
-	var said := _text.substr(0, int(_shown))
-	_face.draw_multiline_string(_font, box.position + Vector2(40, 60), said, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 80.0, TEXT, 2, Color(INK, ease_))
+	var said := _laid.substr(0, int(_shown))
+	_face.draw_multiline_string(_font, box.position + Vector2(40, 60), said, HORIZONTAL_ALIGNMENT_LEFT, WIDE, TEXT, 2, Color(INK, ease_))
 	if asking():
 		var blink := 0.5 + 0.5 * sin(_clock * 6.0)
 		var at := box.end + Vector2(-44, -28 + roundf(blink * 3.0))

@@ -30,6 +30,8 @@ var lure := Lure.new()
 var grasp := Grasp.new()
 ## 보초들을 이긴 뒤 우두머리가 돌아오는 장면(맵 json 의 싸움의 comeback).
 var comeback := Comeback.new()
+## 이긴 뒤 우두머리를 감옥에 가두는 장면(맵 json 의 싸움의 defeat 와, 감옥의 lockup).
+var lockup := Lockup.new()
 ## 맨손인 맵에서 대검을 되찾았는지.
 var armed := false
 var fight := 0            # 지금(또는 다음) 싸움
@@ -176,7 +178,7 @@ func _ready() -> void:
 	hero.setup(self)
 	if unarmed():
 		hero.go_bare()
-	elif "--great" in OS.get_cmdline_user_args():      # 이야기에서 대검을 집는 장면이 생기기 전에 들어 보기
+	elif _data.get("great", false) or "--great" in OS.get_cmdline_user_args():      # great 는 대검을 든 채 이어지는 맵입니다
 		hero.wield_great()
 	if _data.get("lit", false):
 		var near := Flame.light(460.0, 0.50, Color("9fb0d8"))      # 캄캄한 데서도 주인공의 몸은 보입니다
@@ -212,6 +214,10 @@ func _ready() -> void:
 	add_child(grasp)
 	comeback.world = self
 	add_child(comeback)
+	lockup.world = self
+	add_child(lockup)
+	if _data.has("lockup"):
+		lockup.setup(_data.lockup)
 	if _data.has("stroll"):
 		stroll.setup(self, _data.stroll)
 	menu.restart.connect(restart)
@@ -219,7 +225,7 @@ func _ready() -> void:
 		if arg.begins_with("--fight=") and given == "":      # 길을 지나 넘어온 맵에는 쓰지 않습니다
 			_first = clampi(int(arg.trim_prefix("--fight=")), 0, _data.fights.size() - 1)
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -305,6 +311,8 @@ func restart() -> void:
 	passage.unpack(hero)
 	if _data.has("wake"):
 		ending.wake(_data.wake)
+	if _data.has("lockup"):
+		lockup.play(_data.lockup)
 	if _first > 0 and "--scene" in OS.get_cmdline_user_args():
 		_come_back()
 
@@ -312,6 +320,10 @@ func restart() -> void:
 ## 쓰러진 싸움 앞에서 다시 합니다. 맵 json 의 싸움에 retry 자리가 있으면 거기서, 주운 물건을 그대로 들고 일어납니다.
 func _retry() -> void:
 	var rules: Dictionary = _data.fights[fight] if fight < _data.fights.size() else {}
+	if rules.has("defeat") and not chief().alive():
+		hero.hp = Rules.HERO.hp
+		hero.enter("idle")
+		return
 	if not rules.has("retry"):
 		begin(fight)
 		return
@@ -339,6 +351,7 @@ func begin(index: int) -> void:
 	stroll.stop()
 	grasp.stop()
 	comeback.stop()
+	lockup.stop()
 	for foe in foes:
 		foe.queue_free()
 	foes.clear()
@@ -761,7 +774,7 @@ func _check() -> void:
 				_gate.visible = true
 				Sound.play("gate", -3.0)
 		return
-	if living:
+	if living or (_data.fights[fight].has("defeat") and not hero.alive()):      # 우두머리와 함께 쓰러졌으면, 일어난 뒤(_retry)에 이긴 것으로 이어집니다
 		return
 	fighting = false
 	if fight + 1 < _data.fights.size():
@@ -800,9 +813,12 @@ func _check() -> void:
 			guest.dash(_point(_data.fights[fight].guest), Rules.HERO.speed)
 		Sound.play("gate")
 	elif not _data.has("gate"):
-		if chief() != null:
-			_chief_down()
+		var beaten: Dictionary = _data.fights[fight]
 		fight += 1       # 끝 장면이 없는 맵은 이긴 뒤에도 그대로 돌아다닙니다
+		if chief() != null:
+			_chief_down(beaten)
+		if beaten.has("defeat"):      # 이어지는 장면이 곡과 동행을 맡습니다
+			return
 		play_map_music()
 		if armed and guest:
 			guest.fetch()
@@ -829,20 +845,17 @@ func chief() -> Chief:
 	return null
 
 
-## 우두머리가 무릎을 꿇었습니다. 이어지는 연출(기획서 4.7.1 의 5단계)을 만들기 전까지의 임시 끝입니다.
-func _chief_down() -> void:
+## 우두머리가 무릎을 꿇었습니다. 이어지는 장면은 맵 json 의 싸움에 적습니다: overpower(압도하는 연출. ending.gd), defeat(가두는 장면. lockup.gd).
+func _chief_down(rules: Dictionary) -> void:
 	_stop = 0.45
 	_shake = maxf(_shake, 14.0)
 	blaze.clear()
 	flames.clear()
-	if _data.fights[fight].has("overpower"):
+	if rules.has("overpower"):
 		scars.clear()
-		ending.overpower(chief(), _data.fights[fight].overpower)
-		return
-	hud.title("우두머리가 무릎을 꿇었습니다" + ("\n(다음 장면은 아직 만드는 중입니다)" if armed else ""), 0.25)
-	get_tree().create_timer(4.5 if armed else 3.2, false).timeout.connect(func() -> void:
-		if hero.alive() and fight >= _data.fights.size():
-			hud.title("", 0.0))
+		ending.overpower(chief(), rules.overpower)
+	elif rules.has("defeat"):
+		lockup.take(chief(), rules.defeat)
 
 
 ## 몰래 지나가는 굴. 들킨 무리만 덤비고, 다른 무리는 제 눈으로 볼 때까지 모릅니다.

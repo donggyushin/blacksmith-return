@@ -14,6 +14,8 @@ const PUSH := 1100.0    # 속도가 붙고 줄어드는 빠르기
 const LEAD := 205.0      # 앞장서 걷는 빠르기. 주인공(300)보다 느려, 숨어 가는 주인공이 뒤처지지 않습니다
 const CALL := 250.0     # 앞장서다 멈춘 자리에서, 주인공이 이만큼 다가오면 다시 걷습니다
 const JUMP := 900.0     # 이보다 멀어지면 걸어서 따라잡지 않고 곁으로 옮깁니다
+const BESIDE := 88.0    # 연출에서 주인공의 곁에 서는 거리
+const OUTSIDE := 90.0   # 연출에 불려 올 때 멀리 있었으면 화면 밖 이만큼에서 달려 들어옵니다
 
 var world: Fight
 var figure := Figure.new()
@@ -118,6 +120,29 @@ func fetch() -> void:
 	route = []
 	_trail.assign([world.hero.position])
 	dash(world.hero.position, Rules.HERO.speed)
+
+
+## 싸움이 끝나 주인공이 설 자리(at)의 곁으로 달려옵니다(연출). 멀리 물러나 있었으면 화면 바로 밖에서부터 달려옵니다.
+func join(at: Vector2, hurry: float) -> void:
+	var side := _beside(at)
+	var seen := Rect2(world.view(), Vector2.ZERO).grow_individual(640.0, 360.0, 640.0, 360.0).grow(OUTSIDE)
+	if not seen.has_point(position):
+		var road := world.way_to(position, side)
+		for i in range(road.size() - 1, -1, -1):
+			if not seen.has_point(road[i]):
+				place(road[i], Vector2.UP)
+				break
+	dash(side, hurry)
+
+
+## at 의 곁에서 설 만한 자리. 가까운 쪽부터 봅니다.
+func _beside(at: Vector2) -> Vector2:
+	var near := signf(position.x - at.x)
+	for way: Vector2 in [Vector2(near if near != 0.0 else -1.0, 0.15), Vector2(-near if near != 0.0 else 1.0, 0.15), Vector2(0, 0.8), Vector2(0, -0.8)]:
+		var spot := at + way * BESIDE
+		if world.settle(spot).distance_to(spot) < 2.0 and world.open_line(at, spot):
+			return spot
+	return at
 
 
 ## at 까지 걸어갑니다(연출). 다 가면 face 쪽을 봅니다.

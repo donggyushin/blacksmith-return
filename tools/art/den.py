@@ -156,6 +156,9 @@ COMEBACK = {
     ],
     "shout": "떨어지면 더 아파! 안으로 파고들어!",
 }
+# 철퇴를 든 우두머리를 이기면 이어지는 장면(scripts/world/lockup.gd 의 take). 두 마디 뒤에 어두워지고, 사슬을 끄는 소리와 철창 소리 뒤에 to 맵이 열립니다.
+# 이어지는 말은 jail.py 의 LOCKUP 에 있습니다. 문장은 초안입니다
+DEFEAT = {"talk": [["chief", "……죽여라."], ["hero", "싫어. 방 하나 비었잖아. 내가 쓰던 데."]], "to": "jail_back"}
 BACK = {
     "start": [1300, 300], "reed": [1300, 420],
     # 리드가 앞장서는 길 [x, y, 멈춤]. 북쪽 길의 어귀에서 주인공을 기다렸다가, 서쪽으로 돌아 보초들의 앞(남쪽)에 섭니다
@@ -227,7 +230,7 @@ json.dump({"picture": "den.png", "walk": "den_back_walk.png", "sky": "464058", "
                       # 소란에 우두머리가 철퇴를 들고 북쪽 길에서 돌아옵니다(기획서 4.7 의 5번). 보초들을 이기면 돌아오는 장면(comeback)에서 바로 이어지고,
                       # 쓰러져 다시 할 때는 장면 없이 북쪽에 선 우두머리에게 다가가면 시작됩니다. scene 은 이 싸움부터 해 볼 때(--fight=2) 한 번 비추는 자리입니다.
                       # 곡은 첫 싸움의 것을 임시로 씁니다
-                      {"name": "den_back_chief", "armed": True, "enemies": [["chief_flail", *CHIEF]], "retry": CHIEF_RETRY, "guest": FLAIL_REFUGE, "wake_near": 620, "comeback": COMEBACK,
+                      {"name": "den_back_chief", "armed": True, "enemies": [["chief_flail", *CHIEF]], "retry": CHIEF_RETRY, "guest": FLAIL_REFUGE, "wake_near": 620, "comeback": COMEBACK, "defeat": DEFEAT,
                        "scene": {"from": CHIEF_RETRY, "near": 1500, "look": [CHIEF[0], CHIEF[1] - 20]}, "music": ["goliath", -7.0, 6.0]}]},
           open(OUT / "den_back.json", "w"), ensure_ascii=False, separators=(",", ":"))
 spots = {"start": START, "mouth": MOUTH, "chief": CHIEF, "chief_retry": CHIEF_RETRY, **{f"foe{i}": f[1:] for i, f in enumerate(FOES)}, **{f"item{i}": g[1:] for i, g in enumerate(ITEMS)}}

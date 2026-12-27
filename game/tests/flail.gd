@@ -166,8 +166,8 @@ func think(dt: float) -> Vector2:
 		"after":
 			_shot("after_%02d" % int(_done * 4.0))
 			if _done > 3.0:
-				if world.fighting or not hero.alive() or not world.guest.following:
-					return _end("FAIL 이긴 뒤에도 싸움이 남거나 리드가 돌아오지 않음", 1)
+				if world.fighting or not hero.alive() or world.lockup.beat != "mercy" or world.guest.position.distance_to(hero.position) > 150.0:
+					return _end("FAIL 이긴 뒤에도 싸움이 남거나, 가두는 장면이 시작되지 않거나, 리드가 곁에 오지 않음 %s" % world.lockup.beat, 1)
 				return _end("OK", 0)
 	return Vector2.ZERO
 

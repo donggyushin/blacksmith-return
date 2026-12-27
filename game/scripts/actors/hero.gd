@@ -79,6 +79,14 @@ func pose_fire(how: int) -> void:
 		_hot.die_down()
 
 
+## 남은 불을 거둡니다. 대검은 달아오른 채 남습니다.
+func douse() -> void:
+	if ablaze > 0.0:
+		ablaze = 0.0
+		heat = 1.0
+		_hot.die_down()
+
+
 ## 벨 때마다 달아오릅니다. 불타는 동안에는 오르지 않습니다.
 func warm(amount: float) -> void:
 	if not has_fire() or ablaze > 0.0 or heat >= 1.0:

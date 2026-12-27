@@ -163,8 +163,8 @@ func _act(hero: Hero, guest: Companion) -> Vector2:
 		"won":
 			if _time < 3.0:
 				return Vector2.ZERO
-			if world.fight != 3 or world.fighting or not guest.following:
-				return _end("FAIL 이긴 뒤에도 싸움이 남거나 리드가 돌아오지 않음", 1)
+			if world.fight != 3 or world.fighting or world.lockup.beat != "mercy" or guest.position.distance_to(hero.position) > 150.0:
+				return _end("FAIL 이긴 뒤에도 싸움이 남거나, 가두는 장면이 시작되지 않거나, 리드가 곁에 오지 않음 %s" % world.lockup.beat, 1)
 			return _fall(hero)
 		"fallen":
 			if _time < 2.2:

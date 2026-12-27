@@ -3,8 +3,9 @@
     uv run --no-project --with pillow --with numpy --with scipy --with opencv-python-headless \
         python tools/art/jail.py <굴의 그림 폴더> <내보낼 폴더>
 
-나오는 것: jail.png, jail_walk.png, jail.json. 자리와 대사는 모두 이 파일의 표에서 고칩니다.
+나오는 것: jail.png, jail_walk.png, jail.json, jail_back.json. 자리와 대사는 모두 이 파일의 표에서 고칩니다.
 감방은 북쪽 벽의 움푹한 자리이고, 남쪽이 철창(소품 jail_bars_l, jail_door, jail_bars_r)으로 막혀 있습니다.
+jail_back 은 이긴 뒤에 우두머리를 가두러 돌아온 같은 감옥입니다(기획서 4.7 의 6, 7번. 이 파일의 LOCKUP). 땅과 걸을 자리의 그림을 함께 씁니다.
 """
 import json
 import sys
@@ -54,6 +55,31 @@ WAKE = {"come": COME, "key": KEY, "talk": TALK}
 # 주인공의 가방: 놓인 자리(at), 챙기지 않고 다가가면 리드가 묻는 자리(edge: x, y, 반지름. 그 안으로는 들어가지 못함)와 묻는 말
 PACK = {"at": [884, 596], "edge": [215, 920, 130], "ask": "어이, 가방 안 챙겨?"}
 EXITS = [{"at": [96, 925], "near": 60, "to": "burrow"}]     # 공터의 옆으로 돌아가는 짧은 굴(burrow.py)
+# 우두머리를 가두는 장면(scripts/world/lockup.gd 의 play). captive 는 우두머리가 앉은 자리, hero_out 과 mate_out 은 돌아서 나간 두 사람이 서는 자리,
+# last 는 일러스트(장갑) 위로 나오는 우두머리의 혼잣말, shout 는 조작이 돌아온 뒤 동행의 말풍선입니다. 문장은 모두 초안입니다.
+# talk 는 [누가, 말, 말하기 전에 일어나는 일, 누구에게]: lift(우두머리가 고개를 듦), lock(동행이 제 열쇠로 잠금. 일러스트), back(일러스트가 걷힘), near(다가감), loud(조용해졌던 것이 돌아옴)
+LOCKUP = {
+    "captive": [850, 662], "hero_out": [392, 905], "mate_out": [286, 930],
+    "talk": [
+        ["hero", "천장 낮지? 그래도 방값은 안 받아."],
+        ["reed", "밥값도 안 받아. 밥이 안 나오거든."],
+        ["chief", "……리드. 처음부터 이럴 셈이었나.", "lift"],
+        ["reed", "검은 후배가 챙겼고, 부하들은 벌써 다 도망갔어. 남은 건 이거 하나네."],
+        ["reed", "……우리 부모님 몫은 이걸로 됐어.", "lock"],
+        ["hero", "……시시한 빚이라며.", "back", "reed"],
+        ["reed", "응. 이제 좀 시시해졌네.", "", "hero"],
+        ["hero", "나도 하나만. 그날 밤, 활은 누가 들고 나갔어?", "near", "chief"],
+        ["chief", "……대장이다. 우리를 그 대장간으로 끌고 간 놈. 일이 끝나자 제일 먼저 우리를 버렸지."],
+        ["chief", "나만 이 꼴일 수는 없지. 그놈도 끌어내려라."],
+        ["reed", "활 쏘는 대장이라……. 들어 봤어. 북쪽에 여름에도 안 녹는 호수가 있거든.", "loud", "hero"],
+        ["hero", "멀어?"],
+        ["reed", "멀지. 대신 가는 길에 마을이 있어. 거긴 밥이 나와."],
+    ],
+    "last": ["chief", "……장갑. 그깟 장갑이었나."],
+    "shout": "네 칼은 저 양반 방에 있을 거야. 따라와.",
+}
+# 두 사람이 서는 자리(동행은 자물쇠 곁)와, 끝난 뒤 동행이 앞장서는 길. 갇힌 우두머리가 보이게 감방을 더 밝힙니다
+BACK = {"start": [748, 790], "reed": [950, 758], "lead": [[286, 930, 0], [150, 925, 1]], "lamps": [[850, 560, 560, 0.42, "8c93c0"], [850, 580, 430, 1.05, "dcb891"]]}
 BRAZIERS = [[1215, 800], [455, 850]]
 # 소품 [그림, x, y, 뒤집기, 밝기]
 PROPS = [[name, x, y, False, 1] for name, x, y in BARRED] + [
@@ -76,7 +102,14 @@ json.dump({"picture": "jail.png", "walk": "jail_walk.png", "sky": "464058", "lit
            "music": ["drums_of_the_deep", -9.0, 8.0], "unarmed": True, "guest": ["reed", *REED], "door": DOOR, "wake": WAKE, "pack": PACK,
            "exits": EXITS, "fights": [], "items": [], "props": PROPS},
           open(OUT / "jail.json", "w"), ensure_ascii=False, separators=(",", ":"))
-spots = {"start": START, "come": COME, "reed": REED, "key": KEY, "pack": PACK["at"], "exit": EXITS[0]["at"]}
+# 가방은 챙겨 나갔으므로 없고, 이불은 그대로 있습니다. 문은 닫힌 채입니다
+json.dump({"picture": "jail.png", "walk": "jail_walk.png", "sky": "464058", "lit": True, "size": [W, H], "start": BACK["start"], "zones": {},
+           "braziers": BRAZIERS, "lamps": BACK["lamps"],
+           "music": ["drums_of_the_deep", -9.0, 8.0], "great": True, "guest": ["reed", *BACK["reed"]], "lead": BACK["lead"], "lockup": LOCKUP,
+           "exits": [], "fights": [], "items": [], "props": PROPS},
+          open(OUT / "jail_back.json", "w"), ensure_ascii=False, separators=(",", ":"))
+spots = {"start": START, "come": COME, "reed": REED, "key": KEY, "pack": PACK["at"], "exit": EXITS[0]["at"],
+         "back_start": BACK["start"], "back_reed": BACK["reed"], "hero_out": LOCKUP["hero_out"], "mate_out": LOCKUP["mate_out"], **{f"lead{i}": p[:2] for i, p in enumerate(BACK["lead"])}}
 bad = [k for k, (x, y) in spots.items() if not walk[y, x]]
 x0, y0, x1, y1 = DOOR["gap"]
 if walk[BARS - 10:BARS + 10, x0:x1].any():

@@ -9,8 +9,6 @@ const PACE := 150.0        # 우두머리가 걸어오는 빠르기
 const DARK := 1.8          # 어둠에서 다 드러나기까지
 const AGAIN := 2.6         # 동행의 말을 읽는 동안 사슬 소리가 되풀이되는 간격
 const RUSH := 380.0        # 동행이 곁으로 달려오는 빠르기
-const OUTSIDE := 90.0      # 멀리 있던 동행은 화면 밖 이만큼에서 달려 들어옵니다
-const BESIDE := 88.0       # 동행이 주인공의 곁에 서는 거리
 const GO := 1.3            # 카메라가 북쪽 길로 가는 시간
 const GATE := Vector2(0, 215)      # 우두머리가 나타나는 자리에서, 걸어 나오는 동안 카메라가 볼 자리까지
 const TURN := 330.0        # 우두머리가 이만큼 걸어 나오면 카메라가 함께 내려옵니다
@@ -51,7 +49,7 @@ func play(boss: FlailChief, scene: Dictionary) -> void:
 	boss.veil()
 	stage.open()
 	Sound.stop_music(1.2)
-	_call_mate()
+	guest.join(hero.position, RUSH)
 	if not await _wait(1.2, run):
 		return
 	# 2. 북쪽 어둠에서 사슬 끄는 소리가 납니다. 동행이 알아챕니다
@@ -179,31 +177,6 @@ func _process(_delta: float) -> void:
 			_face(hero, _eyes)
 		if not world.guest.dashing():
 			_face(world.guest, _eyes)
-
-
-## 동행이 주인공의 곁으로 달려옵니다. 멀리 물러나 있었으면 화면 바로 밖에서부터 달려옵니다.
-func _call_mate() -> void:
-	var guest := world.guest
-	var side := _beside()
-	var road := world.way_to(guest.position, side)
-	var seen := Rect2(world.view(), Vector2.ZERO).grow_individual(640.0, 360.0, 640.0, 360.0)
-	if not seen.grow(OUTSIDE).has_point(guest.position):
-		for i in range(road.size() - 1, -1, -1):
-			if not seen.grow(OUTSIDE).has_point(road[i]):
-				guest.place(road[i], Vector2.UP)
-				break
-	guest.dash(side, RUSH)
-
-
-## 주인공의 곁에서 동행이 설 만한 자리. 가까운 쪽부터 봅니다.
-func _beside() -> Vector2:
-	var at := world.hero.position
-	var near := signf(world.guest.position.x - at.x)
-	for way: Vector2 in [Vector2(near if near != 0.0 else -1.0, 0.15), Vector2(-near if near != 0.0 else 1.0, 0.15), Vector2(0, 0.8), Vector2(0, -0.8)]:
-		var spot := at + way * BESIDE
-		if world.settle(spot).distance_to(spot) < 2.0 and world.open_line(at, spot):
-			return spot
-	return at
 
 
 ## 가지 못하고 걸려 있으면 제자리에 세웁니다.

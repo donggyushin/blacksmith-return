@@ -45,4 +45,8 @@ cp "$cuts/fix/4_now.png" "$to/ending/cut_now.png"
 # 우두머리가 대검을 놓친 뒤에 나오는 덴 손의 컷
 cp "$art/round-2026-12-23-chief-overpower/codex2/B_front.png" "$to/ending/cut_hand.png"
 cp "$art/round-2026-12-26-grasp/codex/A_grip.png" "$to/ending/cut_grip.png"
+# 우두머리를 가두는 장면의 컷 두 장과, 감방에 앉은 우두머리
+cp "$art/round-2026-12-27-after-boss/codex2/A_lock.png" "$to/ending/cut_lock.png"
+cp "$art/round-2026-12-27-after-boss/codex2/B_glove2.png" "$to/ending/cut_glove.png"
+uv run -q --no-project --with pillow python -I tools/art/chief_sit_sheets.py
 ls "$to"/characters/*/*.png | wc -l
