@@ -153,6 +153,7 @@ func setup(rules: Dictionary) -> void:
 	people.add_child(boat)
 	people.add_child(pet)
 	pet.setup(world, "pink", Vector2.ZERO)
+	pet.tame = true
 	pet.visible = false
 	for row: Array in [["deck", rules.deck[0]], ["deck", rules.deck[1]], ["chalk", rules.chalk]]:
 		var laid := Sprite2D.new()
