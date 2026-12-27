@@ -8,6 +8,8 @@ const NEAR := 1.3          # 장갑을 내려다볼 때 다가가는 크기
 const LOOK := 1.5          # 장갑을 펴 보고 주먹을 쥐기까지
 const HOLD := 2.3          # 일러스트가 떠 있는 시간
 const GRIP := Vector2(0.5, 0.5)
+const RISE := 0.7          # 대검을 머리 위로 휘돌리며 일어서는 시간
+const SPIN := 0.14         # 일어서기 시작하고 바람 소리를 내는 때. 소리의 가장 큰 순간(0.30초 뒤)이 칼자국이 가장 큰 장에 옵니다
 
 var world: Fight
 ## 지금의 마디: hush, aside, glove, wait, grip, rise. 비어 있으면 이 장면이 아닙니다. 시험이 읽습니다.
@@ -101,8 +103,10 @@ func play(scene: Dictionary) -> void:
 	stage.drift(1.0, 0.6)
 	if not await _wait(0.2, run):
 		return
-	Sound.play("chief_sweep", 0.0, 0.0)
-	if not await _frames("overhead", 0.7, run):
+	get_tree().create_timer(SPIN, false).timeout.connect(func() -> void:
+		if run == _run:
+			Sound.play("great_spin", -1.0, 0.0))
+	if not await _frames("overhead", RISE, run):
 		return
 	stage.burst(hero.position)
 	world.shake(16.0)

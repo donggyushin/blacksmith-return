@@ -1269,8 +1269,10 @@ func hero_strike(rules: Dictionary) -> void:
 		hero.warm(minf(Rules.HEAT.most, hits * float(Rules.HEAT.heavy if slam else Rules.HEAT.hit)))
 		_stop = maxf(rules.stop, Rules.AMBUSH.stop if ambush else 0.0)
 		_shake = maxf(_shake, maxf(rules.shake, Rules.AMBUSH.shake if ambush else 0.0))
-		Sound.play("hit_heavy" if heavy or ambush else "hit")
+		Sound.play("hit_heavy" if slam or ambush else rules.get("sound_hit", "hit"))
 	if slam:
+		if rules.has("sound_land"):
+			Sound.play(rules.sound_land)
 		var struck := hero.position + hero.facing * 70.0
 		if rules.has("crack"):
 			# 금은 칼끝이 박힌 자리에서 판정의 끝까지 갈라집니다

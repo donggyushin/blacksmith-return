@@ -31,6 +31,9 @@
 | `fire_out.ogg` | Freesound 564621 + 244926 (위와 같음). 갈수록 낮아지며 잦아듦. **임시, 듣지 않음** | 모두 CC0 1.0 | 2026-12-26 |
 | `singe.ogg` | Freesound 412558 + 564621 (위와 같음). 적이 바닥의 불을 밟아 치익 하고 뎀. **임시, 듣지 않음** | 모두 CC0 1.0 | 2026-12-22 |
 | `crate_smash.ogg` | Freesound 536736 "Chop.ogg" (egomassive) + 534956 "ARROW_WOOD_IMPACT_SINGLE_ARCHERY_01" (JoeDinesSound) + 708223 "Arrow_Hit_1" (Mythmazter) + 879268 (위와 같음). 자르고 낮춰 흩뿌림. **임시, 듣지 않음** | 모두 CC0 1.0 | 2026-12-22 |
+| `great_sweep.ogg`, `great_back.ogg`, `great_spin.ogg`, `great_slam.ogg` | `chief_sweep.ogg` 와 같은 원본(877977 + 855844). 주인공의 대검이 가르는 바람. 우두머리의 것보다 높고 짧게, 네 단을 저마다 다르게. **임시, 듣지 않음** | 둘 다 CC0 1.0 | 2026-12-23 |
+| `great_land.ogg` | Freesound 733887 + 868110 + 614062 (위와 같음). 주인공의 대검이 땅에 박힘. **임시, 듣지 않음** | 모두 CC0 1.0 | 2026-12-23 |
+| `great_hit.ogg` | Freesound 385966 + 879268 + 536736 (위와 같음). 주인공의 대검의 앞 세 단이 맞음. **임시, 듣지 않음** | 모두 CC0 1.0 | 2026-12-22 |
 
 원본 주소: `https://freesound.org/s/<번호>/`
-다듬은 과정: 그림 폴더의 `round-2026-12-22-arrow-sound/pick.py` (후보 3번), `round-2026-12-22-sword-sound/pick.py` (4번), `round-2026-12-22-heavy-sound/pick.py` (2번), `round-2026-12-23-chief-sound/pick.py` (우두머리), `round-2026-12-24-jail-sound/pick.py game` (감옥), `round-2026-12-26-heat/pick.py game` (대검이 달아오르고 꺼지는 소리), `round-2026-12-26-flail-sound/pick.py game` (철퇴와 상자. 사슬만 녹음한 것이 없어 작은 쇳소리를 한 알씩 잘라 촘촘히 늘어놓음), `round-2026-12-27-comeback/pick.py game` (철퇴를 끌고 돌아오는 우두머리), `round-2026-12-27-ground-fire/pick.py game` (바닥의 불에 데는 적)
+다듬은 과정: 그림 폴더의 `round-2026-12-22-arrow-sound/pick.py` (후보 3번), `round-2026-12-22-sword-sound/pick.py` (4번), `round-2026-12-22-heavy-sound/pick.py` (2번), `round-2026-12-23-chief-sound/pick.py` (우두머리), `round-2026-12-24-jail-sound/pick.py game` (감옥), `round-2026-12-26-heat/pick.py game` (대검이 달아오르고 꺼지는 소리), `round-2026-12-26-flail-sound/pick.py game` (철퇴와 상자. 사슬만 녹음한 것이 없어 작은 쇳소리를 한 알씩 잘라 촘촘히 늘어놓음), `round-2026-12-27-comeback/pick.py game` (철퇴를 끌고 돌아오는 우두머리), `round-2026-12-27-ground-fire/pick.py game` (바닥의 불에 데는 적), `round-2026-12-27-great-sound/pick.py game` (주인공의 대검)

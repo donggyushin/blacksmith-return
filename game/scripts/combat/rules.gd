@@ -36,20 +36,21 @@ const SWORD: Array[Dictionary] = [
 ]
 ## 불의 대검(초안. 기획자가 해 보고 고칩니다). 칼은 빠르게 잇고, 대검은 느린 대신 넓게 쓸어 맞은 적을 모두 날립니다.
 ## step_at 내딛는 때(적지 않으면 누르자마자), seek 돌아설 적을 찾는 거리(적지 않으면 ASSIST.reach), fling 맞은 적이 날아가 눕는지,
-## sound 벨 때의 소리, sound_at 그 소리를 내는 때(적지 않으면 hit), hop 무거운 공격에서 뛰는 세기(뛰는 모습이 그림 안에 있으면 0), crack 내려친 땅에 남는 금의 길이, tail 그림에서 베는 장부터 끝까지의 장 수(적지 않으면 3),
+## sound 벨 때의 소리, sound_at 그 소리를 내는 때(적지 않으면 hit. 바람 소리는 차츰 커지므로, 가장 큰 순간이 hit 에 오게 앞당겨 적습니다: 그림 폴더의 round-2026-12-27-great-sound/pick.py 의 PEAK),
+## sound_hit 맞았을 때의 소리(적지 않으면 hit. 무거운 공격은 늘 hit_heavy), sound_land 땅을 내려친 소리, hop 무거운 공격에서 뛰는 세기(뛰는 모습이 그림 안에 있으면 0), crack 내려친 땅에 남는 금의 길이, tail 그림에서 베는 장부터 끝까지의 장 수(적지 않으면 3),
 ## fire 불타는 대검(HEAT)으로 벴을 때 바닥에 남는 불의 모양: arc 앞의 초승달, back 되돌려 벤 초승달, ring 둘레, line 앞으로 멀리 뻗는 한 줄.
 const GREATSWORD: Array[Dictionary] = [
 	{"motion": "sweep", "hit": 0.32, "next": 0.66, "end": 0.82, "step_at": 0.24, "lunge": 84.0, "reach": 180.0, "arc": 210.0, "damage": 34, "push": 250.0, "stop": 0.14, "shake": 13.0,
-		"seek": 235.0, "fling": true, "sound": "chief_sweep", "tail": 5, "fire": "arc"},
+		"seek": 235.0, "fling": true, "sound": "great_sweep", "sound_at": 0.20, "sound_hit": "great_hit", "tail": 5, "fire": "arc"},
 	# 되돌려 베기: 첫 공격이 끝난 자세에서 그대로 되돌아와, 젖히는 시간이 짧습니다
 	{"motion": "sweep_back", "hit": 0.26, "next": 0.62, "end": 0.80, "step_at": 0.18, "lunge": 84.0, "reach": 180.0, "arc": 210.0, "damage": 34, "push": 250.0, "stop": 0.14, "shake": 13.0,
-		"seek": 235.0, "fling": true, "sound": "chief_sweep", "tail": 5, "fire": "back"},
+		"seek": 235.0, "fling": true, "sound": "great_back", "sound_at": 0.16, "sound_hit": "great_hit", "tail": 5, "fire": "back"},
 	# 머리 위로 크게 휘돌려 베기: 몸은 앞을 본 채 검만 한 바퀴 돌고, 칼자국이 한 바퀴를 채우는 때에 둘레의 적이 모두 맞습니다. 두 발을 붙이고 있어 조금만 내딛습니다
 	{"motion": "overhead", "hit": 0.40, "next": 0.70, "end": 0.88, "step_at": 0.12, "lunge": 24.0, "reach": 185.0, "arc": 360.0, "damage": 34, "push": 250.0, "stop": 0.15, "shake": 14.0,
-		"seek": 235.0, "fling": true, "sound": "chief_sweep", "sound_at": 0.10, "tail": 5, "fire": "ring"},
+		"seek": 235.0, "fling": true, "sound": "great_spin", "sound_at": 0.10, "sound_hit": "great_hit", "tail": 5, "fire": "ring"},
 	# 뛰어 내려치기: 머리 위로 올라간 검을 그대로 내려찍습니다. 가장 느리고 가장 아픕니다. 계속 누르면 다시 첫 공격으로 이어집니다
 	{"motion": "slam", "hit": 0.42, "next": 0.88, "end": 1.02, "step_at": 0.10, "lunge": 110.0, "reach": 195.0, "arc": 110.0, "damage": 62, "push": 320.0, "stop": 0.18, "shake": 18.0,
-		"seek": 260.0, "heavy": true, "hop": 0.0, "crack": 75.0, "sound": "chief_slam", "tail": 5, "fire": "line"},
+		"seek": 260.0, "heavy": true, "hop": 0.0, "crack": 75.0, "sound": "great_slam", "sound_at": 0.26, "sound_land": "great_land", "tail": 5, "fire": "line"},
 ]
 ## 대검의 열(기획서 14장 56번. 값은 초안). 벨 때마다 칼끝부터 달아오르고, 다 달아오르면 기술(W)로 불을 풀어 잠깐 동안 불타는 대검으로 싸웁니다.
 const HEAT := {
