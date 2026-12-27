@@ -1280,7 +1280,7 @@ func flare() -> void:
 	Sound.play("fire_burst", 0.0, 0.03)
 
 
-## 뻗어 가는 불길이 적을 한 번 크게 뎁니다. 작은 적은 움찔하고, 우두머리는 다치기만 합니다.
+## 바닥의 불을 밟거나 뻗어 가는 불길에 휩싸인 적이 한 번 크게 뎁니다. 작은 적은 움찔하고, 우두머리는 다치기만 합니다.
 func scorch(foe: Bandit, damage: float, way: Vector2) -> void:
 	way = way.normalized() if way != Vector2.ZERO else hero.facing
 	if foe.solid:
@@ -1288,7 +1288,8 @@ func scorch(foe: Bandit, damage: float, way: Vector2) -> void:
 	else:
 		foe.take(damage, way, 60.0, false)
 	_flying_embers(foe.position + Vector2(0, -50), way, 14)
-	Sound.play("hit", -4.0)
+	_flying_embers(foe.position + Vector2(0, -30), Vector2.UP, 10)
+	Sound.play("singe", -1.0)
 
 
 func _flying_embers(at: Vector2, way: Vector2, count: int) -> void:

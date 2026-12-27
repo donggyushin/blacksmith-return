@@ -23,6 +23,7 @@ const BAR := Vector2(160, 8)
 const BAR_AT := Vector2(58, 29)
 const TEXT_X := 58.0
 const MATE_AT := Vector2(16, 66)
+const BURNT := 0.55        # 우두머리가 불에 탄 만큼이 막대에 남아 있는 시간
 
 var world: Fight
 var _face := Control.new()
@@ -31,6 +32,8 @@ var _shade := ColorRect.new()
 var _lag := 1.0
 var _red := 0.0
 var _boss_lag := 1.0
+var _boss_was := 1.0
+var _boss_hold := 0.0     # 불에 탄 만큼이 사라지지 않고 막대에 남아 있을 시간
 var _boss_in := 0.0       # 우두머리의 체력 칸이 나타난 정도(0~1)
 var _toasts: Array[Dictionary] = []
 var _press := {}          # 행동 이름 → 눌린 느낌(1 → 0)
@@ -111,9 +114,16 @@ func _process(delta: float) -> void:
 	_boss_in = move_toward(_boss_in, 1.0 if chief != null and world.fighting else 0.0, delta * 2.5)
 	if chief != null and _boss_in > 0.0:
 		var left: float = chief.hp / float(chief.rules.hp)
-		_boss_lag = maxf(left, move_toward(_boss_lag, left, delta * 0.3))
+		if left < _boss_was and chief.afire > 0.0:
+			_boss_hold = BURNT
+		_boss_was = left
+		_boss_hold = maxf(0.0, _boss_hold - delta)
+		if _boss_hold <= 0.0:
+			_boss_lag = maxf(left, move_toward(_boss_lag, left, delta * 0.3))
 	else:
 		_boss_lag = 1.0
+		_boss_was = 1.0
+		_boss_hold = 0.0
 	for id: String in _press:
 		_press[id] = maxf(0.0, _press[id] - delta * 6.0)
 	_face.queue_redraw()
@@ -184,6 +194,7 @@ func _mate() -> void:
 
 ## 우두머리의 체력. 싸우는 동안 화면 위 가운데에 보입니다. 아직 임시 그림이라 네모로 그립니다.
 ## 가운데의 눈금은 싸움이 거세지는 절반입니다(대검에 불이 붙거나, 철퇴를 더 자주 이어 칩니다).
+## 주인공의 불에 타는 동안에는 막대도 달아오르고, 탄 만큼이 불꽃으로 남아 있다가 꺼지며 사라집니다.
 func _boss() -> void:
 	var chief := world.chief()
 	if chief == null or _boss_in <= 0.0:
@@ -199,11 +210,29 @@ func _boss() -> void:
 	_face.draw_rect(Rect2(at - Vector2(4, 4), Vector2(wide + 8, 22)), Color(Color("2a1c18"), _boss_in))
 	_face.draw_rect(Rect2(at - Vector2(2, 2), Vector2(wide + 4, 18)), Color(GOLD.darkened(0.35), _boss_in))
 	_face.draw_rect(Rect2(at, Vector2(wide, 14)), Color(Color("1a1216"), _boss_in))
-	_face.draw_rect(Rect2(at, Vector2(roundf(wide * _boss_lag), 14)), Color(Color("f3e6cb"), 0.85 * _boss_in))
+	var afire := chief.afire > 0.0 or _boss_hold > 0.0
+	var beat := 0.5 + 0.5 * sin(world.clock * 19.0)
+	_face.draw_rect(Rect2(at, Vector2(roundf(wide * _boss_lag), 14)), Color(Color("ffb13d").lerp(Color("ffe08a"), beat), _boss_in) if afire else Color(Color("f3e6cb"), 0.85 * _boss_in))
 	var fill := Color("ff8a2a") if chief.burning else Color("c2382c")
+	if afire:
+		fill = fill.lerp(Color("ff6a24"), 0.45 + 0.3 * beat)
 	_face.draw_rect(Rect2(at, Vector2(roundf(wide * part), 14)), Color(fill, _boss_in))
 	_face.draw_rect(Rect2(at, Vector2(roundf(wide * part), 4)), Color(fill.lightened(0.3), _boss_in))
+	if afire:
+		_lick(at + Vector2(roundf(wide * part), 0), roundf(wide * (_boss_lag - part)))
 	_face.draw_rect(Rect2(at + Vector2(roundf(wide * float(chief.rules.half)) - 1.0, -2.0), Vector2(2, 18)), Color(GOLD, 0.9 * _boss_in))
+
+
+## 막대에서 타 없어지는 자리(at 에서 오른쪽으로 wide)에 이는 작은 불꽃. 2px 칸으로 그립니다.
+func _lick(at: Vector2, wide: float) -> void:
+	var x := -4.0
+	while x < wide + 4.0:
+		var tall := 5.0 + 5.0 * sin(world.clock * 13.0 + x * 0.9) + 3.0 * sin(world.clock * 29.0 + x * 1.7)
+		if tall > 1.0:
+			tall = roundf(tall * 0.5) * 2.0
+			_face.draw_rect(Rect2(at + Vector2(x, -tall), Vector2(2, tall)), Color(Color("ff7a2a"), 0.85 * _boss_in))
+			_face.draw_rect(Rect2(at + Vector2(x, -tall * 0.5), Vector2(2, tall * 0.5)), Color(Color("ffd76a"), 0.9 * _boss_in))
+		x += 2.0
 
 
 func _slot(slot: Dictionary) -> void:

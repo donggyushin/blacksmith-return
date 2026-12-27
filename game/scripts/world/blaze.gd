@@ -122,14 +122,17 @@ func step(dt: float) -> void:
 	queue_redraw()
 
 
-## 주인공의 불에 닿은 적. 몸에 불이 붙고, 뻗어 가는 불길이 막 솟는 자리에 있었으면 한 번 크게 뎁니다.
+## 주인공의 불에 닿은 적. 몸에 불이 붙고, 타고 있는 불을 막 밟았거나 뻗어 가는 불길이 발밑에서 솟았으면 한 번 크게 뎁니다.
+## 가로로 벤 자리의 불이 막 붙을 때는 이미 대검에 베인 뒤라 크게 데지 않습니다.
 func _sear(spot: Dictionary) -> void:
 	for foe: Bandit in world.foes.duplicate():
 		if not foe.can_be_hit() or Rules.span(foe.position - spot.at) > fire.radius + foe.radius * 0.5:
 			continue
-		foe.catch_fire(fire.cling)
+		var hard: bool = foe.tread_fire() and spot.t >= fire.flare_time
 		if spot.struck != null and spot.t < fire.flare_time and not spot.struck.has(foe):
 			spot.struck[foe] = true
+			hard = true
+		if hard:
 			world.scorch(foe, fire.flare, foe.position - spot.at)
 
 

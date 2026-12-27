@@ -34,6 +34,8 @@ var _sting := 0.0
 var _cinder := 0.0
 var _aglow := false
 var _seared := 0.0        # 방금 덴 만큼의 붉은 번쩍임 1~0
+var _off_fire := 9.0      # 주인공의 불을 마지막으로 밟은 뒤 지난 시간
+var _blazing: BodyFire    # 몸에 붙은 불꽃. 처음 불이 붙을 때 만듭니다
 ## 숨 쉬는 때와 둘러보는 때. 여럿이 똑같이 움직이지 않게 선 자리로 어긋나게 합니다.
 var _breath := 0.0
 var _glance := -1.0       # 둘러보기 시작한 뒤의 시간. 음수면 둘러보지 않습니다
@@ -330,25 +332,39 @@ func catch_fire(sec: float) -> void:
 		afire = maxf(afire, sec)
 
 
+## 바닥에 깔린 주인공의 불을 밟고 있습니다. 막 밟기 시작했으면 true. 잠깐 벗어났다가 다시 밟은 것은 이어서 밟은 것으로 봅니다.
+func tread_fire() -> bool:
+	var fresh: bool = _off_fire > Rules.HERO_FIRE.again
+	_off_fire = 0.0
+	catch_fire(Rules.HERO_FIRE.cling)
+	return fresh
+
+
 ## 몸에 붙은 불로 조금씩 다치고 불티가 날립니다. 화면이 멈춘 동안에는 부르지 않습니다.
 func smolder(dt: float) -> void:
 	_sting = maxf(0.0, _sting - dt)
-	_seared = maxf(0.0, _seared - dt * 6.0)
+	_seared = maxf(0.0, _seared - dt * 4.0)
+	_off_fire += dt
+	if _blazing:
+		_blazing.follow(afire > 0.0 and alive(), _seared, state in ["flung", "lie", "dead"], dt)
 	if afire <= 0.0:
 		if _aglow:
 			_aglow = false
 			figure.light(0.0)
 		return
+	if _blazing == null:
+		_blazing = BodyFire.new()
+		_blazing.wear(self)
 	afire -= dt
 	_aglow = true
-	figure.light(0.24 + 0.05 * sin(world.clock * 23.0) + 0.42 * _seared)
+	figure.light(0.42 + 0.06 * sin(world.clock * 23.0) + 0.4 * _seared)
 	_cinder -= dt * radius / 20.0
 	while _cinder < 0.0:
 		_cinder += CINDER
 		world.ember(position + Vector2(randf_range(-1.0, 1.0) * radius, -randf_range(0.15, 0.85) * head - air))
 	if _sting <= 0.0 and alive():
 		_sting = Rules.HERO_FIRE.tick
-		sear(Rules.HERO_FIRE.burn)
+		sear(Rules.HERO_FIRE.floor if _off_fire < 0.1 else Rules.HERO_FIRE.burn)
 
 
 ## 불에 덴 만큼 다칩니다. 베인 것이 아니라서 움찔하거나 밀려나지 않습니다. 남은 체력이 다하면 쓰러집니다.

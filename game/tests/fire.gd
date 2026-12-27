@@ -2,7 +2,9 @@ extends Node
 ## 대검의 열과 불(Rules.HEAT, HERO_FIRE)의 시험. 돌아온 공터의 보초 네 명을 곁에 세워 두고 차례로 확인합니다.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=den_back --fight=1 --fire [--shots=폴더]
 ## 막 쥔 대검은 다 달아 있음 → 다 달아오르기 전의 W 는 아무 일도 없음 → 베어서 달아오름 → W 로 불을 풀면 둘레가 데고 밀려남 → 바닥의 불은 적만 뎀
-## → 넷째 단의 불길이 멀리 선 적까지 한 번 닿음 → 정해진 시간 뒤에 꺼짐 → 다시 시작하면 처음의 열로 돌아감. 끝까지 가면 FIRE OK.
+## → 넷째 단의 불길이 멀리 선 적까지 한 번 닿음 → 벗어나 있던 적이 불을 밟으면 한 번 크게 데고, 벗어난 뒤에도 잠깐 탐 → 정해진 시간 뒤에 꺼짐
+## → 다시 시작하면 처음의 열로 돌아감. 끝까지 가면 FIRE OK.
+## 우두머리가 바닥의 불을 가로질러 걸으면 얼마나 다치고 어떻게 보이는지:  ... -- --map=den_back --fight=2 --fire [--shots=폴더]
 
 const SPOT := Vector2(950, 900)
 const TOUGH := 9000.0
@@ -17,6 +19,9 @@ var _hp := {}
 var _lit_at := 0.0
 var _pressed := false
 var _far := 0
+var _first := 0.0          # 불을 밟은 순간에 다친 만큼
+var _lag := 0.0            # 막대에 남은 탄 자리가 가장 길 때
+var _n := 0
 
 
 func _ready() -> void:
@@ -31,6 +36,8 @@ func think(dt: float) -> Vector2:
 	if world.clock > 60.0:
 		return _end("FAIL %s 에서 멈춤" % _part, 1)
 	world.coach.visible = false      # 처음 뜨는 안내 창이 사진을 가리지 않게
+	if world.chief() != null:
+		return _cross(hero, world.chief() as FlailChief)
 	if not world.fighting:
 		return Vector2.ZERO
 	if _part != "again":
@@ -107,7 +114,7 @@ func think(dt: float) -> Vector2:
 			if _t > 0.5:
 				_shot("5_line_far")
 			if _t > 0.62:
-				var most: int = Rules.HERO_FIRE.flare + Rules.HERO_FIRE.burn * 3
+				var most: int = Rules.HERO_FIRE.flare + Rules.HERO_FIRE.floor * 2
 				if _far == 0 or TOUGH - world.foes[3].hp > most:
 					return _end("FAIL 멀리 선 적이 불길에 다친 만큼이 %d (0 보다 크고 %d 이하여야 함)" % [TOUGH - world.foes[3].hp, most], 1)
 				print("멀리 선 적이 불길에 다친 만큼 %d" % (TOUGH - world.foes[3].hp))
@@ -126,6 +133,29 @@ func think(dt: float) -> Vector2:
 					return _end("FAIL 주인공이 제 불에 뎀", 1)
 				if world.foes[3].hp >= _hp[3] or world.foes[3].afire <= 0.0:
 					return _end("FAIL 바닥의 불이 적을 데지 않음", 1)
+				_go("step")
+		"step":
+			# 불에서 벗어나 있다가 다시 밟습니다
+			var out := _t < 0.9 or _t > 1.2
+			_stand([Vector2(300, 60), Vector2(300, -60), Vector2(320, 0), Vector2(0, -420) if out else Vector2(0, 300)])
+			var foe := world.foes[3]
+			if _t < 0.85:
+				foe.hp = TOUGH
+				foe.afire = 0.0
+			elif not out:
+				_first = TOUGH - foe.hp
+				_shot("6_step")
+			elif foe.afire > 0.0:
+				if foe._blazing == null or not foe._blazing.visible:
+					return _end("FAIL 타는 적의 몸에 불꽃이 보이지 않음", 1)
+			elif _t > 3.4:
+				var fire: Dictionary = Rules.HERO_FIRE
+				var after := TOUGH - foe.hp - _first
+				if _first != fire.flare + fire.floor or after < fire.burn * 3 or after > fire.burn * 5:
+					return _end("FAIL 불을 밟은 순간에 다친 만큼 %d, 벗어난 뒤에 다친 만큼 %d" % [_first, after], 1)
+				if foe._blazing.visible:
+					return _end("FAIL 불이 꺼진 적의 몸에 불꽃이 남음", 1)
+				print("불을 밟은 순간 %d, 벗어난 뒤 %d" % [_first, after])
 				_go("last")
 		"last":
 			_stand([Vector2(300, 60), Vector2(300, -60), Vector2(320, 0), Vector2(300, 120)])
@@ -146,6 +176,56 @@ func think(dt: float) -> Vector2:
 			elif world.deaths > 0 and hero.alive():
 				if not hero.can_release() or hero.ablaze > 0.0 or world.flames.count() > 0:
 					return _end("FAIL 다시 할 때 열이 %.2f, 불이 %.1f초" % [hero.heat, hero.ablaze], 1)
+				return _end("OK", 0)
+	return Vector2.ZERO
+
+
+## 우두머리가 뻗어 있는 불을 제 빠르기로 가로질러 걷습니다.
+func _cross(hero: Hero, chief: FlailChief) -> Vector2:
+	if chief == null or world.cinema.busy:
+		return Vector2.ZERO
+	var fire: Dictionary = Rules.HERO_FIRE
+	var full := float(chief.rules.hp)
+	var lost := full - chief.hp
+	hero.safe = 9.0
+	hero.figure.modulate.a = 1.0
+	hero.facing = Vector2.DOWN
+	match _part:
+		"early":
+			hero.position = SPOT
+			chief.position = SPOT + Rules.screen(Vector2(330, 330))
+			chief.awake = true
+			if world.fighting:
+				_go("lay")
+		"lay":
+			chief.awake = false
+			if _t > 1.0:
+				world.flames.line(hero.position, hero.facing)
+				_go("grow")
+		"grow":
+			if _t > 0.7:
+				var from := SPOT + Rules.screen(Vector2(330, 330))
+				var to := SPOT + Rules.screen(Vector2(-330, 330))
+				chief.tread([[from.x, from.y], [to.x, to.y]], chief.rules.speed)
+				_go("cross")
+		"cross":
+			if _shots != "" and _t > _n * 0.1:
+				_shot("cross_%02d" % _n)
+				_n += 1
+			if _first == 0.0 and lost > 0.0:
+				_first = lost
+				_lit_at = world.clock
+			_lag = maxf(_lag, world.hud._boss_lag - chief.hp / full)
+			if chief.afire > 0.0 and world.clock - _lit_at > 0.1 and not chief._blazing.visible:
+				return _end("FAIL 타는 우두머리의 몸에 불꽃이 보이지 않음", 1)
+			if _t > 5.0:
+				print("우두머리가 불을 가로질러 걸으면: 밟은 순간 %d, 모두 %d, 막대에 남은 탄 자리 %.1f%%" % [_first, lost, _lag * 100.0])
+				if _first < fire.flare or lost < fire.flare + fire.floor + fire.burn * 3 or lost > fire.flare + fire.floor * 3 + fire.burn * 5:
+					return _end("FAIL 우두머리가 불을 밟아 다친 만큼이 이상함", 1)
+				if _lag < 0.02 or world.hud._boss_lag > chief.hp / full + 0.001:
+					return _end("FAIL 막대에 탄 자리가 보이지 않거나 사라지지 않음", 1)
+				if chief._blazing.visible or chief.afire > 0.0:
+					return _end("FAIL 우두머리의 불이 꺼지지 않음", 1)
 				return _end("OK", 0)
 	return Vector2.ZERO
 
