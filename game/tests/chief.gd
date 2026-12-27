@@ -8,6 +8,8 @@ extends "res://tests/bot.gd"
 ##   --lag=S    예고를 보고 S 초 뒤에야 움직입니다.
 ##   --mash     피하지 않고 베기만 합니다. 이기면 안 됩니다.
 ##   --why      맞을 때마다 무엇에 맞았는지 적습니다.
+##
+## 우두머리와 한꺼번에 쓰러진 판:  ... -- --map=den --fight=1 --chief --together  (진 것으로 하지 않고, 일어난 뒤에 압도하는 연출이 이어지는지)
 
 const MOST := 280.0
 
@@ -17,6 +19,7 @@ var _slip := 0.0
 var _lag := 0.0
 var _mash := false
 var _why := false
+var _together := false
 var _wins := 0
 var _beats: Array[String] = []
 static var _carried := -1      # 제목 뒤에 감옥으로 들고 가야 할 회복약의 수. 음수면 아직 넘어가지 않았습니다
@@ -55,6 +58,8 @@ func _ready() -> void:
 			_mash = true
 		elif arg == "--why":
 			_why = true
+		elif arg == "--together":
+			_together = true
 
 
 func think(dt: float) -> Vector2:
@@ -92,12 +97,23 @@ func think(dt: float) -> Vector2:
 			if world.fighting:
 				if Rules.span(hero.position - chief.position) > world._data.fights[1].wake_near + 20.0:
 					return _end("FAIL 다가가기 전에 싸움이 시작됨", 1)
-				_part = "fall"
+				_part = "together" if _together else "fall"
 				_done = 0.0
 				return Vector2.ZERO
 			if hero.position.distance_to(Vector2(world._data.fights[1].retry[0], world._data.fights[1].retry[1])) > 400.0 and _done < 0.5:
 				return _end("FAIL 다시 할 자리에서 시작하지 않음 %s" % hero.position, 1)
 			return (chief.position - hero.position).normalized()
+		"together":
+			if _done < 0.1 and hero.alive() and chief.alive():
+				chief.take(chief.hp, Vector2.UP, 0.0, false)
+				hero.safe = 0.0
+				hero.take(hero.hp, Vector2.DOWN)
+			elif _done > 0.5 and _done < 0.6 and (world.over or hero.alive()):
+				return _end("FAIL 쓰러져 있는데 연출이 시작됨", 1)
+			elif _done > 8.0:
+				if not world.over or world.ending.beat != "kneel" or not world.dialog.open or not hero.alive():      # 무릎 꿇은 우두머리 앞에서 첫마디가 나와 있어야 합니다
+					return _end("FAIL 함께 쓰러진 뒤 압도하는 연출로 이어지지 않음 (%s)" % world.ending.beat, 1)
+				return _end("OK 함께 쓰러져도 압도하는 연출로 이어짐", 0)
 		"fall":
 			# 조금 싸우다 일부러 쓰러집니다. 우두머리 앞에서, 채워진 체력으로 다시 해야 합니다
 			if hero.alive() and _done < 4.0:

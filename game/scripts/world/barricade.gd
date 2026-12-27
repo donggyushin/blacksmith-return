@@ -9,6 +9,7 @@ extends RefCounted
 const SPREAD := 200.0      # 불이 1초에 번지는 거리
 const BURN := 2.6          # 불이 붙고 나서 무너지기까지
 const SAG := [1.5, 2.1]    # 그 사이에 더미가 덜컥 내려앉는 때
+const SIGHT := 400.0       # 더미가 이만큼 가까워지면 두 사람이 알아보고 말을 나눕니다(맵 json 의 sight)
 const HINT_AT := 3         # 불 없이 이만큼 베면 동행이 귀띔하고, 그 뒤로도 AGAIN 번마다 되풀이합니다
 const AGAIN := 6
 const WAIT := 1.4          # 다 달아오른 뒤 이만큼 불을 풀지 않으면 조작을 알려 줍니다(coach.gd 의 release)
@@ -47,6 +48,8 @@ var _fires: Array[Dictionary] = []      # flame 불기둥, x 가운데에서 잰
 var _glow: PointLight2D           # 타는 불의 빛
 var _day: PointLight2D            # 바깥에서 드는 빛
 var _rays: Flame                  # 무너진 뒤 비껴드는 빛줄기
+var _known := false               # 더미를 알아보았는지
+var _talk := 0.0                  # 알아보고 나누는 말이 끝나기까지 남은 시간
 var _t := 0.0                     # 불이 붙은 뒤 지난 시간
 var _from := 0.0                  # 불이 붙은 자리(가운데에서 잰 x)
 var _full := 0.0                  # 다 달아오른 채 지난 시간
@@ -68,6 +71,8 @@ func reset(world_: Fight, rules: Dictionary) -> void:
 	cause = ""
 	open = false
 	blows = 0
+	_known = false
+	_talk = 0.0
 	_full = 0.0
 	_jolt = 0.0
 	_sags = 0
@@ -161,7 +166,7 @@ func struck(blow: Dictionary, burning: bool) -> void:
 		blows += 1
 		hero.warm(Rules.HEAT.heavy if heavy else Rules.HEAT.hit)
 		if blows % AGAIN == HINT_AT and world.guest:
-			world.speech.say(world.guest, _rules.hint, 0.2, 3.4)
+			world.speech.say(world.guest, _rules.hint, _talk + 0.2, 3.4)
 
 
 ## 불을 풀 때 터진 불(Fight.hero_release). 둘레의 적이 데는 거리와 같습니다.
@@ -188,7 +193,10 @@ func step(dt: float) -> void:
 		return
 	_jolt = move_toward(_jolt, 0.0, dt * 4.0)
 	_pile.position.x = _at.x + roundf(sin(world.clock * 70.0) * 2.0 * _jolt) * 2.0
+	_talk = maxf(0.0, _talk - dt)
 	if cause == "":
+		if not _known and world.guest and world.hero.position.distance_to(_at) < SIGHT:
+			_notice()
 		var close := Rules.span(_near(world.hero.position) - world.hero.position) < Rules.HEAT.reach
 		_full = _full + dt if close and world.hero.can_release() else 0.0
 		var fire := world.flames.touching(_box)
@@ -219,6 +227,15 @@ func step(dt: float) -> void:
 		var fire: Dictionary = _fires.pick_random()
 		if randf() < fire.flame.power:
 			world.ember(_at + Vector2(fire.x + randf_range(-22, 22), fire.flame.position.y - randf_range(10.0, 60.0)))
+
+
+## 더미를 처음 알아보고 나누는 말. 걸음을 멈추지 않고 말풍선으로 흐릅니다.
+func _notice() -> void:
+	_known = true
+	for line: Array in _rules.get("sight", []):
+		var stay := Speech.reading(line[1])
+		world.speech.say(world.hero if line[0] == "hero" else world.guest, line[1], _talk + 0.2, stay)
+		_talk += stay + 0.2
 
 
 ## at 에서 가장 가까운, 막는 자리의 가장자리.

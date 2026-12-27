@@ -31,6 +31,11 @@ func say(who: Node2D, text: String, after := 0.0, stay := STAY) -> void:
 	_said.append({"who": who, "text": text, "t": -after, "stay": stay})
 
 
+## 읽는 데 걸리는 만큼 말풍선이 머무는 시간.
+static func reading(text: String) -> float:
+	return clampf(0.8 + 0.085 * text.length(), 1.5, 3.2)
+
+
 func clear() -> void:
 	_said.clear()
 

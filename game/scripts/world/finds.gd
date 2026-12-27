@@ -67,7 +67,7 @@ func step(dt: float) -> void:
 	_wait -= dt
 	if _wait <= 0.0 and not _lines.is_empty():
 		var line: Array = _lines.pop_front()
-		var stay := clampf(0.8 + 0.085 * (line[1] as String).length(), 1.5, 3.2)
+		var stay := Speech.reading(line[1])
 		world.speech.say(world.hero if line[0] == "hero" else world.guest, line[1], 0.01, stay)
 		_wait = stay + GAP
 	for id: String in _rattle.keys():

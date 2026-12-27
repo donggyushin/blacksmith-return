@@ -31,7 +31,7 @@ func _ready() -> void:
 	title.add_theme_font_size_override("font_size", 44)
 	column.add_child(title)
 	_add(column, "계속하기", close)
-	_add(column, "처음부터", _restart)
+	_add(column, "이 맵 처음부터", _restart)
 	_add(column, "설정", _settings.open)
 	_settings.closed.connect(func() -> void: _buttons[2].grab_focus())
 	add_child(_settings)

@@ -108,9 +108,10 @@ BACK = {
         ["den_log_seat", 770, 1975, False, 1], ["den_log_seat", 400, 1905, True, 1], ["exit_barrel_down", 350, 1830, False, 1],
     ],
     # 입구를 막은 더미(scripts/world/barricade.gd). at 은 밑변의 가운데, wide·deep 은 막는 자리의 너비와 북쪽으로의 깊이, gap 은 타고 난 뒤 트이는 너비입니다.
-    # hint 는 불 없이 베기만 할 때 동행이 귀띔하는 말(초안)이고, light 는 무너진 뒤 바깥에서 드는 빛 [x, y, 폭, 세기, 색](동트기 전의 푸른 빛. 제안)입니다
+    # sight 는 더미를 처음 보고 나누는 말, hint 는 불 없이 베기만 할 때 동행이 귀띔하는 말(모두 초안)이고, light 는 무너진 뒤 바깥에서 드는 빛 [x, y, 폭, 세기, 색](동트기 전의 푸른 빛. 제안)입니다
     "barricade": {
         "at": [452, 2150], "wide": 260, "deep": 80, "gap": 110, "whole": "exit_barricade", "burnt": "exit_barricade_burnt",
+        "sight": [["reed", "부하들이 도망가면서 입구를 막아 놨네."], ["hero", "우리가 쫓아갈까 봐?"], ["reed", "아니, 그 양반이 쫓아올까 봐."]],
         "hint": "그걸 다 베려면 해 뜨겠다. 태우는 게 빠르지 않아?", "light": [450, 2330, 1700, 1.6, "cddcff"],
         "music": ["world_op2", -12.0, 8.0]},      # 무너지는 순간부터 시작 화면의 주제곡이 돌아옵니다
 }

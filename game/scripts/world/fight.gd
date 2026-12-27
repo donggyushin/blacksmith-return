@@ -331,7 +331,7 @@ func restart() -> void:
 ## 쓰러진 싸움 앞에서 다시 합니다. 맵 json 의 싸움에 retry 자리가 있으면 거기서, 주운 물건을 그대로 들고 일어납니다.
 func _retry() -> void:
 	var rules: Dictionary = _data.fights[fight] if fight < _data.fights.size() else {}
-	if rules.has("defeat") and not chief().alive():
+	if fighting and chief() != null and not chief().alive():
 		hero.hp = Rules.HERO.hp
 		hero.enter("idle")
 		return
@@ -801,7 +801,7 @@ func _check() -> void:
 				_gate.visible = true
 				Sound.play("gate", -3.0)
 		return
-	if living or (_data.fights[fight].has("defeat") and not hero.alive()):      # 우두머리와 함께 쓰러졌으면, 일어난 뒤(_retry)에 이긴 것으로 이어집니다
+	if living or (chief() != null and not hero.alive()):      # 우두머리와 함께 쓰러졌으면, 일어난 뒤(_retry)에 이긴 것으로 이어집니다
 		return
 	fighting = false
 	if fight + 1 < _data.fights.size():

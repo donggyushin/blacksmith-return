@@ -35,6 +35,7 @@ one "우두머리를 가두는 장면" "LOCKUP OK" 12000 -- --map=den_back --fig
 one "철퇴를 든 우두머리" "FLAIL OK" 12000 -- --map=den_back --fight=2 --flail & pids+=($!)
 one "대검의 열과 불" "FIRE OK" 4200 -- --map=den_back --fight=1 --fire & pids+=($!)
 one "불을 밟은 우두머리" "FIRE OK" 1800 -- --map=den_back --fight=2 --fire & pids+=($!)
+one "우두머리와 함께 쓰러짐" "CHIEF OK" 1500 -- --map=den --fight=1 --chief --together & pids+=($!)
 one "부서지는 짐" "SMASH OK" 6000 -- --map=den --smash & pids+=($!)
 one "막힌 입구를 태우고 나가기" "WAY_OUT OK" 6000 -- --map=cave_back --way_out & pids+=($!)
 one "우두머리의 방" "LAIR OK" 9000 -- --map=lair --lair & pids+=($!)

@@ -1,7 +1,7 @@
 extends Node
 ## 막힌 굴 입구를 불의 대검으로 태우고 나가는 길(cave_back)의 시험.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=cave_back --way_out [--shots=폴더] [--every=0.1]
-## 북쪽 길에서 더미까지 달림(대검을 들고, 동행이 따라옴) → 걷거나 굴러도 지나가지 못함 → 불 없이 베면 대검만 달아오르고, 동행이 귀띔함 → 불을 풀지 않고 있으면 안내가 한 번만 나옴
+## 북쪽 길에서 더미까지 달림(대검을 들고, 동행이 따라옴. 더미를 보면 누가 막았는지 말을 나눔) → 걷거나 굴러도 지나가지 못함 → 불 없이 베면 대검만 달아오르고, 동행이 귀띔함 → 불을 풀지 않고 있으면 안내가 한 번만 나옴
 ## → W 로 불을 풀면 터진 불이 옮겨 붙어, 양옆으로 번지며 타다가 무너져 길이 트임 → 다시 시작하면 더미가 도로 막음 → 불타는 대검으로 베거나(blade) 바닥에 남긴 불이 닿아도(floor) 붙음
 ## → 트인 입구로 나가면 만드는 중이라는 한 줄로 끝남. 끝까지 가면 WAY_OUT OK, 어긋나면 WAY_OUT FAIL.
 ## 막혀 있는 동안에는 바닥의 불이 더미 너머에 붙지 않고, 한꺼번에 켜진 빛은 엔진의 한도(16개)를 넘지 않습니다.
@@ -19,6 +19,7 @@ var _t := 0.0
 var _step := 0
 var _heat := 0.0
 var _hinted := false
+var _told := {}           # 더미를 보고 나눈 말
 var _carded := 0
 var _was := ""
 var _want := ""           # 이번에 불이 붙어야 하는 까닭
@@ -61,6 +62,8 @@ func think(dt: float) -> Vector2:
 		_carded += 1
 	_was = world.coach.now
 	_hinted = _hinted or world.speech.showing().has(world._data.barricade.hint)
+	for line: String in world.speech.showing():
+		_told[line] = true
 	_lights = maxi(_lights, get_tree().root.find_children("*", "PointLight2D", true, false).filter(func(lamp: PointLight2D) -> bool: return lamp.enabled and lamp.is_visible_in_tree()).size())
 	if _lights > 16:
 		return _end("FAIL 빛이 %d개라 땅 그림이 다 받지 못함(엔진의 한도 16)" % _lights, 1)
@@ -112,8 +115,8 @@ func think(dt: float) -> Vector2:
 				print("달아오르기까지 %d번 벰, %.1f초" % [pile.blows, _t])
 				if _from != "":
 					return _end("OK (cut 만)", 0)
-				if not _hinted:
-					return _end("FAIL 동행이 귀띔하지 않음", 1)
+				if not _hinted or not world._data.barricade.sight.all(func(line: Array) -> bool: return _told.has(line[1])):
+					return _end("FAIL 더미를 보고도 말을 나누지 않거나 귀띔하지 않음 %s" % [_told.keys()], 1)
 				_start("wait")
 			elif not hero.can_release() and hero.state != "attack" or hero.state == "attack" and hero._struck:
 				if not hero.can_release():
