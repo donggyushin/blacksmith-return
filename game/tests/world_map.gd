@@ -1,0 +1,118 @@
+extends Node
+## 세계의 지도만 따로 여는 시험(펼치기, 표시, 길, 다가가기).  ./game/tests/godot.sh --behind --path game --fixed-fps 60 res://tests/world_map.tscn -- [--shots=폴더]
+## 다른 그림으로 보기: --picture=<그림 파일>. 곳과 길의 자리(story/atlas.gd)가 그 그림에서도 맞는지 사진으로 봅니다.
+## 끝까지 맞으면 WORLD_MAP OK, 어긋나면 WORLD_MAP FAIL. M 으로 여닫는 것은 tests/keys.gd, 지도를 얻는 것은 tests/lair.gd 가 봅니다.
+
+var _shots := ""
+var _failed := 0
+var _count := 0
+var _map := WorldMap.new()
+
+
+func _ready() -> void:
+	var back := ColorRect.new()
+	back.color = Color("ffd684")
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(back)
+	_map.size = Vector2(1280, 720)      # 창 없이(headless) 돌리면 화면이 세로로 길게 잡혀서 크기를 정해 둡니다
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="):
+			_shots = arg.trim_prefix("--shots=")
+		elif arg.begins_with("--picture="):
+			_map.art = ImageTexture.create_from_image(Image.load_from_file(arg.trim_prefix("--picture=")))
+	add_child(_map)
+	await _frames(2)
+	_atlas()
+	await _unroll()
+	await _trace()
+	await _focus()
+	print("WORLD_MAP OK" if _failed == 0 else "WORLD_MAP FAIL %d" % _failed)
+	get_tree().quit(_failed)
+
+
+## 자리의 표. 새 맵을 만들고 지도의 어느 곳인지 적지 않으면 여기서 걸립니다.
+func _atlas() -> void:
+	var inside := Rect2(0.02, 0.02, 0.96, 0.96)
+	_check("곳이 모두 그림 안에 있다", Atlas.PLACES.values().all(func(place: Dictionary) -> bool: return inside.has_point(place.at)))
+	for road: String in Atlas.ROADS:
+		var points: Array = Atlas.ROADS[road]
+		_check("%s 길은 도적 소굴에서 첫 마을까지 간다" % road, points.all(inside.has_point) and points[0].distance_to(Atlas.PLACES.den.at) < 0.05 and points[-1].distance_to(Atlas.PLACES.village.at) < 0.06)
+	var line := WorldMap._smooth(Atlas.ROADS.bridge)
+	var near := INF
+	for point in line:
+		near = minf(near, point.distance_to(Atlas.PLACES.bridge.at * WorldMap.SIZE))
+	_check("빠른 길은 다리를 지난다 (%.0f점 떨어짐)" % near, near < 20.0)
+	for file in DirAccess.get_files_at("res://assets/map"):
+		if file.ends_with(".json"):
+			_check("%s 맵이 지도의 어느 곳인지 적혀 있다" % file.get_basename(), Atlas.PLACES.has(Atlas.MAPS.get(file.get_basename(), "")))
+
+
+func _unroll() -> void:
+	_map.mark("den", true)
+	_map.unroll(0.6)
+	await _frames(1)
+	_check("말린 채로 시작한다", _map._spread < 0.2 and _map._marks[0].t == 0.0)
+	for i in 5:
+		await _shoot("unroll")
+		await _frames(5)
+	await _frames(60)
+	_check("다 펼쳐지고, 지금 있는 곳이 표시된다", _map._spread == 1.0 and _map._marks[0].t > 0.5)
+	var frame := _map._frame()
+	_check("지도 전체가 화면 안에 들어온다 %s" % frame, Rect2(Vector2.ZERO, _map.size).grow(0.5).encloses(frame) and frame.get_center().distance_to(_map.size * 0.5) < 1.0)
+	await _shoot("here")
+
+
+func _trace() -> void:
+	for road: String in Atlas.ROADS:
+		_map.trace(road, 1.5)
+		await _frames(45)
+		var half: float = _map._roads[-1].part
+		await _shoot("trace")
+		await _frames(48)
+		_check("%s 길을 1.5초에 걸쳐 그려 나간다 (절반의 때에 %.2f)" % [road, half], absf(half - 0.5) < 0.05 and _map._roads[-1].part == 1.0)
+	for place: String in Atlas.PLACES:
+		if place != "den":
+			_map.mark(place)
+	await _frames(40)
+	_check("표시와 길이 함께 남아 있다", _map._marks.size() == Atlas.PLACES.size() and _map._roads.size() == Atlas.ROADS.size())
+	await _shoot("all")
+
+
+func _focus() -> void:
+	for place: String in ["bridge", "den", "village", ""]:
+		_map.focus(place, 0.8)
+		var bare := 0
+		for i in 50:
+			await _frames(1)
+			if place != "" and not _map._frame().grow(0.5).encloses(Rect2(Vector2.ZERO, _map.size)) and _map._zoom > 1.05:
+				bare += 1
+		if place == "":
+			_check("물러나면 다시 전체가 보인다", _map._zoom == 1.0 and _map._frame().get_center().distance_to(_map.size * 0.5) < 1.0)
+		else:
+			var at := _map.spot(Atlas.PLACES[place].at)
+			_check("%s(으)로 다가가면 화면에 크게 들어오고, 빈 자리가 보이지 않는다 %s" % [place, at], Rect2(Vector2.ZERO, _map.size).grow(-150.0).has_point(at) and _map._zoom > 1.5 and bare == 0)
+			await _shoot("focus_" + place)
+	_map.trace("bridge", 5.0)
+	await _frames(3)
+	_map.clear()
+	await _frames(30)
+	_check("지우면 도중에 그리던 것도 멈춘다", _map._marks.is_empty() and _map._roads.is_empty() and _map._spread == 1.0 and _map._zoom == 1.0)
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await get_tree().process_frame
+
+
+func _shoot(label: String) -> void:
+	if _shots == "":
+		return
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(_shots.path_join("%02d_%s.png" % [_count, label]))
+	_count += 1
+
+
+func _check(what: String, ok: bool) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+	if not ok:
+		_failed += 1

@@ -264,6 +264,9 @@ func _lair() -> void:
 	await _frames(5)
 	await _same("칼로 바꿔 든 뒤")
 	_check("칼을 든 채 이어진다", world.hero.held == "sword" and not world.hero.has_fire() and world.hero.other() == "great")
+	await _tap(KEY_M)
+	_check("벽에서 뗀 지도도 남아 있어, 이어한 뒤에 펼쳐진다", world.hero.bag.count("map") == 1 and not world.finds._shut.map.visible and world.map_window.visible)
+	await _tap(KEY_M)
 	# 든 무기가 적혀 있지 않은 옛 기록(무기를 바꿀 수 없던 때의 것)
 	var old := Save.read()
 	for goods: Dictionary in [old.goods, old.entry]:

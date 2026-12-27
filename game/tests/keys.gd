@@ -80,6 +80,7 @@ func _ready() -> void:
 	_check("싸우는 중에는 R 이 듣지 않는다 %s → %s, 체력 %d, %s" % [here, world.hero.position, world.hero.hp, world.hero.state],
 		world.hero.position.distance_to(here) < 60.0 and here.distance_to(Vector2(960, 2360)) > 100.0)
 	await _bag()
+	await _map()
 	await _tap(KEY_ESCAPE)
 	_check("Esc 로 멈춘다", get_tree().paused and world.menu.visible)
 	var stopped := world.clock
@@ -112,6 +113,9 @@ func _ready() -> void:
 	world.ending.play()
 	await _frames(360)
 	_check("끝 장면이 나아간다 (%s)" % world.ending.beat, world.ending.beat not in ["", "quiet", "smile"])
+	world.hero.bag.add("map")
+	await _tap(KEY_M)
+	_check("장면이 나오는 동안에는 지도가 펼쳐지지 않는다", not world.map_window.visible and not get_tree().paused)
 	await _tap(KEY_ESCAPE)
 	await _tap(KEY_DOWN)
 	await _tap(KEY_ENTER)
@@ -122,6 +126,48 @@ func _ready() -> void:
 	await _heat()
 	print("INPUT OK" if _failed == 0 else "INPUT FAIL %d" % _failed)
 	get_tree().quit(_failed)
+
+
+## M 으로 여닫는 지도. 지도를 얻기 전이나 다른 것이 나와 있는 동안에는 펼쳐지지 않습니다.
+func _map() -> void:
+	var window := world.map_window
+	await _tap(KEY_M)
+	_check("지도를 얻기 전에는 M 을 눌러도 아무 일도 없다", not window.visible and not get_tree().paused)
+	world.hero.bag.add("map")
+	var health := world.hero.hp
+	for round: Array in [["대화가 나오는 동안", func(on: bool) -> void: world.dialog.say("hero", "……") if on else world.dialog.close()],
+			["적을 비추는 동안", func(on: bool) -> void: world.cinema.busy = on], ["맵을 넘어가는 동안", func(on: bool) -> void: world.passage.busy = on],
+			["쓰러져 있는 동안", func(on: bool) -> void: world.hero.hp = 0.0 if on else health]]:
+		round[1].call(true)
+		await _tap(KEY_M)
+		_check("%s에는 펼쳐지지 않는다" % round[0], not window.visible and not get_tree().paused)
+		round[1].call(false)
+	for key: Key in [KEY_I, KEY_ESCAPE]:
+		await _tap(key)
+		await _tap(KEY_M)
+		_check("%s 열려 있는 동안에는 펼쳐지지 않는다" % ("가방이" if key == KEY_I else "멈춤 화면이"), get_tree().paused and not window.visible)
+		await _tap(key)
+	await _tap(KEY_M)
+	var stopped := world.clock
+	_check("지도를 얻으면 M 으로 펼쳐지고 게임이 멈춘다", window.visible and get_tree().paused)
+	await _frames(12)
+	if _shots != "":
+		await _shot("map_unroll")
+	await _frames(70)
+	_check("지금 있는 곳만 표시된다", window.map._marks.map(func(sign_: Dictionary) -> String: return sign_.name) == ["도적 소굴"] and window.map._marks[0].here and window.map._roads.is_empty() and window.map._spread == 1.0)
+	if _shots != "":
+		await _shot("map")
+	await _tap(KEY_I)
+	_check("펼친 동안에는 시간이 가지 않고 가방도 열리지 않는다", world.clock == stopped and window.visible and not world.bag_window.visible)
+	await _tap(KEY_M)
+	_check("M 을 다시 누르면 접히고 이어진다", not window.visible and not get_tree().paused)
+	await _tap(KEY_M)
+	await _tap(KEY_ESCAPE)
+	_check("Esc 는 지도만 접는다", not window.visible and not world.menu.visible and not get_tree().paused)
+	await _tap(KEY_ESCAPE)
+	_check("그 뒤의 Esc 는 멈춤 화면을 연다", world.menu.visible)
+	await _tap(KEY_ESCAPE)
+	world.hero.bag.take("map")
 
 
 ## 공격을 누르면 가까운 적 쪽으로 돌아서는지. 한 명만 주인공의 왼쪽에 세워 두고 봅니다.

@@ -17,6 +17,7 @@ var hud := Hud.new()
 var coach := Coach.new()
 var menu := PauseMenu.new()
 var bag_window := BagWindow.new()
+var map_window := MapWindow.new()
 var ending := Ending.new()
 var cinema := Cinema.new()
 var speech := Speech.new()
@@ -207,6 +208,10 @@ func _ready() -> void:
 	bag_window.world = self
 	add_child(bag_window)
 	menu.bag = bag_window
+	map_window.world = self
+	map_window.here = map
+	add_child(map_window)
+	menu.map = map_window
 	add_child(menu)
 	add_child(speech)
 	add_child(dialog)

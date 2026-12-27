@@ -1,7 +1,8 @@
 extends Node
 ## 우두머리의 방의 시험.  ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=lair --lair [--shots=폴더]
-## 들어서며 리드가 말하는지 → 챙기지 않은 것이 있으면 나가지 못하고, 리드가 그것을 짚어 말하는지 → 칼 → 금고를 세 번 베어 여는지
-## → 처음부터 다시 하면 모두 되돌아가는지(여기서 한 바퀴 더) → 꼬리표 달린 물건들 → 가방에서 읽히는지 → 나가면 얻은 것을 모두 들고 다음 맵에 서는지.
+## 들어서며 리드가 말하는지 → 챙기지 않은 것이 있으면 나가지 못하고, 리드가 그것을 짚어 말하는지 → 칼 → 곧장 벽의 지도를 떼도 두 말이 끊기지 않는지
+## → 무기와 지도의 안내가 하나씩 나오고 지도가 펼쳐지는지 → 금고를 세 번 베어 여는지 → 처음부터 다시 하면 모두 되돌아가는지(여기서 한 바퀴 더)
+## → 꼬리표 달린 물건들 → 마지막으로 지도 → 가방에서 읽히는지 → 나가면 얻은 것을 모두 들고 다음 맵에 서는지.
 ## 끝까지 가면 LAIR OK, 어긋나면 LAIR FAIL.
 
 var world: Fight
@@ -17,6 +18,7 @@ var _said: Array[String] = []
 var _shown: Array = []
 var _wait := 0.0
 var _page := 0
+var _cards: Array[String] = []
 
 
 func _ready() -> void:
@@ -48,8 +50,8 @@ func _act(hero: Hero, rules: Dictionary) -> Vector2:
 		"enter":
 			if _time < 1.6:
 				return Vector2.ZERO
-			if _said != _lines(rules.enter) or not hero.has_fire() or hero.owned != ["great"] or hero.bag.gold != 0 or hero.bag.count("order") != 0 \
-					or not world.finds.found.is_empty() or not box.visible or world.finds._open.box.visible or not world.finds._shut.sword.visible:
+			if _said != _lines(rules.enter) or not hero.has_fire() or hero.owned != ["great"] or hero.bag.gold != 0 or hero.bag.count("order") != 0 or hero.bag.count("map") != 0 \
+					or not world.finds.found.is_empty() or not box.visible or world.finds._open.box.visible or not world.finds._shut.sword.visible or not world.finds._shut.map.visible:
 				return _end("FAIL %d번째로 들어선 모습이 다름 %s %s 금화 %d" % [_round + 1, _said, hero.owned, hero.bag.gold], 1)
 			_shoot("enter")
 			_go("stay")
@@ -60,11 +62,48 @@ func _act(hero: Hero, rules: Dictionary) -> Vector2:
 				return _walk(Fight._point(things[0].at))
 			if hero.owned != ["great", "sword"] or world.finds._shut.sword.visible:
 				return _end("FAIL 칼을 집었는데 들리지 않거나 그 자리에 남음 %s" % [hero.owned], 1)
+			if _round == 0:
+				_go("rush")
+				return Vector2.ZERO
 			if _time > 0.0 and _wait <= 0.0 and not _shown.is_empty():
 				_wait = 1.2
 				_shoot("sword")
 			if _heard(things[0].talk):
 				_go("past")
+		"rush":      # 칼을 두고 하는 말이 끝나기 전에 곧장 지도를 뗍니다. 앞의 말이 끊기지 않고 뒤의 말이 이어져야 합니다
+			if not world.finds.found.has("map"):
+				if world.finds.quiet():
+					return _end("FAIL 지도에 닿기 전에 칼을 두고 하는 말이 끝남", 1)
+				return _walk(Fight._point(things[3].at))
+			if _wait <= 0.0:
+				_wait = 2.4
+				_shoot("map")
+			if hero.bag.count("map") != 1 or world.finds._shut.map.visible:
+				return _end("FAIL 지도를 뗐는데 가방에 없거나 벽에 남음", 1)
+			if world.coach.now in ["swap", "map"] and not _heard(things[0].talk + things[3].talk):
+				return _end("FAIL 말이 다 끝나기 전에 안내가 나옴 %s" % [_said], 1)
+			if _heard(things[0].talk + things[3].talk) and world.finds.quiet():
+				_go("cards")
+		"cards":      # 두 안내는 하나씩 나옵니다
+			if world.coach.now != "" and (_cards.is_empty() or _cards[-1] != world.coach.now):
+				_cards.append(world.coach.now)
+				_wait = 0.4
+			elif _cards == ["swap"] and world.coach.now == "swap" and _wait <= 0.0:
+				_shoot("swap")
+				world.coach.did("swap")
+			elif _cards == ["swap", "map"] and world.coach.now == "map" and _wait <= 0.0:
+				_shoot("map")
+				world.map_window.open()      # 여는 동안 이 시험도 멈추므로, 닫는 것은 따로 맡깁니다
+				get_tree().create_timer(1.6).timeout.connect(func() -> void:
+					_shoot("window")
+					world.map_window.close())
+				_go("closed")
+			elif _cards.size() > 2 or _time > 12.0:
+				return _end("FAIL 안내의 차례가 다름 %s" % [_cards], 1)
+		"closed":
+			if world.map_window.visible or world.coach.now != "" or not world.coach.done.has("map"):
+				return _end("FAIL 지도를 펼쳐 봤는데 안내가 남아 있음 %s" % world.coach.now, 1)
+			_go("past")
 		"past":
 			return _held(things[1].left, "box")
 		"box":
@@ -95,12 +134,19 @@ func _act(hero: Hero, rules: Dictionary) -> Vector2:
 			if _wait <= 0.0:
 				_wait = 1.6
 				_shoot("stolen")
-			if _heard(things[2].talk + rules.done):
+			if _heard(things[2].talk):
+				_go("late")
+		"late":
+			return _held(things[3].left, "map")
+		"map":
+			if not world.finds.found.has("map"):
+				return _walk(Fight._point(things[3].at))
+			if _heard(things[3].talk + rules.done):
 				_go("bag")
 		"bag":      # 창을 열어 넘겨 봅니다. 게임은 멈추지 않습니다
 			if hero.bag.quick != ["potion", ""]:
 				return _end("FAIL 쓸 수 없는 것이 단축 칸에 들어감 %s" % [hero.bag.quick], 1)
-			if _page == 6:
+			if _page == 8:
 				world.bag_window.visible = false
 				_go("leave")
 			elif _page % 2 == 0:
@@ -142,7 +188,7 @@ func _open_box(hero: Hero, box: Prop, thing: Dictionary) -> Vector2:
 func _outside(hero: Hero) -> Vector2:
 	if _time < 0.5:
 		return Vector2.ZERO
-	if hero.owned != ["great", "sword"] or not hero.has_fire() or hero.bag.gold != 50 or hero.bag.count("order") != 1 or hero.bag.count("ledger") != 1 or hero.bag.count("potion") != 3:
+	if hero.owned != ["great", "sword"] or not hero.has_fire() or hero.bag.gold != 50 or hero.bag.count("order") != 1 or hero.bag.count("ledger") != 1 or hero.bag.count("map") != 1 or hero.bag.count("potion") != 3:
 		return _end("FAIL 다음 맵에 들고 온 것이 다름 %s 금화 %d %s" % [hero.owned, hero.bag.gold, hero.bag.cells.slice(0, 4)], 1)
 	return _end("OK", 0)
 
@@ -165,11 +211,13 @@ func _walk(to: Vector2) -> Vector2:
 	return (_road[0] - hero.position).normalized() if not _road.is_empty() else Vector2.ZERO
 
 
-## 이 말들을 차례대로 모두 했는지.
+## 이 말들을 끊기지 않고 차례대로 모두 했는지. 문 앞에서 붙잡는 말은 다른 말의 사이에 끼어들 수 있어 빼고 봅니다.
 func _heard(talk: Array) -> bool:
 	var want := _lines(talk)
-	for i in range(_said.size() - want.size(), -1, -1):
-		if _said.slice(i, i + want.size()) == want:
+	var asks: Array = world._data.finds.things.map(func(thing: Dictionary) -> String: return thing.left)
+	var said := _said.filter(func(line: String) -> bool: return not asks.has(line))
+	for i in range(said.size() - want.size(), -1, -1):
+		if said.slice(i, i + want.size()) == want:
 			return true
 	return false
 

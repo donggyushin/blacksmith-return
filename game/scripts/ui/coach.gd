@@ -11,6 +11,7 @@ const CARDS := {
 	"grasp": ["대검", ["대검을 쥐시려면", {"key": "Q"}, "를 누르세요"]],
 	"bag": ["가방", ["주운 물건을 보시려면", {"key": "I"}, "를 누르세요"]],
 	"swap": ["무기", ["무기를 바꾸시려면", {"action": "swap"}, "를 누르세요"]],
+	"map": ["지도", ["지도를 펼치시려면", {"action": "map"}, "을 누르세요"]],
 	"release": ["대검의 불", ["달아오른 불을 푸시려면", {"key": "W"}, "를 누르세요"]],
 }
 const WAIT := 2.5         # 처음에 이만큼 움직이지 않으면 걷는 법을 알려 줍니다
@@ -115,6 +116,8 @@ func _need() -> String:
 		return "bag"
 	if not done.has("swap") and hero.other() != "" and world.finds.quiet():      # 칼을 되찾고 하던 말이 끝난 뒤입니다
 		return "swap"
+	if not done.has("map") and hero.bag.count("map") > 0 and world.finds.quiet():
+		return "map"
 	if not done.has("release") and world.barricade.wants_fire():
 		return "release"
 	return ""
