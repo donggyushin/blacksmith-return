@@ -162,6 +162,14 @@ func _play() -> void:
 		if not await _hears(say.steer[1]):
 			return
 		_shoot("steer")
+		# 비석을 읽고, 빈 배의 사슬을 풀려고 해 봅니다
+		for row: Array in [[Fight._point(world._data.ferry.stele) + Vector2(0, 26), "sign", say.sign[1]], [ferry._post.position, "early", say.empty[1]]]:
+			if not await _go_to(row[0], func() -> bool: return ferry.target.get("do", "") == row[1]):
+				return
+			_shoot(row[1])
+			await _tap(KEY_Q)
+			if not await _hears(row[2]):
+				return
 		if not await _asks([0, "steps", 0], "hint"):
 			return
 		for wrong: Array in [[["reed", "elf", "priest"], "near", [1, 4], 0], [["reed", "elf", "boss"], "near", [2, 3], 1], [["elf", "boss", "axe"], "boat", [1, 2], 2]]:

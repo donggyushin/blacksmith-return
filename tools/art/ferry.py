@@ -40,9 +40,10 @@ TRAILS = [("gate", (760, 1500, 0), 60), ((760, 1500, 0), "field", 0), ("field", 
 CREEKS = [(30, [(1560, 700), (1540, 900), (1530, 1010)]), (34, [(1530, 1060), (1640, 1110), (1800, 1120)]), (36, [(5120, 700), (5140, 960)]), (30, [(5140, 1080), (5000, 1120), (4860, 1130)])]
 LAKES, FORDS = [(1530, 1050, 110, 44), (5150, 1080, 130, 48), (420, 2250, 250, 90)], []
 FALLS = [(1530, 34, 800, 1040), (5140, 40, 790, 1060)]
+STELE = (1496, 1272)                                  # "셋이 타면 뜬다"가 새겨진 비석
 # 손으로 놓는 물건: (이름, x, 화면 y, 뒤집기)
 LANDMARKS = [
-    ("gate", 360, 1230, False), ("griffin_l", 100, 1290, False), ("griffin_r", 618, 1290, False), ("signpost", 1190, 1262, False), ("stele", 1496, 1272, False),
+    ("gate", 360, 1230, False), ("griffin_l", 100, 1290, False), ("griffin_r", 618, 1290, False), ("signpost", 1190, 1262, False), ("stele", *STELE, False),
     ("pedestal", 700, 1392, False), ("pedestal", 1010, 1170, True), ("pedestal", 1618, 1246, False), ("pedestal", 1606, 1512, True),
     ("cherry", 1330, 1196, False), ("cherry", 1240, 1920, True), ("cherry", 1090, 620, False), ("cherry", 1540, 700, True), ("oak_a", 700, 1760, False), ("oak_b", 1500, 1860, True), ("oak_a", 240, 1660, True),
     ("column_b", 1200, 640, False), ("column_c", 1400, 800, False), ("rock_b", 560, 1240, False), ("rock_c", 1250, 2200, False), ("crystal_b", 1690, 1200, False), ("crystal_b", 860, 2150, True),
@@ -97,6 +98,7 @@ SAY = {
     "steer": ["reed", "네가 타면 사슬은 누가 풀어?"],
     "sign": ["hero", "“셋이 타면 뜬다.”"],
     "few": ["hero", "아직 %s이야. 셋이 타야 떠."],
+    "empty": ["hero", "빈 배야. 셋이 타야 떠."],
     "full": ["reed", "좋아, 등불 셋! 사슬을 풀어 줘."],
     "clingy": ["runt", "번쩍이 칼이랑 탄다! 취익!"],
     "calm": ["elf", "저녁 시간인가 봐요."],
@@ -152,7 +154,7 @@ FERRY = {
     "hero": {"id": "hero", "name": "", "side": "us", "who": "hero_great", "near": [0, 0], "far": [0, 0], "legs": 58, "face": [-22, -153, 40], "bowl": [-30, -54]},      # 배에 탄 주인공
     "shy": "runt",                                    # 제 무리가 이쪽에 남아 있는 동안은 타지 않고, 다 건너가면 제가 먼저 올라탑니다
     "boat": {"near": [NEAR_DECK[0] + 340, EDGE + 172], "far": [FAR_DECK[0] + 122, EDGE + 172], "time": 6.6, "back": 3.0},
-    "deck": [NEAR_DECK, FAR_DECK], "post": [NEAR_DECK[0] + 14, EDGE + 14], "chalk": [1150, 1376],
+    "deck": [NEAR_DECK, FAR_DECK], "post": [NEAR_DECK[0] + 14, EDGE + 14], "chalk": [1150, 1376], "stele": STELE,
     "near_edge": [[NEAR_DECK[0] + 50, EDGE], [NEAR_DECK[0] + DECK[0] - 40, EDGE]], "far_edge": [[FAR_DECK[0] + 40, EDGE], [FAR_DECK[0] + DECK[0] - 50, EDGE]],
     "pot": CAMP, "folk": FOLK,
     "west": 980,                                      # 주인공이 이보다 서쪽으로 가면 이전 맵으로 돌아가려는 것으로 보고, 졸개 오크와 이쪽에 남은 리드가 따라옵니다
