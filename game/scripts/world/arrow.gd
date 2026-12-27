@@ -1,17 +1,25 @@
 class_name Arrow
 extends Node2D
-## 날아가는 화살. 자리는 바닥의 자리이고 그림만 가슴 높이로 올립니다.
+## 날아가는 화살. 자리는 바닥의 자리이고 그림만 가슴 높이로 올립니다. 돌멩이(pebble.gd)도 이것을 이어받습니다.
 
 const PICTURE := "res://assets/characters/bow/arrow.png"
 const HIGH := 62.0
 
 var way := Vector2.RIGHT
+var speed: float = Rules.ARCHER.arrow_speed
+var damage: float = Rules.ARCHER.damage
+var by: Bandit           # 쏜 적
 var _picture: Texture2D
 
 
 func _ready() -> void:
 	if ResourceLoader.exists(PICTURE):
 		_picture = load(PICTURE)
+
+
+## 무엇에 맞았습니다. hurt 는 주인공을 맞혔는지입니다(아니면 벽이나 물건).
+func hit(_world: Fight, _hurt: bool) -> void:
+	pass
 
 
 func _draw() -> void:

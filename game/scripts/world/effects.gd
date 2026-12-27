@@ -6,6 +6,7 @@ extends Node2D
 const STONES := [Color("5b5468"), Color("453f52"), Color("7a7286"), Color("342f3f")]
 
 var _bits: Array[Dictionary] = []
+var _puddles: Array[Dictionary] = []
 var _shards := Shards.new()
 var _world: Fight         # 조각을 놓을 맵. 처음 부서질 때 받습니다
 
@@ -45,6 +46,35 @@ func splinters(at: Vector2, count: int, power: float, way: Vector2, colors: Arra
 			"size": randf_range(3.0, 7.0), "color": colors.pick_random(), "spark": true, "falls": true})
 
 
+## 젤리 방울이 튑니다. colors 는 [몸의 빛깔, 어두운 빛깔, 밝은 빛깔]입니다. way 쪽으로 더 날아가고, 떨어지며 작아집니다.
+func splash(at: Vector2, way: Vector2, count: int, power: float, colors: Array) -> void:
+	for i in count:
+		var out := Vector2.from_angle(randf() * TAU)
+		_bits.append({"at": at + Vector2(out.x * 14.0, out.y * 10.0), "v": (Vector2(out.x * randf_range(40, 300), -randf_range(60, 420)) + way.normalized() * randf_range(40, 260)) * power,
+			"t": 0.0, "life": randf_range(0.34, 0.62), "size": randf_range(4.0, 11.0), "color": colors[0] if i % 4 < 2 else colors[1 + i % 2], "spark": false, "falls": true})
+
+
+## 펑 하고 부푸는 둥근 연기. 둘레로 동그랗게 퍼집니다.
+func puff(at: Vector2, power: float, color: Color) -> void:
+	for i in 26:
+		var out := Vector2.from_angle(TAU * i / 26.0 + randf_range(-0.1, 0.1))
+		_bits.append({"at": at + out * 12.0, "v": Vector2(out.x, out.y * 0.8) * randf_range(230, 430) * power, "t": 0.0, "life": randf_range(0.24, 0.42),
+			"size": randf_range(7.0, 14.0) * power, "color": color.lerp(Color.WHITE, 0.55 if i % 2 == 0 else 0.15), "spark": false})
+	for i in 9:
+		var out := Vector2.from_angle(randf() * TAU)
+		_bits.append({"at": at + out * 6.0, "v": out * randf_range(20, 90) * power, "t": 0.0, "life": randf_range(0.2, 0.34),
+			"size": randf_range(12.0, 20.0) * power, "color": Color(1.0, 1.0, 1.0, 0.85), "spark": false})
+
+
+## 바닥에 남아 천천히 스미는 젤리 자국. 사람과 불빛 아래에 그립니다(puddles).
+func puddle(at: Vector2, radius: float, color: Color) -> void:
+	_puddles.append({"at": at, "t": 0.0, "life": 1.6, "size": radius, "color": color})
+
+
+func puddles() -> Array[Dictionary]:
+	return _puddles
+
+
 func dust(at: Vector2, count: int) -> void:
 	for i in count:
 		var v := Vector2.from_angle(randf() * TAU) * randf_range(20.0, 110.0)
@@ -82,6 +112,7 @@ func shards() -> int:
 ## slow 는 화면이 멈춘 동안 불티를 늦추는 정도.
 func step(dt: float, slow: float) -> void:
 	_age(_bits, dt * slow)
+	_age(_puddles, dt * slow)
 	if _world:
 		_shards.step(dt * slow, _world)
 	for bit in _bits:
