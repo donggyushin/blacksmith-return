@@ -34,6 +34,8 @@ case "$day" in
   9) ;;
   10) ;;
   11) ;;
+  12) ;;
+  13) ;;
   *) echo "모르는 일차: $day"; exit 1 ;;
 esac
 if [ "$day" = 5 ]; then
@@ -196,6 +198,29 @@ if [ "$day" = 11 ]; then
   FRAMES=480 film brow_sky wide --map=frontier --promo --scene=brow --picture="$work/sky.png" &
   FRAMES=480 film brow_code wide --map=frontier --promo --scene=brow --picture="$work/valley_code.webp" &
   FRAMES=480 film brow wide --map=frontier --promo --scene=brow &
+  wait
+  uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
+  exit
+fi
+if [ "$day" = 12 ]; then
+  view wide 720 1280
+  two=(--foes=slime:green,slime:yellow --spot=2960,1790)
+  FRAMES=360 film split wide --map=frontier --promo --scene=split --foes=slime:green,slime:pink --spot=2960,1790 &
+  FRAMES=320 film burst wide --map=frontier --promo --scene=burst --foes=slime:yellow,slime:mint,slime:pink,slime:purple --arm=great --spot=2960,1790 &
+  FRAMES=440 film thief wide --map=frontier --promo --scene=thief --foes=goblin_knife --spot=2960,1790 &
+  wait
+  FRAMES=480 film duel_sword wide --map=frontier --promo --scene=pack "${two[@]}" --arm=sword --seed=5 &      # 같은 자리의 같은 적을 두 무기로
+  FRAMES=480 film duel_great wide --map=frontier --promo --scene=pack "${two[@]}" --arm=great --seed=5 &
+  wait
+  ln -s thief "$work/shots/trip"
+  uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
+  exit
+fi
+if [ "$day" = 13 ]; then
+  view wide 720 1280
+  FRAMES=640 film aboard wide --map=ferry --promo --scene=aboard &
+  FRAMES=640 film rush wide --map=ferry --promo --scene=rush &
+  FRAMES=320 film dock wide --map=ferry --promo --scene=dock &
   wait
   uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
   exit
