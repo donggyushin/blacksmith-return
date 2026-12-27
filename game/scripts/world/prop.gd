@@ -72,6 +72,16 @@ func hides(at: Vector2) -> bool:
 	return covered >= HIDDEN
 
 
+## 발이 floor_y 에 닿은 사람을 볼 때, 그 점이 이 물건의 그림에 덮이는지.
+func covers(point: Vector2, floor_y: float) -> bool:
+	if broken or floor_y >= position.y:
+		return false
+	var p := Vector2i(point - position + _foot)
+	if flip:
+		p.x = _image.get_width() - 1 - p.x
+	return Rect2i(Vector2i.ZERO, _image.get_size()).has_point(p) and _image.get_pixelv(p).a > 0.5
+
+
 ## 맞아서 흔들리는 동안 그림만 옮깁니다. 막는 자리는 그대로입니다.
 func nudge(by: Vector2) -> void:
 	_sprite.position = by

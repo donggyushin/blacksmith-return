@@ -4,7 +4,8 @@ extends Bandit
 ## 녹슨 단검(goblin_knife): 살금살금 다가와 달려들어 금화나 산딸기를 낚아채고 달아납니다. 멀어지면 돌아서서 놀리고, 끝까지 놓치면 자루를 흘리고 갑니다.
 ## 새총(goblin_sling): 멀리서 돌멩이를 쏘고, 다가가면 깡충깡충 물러납니다.
 ##
-## 상태(Bandit 의 것에 더한 것): hop 깡충 물러남, flee 훔친 것을 들고 달아남, tease 돌아서서 놀림, start 놀리다 들켜 화들짝 놀람, giggle 맞히고 킥킥 웃음, away 자루를 흘리고 숲으로 달아남.
+## 상태(Bandit 의 것에 더한 것): hop 깡충 물러남, flee 훔친 것을 들고 달아남, tease 돌아서서 놀림, start 놀리다 들켜 화들짝 놀람, giggle 맞히고 킥킥 웃음, away 자루를 흘리고 숲으로 달아남,
+##   trip 동행의 발에 걸려 앞으로 엎어짐, sprawl 엎어져 별을 봄(이때도 벨 수 있음).
 
 const LINES := {      # 초안
 	"grab": ["히히, 내 거다!", "낚았다!", "잘 쓸게~!"],
@@ -12,6 +13,7 @@ const LINES := {      # 초안
 	"start": ["으악!", "왔다!"],
 	"empty": ["쳇, 빈털터리잖아!"],
 	"spill": ["앗, 내 보물!", "아이고!"],
+	"tripped": ["아이고, 코야!", "내 보물……!"],
 	"away": ["앗, 흘렸다!"],
 	"giggle": ["키키킥!", "맞았다!"],
 	"back": ["오지 마!", "저리 가!"],
@@ -22,6 +24,7 @@ const BREATH := 7.0
 const WAYS := 16             # 달아날 쪽을 고를 때 살펴보는 방향의 수
 const LEASH := 640.0         # 처음 선 자리에서 이보다 멀리는 되도록 달아나지 않습니다. 다른 데로 끌고 다니지 않게 합니다
 const FADE := 0.7            # 자루를 흘리고 숲으로 사라지는 시간
+const SPLAT := 0.62          # 발에 걸려 엎어질 때 배가 땅에 닿는 때(trip 의 몇 할)
 
 ## 지금 들고 달아나는 것. {"gold": 금화} 또는 {"berry": 산딸기의 수}. 없으면 빈 것.
 var stolen := {}
@@ -39,6 +42,8 @@ var _road: Array[Vector2] = []      # 턱이나 벽 너머로 갈 때 돌아가�
 var _road_in := 0.0
 var _lap := 0.0
 var _last := Vector2.ZERO
+var _hero_was := Vector2.INF
+var _chased := 0.0           # 주인공이 이쪽으로 달려오고 있는 정도 0~1
 
 
 func setup(world_: Fight, kind_: String) -> void:
@@ -75,7 +80,22 @@ func roams() -> bool:
 
 
 func overhead() -> bool:
-	return state in ["hop", "away", "strike"]      # 달려드는 동안에는 주인공을 스치고 지나갑니다
+	return state in ["hop", "away", "strike", "trip", "sprawl"]      # 달려드는 동안에는 주인공을 스치고 지나갑니다. 엎어진 몸은 밀지 않습니다
+
+
+## 훔친 것을 들고 달아나는 중인지. 돌아서서 놀리는 동안도 셉니다.
+func loose() -> bool:
+	return not stolen.is_empty() and state in ["flee", "tease", "start"]
+
+
+## 달아나는 쪽(바닥에서 잰 단위 벡터).
+func heading() -> Vector2:
+	return _way
+
+
+## 낚아챈 뒤 지난 시간.
+func at_large() -> float:
+	return _since_grab
 
 
 func can_be_hit() -> bool:
@@ -102,6 +122,9 @@ func step(dt: float) -> void:
 	var hero := world.hero
 	var to := hero.position - position
 	var before := position
+	var coming := (_hero_was - hero.position).dot(to.normalized()) / maxf(dt, 0.001) if _hero_was != Vector2.INF else 0.0
+	_chased = move_toward(_chased, 1.0 if coming > 100.0 else 0.0, dt * (6.0 if coming > 100.0 else 2.0))
+	_hero_was = hero.position
 	match state:
 		"idle":
 			if awake and hero.alive():
@@ -159,8 +182,14 @@ func step(dt: float) -> void:
 			if t >= Rules.DOWN_TIME:
 				_wait = 0.4
 				enter("idle")
+		"trip":
+			_tumble(dt)
+		"sprawl":
+			if t >= rules.sprawl:
+				_wait = 0.4
+				enter("idle")
 		"away":
-			_way = _clear_way_from(to)
+			_way = escape(to, true)
 			position = world.settle(position + Rules.screen(_way) * float(rules.flee) * 1.15 * dt)
 			facing = Rules.screen(_way).normalized()
 			figure.modulate.a = clampf(1.0 - (t - 0.35) / FADE, 0.0, 1.0)
@@ -265,6 +294,7 @@ func _grab() -> void:
 		return
 	Sound.play("snatch", -1.0)
 	_shout("grab", 0.0)
+	world.remarks.cue("snatch")
 	enter("flee")
 
 
@@ -280,7 +310,7 @@ func _flee(dt: float, to: Vector2) -> void:
 	_pick_in -= dt
 	if _pick_in <= 0.0:
 		_pick_in = 0.16
-		_way = _clear_way_from(to)
+		_way = escape(to, _chased > 0.3 and Rules.span(to) < rules.panic)
 	facing = Rules.screen(_way).normalized()
 	position = world.settle(position + Rules.screen(_way) * float(rules.flee) * dt)
 	if _tease_in <= 0.0 and Rules.span(to) > rules.safe:
@@ -291,20 +321,63 @@ func _flee(dt: float, to: Vector2) -> void:
 
 
 ## 달아날 쪽(바닥의 단위 벡터). 벽과 짐에 막히지 않고, 가던 쪽에서 많이 꺾지 않습니다.
-func _clear_way_from(to: Vector2) -> Vector2:
+## 바짝 쫓기지(blind) 않으면 동행을 보고 비켜 갑니다. 쫓기면 뒤만 돌아보느라, 주인공의 맞은편에서 기다리는 동행에게 그대로 달려듭니다.
+func escape(to: Vector2, blind: bool) -> Vector2:
 	var away := -Rules.ground(to).normalized()
+	var shy := Vector2.ZERO
+	if world.guest:
+		var off := Rules.ground(world.guest.position - position)
+		if not blind:
+			shy = off.normalized() * maxf(0.0, 1.0 - off.length() / 330.0) * 2.4
+		elif world.guest.ready_to_trip >= 1.0 and off.length() < 330.0 and off.normalized().dot(away) > 0.15:
+			shy = off.normalized() * -1.6
 	var home := Rules.ground(_home - position)
 	var pull := clampf((home.length() - LEASH * 0.6) / (LEASH * 0.4), 0.0, 1.6)
 	var best := _way
 	var most := -INF
 	for i in WAYS:
 		var way := Vector2.from_angle(TAU * i / WAYS)
-		var room := world.clear_way(position, Rules.screen(way), 230.0) / 230.0
-		var score := way.dot(away) * 1.0 + room * 1.5 + way.dot(_way) * 0.35 + way.dot(home.normalized()) * pull
+		var room := world.walk_way(position, Rules.screen(way), 230.0) / 230.0
+		var score := way.dot(away) * 1.0 + room * 1.5 + way.dot(_way) * 0.35 + way.dot(home.normalized()) * pull - way.dot(shy)
+		score -= maxf(0.0, 0.3 - room) * 16.0      # 구석에 몰려도 벽을 보고 제자리에서 뛰지 않습니다
 		if score > most:
 			most = score
 			best = way
 	return best
+
+
+## 동행의 발에 걸렸습니다. 달리던 쪽으로 붕 떠서 엎어집니다.
+func trip() -> void:
+	facing = Rules.screen(_way).normalized()
+	slide = Vector2.ZERO
+	_struck = false
+	enter("trip")
+	world.freeze(0.05)
+	Sound.play("trip", -1.0)
+	Sound.play("goblin_yelp", -3.0, 0.08)
+
+
+## 엎어지는 동안. 배가 땅에 닿을 때 훔친 것을 앞으로 쏟습니다.
+func _tumble(dt: float) -> void:
+	var x := clampf(t / rules.trip, 0.0, 1.0)
+	position = world.settle(position + facing * float(rules.trip_far) / float(rules.trip) * 2.0 * (1.0 - x) * dt)
+	air = 26.0 * sin(minf(x / SPLAT, 1.0) * PI)
+	air_speed = 0.0
+	figure.position.y = -air
+	if x >= SPLAT and not _struck:
+		_struck = true
+		world.dust(position + facing * 20.0, 12)
+		world.shake(5.0)
+		Sound.play("fall", -2.0)
+		if not stolen.is_empty():
+			world.loot.spill(stolen, position + facing * 26.0, facing)
+			stolen = {}
+		world.speech.say(self, (LINES.tripped as Array).pick_random(), 0.35, 1.3)
+	if x >= 1.0:
+		air = 0.0
+		figure.position.y = 0.0
+		_hop_in = rules.hop_every
+		enter("sprawl")
 
 
 ## 끝내 놓쳤습니다. 자루째 흘리고 숲으로 달아납니다. 쓰러뜨린 것으로 셉니다.
@@ -343,7 +416,7 @@ func scored() -> void:
 # --- 깡충 물러나기 ---
 
 func _spring(to: Vector2) -> void:
-	var away := _clear_way_from(to)
+	var away := escape(to, true)
 	_hop_from = position
 	_hop_to = world.settle(position + Rules.screen(away) * float(rules.hop))
 	_hops -= 1
@@ -376,7 +449,12 @@ func take(damage: float, way: Vector2, push: float, heavy: bool) -> void:
 	if state == "hop":
 		air_speed = 0.0
 	locked = false
+	var flat := [t, facing] if state == "sprawl" else []
 	super(damage, way, push, heavy)
+	if not flat.is_empty() and state == "stagger":      # 엎어진 채로 맞으면 그대로 엎어져 있습니다
+		state = "sprawl"
+		t = flat[0]
+		facing = flat[1]
 	if not stolen.is_empty():
 		world.loot.spill(stolen, position, way)
 		stolen = {}
@@ -448,6 +526,16 @@ func _show(moved: float) -> void:
 			_once("hurt", 0, figure.columns("hurt") - 1, t / rules.stagger)
 		"flung":
 			_once("down", 0, 3, t / 0.4)
+		"trip":
+			if figure.columns("trip") > 0:
+				_once("trip", 0, 5, t / rules.trip)
+			else:
+				_once("down", 0, 3, t / rules.trip)
+		"sprawl":
+			if figure.columns("trip") > 0:
+				figure.show_frame("trip", 6 + int(t * 9.0) % maxi(figure.columns("trip") - 6, 1), facing)
+			else:
+				figure.show_frame("down", 4 + int(t * 9.0) % maxi(figure.columns("down") - 4, 1), facing)
 		"lie", "dead":
 			var whole := maxi(figure.columns("down") - 4, 1)
 			figure.show_frame("down", 4 + int(t * 9.0) % whole, facing)

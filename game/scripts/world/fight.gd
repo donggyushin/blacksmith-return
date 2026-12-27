@@ -724,10 +724,11 @@ func door_open() -> bool:
 	return _ajar != null and _ajar.visible
 
 
-## 주인공과 깨어 있는 적을 가리는 물건을 비치게 합니다. 숨어 있는 적은 비추지 않습니다.
+## 주인공과 깨어 있는 적, 함께 싸우는 동행을 가리는 물건을 비치게 합니다. 숨어 있는 적은 비추지 않습니다.
 func _see_through(dt: float) -> void:
+	var mate := guest != null and guest.fights()
 	for prop in props:
-		var clear := prop.hides(hero.position)
+		var clear := prop.hides(hero.position) or (mate and prop.hides(guest.position))
 		if not clear:
 			clear = foes.any(func(f: Bandit) -> bool: return f.alive() and f.awake and prop.hides(f.position))
 		prop.fade(clear, dt)
@@ -1041,12 +1042,49 @@ func beside_hero(foe: Bandit) -> Vector2:
 	return best
 
 
-## from 에서 to 까지 벽과 물건과 보초를 돌아가는 길. 마지막 점은 to 입니다.
-func way_to(from: Vector2, to: Vector2) -> Array[Vector2]:
+## 두 자리 사이에 벽도 물건도 없는지. 길을 찾는 칸으로 보아, 물건이 많은 바깥의 맵에서도 가볍습니다.
+func free_line(from: Vector2, to: Vector2) -> bool:
+	if _grid == null:
+		_make_grid()
+	var steps := maxi(int(from.distance_to(to) / (CELL * 0.5)), 1)
+	for i in steps + 1:
+		var cell := Vector2i(from.lerp(to, float(i) / steps) / CELL)
+		if not _grid.region.has_point(cell) or (_grid.is_point_solid(cell) and i > 2):      # 선 자리의 칸은 물건에 닿아 있을 수 있습니다
+			return false
+	return true
+
+
+## from 에서 way 로 걸어갈 수 있는 거리. clear_way 와 달리 낮은 물건에도 막힙니다.
+func walk_way(from: Vector2, way: Vector2, reach: float) -> float:
+	if _walk == null:
+		return reach
+	if _grid == null:
+		_make_grid()
+	var d := float(CELL)
+	while d < reach:
+		var cell := Vector2i((from + way * d) / CELL)
+		if not _grid.region.has_point(cell) or _grid.is_point_solid(cell):
+			return d
+		d += CELL * 0.5
+	return reach
+
+
+## from 에서 to 까지 벽과 물건과 보초를 돌아가는 길. 마지막 점은 to 입니다. shun 을 주면 그 둘레 room(바닥에서 잰 거리)도 되도록 돌아갑니다.
+func way_to(from: Vector2, to: Vector2, shun := Vector2.INF, room := 0.0) -> Array[Vector2]:
 	if _grid == null:
 		_make_grid()
 	var out: Array[Vector2] = []
+	var heavy: Array[Vector2i] = []
+	if shun != Vector2.INF:
+		var near := Rect2i(Vector2i((shun - Vector2(room, room)) / CELL), Vector2i.ONE * (int(room * 2.0 / CELL) + 1)).intersection(_grid.region)
+		for y in range(near.position.y, near.end.y):
+			for x in range(near.position.x, near.end.x):
+				if Rules.span(_grid.get_point_position(Vector2i(x, y)) - shun) < room:
+					heavy.append(Vector2i(x, y))
+					_grid.set_point_weight_scale(Vector2i(x, y), 12.0)
 	out.assign(_grid.get_point_path(_open_cell(from), _open_cell(to), true))
+	for cell in heavy:
+		_grid.set_point_weight_scale(cell, 1.0)
 	if not out.is_empty():
 		out.remove_at(0)      # 지금 선 칸의 가운데로 되돌아가지 않습니다
 	out.append(to)

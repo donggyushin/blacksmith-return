@@ -6,9 +6,11 @@ extends Node
 ## 2. 단검 고블린: 금화를 낚아채고 달아남, 때리면 쏟고 주우면 그대로 돌아옴, 금화가 없으면 산딸기, 빈털터리면 그냥 물러남, 끝내 놓치면 자루를 흘림, 쓰러져 다시 하면 돌려받음
 ## 3. 새총 고블린: 돌멩이에 맞으면 킥킥 웃음, 옆으로 비켜서면 맞지 않음, 다가가면 두 번까지 물러남
 ## 4. 봇: frontier 의 네 싸움(FIGHTS)을 칼과 대검으로 합니다. 다 읽고 피하는 봇은 한 대도 맞지 않아야 합니다.
+## 5. 동행(mate, 동행이 있는 맵에서만): 주인공과 적 사이에 끼지 않고 비켜서 있음, 낚아챈 직후에는 막아 주지 않음, 몰아오면 발을 걸어 넘어뜨리고 훔친 것이 쏟아짐, 엎어진 채로도 베임,
+##    한 싸움에 두 번까지, 싸움이 끝나면 다시 따라옴
 ## 모두 맞으면 MONSTERS OK, 어긋나면 MONSTERS FAIL.
-##   --part=slime,knife,sling,bot    그것만 봅니다.   --tries=5  싸움마다 하는 횟수.   --slip=0.35  봇이 예고를 놓치는 비율(난이도를 어림할 때)   --seed=11  운을 바꿈   --arm=sword  봇이 드는 무기   --foes=slime:green,slime  봇이 싸울 짝
-##   --film=slime:green,goblin_knife    그 적들과 봇이 싸우는 것을 찍습니다(--shots 와 함께). --every=0.1 은 찍는 간격, --sec=8 은 길이, --stand 는 주인공이 가만히 서 있음, --near 는 사람 둘레만 오려 찍음
+##   --part=slime,knife,sling,bot,mate    그것만 봅니다. herd 는 훔친 고블린을 동행 쪽으로 모는 사람과 그냥 쫓기만 하는 사람이 얼마나 자주 걸리게 하는지 견줍니다.   --tries=5  싸움마다 하는 횟수.   --slip=0.35  봇이 예고를 놓치는 비율(난이도를 어림할 때)   --seed=11  운을 바꿈   --arm=sword  봇이 드는 무기   --foes=slime:green,slime  봇이 싸울 짝
+##   --film=slime:green,goblin_knife    그 적들과 봇이 싸우는 것을 찍습니다(--shots 와 함께). --herd 는 훔친 고블린을 동행 쪽으로 몰아 봅니다. --every=0.1 은 찍는 간격, --sec=8 은 길이, --stand 는 주인공이 가만히 서 있음, --near 는 사람 둘레만 오려 찍음
 ##   --spot=2380,2720    그 자리에서 합니다(주인공이 서는 곳). 봇으로 맵의 싸움 자리를 하나씩 살펴볼 때 씁니다.
 ##   --around=slime:hop    한 몬스터의 한 동작을 여덟 방향으로 늘어놓고 찍습니다.
 ## 손으로 해 보기: godot --path game -- --map=mountain_back --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling --both
@@ -39,6 +41,9 @@ var _sec := 8.0
 var _stand := false
 var _near := false
 var _around := ""
+var _late := 1.2             # 빼앗긴 뒤 쫓기 시작할 때까지
+var _robbed := false
+var _waited := 0.0
 var _fate := {}              # 적마다 지금의 예고를 읽었는지
 var _tap := 0.0
 var _hits := 0
@@ -100,6 +105,8 @@ func _ready() -> void:
 			seed(int(value))
 		elif arg.begins_with("--film="):
 			_film = value
+		elif arg.begins_with("--late="):
+			_late = float(value)
 		elif arg.begins_with("--every="):
 			_every = float(value)
 		elif arg.begins_with("--sec="):
@@ -308,7 +315,8 @@ func _part_slime() -> void:
 			_check("서 있으면 맞는다 %d, 예고 %.2f초" % [took, world.clock - from], took == Rules.SLIME.big.damage and world.clock - from > 1.1)
 
 	# 놀고 있는 동안
-	await _set_up("slime:mint", "sword", [Vector2(560, 0)])
+	var open := world.settle(_spot + Vector2(560, 0)).distance_to(_spot + Vector2(560, 0)) < 2.0
+	await _set_up("slime:mint", "sword", [Vector2(560 if open else -560, 0)])
 	world._data.fights[0].wake_near = 420.0
 	world.begin(0)
 	var player := _slimes()[0]
@@ -416,7 +424,8 @@ func _part_sling() -> void:
 	_move = Vector2.UP if hero.position.y > _spot.y else Vector2.DOWN
 	await _frames(24)
 	_move = Vector2.ZERO
-	await _until(func() -> bool: return shooter.state == "idle" and world._arrows.is_empty(), 4.0)
+	# 넓은 길에서는 돌멩이가 멀리 날아가는 동안 다음 것을 쏘므로, 첫 돌멩이가 지나갈 때까지만 봅니다
+	await _until(func() -> bool: return shooter.state != "warn" and (world._arrows.is_empty() or world._arrows[0].position.x < hero.position.x - 60.0), 4.0)
 	_check("방향이 굳은 뒤에 걸어서 비켜나면 맞지 않는다", hero.hp == Rules.HERO.hp)
 	# 다가가면 물러남
 	await _set_up("goblin_sling", "sword", [Vector2(260, 0)])
@@ -530,14 +539,8 @@ func _fight(_dt: float) -> Vector2:
 	if target is Goblin and not (target as Goblin).stolen.is_empty() and Rules.span(to) < 330.0 and _tap <= 0.0:
 		_tap = 0.75
 		hero.press("roll")
-	if not world.open_line(hero.position, target.position):      # 턱 너머면 사람처럼 돌아갑니다
-		for spot: Vector2 in world.way_to(hero.position, target.position):
-			if spot.distance_to(hero.position) > 24.0:
-				to = spot - hero.position
-				break
-	if _in_danger(hero.position + to.normalized() * 20.0, 14.0):      # 예고 안으로 걸어 들어가지 않습니다
-		return Vector2.ZERO
-	return to.normalized()
+	var way := _way(target.position)
+	return Vector2.ZERO if _in_danger(hero.position + way * 20.0, 14.0) else way      # 예고 안으로 걸어 들어가지 않습니다
 
 
 ## 그 자리가 지금 읽은 예고의 안인지. more 는 넉넉히 두는 여유입니다.
@@ -571,6 +574,232 @@ func _coming(at: Vector2) -> bool:
 	return _soon(at, 10.0) < 0.5
 
 
+# --- 5. 동행 ---
+
+func _part_mate() -> void:
+	var hero := world.hero
+	var mate := world.guest
+	if mate == null:
+		_check("동행이 있는 맵에서 합니다", false)
+		return
+	for list: String in ["slime:green,slime:yellow", "goblin_sling,slime:pink,slime:mint", "goblin_knife,goblin_sling,slime:purple,slime:red"]:
+		await _set_up(list)
+		_mind = _fight
+		var seen := 0
+		var out := 0
+		var between := 0
+		var across := 0
+		var turned := 0
+		for i in 60 * 14:
+			hero.safe = 1.0
+			await _frames(1)
+			if i < 100 or not mate.fights() or mate.ready_to_trip > 0.0:
+				continue
+			seen += 1
+			var here := Rules.ground(mate.position - hero.position)
+			if here.length() < 105.0 or here.length() > 420.0:
+				out += 1
+			var near: Bandit = mate._nearest_foe()
+			if mate._still > 0.4 and mate.facing.dot((near.position - mate.position).normalized()) < 0.6:
+				turned += 1
+			for foe in world.foes:
+				var to := Rules.ground(foe.position - hero.position)
+				if foe.awake and foe.alive() and Geometry2D.get_closest_point_to_segment(here, to * 0.15, to * 0.9).distance_to(here) < 40.0:
+					between += int(mate._speed < 40.0)
+					across += int(mate._speed >= 40.0)
+					break
+		_mind = Callable()
+		_check("%s: 떨어진 거리가 벗어난 때 %d%%, 사이에 서 있는 때 %d%%, 사이를 지나가는 때 %d%%, 서서 다른 데를 본 때 %d%% (%d프레임)" % [
+				list, out * 100 / maxi(seen, 1), between * 100 / maxi(seen, 1), across * 100 / maxi(seen, 1), turned * 100 / maxi(seen, 1), seen],
+			seen > 120 and out * 100 <= seen * 15 and between * 100 <= seen * 3 and across * 100 <= seen * 20 and turned * 100 <= seen * 4)
+	# 낚아챈 직후에는 곁을 스쳐도 걸지 않습니다
+	var thief := await _chase_by(0.1)
+	await _frames(24)
+	_check("낚아챈 직후에는 곁을 지나가도 발을 걸지 않는다 (%s)" % thief.state, thief.state == "flee" and mate.trips == 0 and mate.ready_to_trip == 0.0)
+	# 채비한 뒤에 곁을 지나면 넘어집니다
+	thief = await _chase_by(Rules.MATE.ready)
+	_check("채비를 하면 몰아오라고 부른다 %s" % [world.speech.showing()], world.speech.showing().has(Companion.LINES.call[0]))
+	await _until(func() -> bool: return thief.state == "trip", 1.0)
+	_check("채비한 뒤에 곁을 지나면 발에 걸린다", thief.state == "trip" and mate.trips == 1 and mate._leg > 0.0)
+	await _frames(8)
+	await _shoot("trip")
+	await _until(func() -> bool: return thief.state == "sprawl", 1.0)
+	_check("엎어지며 훔친 것을 모두 쏟는다", thief.stolen.is_empty() and world.loot.owed() == 15 and hero.bag.gold == 35)
+	await _frames(6)
+	await _shoot("sprawl")
+	var hp := thief.hp
+	thief.take(5.0, Vector2.RIGHT, 20.0, false)
+	await _frames(2)
+	_check("엎어진 채로도 베이고, 가볍게 베이면 그대로 엎어져 있다 (%s)" % thief.state, thief.can_be_hit() and thief.hp == hp - 5.0 and thief.state == "sprawl")
+	await _until(func() -> bool: return thief.state == "idle", 3.0)
+	_check("때리지 않으면 도로 일어난다", thief.state == "idle" and thief.hp == hp - 5.0)
+	# 두 번까지
+	for i in 2:
+		thief.stolen = {"gold": 5}
+		await _run_by(thief, Rules.MATE.ready)
+		await _frames(40)
+		_check("%d번째는 %s" % [i + 2, "또 걸린다" if i == 0 else "걸지 않는다"], mate.trips == 2 and (thief.stolen.is_empty() == (i == 0)))
+		await _until(func() -> bool: return thief.state == "idle", 3.0)
+	# 부르는 대로 몰면 걸리고, 가만히 있으면 저 혼자 막아 주지 않습니다
+	var tale := await _promise(true, 6)
+	_check("고리가 찬 뒤에 몰면 발에 걸린다 (기회 %d번, 걸림 %d번)" % tale, tale[0] >= 4 and tale[1] >= tale[0] - 1)
+	tale = await _promise(false, 2)
+	_check("가만히 서 있으면 저 혼자 막아 주지 않는다 (기회 %d번, 걸림 %d번)" % tale, tale[0] == 2 and tale[1] == 0)
+	# 끝나면 다시 따라옵니다
+	thief = await _chase_by(0.1)
+	thief.stolen = {}
+	thief.take(99.0, Vector2.RIGHT, 40.0, true)
+	await _until(func() -> bool: return world.fight == 1, 4.0)
+	await _until(func() -> bool: return world.foes.is_empty(), 4.0)
+	hero.position = _spot
+	await _frames(150)
+	_check("싸움이 끝나면 다시 곁으로 온다 %d" % Rules.span(mate.position - hero.position), mate.following and not mate.fights() and Rules.span(mate.position - hero.position) < 150.0)
+
+
+## 빼앗긴 뒤 멀찍이 따라가다가, 동행이 자리를 잡고 부르면 몹니다(push). push 가 아니면 그때부터 서 있습니다. [부른 횟수, 걸린 횟수]
+func _promise(push: bool, tries: int) -> Array:
+	var mate := world.guest
+	var called := 0
+	var caught := 0
+	for i in tries:
+		await _set_up("goblin_knife", "sword", [Vector2.from_angle(TAU * i / tries + 0.3) * 330.0])
+		world.hero.bag.gold = 60
+		_mind = _keep_off
+		if not await _until(func() -> bool: return mate._thief() != null and mate._thief().state == "tease" and mate.ready_to_trip >= 1.0, 18.0):
+			continue
+		_mind = func(_dt: float) -> Vector2: return Vector2.ZERO
+		called += 1
+		if push:
+			_mind = _fight
+			await _until(func() -> bool: return mate.trips > 0 or mate._thief() == null, 3.0)
+		else:
+			await _until(func() -> bool: return mate.trips > 0 or mate._thief() == null, 15.0)
+		caught += mini(mate.trips, 1)
+	_mind = Callable()
+	return [called, caught]
+
+
+## 훔친 고블린을 놓치지 않을 만큼만 따라갑니다. 고블린이 멈춰 서서 놀릴 만큼은 떨어져 있습니다.
+func _keep_off(_dt: float) -> Vector2:
+	var thief := world.guest._thief()
+	if thief == null or Rules.span(thief.position - world.hero.position) < Rules.GOBLIN_KNIFE.safe + 20.0:
+		return Vector2.ZERO
+	return _way(thief.position)
+
+
+## 금화 15닢을 훔친 고블린이 동행의 곁을 지나 달아나게 합니다. since 는 낚아챈 뒤 지난 시간입니다.
+func _chase_by(since: float) -> Goblin:
+	await _set_up("goblin_knife", "sword", [Vector2(200, 0)])
+	var thief := _goblin()
+	world.hero.bag.gold = 35
+	thief.stolen = {"gold": 15}
+	await _frames(20)
+	await _run_by(thief, since)
+	return thief
+
+
+func _run_by(thief: Goblin, since: float) -> void:
+	var hero := world.hero
+	var mate := world.guest
+	hero.safe = 9.0
+	mate._speed = 0.0
+	mate.ready_to_trip = 1.0 if since >= Rules.MATE.ready else 0.0
+	mate.position = world.settle(_spot + Vector2(60, 0))
+	mate._post = mate.position
+	mate._road.clear()
+	thief.position = mate.position - Vector2(120, 0)
+	hero.position = mate.position - Vector2(320, 0)
+	thief._hero_was = Vector2.INF
+	thief._chased = 1.0
+	thief._since_grab = since
+	thief._tease_in = 9.0
+	thief._pick_in = 0.0
+	thief._way = Vector2.RIGHT
+	thief.enter("flee")
+	await _frames(3)
+
+
+## 훔친 고블린을 동행 쪽으로 모는 사람과 그냥 쫓기만 하는 사람. 몰면 자주 걸리고, 쫓기만 하면 어쩌다 걸려야 합니다.
+func _part_herd() -> void:
+	var minds := {"가만히 선 사람": func(_dt: float) -> Vector2: return Vector2.ZERO, "걸어서 쫓는 사람": _follow_thief, "굴러서 쫓는 사람": _fight, "자리를 보고 모는 사람": _herd}
+	for who: String in minds:
+		var ends := {"발에 걸림": 0, "직접 잡음": 0, "놓침": 0}
+		var took := []
+		var along := 0      # 동행이 자리도 잡지 않은 채 고블린의 바로 옆을 달리는 때. 길면 왜 잡지 않는지 어색해 보입니다
+		var all := 0
+		for i in _tries:
+			await _set_up("goblin_knife", "sword", [Vector2.from_angle(TAU * i / _tries + 0.3) * 330.0])
+			world.hero.bag.gold = 60
+			var mate := world.guest
+			_mind = Callable()      # 가만히 서서 먼저 빼앗깁니다
+			await _until(func() -> bool: return mate._thief() != null, 12.0)
+			_mind = func(_dt: float) -> Vector2: return Vector2.ZERO      # 다른 적과 싸우느라 조금 늦게 쫓습니다
+			await _until(func() -> bool: return mate._thief() != null and mate._thief().at_large() > _late, 6.0)
+			_mind = minds[who]
+			var from := world.clock
+			while mate._thief() != null and world.fight == 0:
+				world.hero.safe = 1.0
+				await _frames(1)
+				if mate._thief() != null:
+					all += 1
+					along += int(mate._speed > 120.0 and Rules.span(mate._thief().position - mate.position) < 90.0)
+			took.append(snappedf(world.clock - from, 0.1))
+			var goblin := _goblin()
+			ends["발에 걸림" if mate.trips > 0 else ("놓침" if goblin == null or goblin.state == "away" else "직접 잡음")] += 1
+			_mind = Callable()
+		print("%s: %s  나란히 달린 때 %d%%  걸린 시간 %s" % [who, ends, along * 100 / maxi(all, 1), took])
+
+
+## 구르지 않고 훔친 고블린의 뒤만 따라갑니다.
+func _follow_thief(dt: float) -> Vector2:
+	var thief := world.guest._thief()
+	if thief == null:
+		return _fight(dt)
+	var to := thief.position - world.hero.position
+	if Rules.span(to) < 100.0 and _tap <= 0.0:
+		_tap = 0.2
+		world.hero.press("attack")
+	return to.normalized()
+
+
+## 가만히 서서 한 번 빼앗기고, _late 초 뒤부터 몹니다(찍을 때).
+func _robbed_herd(dt: float) -> Vector2:
+	var thief := world.guest._thief()
+	_robbed = _robbed or (thief != null and thief.at_large() > _late)
+	return _herd(dt) if _robbed else Vector2.ZERO
+
+
+## 고블린이 멈춰 서서 놀리는 동안 동행이 자리를 잡기를 기다렸다가, 고블린을 사이에 두고 그쪽으로 몹니다. 비켜나 있으면 그새 맞은편으로 돌아갑니다. 달아나는 동안에는 그냥 쫓습니다.
+func _herd(dt: float) -> Vector2:
+	var hero := world.hero
+	var mate := world.guest
+	var thief := mate._thief()
+	if thief == null:
+		return _fight(dt)
+	var to := thief.position - hero.position
+	if Rules.span(to) < 104.0:
+		return _fight(dt)
+	if thief.state != "tease":
+		_waited = 0.0
+		return _fight(dt)
+	_waited += dt
+	var on := Rules.ground((mate._post if mate._post != Vector2.INF else mate.position) - thief.position).normalized()
+	var good := Rules.ground(to).normalized().dot(on) > 0.8
+	if (mate.ready_to_trip >= 1.0 and good) or _waited > 2.0:
+		return _fight(dt)
+	return Vector2.ZERO if good else _way(world.settle(thief.position - Rules.screen(on) * maxf(260.0, minf(Rules.span(to), 330.0))))
+
+
+## at 으로 가는 쪽. 막혀 있으면 사람처럼 돌아갑니다.
+func _way(at: Vector2) -> Vector2:
+	var from := world.hero.position
+	if not world.open_line(from, at):
+		for spot: Vector2 in world.way_to(from, at):
+			if spot.distance_to(from) > 24.0:
+				return (spot - from).normalized()
+	return (at - from).normalized() if at.distance_to(from) > 12.0 else Vector2.ZERO
+
+
 # --- 찍기 ---
 
 func _make_film() -> void:
@@ -583,7 +812,7 @@ func _make_film() -> void:
 		world.hero.ablaze = 30.0
 	world._data.fights[0].wake_near = 2000.0
 	if not _stand:
-		_mind = _fight
+		_mind = _robbed_herd if "--herd" in OS.get_cmdline_user_args() else _fight
 	var next := 0.0
 	var shot := 0
 	var from := world.clock

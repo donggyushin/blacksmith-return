@@ -321,6 +321,7 @@ func _pop() -> void:
 	world.freeze(0.035)
 	world.shake(7.0 if size == "big" else 4.0)
 	Sound.play("slime_burst", 0.0 if size == "big" else -4.0, 0.08)
+	world.remarks.cue("burst")
 	world.puff(position + Vector2(0, -core - air), 1.0 if size == "big" else 0.7, _tone(0.75, 1.25))
 	if _chained:
 		for foe: Bandit in world.foes.duplicate():

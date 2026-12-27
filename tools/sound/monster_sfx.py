@@ -242,9 +242,22 @@ def sack_drop():
     return finish(out, 0.65)
 
 
+def trip():
+    """발에 걸려 붕 뜹니다: 정강이에 톡 걸리고, 휘파람처럼 올라갔다가 떨어집니다."""
+    s = 0.44
+    out = np.zeros(int(RATE * s))
+    out = place(out, sweep(330, 170, 0.06, curve=0.5) * env(0.06, 0.0008, 0.055, curve=2.0) * 1.1, 0.0)
+    out = place(out, bandpass(noise(0.03), 700, 3200) * env(0.03, 0.0006, 0.025) * 1.2, 0.0)
+    t = t_of(0.38)
+    freq = np.interp(t, [0, 0.13, 0.38], [620, 1480, 520]) * (1 + 0.02 * np.sin(2 * np.pi * 24 * t))
+    whistle = np.sin(2 * np.pi * np.cumsum(freq) / RATE) + 0.16 * np.sin(4 * np.pi * np.cumsum(freq) / RATE)
+    out = place(out, (whistle * 0.6 + bandpass(noise(0.38), 1200, 4200) * 0.10) * env(0.38, 0.02, 0.34, curve=1.3), 0.05)
+    return finish(out, 0.55)
+
+
 SOUNDS = {f.__name__: f for f in (
     slime_hop, slime_squash, slime_leap, slime_land, slime_split, slime_hurt, slime_swell, slime_burst, slime_pop,
-    goblin_giggle, goblin_yelp, goblin_dash, goblin_hop, snatch, coins, coin, sling_pull, sling_shot, pebble_hit, sack_drop)}
+    goblin_giggle, goblin_yelp, goblin_dash, goblin_hop, snatch, coins, coin, sling_pull, sling_shot, pebble_hit, sack_drop, trip)}
 
 
 def main(args):

@@ -2,6 +2,9 @@ class_name Companion
 extends Node2D
 ## 주인공과 함께 다니는 동행(리드). 주인공이 지나간 발자취를 밟아 따라오고, 가까워지면 서서 주인공 쪽을 봅니다.
 ## 그림은 인물 시트와 같은 규칙입니다(assets/characters/<이름>/idle.png, run.png. 칸 256, 발 (128,200)). tools/art/reed_sheets.py 가 만듭니다.
+## 싸우는 동안(fights)에는 따라붙지 않고, 주인공과 적 사이에 끼지 않게 비켜서서 적 쪽을 봅니다.
+## 고블린이 물건을 훔쳐 달아나면 그 앞쪽으로 돌아가 기다리다가, 주인공이 몰아온 고블린에게 발을 겁니다(trip.png).
+## 값은 rules.gd 의 MATE 입니다.
 
 const NEAR := 84.0      # 이만큼 가까워지면 멈춥니다
 const FAR := 132.0      # 이만큼 멀어지면 다시 따라옵니다
@@ -16,6 +19,15 @@ const CALL := 250.0     # 앞장서다 멈춘 자리에서, 주인공이 이만�
 const JUMP := 900.0     # 이보다 멀어지면 걸어서 따라잡지 않고 곁으로 옮깁니다
 const BESIDE := 88.0    # 연출에서 주인공의 곁에 서는 거리
 const OUTSIDE := 90.0   # 연출에 불려 올 때 멀리 있었으면 화면 밖 이만큼에서 달려 들어옵니다
+const LINES := {        # 초안. 뒤의 것은 그 싸움에서 두 번째로 할 때의 말입니다
+	"call": ["이쪽으로 몰아!", "여기야, 여기!"],      # 발을 걸 채비를 하고
+	"trip": ["어딜!", "또 걸렸네?"],                  # 발을 걸며
+}
+const EAGER := 150.0    # 달아나는 고블린이 이만큼 다가오면 발을 내밀고 기다립니다
+const SEEN := Vector2(560, 285)      # 화면의 가운데에서 이 안이면 온몸이 보입니다
+const SHOWN: Array[Vector2] = [Vector2(0, -8), Vector2(-44, -6), Vector2(44, -6), Vector2(0, -60), Vector2(0, -120)]      # 서 있을 때 가려지지 않아야 하는 점(발 기준): 발밑, 고리의 양쪽, 무릎, 가슴
+const SOON := 0.4       # 주인공이 이만큼 뒤에 있을 자리를 보고 비켜섭니다
+const LEG := [0.1, 0.34, 0.24]      # 발을 내미는 시간, 건 뒤에 그대로 뻗고 있는 시간, 거두는 시간
 
 var world: Fight
 var figure := Figure.new()
@@ -41,6 +53,21 @@ var _speed := 0.0
 var _lap := 0.0
 var _still := 0.0
 var _trail: Array[Vector2] = []
+## 발을 걸 채비를 한 정도 0~1. 바닥에 고리가 보입니다(floor_marks.gd).
+var ready_to_trip := 0.0
+## 이 싸움에서 발을 건 횟수.
+var trips := 0
+var _calls := 0
+var _called: Goblin      # 이번에 부른 고블린. 한 번 훔칠 때마다 한 번만 부릅니다
+var _post := Vector2.INF      # 싸우는 동안 서 있을 자리
+var _post_in := 0.0
+var _road: Array[Vector2] = []
+var _leg := 0.0          # 내민 발. 0 거둠 ~ 1 다 뻗음
+var _leg_hold := 0.0
+var _leg_t := 0.0
+var _was_fighting := false
+var _hero_was := Vector2.INF
+var _drift := Vector2.ZERO      # 주인공이 움직이는 빠르기(고르게 다듬은 것). 주인공이 이쪽으로 오면 미리 비켜섭니다
 
 
 func setup(world_: Fight, who: String) -> void:
@@ -62,6 +89,7 @@ func place(at: Vector2, face: Vector2) -> void:
 	_still = 0.0
 	_trail.clear()
 	_detour.clear()
+	_stand_down()
 	_show()
 
 
@@ -155,6 +183,7 @@ func step(dt: float) -> void:
 	var hero := world.hero
 	var way := Vector2.ZERO
 	var wish := 0.0
+	_mind_fight(dt, hero)
 	while not _detour.is_empty() and position.distance_to(_detour[0]) < 14.0:
 		_detour.remove_at(0)
 	if following and not _detour.is_empty():      # 되돌아가는 동안에도 발자취를 남겨, 주인공이 그새 옮겨 가도 이어서 따라갑니다
@@ -176,6 +205,10 @@ func step(dt: float) -> void:
 		else:
 			way = (goal - position).normalized()
 			wish = minf(170.0, position.distance_to(goal) * 6.0 + 40.0)
+	elif fights():
+		way = _stand_by(dt, hero)
+		if way != Vector2.ZERO:
+			wish = Rules.MATE.hurry if _thief() != null else Rules.MATE.speed
 	elif following and hero.alive():
 		var gap := Rules.span(hero.position - position)
 		_met = _met or gap < MEET
@@ -202,11 +235,269 @@ func step(dt: float) -> void:
 	else:
 		_speed = 0.0
 		_still += dt
-		if _still > 0.35 and (following or not route.is_empty()) and not world.cinema.busy:      # 멈춰 서면 잠깐 뒤에 주인공 쪽을 봅니다
+		if _leg > 0.0:      # 발을 내민 동안에는 돌아서지 않습니다
+			pass
+		elif _was_fighting:
+			_face(_nearest_foe(), dt)
+		elif _still > 0.35 and (following or not route.is_empty()) and not world.cinema.busy:      # 멈춰 서면 잠깐 뒤에 주인공 쪽을 봅니다
 			var to := hero.position - position
 			if to.length() > 20.0:
 				facing = facing.slerp(to.normalized(), 1.0 - exp(-9.0 * dt)).normalized() if facing.dot(to) > -0.9 * to.length() else to.normalized()
 	_show()
+
+
+# --- 싸우는 동안 ---
+
+## 따라다니는 중에 깨어난 적이 있어, 비켜서서 지켜보는 중인지.
+func fights() -> bool:
+	return following and world.hero.alive() and not world.over and not world.cinema.busy and not world.unarmed() and world.foes.any(_counts)
+
+
+func _counts(foe: Bandit) -> bool:
+	return foe.awake and foe.alive() and not foe.sneaky
+
+
+## 싸움이 시작되고 끝나는 때와, 훔쳐 달아나는 고블린을 살핍니다.
+func _mind_fight(dt: float, hero: Hero) -> void:
+	var now := fights()
+	if now and not _was_fighting:
+		_detour.clear()
+		_met = true
+	elif _was_fighting and not now:      # 싸우는 동안 발자취를 벗어나 있었으므로, 막혀 있으면 길을 찾아 돌아갑니다
+		_stand_down()
+		_trail.assign([hero.position])
+		if following and hero.alive() and not world.open_line(position, hero.position):
+			dash(hero.position, Rules.HERO.speed)
+	_was_fighting = now
+	var moved := (hero.position - _hero_was) / maxf(dt, 0.001) if _hero_was != Vector2.INF else Vector2.ZERO
+	_hero_was = hero.position
+	_drift = _drift.lerp(moved.limit_length(Rules.HERO.speed), 1.0 - exp(-10.0 * dt))
+	_mind_thief(dt, _thief() if now else null)
+
+
+func _stand_down() -> void:
+	trips = 0
+	_calls = 0
+	_called = null
+	_post = Vector2.INF
+	_post_in = 0.0
+	_road.clear()
+	ready_to_trip = 0.0
+	_leg = 0.0
+	_leg_hold = 0.0
+	_was_fighting = false
+
+
+## 물건을 훔쳐 달아나고 있는 고블린. 없으면 null.
+func _thief() -> Goblin:
+	for foe in world.foes:
+		if foe is Goblin and _counts(foe) and (foe as Goblin).loose():
+			return foe
+	return null
+
+
+## 자리를 잡으면 몰아오라고 부르고, 다가오면 발을 내밀고, 곁을 지나면 겁니다.
+func _mind_thief(dt: float, thief: Goblin) -> void:
+	var could: bool = thief != null and thief.at_large() > Rules.MATE.ready and trips < Rules.MATE.trips
+	# 자리를 잡고 서면 바닥의 고리가 차오르고, 다 차야 걸 수 있습니다. 고블린이 주인공과 나의 사이에 있어, 주인공이 몰면 이쪽으로 달려올 때만입니다
+	var stood := could and _speed < 40.0 and (_between(thief) > (0.2 if ready_to_trip > 0.0 else 0.4) or _comes(thief))
+	if stood or _leg > 0.0:
+		ready_to_trip = move_toward(ready_to_trip, 1.0, dt / float(Rules.MATE.settle))
+	else:
+		ready_to_trip = move_toward(ready_to_trip, 0.0, dt * 6.0)
+	if not is_instance_valid(_called) or _called.stolen.is_empty():
+		_called = null
+	if stood and _called != thief:
+		_called = thief
+		world.speech.say(self, LINES.call[mini(_calls, 1)], 0.0, 1.7)
+		_calls += 1
+	var gap := Rules.span(thief.position - position) if thief else INF
+	if could and ready_to_trip >= 1.0 and thief.state == "flee" and gap < Rules.MATE.reach:
+		world.speech.say(self, LINES.trip[mini(trips, 1)], 0.01, 1.1)      # 고블린의 비명을 밀어내고 나옵니다
+		trips += 1
+		if _leg == 0.0:      # 미리 내밀 새 없이 발치로 들어왔습니다
+			facing = (thief.position - position).normalized()
+			_leg_t = LEG[0]
+		_leg = 1.0
+		_leg_hold = LEG[1]
+		thief.trip()
+	_leg_hold = maxf(0.0, _leg_hold - dt)
+	var out := _leg_hold > 0.0 or (could and ready_to_trip >= 1.0 and thief.state == "flee" and gap < EAGER)
+	if out and _leg == 0.0:
+		facing = (thief.position - position).normalized()
+		_leg_t = 0.0
+	_leg_t += dt
+	_leg = move_toward(_leg, 1.0 if out else 0.0, dt / (LEG[0] if out else LEG[2]))
+
+
+## 싸우는 동안 다음에 갈 쪽. 서 있을 때는 ZERO.
+func _stand_by(dt: float, hero: Hero) -> Vector2:
+	if _leg > 0.0:
+		return Vector2.ZERO
+	_post_in -= dt
+	if _post_in <= 0.0:
+		_post_in = 0.15
+		var thief := _thief()
+		if thief != null and trips < Rules.MATE.trips:
+			_wait_for(thief, hero)
+		else:
+			var hub := world.settle(hero.position + _drift * SOON)
+			if _post == Vector2.INF or not _fine(hub):
+				_go_post(_pick_post(hub), hub, 105.0)
+	while not _road.is_empty() and position.distance_to(_road[0]) < 12.0:
+		_road.remove_at(0)
+	if _road.is_empty():
+		return Vector2.ZERO
+	return (_road[0] - position).normalized()
+
+
+## 고블린이 주인공과 나의 사이에 있는 정도 -1~1. 1 이면 셋이 한 줄입니다.
+func _between(thief: Goblin) -> float:
+	return Rules.ground(position - thief.position).normalized().dot(Rules.ground(thief.position - world.hero.position).normalized())
+
+
+## at 까지 갈 길을 정합니다. around(주인공이나 훔친 고블린)의 둘레 room 은 스치지 않고 돌아서 갑니다.
+## 고블린과 어깨를 나란히 하고 달리면, 바로 옆에 있는데 왜 잡지 않는지 어색해 보입니다.
+func _go_post(at: Vector2, around: Vector2, room: float) -> void:
+	_post = at
+	_road = [at]
+	if _straight(at, around, room):
+		return
+	_road = world.way_to(position, at, around, room)
+	while _road.size() > 1 and _straight(_road[1], around, room):      # 곧게 갈 수 있는 데까지는 곧게 갑니다
+		_road.remove_at(0)
+
+
+func _straight(to: Vector2, around: Vector2, room: float) -> bool:
+	var here := Rules.ground(position - around)
+	var there := Rules.ground(to - around)
+	if here.length() < room * 0.85 and (there - here).normalized().dot(here.normalized()) < 0.6:      # 이미 너무 가까우면 먼저 떨어집니다
+		return false
+	var near := Geometry2D.get_closest_point_to_segment(Vector2.ZERO, here, there)
+	return near.length() > minf(room, here.length()) - 4.0 and world.free_line(position, to)
+
+
+## 훔친 고블린을 기다릴 자리로 갑니다. 고블린이 서서 놀리는 동안에는 한 번 잡은 자리를 지켜, 플레이어가 그쪽으로 몰 수 있게 합니다.
+func _wait_for(thief: Goblin, hero: Hero) -> void:
+	if _comes(thief):      # 이쪽으로 달려오고 있습니다. 그대로 서서 기다립니다
+		_post = position
+		_road.clear()
+		return
+	var at := _post
+	var off := Rules.ground(_post - thief.position)
+	if _post == Vector2.INF or thief.state == "flee" or off.length() < 110.0 or off.length() > 300.0 \
+			or off.normalized().dot(Rules.ground(thief.position - hero.position).normalized()) < 0.35:
+		at = _cut_off(thief, hero)
+		if _post != Vector2.INF and Rules.span(at - _post) < 70.0:
+			at = _post
+	if position.distance_to(at) > 12.0:      # 고블린이 움직이므로 갈 길은 그때그때 다시 찾습니다
+		_go_post(at, thief.position, Rules.MATE.clear)
+
+
+## 고블린이 이쪽으로 달려오고 있는지.
+func _comes(thief: Goblin) -> bool:
+	var me := Rules.ground(position - thief.position)
+	return thief.state == "flee" and me.length() < 420.0 and me.normalized().dot(thief.heading()) > 0.75
+
+
+## 고블린을 사이에 둔 주인공의 맞은편. 달아나는 중이면 멈춰 서서 놀릴 자리를 짐작해 그 너머로 갑니다.
+func _cut_off(thief: Goblin, hero: Hero) -> Vector2:
+	var away := thief.escape(hero.position - thief.position, true)
+	var stop := thief.position
+	if thief.state == "flee":
+		stop += Rules.screen(thief.heading()) * clampf(float(thief.rules.safe) - Rules.span(hero.position - thief.position), 0.0, 260.0)
+	var spare := Vector2.INF
+	var near := _props_near()
+	for turn: float in [0.0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]:
+		var at := stop + Rules.screen(away.rotated(turn)) * float(Rules.MATE.ahead)
+		at = at.clamp(world.view() - SEEN, world.view() + SEEN)      # 화면 밖에서 기다리면 어디로 몰지 알 수 없습니다
+		if Rules.span(at - stop) > 125.0 and Rules.span(at - thief.position) > 125.0 and world.free_line(thief.position, at):
+			if not _covered(at, near):
+				return at
+			if spare == Vector2.INF:
+				spare = at
+	if spare != Vector2.INF:
+		return spare
+	return _post if _post != Vector2.INF else position
+
+
+## 거기 서면 버섯이나 나무에 가려지는지. 발 거는 다리와 바닥의 고리도 보여야 합니다. near 는 _props_near 로 추린 물건입니다.
+func _covered(at: Vector2, near: Array) -> bool:
+	var hidden := 0
+	for point: Vector2 in SHOWN:
+		hidden += int(near.any(func(prop: Prop) -> bool: return prop.covers(at + point, at.y)))
+	return hidden > 1
+
+
+## 화면 안을 가릴 만한 물건들. 바깥의 맵에는 물건이 700개라, 자리마다 모두 살피지 않습니다.
+func _props_near() -> Array:
+	var middle := world.view()
+	return world.props.filter(func(prop: Prop) -> bool: return absf(prop.position.x - middle.x) < 900.0 and absf(prop.position.y - middle.y - 200.0) < 700.0)
+
+
+## 서 있기로 한 자리가 아직 괜찮은지. hub 는 주인공이 곧 있을 자리입니다. 조금 벗어난 것은 그대로 두어, 자꾸 자리를 옮기지 않습니다.
+func _fine(hub: Vector2) -> bool:
+	var here := Rules.ground(_post - hub)
+	if here.length() > Rules.MATE.far + 60.0 or here.length() < Rules.MATE.near - 24.0:
+		return false
+	for foe in world.foes:
+		if not _counts(foe):
+			continue
+		var to := Rules.ground(foe.position - hub)
+		if here.distance_to(to) < Rules.MATE.foe * 0.8 or Geometry2D.get_closest_point_to_segment(here, to * 0.2, to).distance_to(here) < Rules.MATE.aside * 0.75:
+			return false
+	return true
+
+
+## 새로 설 자리. 주인공(hub)의 둘레에서 적과의 사이를 비켜난 곳을, 가까운 데부터 고릅니다. 주인공의 등 뒤에서 적과 한 줄로 서는 것도 되도록 피합니다.
+func _pick_post(hub: Vector2) -> Vector2:
+	var spots := []
+	var from := Rules.ground(position - hub)
+	for i in 24:
+		var way := Vector2.from_angle(TAU * i / 24.0)
+		for part: float in [0.3, 0.75]:
+			var here := way * lerpf(Rules.MATE.near, Rules.MATE.far, part)
+			var at := hub + Rules.screen(here)
+			if not world.free_line(hub, at):
+				continue
+			var worth := absf(way.x) * 30.0 - Rules.span(at - position) * 0.5      # 위아래로 서면 두 사람이 겹쳐 보입니다
+			var past := Geometry2D.get_closest_point_to_segment(Vector2.ZERO, from, here)
+			worth -= maxf(0.0, 110.0 - past.length()) * 1.5      # 주인공을 스치고 지나가지 않습니다
+			for foe in world.foes:
+				if not _counts(foe):
+					continue
+				var to := Rules.ground(foe.position - hub)
+				var near := Geometry2D.get_closest_point_to_segment(here, -to.normalized() * 260.0, to)
+				worth -= maxf(0.0, Rules.MATE.aside * 1.5 - near.distance_to(here)) * (4.0 if near.dot(to) > 0.0 else 1.4)
+				worth -= maxf(0.0, Rules.MATE.foe * 1.7 - here.distance_to(to)) * 2.5
+				if Geometry2D.segment_intersects_segment(from, here, Vector2.ZERO, to) != null:      # 싸우는 두 사람 사이를 가로질러 가지 않습니다
+					worth -= 90.0
+			spots.append([worth, at])
+	spots.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var near := _props_near()
+	for spot: Array in spots.slice(0, 6):      # 가려지는지는 품이 들어 좋은 자리 몇 곳만 봅니다. 훨씬 못한 자리면 차라리 가려진 채 섭니다
+		if spot[0] > spots[0][0] - 60.0 and not _covered(spot[1], near):
+			return spot[1]
+	return spots[0][1] if not spots.is_empty() else position
+
+
+func _nearest_foe() -> Bandit:
+	var best: Bandit = _thief()
+	var least := INF
+	if best == null:
+		for foe in world.foes:
+			if _counts(foe) and position.distance_to(foe.position) < least:
+				least = position.distance_to(foe.position)
+				best = foe
+	return best
+
+
+func _face(foe: Bandit, dt: float) -> void:
+	if foe == null:
+		return
+	var to := foe.position - position
+	if to.length() > 20.0:
+		facing = facing.slerp(to.normalized(), 1.0 - exp(-9.0 * dt)).normalized() if facing.dot(to) > -0.9 * to.length() else to.normalized()
 
 
 ## 앞장선 길에서 다음에 갈 쪽. 멈추는 자리에서 주인공을 기다리거나 다 왔으면 ZERO.
@@ -255,7 +546,15 @@ func _drop_crumb(hero: Hero) -> void:
 
 
 func _show() -> void:
-	if _speed > 12.0 and figure.columns("run") > 0:
+	if _leg > 0.0 and figure.columns("trip") > 0:      # 내밀기 0, 뻗고 있기 1~3, 거두기 4~5
+		var pull_back := _leg_hold <= 0.0 and _leg < 1.0 and _leg_t > LEG[0]
+		var shot := 1 + int(_leg_t * 6.0) % 3
+		if pull_back:
+			shot = 4 if _leg > 0.5 else 5
+		elif _leg < 0.6:
+			shot = 0
+		figure.show_frame("trip", shot, facing)
+	elif _speed > 12.0 and figure.columns("run") > 0:
 		var gait := figure.gait(facing, LAP, WALK_LAP)
 		figure.show_frame(gait[0], int(_lap * maxi(figure.row_frames(gait[0], gait[2]), 1)), gait[2])
 	else:

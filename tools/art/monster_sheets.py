@@ -51,6 +51,10 @@ GOBLINS = {
         # 날아가 엉덩방아 넷 → 앉아서 별이 도는 여덟(되풀이)
         "down": [[0, 0, 0, 0] + [-8] * 8, {
             S: [1, 2, 3, 5, *range(9, 17)], SE: [3, 4, 5, 7, *range(9, 17)], W: [1, 3, 4, 5, *range(9, 17)], NW: [2, 3, 4, 7, *range(9, 17)], N: [1, 2, 3, 4, *range(9, 17)]}],
+        # 동행의 발에 걸려 앞으로 엎어지기 여섯 → 자루에 깔린 채 별이 도는 일곱(되풀이). 배가 땅에 닿는 장에는 노란 번쩍임이나 흰 줄이 그려져 있어 쓰지 않습니다. 먼지는 게임이 날립니다
+        "trip": [[0, 0, 0, -4, -10, -10] + [-10] * 7, {
+            S: [3, 4, 5, 7, 7, 8, *range(10, 17)], SE: [3, 4, 5, 6, 8, 9, *range(10, 17)], W: [4, 5, 6, 6, 9, 9, *range(10, 17)],
+            NW: [5, 6, 7, 8, 10, 11, *range(11, 17), 15], N: [3, 4, 5, 6, 9, 9, *range(10, 17)]}],
     },
     "goblin_sling": {
         "idle": ["stand", EVEN(*range(8))],
@@ -82,6 +86,13 @@ def clean(image: Image.Image) -> Image.Image:
             if size < 14:
                 a[labels == i] = 0
     return Image.fromarray(a)
+
+
+def body(image: Image.Image) -> tuple[int, int, int, int]:
+    """머리 위를 도는 별을 뺀 몸만의 네모. 별까지 재면 별이 돌 때마다 몸이 좌우로 떨립니다."""
+    labels, _ = ndimage.label(np.array(image)[..., 3] > 0, np.ones((3, 3)))
+    ys, xs = np.where(labels == np.argmax(np.bincount(labels.ravel())[1:]) + 1)
+    return int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
 
 
 def load(name: str, motion: str, direction: str, index: int) -> Image.Image:
@@ -146,7 +157,7 @@ def goblin(name: str) -> None:
                 image = load(name, motion, source, frame)
                 foot = (image.width / 2 + x, image.height / 2 + y)
                 if how != "stand":
-                    box = image.getbbox()
+                    box = body(image) if motion == "trip" else image.getbbox()
                     lift = how[i] if isinstance(how, list) else 0
                     # 몸을 옮기는 동작은 가로로도 몸의 가운데를 맞추고, 살금살금 걷기처럼 제자리에서 하는 동작은 세로만 맞춥니다
                     foot = ((box[0] + box[2]) / 2 - middle if isinstance(how, list) or motion == "hop" else foot[0], box[3] - 4 + lift)
