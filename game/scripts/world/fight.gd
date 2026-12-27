@@ -39,6 +39,8 @@ var comeback := Comeback.new()
 var lockup := Lockup.new()
 ## 뒤져서 찾는 방(맵 json 의 finds).
 var finds := Finds.new()
+## 하늘 나룻배의 퍼즐(맵 json 의 ferry).
+var ferry := Ferry.new()
 ## 맨손인 맵에서 대검을 되찾았는지.
 var armed := false
 var fight := 0            # 지금(또는 다음) 싸움
@@ -202,6 +204,10 @@ func _ready() -> void:
 	_camera.limit_top = 0
 	_camera.limit_right = int(map_size.x)
 	_camera.limit_bottom = int(map_size.y)
+	ferry.world = self
+	add_child(ferry)
+	if _data.has("ferry"):
+		ferry.setup(_data.ferry)
 	add_child(hud)
 	coach.world = self
 	add_child(coach)
@@ -240,7 +246,7 @@ func _ready() -> void:
 		if arg.begins_with("--fight=") and given == "":      # 길을 지나 넘어온 맵에는 쓰지 않습니다
 			_first = clampi(int(arg.trim_prefix("--fight=")), 0, _data.fights.size() - 1)
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--ferry"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -393,6 +399,7 @@ func begin(index: int) -> void:
 	hero.bag.reset()
 	_lay_items()
 	finds.reset()
+	ferry.reset()
 	hero.slide = Vector2.ZERO
 	hero.safe = 0.5
 	hero.facing = Vector2.UP
@@ -475,6 +482,11 @@ func _process(delta: float) -> void:
 		if dialog.open:
 			if Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("roll"):
 				dialog.press()
+		elif ferry.on():      # 나루터에는 싸움이 없어, 공격 키로 태우고 내리고 사슬을 풉니다
+			if Input.is_action_just_pressed("attack"):
+				ferry.press()
+			elif not over and Input.is_action_just_pressed("roll"):
+				hero.press("roll")
 		elif over:
 			if Input.is_action_just_pressed("attack"):
 				grasp.press()
@@ -536,6 +548,7 @@ func _process(delta: float) -> void:
 	_smoulder(dt)
 	_mind_edges(dt)
 	finds.step(dt)
+	ferry.step(dt)
 	coach.step(real)
 	speech.step(real)
 	if not hero.alive():
@@ -767,6 +780,8 @@ func _hold_back(rule: Dictionary) -> bool:
 
 ## 주인공을 따라갈 때 카메라가 볼 자리.
 func _hero_view() -> Vector2:
+	if ferry.on():
+		return ferry.view()
 	return hero.position + Vector2(0, -50) + hero.facing * 26.0
 
 

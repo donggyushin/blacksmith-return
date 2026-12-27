@@ -146,7 +146,7 @@ func _paint() -> void:
 	_health()
 	_boss()
 	for slot: Dictionary in SLOTS:
-		if (slot.id == "skill_1" and not world.hero.has_fire()) or (slot.id == "swap" and world.hero.other() == "") or (slot.id == "map" and world.hero.bag.count("map") == 0):
+		if (slot.id == "skill_1" and (not world.hero.has_fire() or world.ferry.on())) or (slot.id == "swap" and world.hero.other() == "") or (slot.id == "map" and world.hero.bag.count("map") == 0):
 			continue
 		if world.packed or not (slot.id == "bag" or slot.has("quick")):      # 가방을 빼앗긴 동안에는 가방과 단축 칸이 없습니다
 			_slot(slot)

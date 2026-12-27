@@ -12,6 +12,7 @@ const CARDS := {
 	"bag": ["가방", ["주운 물건을 보시려면", {"key": "I"}, "를 누르세요"]],
 	"swap": ["무기", ["무기를 바꾸시려면", {"action": "swap"}, "를 누르세요"]],
 	"map": ["지도", ["지도를 펼치시려면", {"action": "map"}, "을 누르세요"]],
+	"ferry": ["나룻배", ["태울 사람 곁에서", {"action": "attack"}, "를 누르세요"]],
 	"release": ["대검의 불", ["달아오른 불을 푸시려면", {"key": "W"}, "를 누르세요"]],
 }
 const WAIT := 2.5         # 처음에 이만큼 움직이지 않으면 걷는 법을 알려 줍니다
@@ -120,6 +121,8 @@ func _need() -> String:
 		return "map"
 	if not done.has("release") and world.barricade.wants_fire():
 		return "release"
+	if not done.has("ferry") and world.ferry.puzzled():
+		return "ferry"
 	return ""
 
 

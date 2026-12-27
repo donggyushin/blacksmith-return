@@ -18,5 +18,5 @@ const ROADS := {
 ## 게임의 맵(assets/map/<이름>.json)이 지도의 어느 곳인지. 새 맵을 더하면 여기에도 적습니다.
 const MAPS := {
 	"mountain": "den", "hideout": "den", "cave": "den", "den": "den", "jail": "den", "burrow": "den", "fork": "den",
-	"den_back": "den", "jail_back": "den", "lair": "den", "cave_back": "den",
+	"den_back": "den", "jail_back": "den", "lair": "den", "cave_back": "den", "ferry": "bridge",
 }
