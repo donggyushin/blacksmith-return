@@ -10,7 +10,7 @@ extends Node
 ##   --part=den     그 맵으로 넘어가는 것만(쉼표로 여럿).   --every=0.1  촘촘히 찍음.
 ##   --time         화면을 읽지 않고 시간만 잽니다(--fixed-fps 를 빼고 돌립니다): 그림이 떠 있는 동안 가장 길었던 한 장과, 맵을 여느라 멈춘 시간.
 
-const ROUTE := ["cave", "den", "burrow", "fork", "den_back", "jail_back", "lair", "cave_back", "jail", "mountain", "mountain"]
+const ROUTE := ["cave", "den", "burrow", "fork", "den_back", "jail_back", "lair", "cave_back", "mountain_back", "jail", "mountain", "mountain"]
 const BLANK := Color(1, 0, 1)
 const HP := 37.0
 const PATIENCE := 40000    # 파일은 진짜 시간으로 읽히므로, 이만큼(ms)은 진짜 시간으로 기다립니다
@@ -77,7 +77,7 @@ func _table() -> String:
 		if file.ends_with(".json"):
 			var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/map/" + file))
 			if data is Dictionary:
-				for exit: Dictionary in data.get("exits", []):
+				for exit: Dictionary in data.get("exits", []) + [data.get("plan", {"to": ""})]:      # plan 은 길을 고르고 떠나는 장면입니다
 					need[exit.to] = true
 	need.erase("")
 	for map: String in need:
