@@ -4,7 +4,7 @@
 # 게임 설정은 바꾸지 않습니다. 임시 폴더에 게임 폴더를 비추고, 그 폴더에서만 화면 크기를 덮어씁니다.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-day="$1" out="$2"
+day="$1" out="$2" art="$HOME/Documents/blacksmith-return-art"
 work="$(mktemp -d)"
 trap '[ -n "${KEEP:-}" ] && echo "장면: $work/shots" || rm -rf "$work"' EXIT   # KEEP=1 이면 찍은 장면을 남깁니다
 
@@ -32,6 +32,8 @@ case "$day" in
   7) ;;
   8) ;;
   9) ;;
+  10) ;;
+  11) ;;
   *) echo "모르는 일차: $day"; exit 1 ;;
 esac
 if [ "$day" = 5 ]; then
@@ -161,6 +163,40 @@ if [ "$day" = 9 ]; then
     mv "$work/shots/$one" "$work/$one.raw"
     ln -s "${one}_held" "$work/shots/$one"
   done
+  uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
+  exit
+fi
+if [ "$day" = 10 ]; then
+  view wide 720 1280
+  FRAMES=420 film map_old tall --map=mountain --promo --scene=map_old --picture="$art/round-2026-12-27-world-map/codex/C_pixel.png" &
+  FRAMES=660 film map tall --map=mountain --promo --scene=map &
+  FRAMES=480 film woods wide --map=frontier --promo --scene=woods &
+  wait
+  uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
+  exit
+fi
+if [ "$day" = 11 ]; then
+  view wide 720 1280
+  mkdir "$work/small"                                  # 임시 그림으로 만든, 좁고 하늘섬 같던 첫 나루터
+  git archive -o "$work/small.tar" e561b74 game
+  tar -xf "$work/small.tar" --strip-components 1 -C "$work/small"
+  size "$work/small" 480 854
+  cp game/tests/promo.gd "$work/small/tests/promo.gd"
+  { godot --headless --path "$work/small" --import > /dev/null 2>&1 || true; } &
+  mkdir -p "$work/shots/plant"
+  uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless \
+    python tools/promo/plant.py "$art/round-2026-12-28-journey/kit" "$work/shots/plant" 692 &
+  git show a4b83a0:game/assets/map/valley.webp > "$work/valley_code.webp"      # 코드로 만든 골짜기
+  ffmpeg -v error -i "$art/round-2026-12-28-journey/kit/sky.png" -vf "scale=iw*2:ih*2:flags=neighbor,crop=3600:2100:120:30" "$work/sky.png"
+  wait
+  FRAMES=330 film small small --map=ferry --promo --scene=small &
+  FRAMES=360 film bones wide --map=frontier --promo --scene=bones &
+  FRAMES=300 film arrive wide --map=frontier --promo --scene=arrive &
+  wait
+  FRAMES=480 film brow_sky wide --map=frontier --promo --scene=brow --picture="$work/sky.png" &
+  FRAMES=480 film brow_code wide --map=frontier --promo --scene=brow --picture="$work/valley_code.webp" &
+  FRAMES=480 film brow wide --map=frontier --promo --scene=brow &
+  wait
   uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
   exit
 fi
