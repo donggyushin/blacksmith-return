@@ -12,7 +12,7 @@ const MUSIC := ["world_op2", -9.5, 8.0]
 const CREAM := Color("f3d9b0")
 const DIM := Color("b9a58c")
 const LEFT := 84.0          # 제목은 벽의 쇠고리 위에, 단추는 모루의 위쪽에 놓아 그림을 가리지 않습니다
-const TESTS := ["--title", "--save"]
+const TESTS := ["--title", "--save", "--loading"]
 
 var _art := TextureRect.new()
 var _black := ColorRect.new()
@@ -34,7 +34,7 @@ func _ready() -> void:
 			for file in DirAccess.get_files_at(folder):
 				if file.ends_with(".png") and file.left(1).is_valid_int():
 					_styles.append(folder.path_join(file))
-		elif not (arg in TESTS or arg.begins_with("--shots=") or arg.begins_with("--part=")):
+		elif not (arg in TESTS or arg.get_slice("=", 0) in ["--shots", "--part", "--every", "--time"]):
 			get_tree().change_scene_to_file.call_deferred(GAME)
 			return
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -60,7 +60,7 @@ func _ready() -> void:
 	_items[0].grab_focus()
 
 
-## 시작 화면부터 하는 시험(-- --title, -- --save)을 붙입니다. 화면이 바뀌어도 남아 있고, 이 화면을 다시 열어도 또 붙이지 않습니다.
+## 시작 화면부터 하는 시험(-- --title, -- --save, -- --loading)을 붙입니다. 화면이 바뀌어도 남아 있고, 이 화면을 다시 열어도 또 붙이지 않습니다.
 func _start_test() -> void:
 	for arg: String in TESTS:
 		if arg in OS.get_cmdline_user_args() and not get_tree().root.has_node("Test"):
@@ -196,5 +196,5 @@ func _begin(saved := {}) -> void:
 	Save.open(saved)
 	var tween := create_tween()
 	tween.tween_property(_black, "modulate:a", 1.0, 0.8)
-	tween.tween_callback(func() -> void: get_tree().change_scene_to_file(GAME))
+	tween.tween_callback(func() -> void: Loading.open(get_tree(), saved.get("map", Fight.FIRST_MAP)))
 

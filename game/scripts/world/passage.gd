@@ -1,6 +1,6 @@
 class_name Passage
 extends CanvasLayer
-## 맵에서 맵으로 넘어가는 길. 맵 json 의 exits([{"at", "near", "to"}])에 다가가면 화면이 어두워지고 다음 맵이 열립니다.
+## 맵에서 맵으로 넘어가는 길. 맵 json 의 exits([{"at", "near", "to"}])에 다가가면 화면이 어두워지고, 로딩 화면(ui/loading.gd)을 지나 다음 맵이 열립니다.
 ## 싸우는 중에는 열리지 않습니다. 짐과 체력, 이미 본 안내는 다음 맵으로 들고 갑니다.
 
 const DARK := 0.55
@@ -13,6 +13,7 @@ static var brought := {}
 var world: Fight
 var busy := false
 var _black := ColorRect.new()
+var _dawning := false      # 새 맵이 어둠에서 밝아지는 중
 
 
 func _ready() -> void:
@@ -22,9 +23,16 @@ func _ready() -> void:
 	_black.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_black.modulate.a = 0.0
 	add_child(_black)
-	if not brought.is_empty():
+	if not brought.is_empty() or Loading.now != null:
 		_black.modulate.a = 1.0
-		create_tween().tween_property(_black, "modulate:a", 0.0, LIGHT)
+		_dawning = true
+
+
+## 맵을 여느라 길어진 한 장 때문에 갑자기 밝아지지 않게, 한 장에 밝아지는 만큼을 묶어 둡니다.
+func _process(delta: float) -> void:
+	if _dawning:
+		_black.modulate.a = move_toward(_black.modulate.a, 0.0, minf(delta, 0.034) / LIGHT)
+		_dawning = _black.modulate.a > 0.0
 
 
 func step(exits: Array) -> void:
@@ -38,9 +46,16 @@ func step(exits: Array) -> void:
 
 func _go(to: String) -> void:
 	busy = true
+	_dawning = false
 	var tween := create_tween()
 	tween.tween_property(_black, "modulate:a", 1.0, DARK)
-	tween.tween_callback(carry.bind(to, world.hero.hp) if to != "" else _unmade)
+	tween.tween_callback(_leave.bind(to) if to != "" else _unmade)
+
+
+## 짐을 챙겨 로딩 화면으로 넘어갑니다.
+func _leave(to: String) -> void:
+	_pack(to, world.hero.hp)
+	Loading.open(get_tree(), to)
 
 
 func _unmade() -> void:
@@ -53,13 +68,17 @@ func _unmade() -> void:
 	add_child(line)
 
 
-## 짐과 hp 만큼의 체력을 들고 바로 to 맵을 엽니다. 화면은 이미 어두워져 있어야 합니다.
+## 짐과 hp 만큼의 체력을 들고, 로딩 화면 없이 바로 to 맵을 엽니다. 화면은 이미 어두워져 있어야 합니다. 이야기가 어둠 속에서 이어지는 자리에서 씁니다.
 func carry(to: String, hp: float) -> void:
 	busy = true
+	_pack(to, hp)
+	get_tree().reload_current_scene()
+
+
+func _pack(to: String, hp: float) -> void:
 	brought = belongings()
 	brought.map = to
 	brought.hp = hp
-	get_tree().reload_current_scene()
 
 
 ## 맵이 바뀌어도 들고 다니는 것. 저장(core/save.gd)도 이것을 그대로 적습니다. 무기나 돈처럼 새로 더하는 것은 여기와 unpack 에 한 줄씩 적습니다.
