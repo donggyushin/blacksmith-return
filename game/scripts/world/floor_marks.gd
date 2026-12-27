@@ -6,19 +6,35 @@ var world: Fight
 
 
 func _draw() -> void:
+	for spot: Dictionary in world.puddles():
+		_draw_puddle(spot)
 	for foe in world.foes:
 		if foe.sneaky and not foe.awake and foe.alive() and not world.cinema.busy:
 			_draw_sight(foe)
 		if not foe.warning():
 			continue
-		if foe is Chief:
-			_draw_chief(foe)
+		if foe is Chief or not foe.marks().is_empty():
+			_draw_marks(foe)
 			continue
 		var ripe := foe.ripe()
 		if foe.kind == "sword":
 			_draw_fan(foe, ripe)
 		else:
 			_draw_line(foe, ripe)
+
+
+## 터진 슬라임이 바닥에 남긴 젤리. 도트에 맞춰 2px 칸의 가로줄로 그리고, 스며들며 작아집니다.
+func _draw_puddle(spot: Dictionary) -> void:
+	var left: float = 1.0 - spot.t / spot.life
+	var wide: float = spot.size * minf(1.0, 0.45 + spot.t * 6.0) * (0.7 + 0.3 * left)
+	var tall := wide * 0.42
+	var y := -tall
+	while y < tall:
+		var half := roundf(wide * sqrt(maxf(0.0, 1.0 - y * y / (tall * tall))) * (1.0 + 0.10 * sin(y * 1.7 + spot.at.x)) * 0.5) * 2.0
+		draw_rect(Rect2((spot.at / 2.0).round() * 2.0 + Vector2(-half, y), Vector2(half * 2.0, 2.0)), Color(spot.color, 0.62 * minf(1.0, left * 2.0)))
+		if absf(y + tall * 0.4) < 2.0:      # 윗쪽의 밝은 줄 하나
+			draw_rect(Rect2((spot.at / 2.0).round() * 2.0 + Vector2(-half * 0.55, y), Vector2(half * 0.6, 2.0)), Color(1, 1, 1, 0.4 * minf(1.0, left * 2.0)))
+		y += 2.0
 
 
 ## 눈치채지 못한 적의 시야. 안에 머무는 동안 눈에서부터 차오릅니다.
@@ -63,13 +79,13 @@ func _draw_fan(foe: Bandit, ripe: float) -> void:
 			draw_polyline(points, Color(1.0, 0.45, 0.3, 0.6), 2.0)
 
 
-## 우두머리의 예고. 모양과 크기는 판정과 같은 값(Chief.marks)이고, 안쪽이 다 차는 순간에 내려칩니다.
+## 우두머리와 몬스터의 예고. 모양과 크기는 판정과 같은 값(Bandit.marks)이고, 안쪽이 다 차는 순간에 내려칩니다.
 ## 방향을 굳히면 테두리가 밝아집니다. 불이 뻗어 갈 자리(hot)는 주황 테두리로만 알립니다.
-func _draw_chief(chief: Chief) -> void:
-	var ripe := chief.ripe()
-	for mark: Dictionary in chief.marks():
+func _draw_marks(foe: Bandit) -> void:
+	var ripe := foe.ripe()
+	for mark: Dictionary in foe.marks():
 		if mark.shape == "ring":
-			_draw_ring(mark, ripe, chief.locked)
+			_draw_ring(mark, ripe, foe.locked)
 			continue
 		var hot: bool = mark.get("hot", false)
 		var whole := _shape(mark, 1.0)
@@ -81,7 +97,7 @@ func _draw_chief(chief: Chief) -> void:
 		draw_colored_polygon(whole, Color(0.95, 0.22, 0.12, 0.2))
 		draw_colored_polygon(_shape(mark, maxf(ripe, 0.05)), Color(0.95, 0.22, 0.12, 0.3))
 		whole.append(whole[0])
-		draw_polyline(whole, Color(1.0, 0.8, 0.6, 0.95) if chief.locked else Color(1.0, 0.45, 0.3, 0.6), 3.0 if chief.locked else 2.0)
+		draw_polyline(whole, Color(1.0, 0.8, 0.6, 0.95) if foe.locked else Color(1.0, 0.45, 0.3, 0.6), 3.0 if foe.locked else 2.0)
 
 
 ## 안쪽이 빈 고리(철퇴를 크게 휘돌리는 자리). 안쪽은 안전하므로 칠하지 않고, 안쪽 테두리를 밝게 그려 들어갈 자리를 알립니다.

@@ -33,7 +33,6 @@ static var _points: Dictionary = {}
 var _cell := ["", 0, 0]   # 지금 그린 시트, 줄, 칸
 var _ember := 0.0
 var moves_done := 0        # 지금까지 시작한 공격의 수
-var locked := false        # 예고 중에 방향을 굳혔는지
 var target := Vector2.ZERO # 뛰어 내려찍을 자리
 var _warn := 1.0           # 이번 공격의 예고 길이
 var _next := ""            # 다음에 쓸 공격. 닿을 만큼 다가가면 시작합니다

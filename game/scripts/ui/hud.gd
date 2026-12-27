@@ -105,7 +105,7 @@ func saved() -> void:
 
 ## 주운 것을 잠깐 알립니다.
 func toast(id: String, amount: int) -> void:
-	_toasts.append({"icon": Items.icon(id), "text": "%s +%d" % [Items.label(id), amount], "t": 0.0})
+	_toasts.append({"icon": Items.icon(id), "text": "%s %+d" % [Items.label(id), amount], "t": 0.0})
 
 
 ## 화면 가운데 위에 잠깐 뜨는 알림. art 는 화면 틀의 그림 이름입니다.

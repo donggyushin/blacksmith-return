@@ -7,8 +7,8 @@ extends Node2D
 const DIR := "res://assets/characters/%s/%s.png"
 const CELL := 256
 const FOOT := Vector2(128, 200)
-## 칸이 256 이 아닌 시트. 256 칸을 사방으로 똑같이 넓히거나 자른 것이라 발의 자리는 그만큼 옮겨집니다(tools/art/hero_great_sheets.py, chief_flail_sheets.py).
-const CELLS := {"hero_great": 448, "chief_flail": 192}
+## 칸이 256 이 아닌 시트. 256 칸을 사방으로 똑같이 넓히거나 자른 것이라 발의 자리는 그만큼 옮겨집니다(tools/art/hero_great_sheets.py, chief_flail_sheets.py, monster_sheets.py).
+const CELLS := {"hero_great": 448, "chief_flail": 192, "slime": 160, "slime_small": 160, "goblin_knife": 192, "goblin_sling": 208}
 ## 줄의 방향. 여덟 줄이면 뒤집지 않습니다(주인공은 장갑이 오른손에만 있음). 그보다 적으면 왼쪽을 뒤집어 씁니다.
 const ROWS_ALL := ["S", "SE", "E", "NE", "N", "NW", "W", "SW"]
 const ROWS_8 := ["S", "SE", "E", "NE", "N"]
@@ -18,7 +18,15 @@ const TINT := {"hero": Color.WHITE, "sword": Color(1.0, 0.45, 0.4), "bow": Color
 const FLASH := "shader_type canvas_item;
 uniform float flash = 0.0;
 uniform float lit = 0.0;
-void fragment() { COLOR.rgb = COLOR.rgb * (1.0 + 1.6 * flash) + vec3(0.42, 0.36, 0.28) * flash;
+uniform vec3 dye = vec3(-1.0, 1.0, 1.0);
+vec3 to_hsv(vec3 c) { vec4 p = mix(vec4(c.bg, -1.0, 2.0 / 3.0), vec4(c.gb, 0.0, -1.0 / 3.0), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+	float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-6)), d / (q.x + 1e-6), q.x); }
+vec3 to_rgb(vec3 c) { return c.z * mix(vec3(1.0), clamp(abs(fract(c.xxx + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0), c.y); }
+varying vec4 tint;
+void vertex() { tint = COLOR; }
+void fragment() { if (dye.x >= 0.0) { vec3 hsv = to_hsv(texture(TEXTURE, UV).rgb);
+		if (hsv.x > 0.472 && hsv.x < 0.695) COLOR.rgb = to_rgb(vec3(fract(hsv.x + dye.x), min(hsv.y * dye.y, 1.0), min(hsv.z * dye.z, 1.0))) * tint.rgb; }
+	COLOR.rgb = COLOR.rgb * (1.0 + 1.6 * flash) + vec3(0.42, 0.36, 0.28) * flash;
 	float rim = (1.0 - texture(TEXTURE, UV + vec2(0.0, -3.0) * TEXTURE_PIXEL_SIZE).a) + 0.4 * (1.0 - texture(TEXTURE, UV + vec2(0.0, -7.0) * TEXTURE_PIXEL_SIZE).a);
 	COLOR.rgb = COLOR.rgb * (1.0 + 0.9 * lit * vec3(1.0, 0.55, 0.3)) + vec3(2.4, 1.1, 0.35) * min(rim, 1.0) * lit; }"
 
@@ -139,6 +147,12 @@ static func _full(texture: Texture2D, side: int) -> bool:
 
 func flash(amount: float) -> void:
 	(_sprite.material as ShaderMaterial).set_shader_parameter("flash", amount)
+
+
+## 푸른 몸(색상 170~250도)만 다른 색상으로 돌립니다. 밑그림의 색상은 203도입니다. hue 는 새 색상(도), rich 와 bright 는 채도와 밝기의 배수입니다(슬라임의 색).
+func dye(hue: float, rich: float, bright: float) -> void:
+	var turned := fposmod(hue - 203.0, 360.0) / 360.0
+	(_sprite.material as ShaderMaterial).set_shader_parameter("dye", Vector3(-1.0, 1.0, 1.0) if turned == 0.0 else Vector3(turned, rich, bright))
 
 
 ## 앞쪽(화면 위)의 불빛을 받는 정도. 윤곽 위쪽이 주황으로 밝아집니다.
