@@ -2,7 +2,7 @@ class_name Finds
 extends Node
 ## 뒤져서 찾는 방(맵 json 의 finds. 우두머리의 방은 tools/art/lair.py 의 FINDS). 싸움이 없는 방이라 조작을 빼앗지 않고, 말도 말풍선으로 흘러갑니다.
 ## 찾을 것(things)마다: 다가가면(near) hint 를 말합니다. hits 가 있으면 그만큼 베어야 열리고(first 는 처음 벤 순간의 말), 없으면 다가가기만 해도 얻습니다.
-## 베어야 열리는 것 곁에서 베지 않고 PUZZLED 초를 머뭇거리면 nudge 로 귀띔합니다. 다 찾으면 마지막 말 뒤에 done 이 이어집니다.
+## 베어야 열리는 것 곁에서 베지 않고 PUZZLED 초를 머뭇거리면 nudge 로 귀띔합니다. 다 찾으면 마지막 말 뒤에 done 이 이어집니다(제 말이 이미 나가자는 뜻인 것(leaving)이 마지막이면 겹치므로 잇지 않음).
 ## 얻으면 소품이 shut 에서 open 으로 바뀌고(open 이 없으면 사라짐), 물건(gains)과 금화(gold)를 챙기며 talk 를 말합니다.
 ## 무기와 뒤의 이야기에 쓰일 물건이라, 다 챙기기 전에는 나가지 못합니다. 나가려 하면(edge) 동행이 아직 챙기지 않은 첫째 것의 left 를 말합니다.
 
@@ -150,7 +150,8 @@ func _find(thing: Dictionary) -> void:
 	if thing.has("gold"):
 		bag.earn(int(thing.gold))
 		world.hud.notice("icon_gold", "금화 +%d" % int(thing.gold))
-	_say(thing.id, thing.get("talk", []) + (_rules.get("done", []) if found.size() == _rules.things.size() else []), 0.35, true)
+	var last: bool = found.size() == _rules.things.size() and not thing.get("leaving", false)
+	_say(thing.id, thing.get("talk", []) + (_rules.get("done", []) if last else []), 0.35, true)
 
 
 ## lines 를 after 초 뒤부터 이어서 말합니다. 같은 말(key)은 한 번만 하지만, 다른 말에 끊겨 다 하지 못한 것은 나중에 다시 합니다.

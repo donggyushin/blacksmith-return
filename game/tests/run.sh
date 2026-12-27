@@ -39,6 +39,7 @@ one "우두머리와 함께 쓰러짐" "CHIEF OK" 1500 -- --map=den --fight=1 --
 one "부서지는 짐" "SMASH OK" 6000 -- --map=den --smash & pids+=($!)
 one "막힌 입구를 태우고 나가기" "WAY_OUT OK" 6000 -- --map=cave_back --way_out & pids+=($!)
 one "우두머리의 방" "LAIR OK" 12000 -- --map=lair --lair & pids+=($!)
+one "아침에 지도를 펴고 길 고르기" "PLAN OK" 9000 -- --map=mountain_back --plan & pids+=($!)
 one "무기 바꾸기" "SWAP OK" 14000 -- --map=lair --swap & pids+=($!)
 one "하늘 나룻배" "FERRY OK" 16000 -- --map=ferry --ferry & pids+=($!)
 one "세계의 지도" "WORLD_MAP OK" 2000 res://tests/world_map.tscn & pids+=($!)

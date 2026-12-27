@@ -3,11 +3,13 @@ extends Node
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=cave_back --way_out [--shots=폴더] [--every=0.1]
 ## 북쪽 길에서 더미까지 달림(대검을 들고, 동행이 따라옴. 더미를 보면 누가 막았는지 말을 나눔) → 걷거나 굴러도 지나가지 못함 → 불 없이 베면 대검만 달아오르고, 동행이 귀띔함 → 불을 풀지 않고 있으면 안내가 한 번만 나옴
 ## → W 로 불을 풀면 터진 불이 옮겨 붙어, 양옆으로 번지며 타다가 무너져 길이 트임 → 다시 시작하면 더미가 도로 막음 → 불타는 대검으로 베거나(blade) 바닥에 남긴 불이 닿아도(floor) 붙음
-## → 트인 입구로 나가면 만드는 중이라는 한 줄로 끝남. 끝까지 가면 WAY_OUT OK, 어긋나면 WAY_OUT FAIL.
+## → 트인 입구로 나가면 아침이 된 굴 밖(mountain_back)에 동행과 함께 섬. 끝까지 가면 WAY_OUT OK, 어긋나면 WAY_OUT FAIL.
 ## 막혀 있는 동안에는 바닥의 불이 더미 너머에 붙지 않고, 한꺼번에 켜진 빛은 엔진의 한도(16개)를 넘지 않습니다.
 ## 한 대목만 촘촘히 찍기: --from=cut(베며 달아오르기), burst(불을 풀어 태우기), blade, floor, leave(트인 뒤 나가기) 를 더하면 거기서 시작해 그 대목이 끝나면 멈춥니다.
 
 const FAR := Vector2(452, 1850)      # 휘두른 대검은 닿지 않고 넷째 단의 불길은 닿는 자리
+
+static var _spent := 0.0             # 맵이 바뀌면 시험도 새로 시작하므로, 굴에서 걸린 시간을 들고 갑니다
 
 var world: Fight
 var _shots := ""
@@ -49,6 +51,8 @@ func _start(part: String) -> void:
 func think(dt: float) -> Vector2:
 	_all += dt
 	_t += dt
+	if world._data.has("plan"):
+		return _outside()
 	if _shots != "" and _all >= _next:
 		_next = _all + _every
 		RenderingServer.force_draw(false)
@@ -196,15 +200,23 @@ func think(dt: float) -> Vector2:
 				return Vector2.ZERO
 			return Vector2.DOWN
 		"gone":
-			if _t > 2.0:
-				var lines := world.passage.get_children().filter(func(node: Node) -> bool: return node is Label).map(func(node: Label) -> String: return node.text)
-				if lines != [Passage.UNMADE] or world.passage._black.modulate.a < 1.0:
-					return _end("FAIL 나간 뒤 한 줄이 보이지 않음 %s" % [lines], 1)
-				if _carded != 1 and _from == "":
-					return _end("FAIL 불을 푼 뒤에도 안내가 다시 나옴 (%d번)" % _carded, 1)
+			if _carded != 1 and _from == "":
+				return _end("FAIL 불을 푼 뒤에도 안내가 다시 나옴 (%d번)" % _carded, 1)
+			if _t == dt:
 				print("한꺼번에 켜진 빛은 많아야 %d개" % _lights)
-				return _end("OK time=%.1f" % _all, 0)
+			_spent = _all
+			if _t > 3.0:
+				return _end("FAIL 나갔는데 굴 밖이 열리지 않음", 1)
 	return Vector2.ZERO
+
+
+## 굴 밖에 나온 모습. 굴에서 흐르던 곡이 끊기지 않고 이어집니다. 여기서 펼치는 지도는 tests/plan.gd 가 봅니다.
+func _outside() -> Vector2:
+	if _t < 0.5:
+		return Vector2.ZERO
+	if world.plan.beat != "out" or world.guest == null or not world.hero.has_fire() or Sound.music_id != "world_op2" or world.hero.position.distance_to(Fight._point(world._data.start)) > 30.0:
+		return _end("FAIL 굴 밖에 나온 모습이 다름 %s %s %s" % [world.plan.beat, world.hero.position, Sound.music_id], 1)
+	return _end("OK time=%.1f" % _spent, 0)
 
 
 ## --from 의 대목이 시작되는 자리로 바로 갑니다.

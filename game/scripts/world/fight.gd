@@ -37,6 +37,8 @@ var grasp := Grasp.new()
 var comeback := Comeback.new()
 ## 이긴 뒤 우두머리를 감옥에 가두는 장면(맵 json 의 싸움의 defeat 와, 감옥의 lockup).
 var lockup := Lockup.new()
+## 굴을 나온 아침에 지도를 펴고 길을 고르는 장면(맵 json 의 plan).
+var plan := Plan.new()
 ## 뒤져서 찾는 방(맵 json 의 finds).
 var finds := Finds.new()
 ## 하늘 나룻배의 퍼즐(맵 json 의 ferry).
@@ -235,6 +237,8 @@ func _ready() -> void:
 	add_child(lockup)
 	if _data.has("lockup"):
 		lockup.setup(_data.lockup)
+	plan.world = self
+	add_child(plan)
 	finds.world = self
 	add_child(finds)
 	if _data.has("finds"):
@@ -246,7 +250,7 @@ func _ready() -> void:
 		if arg.begins_with("--fight=") and given == "":      # 길을 지나 넘어온 맵에는 쓰지 않습니다
 			_first = clampi(int(arg.trim_prefix("--fight=")), 0, _data.fights.size() - 1)
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--ferry"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--ferry"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -335,6 +339,8 @@ func restart() -> void:
 		ending.wake(_data.wake)
 	if _data.has("lockup"):
 		lockup.play(_data.lockup)
+	if _data.has("plan"):
+		plan.play(_data.plan)
 	if _first > 0 and "--scene" in OS.get_cmdline_user_args():
 		_come_back()
 
@@ -376,6 +382,7 @@ func begin(index: int) -> void:
 	grasp.stop()
 	comeback.stop()
 	lockup.stop()
+	plan.stop()
 	for foe in foes:
 		foe.queue_free()
 	foes.clear()

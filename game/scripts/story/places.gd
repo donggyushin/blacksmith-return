@@ -27,4 +27,6 @@ const OF := {
 		"방 주인은 당분간 못 돌아온다. 챙길 건 챙겨 가자."]},
 	"cave_back": {"land": "도적 소굴", "name": "굴 어귀", "art": ["cave_back"], "lines": [
 		"곧 해가 뜬다. 바깥 공기가 이렇게 그리울 줄이야."]},
+	"mountain_back": {"land": "도적들의 산", "name": "굴 밖의 아침", "art": ["mountain_back"], "lines": [
+		"아침이다! 이제 어디로 갈까?"]},
 }

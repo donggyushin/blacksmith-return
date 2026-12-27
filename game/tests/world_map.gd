@@ -1,5 +1,5 @@
 extends Node
-## 세계의 지도만 따로 여는 시험(펼치기, 표시, 길, 다가가기).  ./game/tests/godot.sh --behind --path game --fixed-fps 60 res://tests/world_map.tscn -- [--shots=폴더]
+## 세계의 지도만 따로 여는 시험(펼치기, 표시, 길, 다가가기). 지도를 보며 길을 고르는 장면은 tests/plan.gd 가 봅니다.  ./game/tests/godot.sh --behind --path game --fixed-fps 60 res://tests/world_map.tscn -- [--shots=폴더]
 ## 다른 그림으로 보기: --picture=<그림 파일>. 곳과 길의 자리(story/atlas.gd)가 그 그림에서도 맞는지 사진으로 봅니다.
 ## 끝까지 맞으면 WORLD_MAP OK, 어긋나면 WORLD_MAP FAIL. M 으로 여닫는 것은 tests/keys.gd, 지도를 얻는 것은 tests/lair.gd 가 봅니다.
 
@@ -37,11 +37,11 @@ func _atlas() -> void:
 	for road: String in Atlas.ROADS:
 		var points: Array = Atlas.ROADS[road]
 		_check("%s 길은 도적 소굴에서 첫 마을까지 간다" % road, points.all(inside.has_point) and points[0].distance_to(Atlas.PLACES.den.at) < 0.05 and points[-1].distance_to(Atlas.PLACES.village.at) < 0.06)
-	var line := WorldMap._smooth(Atlas.ROADS.bridge)
+	var line := WorldMap._smooth(Atlas.ROADS.ferry)
 	var near := INF
 	for point in line:
-		near = minf(near, point.distance_to(Atlas.PLACES.bridge.at * WorldMap.SIZE))
-	_check("빠른 길은 다리를 지난다 (%.0f점 떨어짐)" % near, near < 20.0)
+		near = minf(near, point.distance_to(Atlas.PLACES.ferry.at * WorldMap.SIZE))
+	_check("빠른 길은 배를 지난다 (%.0f점 떨어짐)" % near, near < 20.0)
 	for file in DirAccess.get_files_at("res://assets/map"):
 		if file.ends_with(".json"):
 			_check("%s 맵이 지도의 어느 곳인지 적혀 있다" % file.get_basename(), Atlas.PLACES.has(Atlas.MAPS.get(file.get_basename(), "")))
@@ -66,10 +66,13 @@ func _trace() -> void:
 	for road: String in Atlas.ROADS:
 		_map.trace(road, 1.5)
 		await _frames(45)
-		var half: float = _map._roads[-1].part
+		var row: Dictionary = _map._roads[-1]
+		var half: float = float(WorldMap._stamped(row)) / row.dashes.size()
 		await _shoot("trace")
 		await _frames(48)
-		_check("%s 길을 1.5초에 걸쳐 그려 나간다 (절반의 때에 %.2f)" % [road, half], absf(half - 0.5) < 0.05 and _map._roads[-1].part == 1.0)
+		_check("%s 길을 1.5초에 걸쳐 한 칸씩 찍어 나간다 (절반의 때에 %.2f)" % [road, half], absf(half - 0.5) <= 1.0 / row.dashes.size() and WorldMap._stamped(row) == row.dashes.size() and not _map.busy())
+	var gaps: Array = range(1, _map._roads[0].dashes.size()).map(func(i: int) -> float: return _map._roads[0].dashes[i] - _map._roads[0].dashes[i - 1])
+	_check("빠른 길의 점선은 배 위에서만 한 번 끊긴다 %s" % [gaps.max()], gaps.filter(func(gap: float) -> bool: return gap > WorldMap.DASH + WorldMap.GAP + 0.1).size() == 1)
 	for place: String in Atlas.PLACES:
 		if place != "den":
 			_map.mark(place)
@@ -79,12 +82,12 @@ func _trace() -> void:
 
 
 func _focus() -> void:
-	for place: String in ["bridge", "den", "village", ""]:
-		_map.focus(place, 0.8)
+	for place: String in ["ferry", "den", "village", ""]:
+		_map.focus(Atlas.PLACES[place].at if place != "" else WorldMap.MIDDLE, 0.8, 2.1 if place != "" else 1.0)
 		var bare := 0
 		for i in 50:
 			await _frames(1)
-			if place != "" and not _map._frame().grow(0.5).encloses(Rect2(Vector2.ZERO, _map.size)) and _map._zoom > 1.05:
+			if place != "" and not _map._frame().grow(0.5).encloses(_map.room()) and _map._zoom > 1.05:
 				bare += 1
 		if place == "":
 			_check("물러나면 다시 전체가 보인다", _map._zoom == 1.0 and _map._frame().get_center().distance_to(_map.size * 0.5) < 1.0)
@@ -92,11 +95,15 @@ func _focus() -> void:
 			var at := _map.spot(Atlas.PLACES[place].at)
 			_check("%s(으)로 다가가면 화면에 크게 들어오고, 빈 자리가 보이지 않는다 %s" % [place, at], Rect2(Vector2.ZERO, _map.size).grow(-150.0).has_point(at) and _map._zoom > 1.5 and bare == 0)
 			await _shoot("focus_" + place)
-	_map.trace("bridge", 5.0)
+	_map.trace("ferry", 5.0)
+	_map.rub("detour", 5.0)
+	_map.travel("ferry", Atlas.PLACES.village.at, 5.0)
+	_map.lift(200.0, 5.0)
+	_map.focus(Atlas.PLACES.lake.at, 5.0, 2.0)
 	await _frames(3)
 	_map.clear()
 	await _frames(30)
-	_check("지우면 도중에 그리던 것도 멈춘다", _map._marks.is_empty() and _map._roads.is_empty() and _map._spread == 1.0 and _map._zoom == 1.0)
+	_check("지우면 도중에 그리던 것도 멈춘다", _map._marks.is_empty() and _map._roads.is_empty() and _map._spread == 1.0 and _map._zoom == 1.0 and _map.low == 0.0)
 
 
 func _frames(count: int) -> void:

@@ -311,9 +311,10 @@ func _every_map() -> void:
 		await _frames(2)
 		await _same(map + " 맵에 들어선 뒤")
 		if world.over:
-			await _until(func() -> bool: return not world.over)
+			await _until(func() -> bool: return not world.over or world.passage.busy)
 			await _frames(3)
-			await _same(map + " 맵이 열리며 나오는 장면을 다 본 뒤")
+			if not world.passage.busy:      # 장면의 끝에서 곧바로 다음 맵으로 떠나는 맵도 있습니다
+				await _same(map + " 맵이 열리며 나오는 장면을 다 본 뒤")
 
 
 ## -- --map=... 으로 연 판. 이기고 맵을 넘어가도 기록을 만들지 않습니다.

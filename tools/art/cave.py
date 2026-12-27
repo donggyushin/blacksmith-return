@@ -116,7 +116,7 @@ BACK = {
         "music": ["world_op2", -12.0, 8.0]},      # 무너지는 순간부터 시작 화면의 주제곡이 돌아옵니다
 }
 # 트인 입구. 길의 너비를 덮게 늘어놓습니다. to 에 다음 맵의 이름을 적으면 이어지고, 비어 있으면 만드는 중이라는 한 줄이 나옵니다(passage.gd)
-OUT_TO = ""
+OUT_TO = "mountain_back"
 GATES = [{"at": [x, 2228], "near": 42, "to": OUT_TO} for x in (380, 420, 460, 500, 540)]
 
 back = walk.copy()

@@ -1,8 +1,9 @@
 extends Node
 ## 우두머리의 방의 시험.  ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=lair --lair [--shots=폴더]
 ## 들어서며 리드가 말하는지 → 챙기지 않은 것이 있으면 나가지 못하고, 리드가 그것을 짚어 말하는지 → 칼 → 곧장 벽의 지도를 떼도 두 말이 끊기지 않는지
-## → 무기와 지도의 안내가 하나씩 나오고 지도가 펼쳐지는지 → 금고를 세 번 베어 여는지 → 처음부터 다시 하면 모두 되돌아가는지(여기서 한 바퀴 더)
-## → 꼬리표 달린 물건들 → 마지막으로 지도 → 가방에서 읽히는지 → 나가면 얻은 것을 모두 들고 다음 맵에 서는지.
+## → 무기와 지도의 안내가 하나씩 나오고 지도가 펼쳐지는지 → 금고를 세 번 베어 여는지 → 꼬리표 달린 물건들까지 다 챙기면 나가자고 말하는지
+## → 처음부터 다시 하면 모두 되돌아가는지(여기서 한 바퀴 더) → 지도를 마지막에 떼면, 지도를 두고 하는 말이 이미 나가자는 뜻이라 거기서 끝나는지
+## → 가방에서 읽히는지 → 나가면 얻은 것을 모두 들고 다음 맵에 서는지.
 ## 끝까지 가면 LAIR OK, 어긋나면 LAIR FAIL.
 
 var world: Fight
@@ -117,8 +118,7 @@ func _act(hero: Hero, rules: Dictionary) -> Vector2:
 				_wait = 1.6
 				_shoot("opened")
 			if _heard(things[1].talk):
-				_round += 1
-				_go("again" if _round == 1 else "last")
+				_go("last")
 		"again":
 			world.restart()
 			_said.clear()
@@ -134,14 +134,19 @@ func _act(hero: Hero, rules: Dictionary) -> Vector2:
 			if _wait <= 0.0:
 				_wait = 1.6
 				_shoot("stolen")
-			if _heard(things[2].talk):
+			if _round == 0 and _heard(things[2].talk + rules.done):
+				_round += 1
+				_go("again")
+			elif _round == 1 and _heard(things[2].talk):
 				_go("late")
 		"late":
 			return _held(things[3].left, "map")
 		"map":
 			if not world.finds.found.has("map"):
 				return _walk(Fight._point(things[3].at))
-			if _heard(things[3].talk + rules.done):
+			if _heard(things[3].talk) and world.finds.quiet():
+				if _said[-1] != things[3].talk[-1][1]:
+					return _end("FAIL 지도를 마지막에 뗐는데 나가자는 말이 겹침 %s" % [_said.slice(-3)], 1)
 				_go("bag")
 		"bag":      # 창을 열어 넘겨 봅니다. 게임은 멈추지 않습니다
 			if hero.bag.quick != ["potion", ""]:

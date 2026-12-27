@@ -34,6 +34,11 @@
 | `great_sweep.ogg`, `great_back.ogg`, `great_spin.ogg`, `great_slam.ogg` | `chief_sweep.ogg` 와 같은 원본(877977 + 855844). 주인공의 대검이 가르는 바람. 우두머리의 것보다 높고 짧게, 네 단을 저마다 다르게. **임시, 듣지 않음** | 둘 다 CC0 1.0 | 2026-12-23 |
 | `great_land.ogg` | Freesound 733887 + 868110 + 614062 (위와 같음). 주인공의 대검이 땅에 박힘. **임시, 듣지 않음** | 모두 CC0 1.0 | 2026-12-23 |
 | `great_hit.ogg` | Freesound 385966 + 879268 + 536736 (위와 같음). 주인공의 대검의 앞 세 단이 맞음. **임시, 듣지 않음** | 모두 CC0 1.0 | 2026-12-22 |
+| `map_open.ogg` | Freesound 580586 "Unrolling a paper map.mp3" (Lewooz) + 202107 "Unrolling Scroll.wav" (spookymodem). 자르고 겹침. 세계의 지도를 펼침. **임시, 듣지 않음** | 둘 다 CC0 1.0 | 2026-12-27 |
+| `map_pin.ogg`, `map_dot.ogg` | Freesound 733927 "Chess Pieces Move (Close)" (JJTaynos). 자르고 높이를 바꿈. 지도에 표시가 꽂히고, 길의 점선이 한 칸씩 찍힘. **임시, 듣지 않음** | CC0 1.0 | 2026-12-27 |
+| `map_rub.ogg` | Freesound 202107 (위와 같음). 찍은 길을 지움. **임시, 듣지 않음** | CC0 1.0 | 2026-12-27 |
+| `map_ring.ogg` | Freesound 856167 "Ink Quill Writing on Parchment ASMR" (brktkrgll). 짧은 획을 늘려 겹침. 지도에 동그라미를 침. **임시, 듣지 않음** | CC0 1.0 | 2026-12-27 |
+| `morning_birds.ogg` | Freesound 512805 "House sparrows" (deleted_user_11205508). 낮은 소리를 깎고 이음매를 다듬음. 굴을 나온 아침의 참새들. **임시, 듣지 않음** | CC0 1.0 | 2026-12-27 |
 
 원본 주소: `https://freesound.org/s/<번호>/`
-다듬은 과정: 그림 폴더의 `round-2026-12-22-arrow-sound/pick.py` (후보 3번), `round-2026-12-22-sword-sound/pick.py` (4번), `round-2026-12-22-heavy-sound/pick.py` (2번), `round-2026-12-23-chief-sound/pick.py` (우두머리), `round-2026-12-24-jail-sound/pick.py game` (감옥), `round-2026-12-26-heat/pick.py game` (대검이 달아오르고 꺼지는 소리), `round-2026-12-26-flail-sound/pick.py game` (철퇴와 상자. 사슬만 녹음한 것이 없어 작은 쇳소리를 한 알씩 잘라 촘촘히 늘어놓음), `round-2026-12-27-comeback/pick.py game` (철퇴를 끌고 돌아오는 우두머리), `round-2026-12-27-ground-fire/pick.py game` (바닥의 불에 데는 적), `round-2026-12-27-great-sound/pick.py game` (주인공의 대검)
+다듬은 과정: 그림 폴더의 `round-2026-12-22-arrow-sound/pick.py` (후보 3번), `round-2026-12-22-sword-sound/pick.py` (4번), `round-2026-12-22-heavy-sound/pick.py` (2번), `round-2026-12-23-chief-sound/pick.py` (우두머리), `round-2026-12-24-jail-sound/pick.py game` (감옥), `round-2026-12-26-heat/pick.py game` (대검이 달아오르고 꺼지는 소리), `round-2026-12-26-flail-sound/pick.py game` (철퇴와 상자. 사슬만 녹음한 것이 없어 작은 쇳소리를 한 알씩 잘라 촘촘히 늘어놓음), `round-2026-12-27-comeback/pick.py game` (철퇴를 끌고 돌아오는 우두머리), `round-2026-12-27-ground-fire/pick.py game` (바닥의 불에 데는 적), `round-2026-12-27-great-sound/pick.py game` (주인공의 대검), `round-2026-12-27-plan-sound/pick.py game <assets/sfx>` (지도를 펴고 길을 고르는 장면)

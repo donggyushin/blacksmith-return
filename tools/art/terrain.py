@@ -6,6 +6,7 @@
 좌표: x 는 맵의 가로, v 는 땅의 앞뒤(카메라가 비스듬해 눌린 값), L 은 높이를 화면에서 올라가는 px 로 잰 값입니다.
 높이 L 인 점 (x, v) 는 화면의 (x, v - L) 에 보입니다. 게임의 맵 좌표가 바로 이 화면 자리입니다.
 나오는 것: mountain.png(땅), mountain_walk.png(걸을 자리), mountain_water.png(물결이 움직일 자리), mountain.json(물건의 자리, 걸어 볼 길).
+굴을 나온 아침(아래의 BACK)도 여기서 만듭니다: mountain_back.json. 땅과 물건은 위의 것을 함께 쓰고, 빛만 게임이 아침으로 바꿉니다.
 """
 import json
 import sys
@@ -386,7 +387,37 @@ FIGHTS = [{"name": "cave", "wake_y": 620, "enemies": [["sword", 1475, 455], ["sw
            "lines": [[1, "누구냐!", 0.0], [0, "침입자다! 잡아라!", 1.0]], "retry": [1860, 950], "scene": {"from": [1790, 920], "near": 210, "look": [1582, 370]}}]
 # 보초를 이긴 뒤 다가가면 다음 맵이 열리는 자리
 EXITS = [{"at": [MOUTH[0], MOUTH[1] + 14], "near": 42, "to": "cave"}]
+# 굴을 나온 아침. 우두머리를 가두고 막힌 입구를 태운 두 사람이 동굴에서 걸어 나와, 지도를 펴고 갈 길을 고릅니다(scripts/world/plan.gd). 문장은 모두 초안입니다.
+# hero, mate 는 걸어 나와 서는 자리, to 는 길을 정한 뒤 넘어갈 맵(비어 있으면 만드는 중이라는 한 줄)입니다.
+# talk 는 [누가, 말, 말하며 일어나는 일]: open(지도를 펼침), here(지금 있는 곳), lake·village(호수와 마을에 표시), detour(협곡을 돌아가는 점선), ferry(배로 다가감), woods(배까지 가는 숲이 보이게 물러남), go(돌아가는 점선을 지우고 곧은 점선을 찍음)
+BACK = {
+    "start": [1564, 424], "reed": [1586, 414],
+    "plan": {
+        "hero": [1530, 592], "mate": [1636, 574], "to": "",
+        "talk": [
+            ["hero", "바깥이다! 공기 맛있다!"],
+            ["hero", "……그래서, 여기가 어디쯤이야?", "open"],
+            ["reed", "여기. 우리가 방금 나온 산.", "here"],
+            ["reed", "다음 무기는 저 위, 얼어붙은 호수에 있어.", "lake"],
+            ["reed", "그 전에 이 마을부터 들러야 해.", "village"],
+            ["hero", "왜? 바로 가면 안 돼?"],
+            ["reed", "밥도 없고, 돈 쓸 데도 없고, 네 신발은 구멍 났어."],
+            ["hero", "마을로 가자. 어떻게 가?"],
+            ["reed", "협곡을 남쪽으로 빙 돌면 돼. 일주일쯤 걸려.", "detour"],
+            ["hero", "일주일? 여기 배가 그려져 있는데? 협곡 한가운데에. 똑바로 가면 금방이잖아.", "ferry"],
+            ["reed", "……하늘 나룻배. 아직도 뜨려나. 그 근처는 좀 위험해. 슬라임에 고블린에, 오크까지 나온다고.", "woods"],
+            ["hero", "우리 먹을 거 뭐 남았어?"],
+            ["reed", "육포 반 조각. 나머지는 녀석들이 싸 들고 도망갔지."],
+            ["hero", "그럼 정해졌네. 여기로 가자!", "go"],
+            ["reed", "……위험한 것보다 배고픈 게 무섭다 이거지. 좋아, 가자."],
+        ]},
+}
+if wrong := [name for name, (x, y) in {"start": BACK["start"], "reed": BACK["reed"], "hero": BACK["plan"]["hero"], "mate": BACK["plan"]["mate"]}.items() if not walk[y, x]]:
+    sys.exit(f"걸을 수 없는 자리: {wrong}")
 Image.fromarray(image.astype(np.uint8)).save(OUT / "mountain.png", compress_level=6)
 Image.fromarray((cv2.resize(walk, (W // 4, H // 4), interpolation=cv2.INTER_AREA) > 0).astype(np.uint8) * 255).save(OUT / "mountain_walk.png", optimize=True)
 json.dump({"picture": "mountain.png", "walk": "mountain_walk.png", "water": "mountain_water.png", "sky": "f2e8f0", "music": ["skye_cuillin", -7.5, 8.0], "size": [W, H], "start": [330, 2090], "zones": {},
            "route": ROUTE, "side": SIDE, "fights": FIGHTS, "items": ITEMS, "exits": EXITS, "props": props}, open(OUT / "mountain.json", "w"), ensure_ascii=False, separators=(",", ":"))
+# 곡은 막힌 입구가 무너질 때부터 흐르던 것(cave.py)이라 끊기지 않고 이어집니다
+json.dump({"picture": "mountain.png", "walk": "mountain_walk.png", "water": "mountain_water.png", "sky": "ffffff", "music": ["world_op2", -10.0, 8.0], "size": [W, H], "start": BACK["start"], "zones": {},
+           "great": True, "guest": ["reed", *BACK["reed"]], "plan": BACK["plan"], "fights": [], "items": [], "exits": [], "props": props}, open(OUT / "mountain_back.json", "w"), ensure_ascii=False, separators=(",", ":"))
