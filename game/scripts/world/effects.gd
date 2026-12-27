@@ -37,6 +37,14 @@ func chips(at: Vector2, count: int, power: float, way: Vector2) -> void:
 			"t": 0.0, "life": randf_range(0.35, 0.65), "size": randf_range(2.0, 7.0), "color": STONES.pick_random(), "spark": false, "falls": true})
 
 
+## 베인 나무에서 튀는 길쭉한 조각. 날아가는 쪽으로 누워 돌고 떨어집니다. way 쪽으로 더 날아갑니다.
+func splinters(at: Vector2, count: int, power: float, way: Vector2, colors: Array) -> void:
+	for i in count:
+		var v := Vector2(randf_range(-300, 300), -randf_range(120, 470)) * power + way * randf_range(0, 160)
+		_bits.append({"at": at + Vector2(randf_range(-30, 30), randf_range(-10, 10)), "v": v, "t": 0.0, "life": randf_range(0.40, 0.75),
+			"size": randf_range(3.0, 7.0), "color": colors.pick_random(), "spark": true, "falls": true})
+
+
 func dust(at: Vector2, count: int) -> void:
 	for i in count:
 		var v := Vector2.from_angle(randf() * TAU) * randf_range(20.0, 110.0)
@@ -56,10 +64,10 @@ func glow(at: Vector2) -> void:
 			"t": 0.0, "life": randf_range(0.3, 0.7), "size": randf_range(2.0, 4.0), "color": Color(0.6, 1.0, 0.65), "spark": false})
 
 
-## 물건이 부서져 way 쪽으로 흩어집니다.
-func shatter(prop: Prop, way: Vector2, world: Fight) -> void:
+## 물건이 부서져 way 쪽으로 흩어집니다. tint 는 조각에 입힐 빛깔입니다.
+func shatter(prop: Prop, way: Vector2, world: Fight, tint := Color.WHITE) -> void:
 	_world = world
-	_shards.burst(prop, way, world)
+	_shards.burst(prop, way, world, tint)
 
 
 ## 남은 조각을 모두 치웁니다(싸움을 다시 시작할 때).

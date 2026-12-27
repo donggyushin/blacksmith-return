@@ -4,12 +4,13 @@ extends CanvasLayer
 ## 해내면 바로 닫히고, 해내지 않아도 STAY 초 뒤에 닫힌 다음 다시 나오지 않습니다.
 
 ## [작은 제목, 문장 조각들]. {"key"} 는 키 모양으로 그립니다.
-## 공격과 회복약은 화면의 아이콘(hud.gd)에 키가 적혀 있어 알려 주지 않습니다.
+## 공격과 회복약은 화면의 아이콘(hud.gd)에 키가 적혀 있어 알려 주지 않습니다. 불을 푸는 것(release)은 길을 막은 나무 더미 앞에서만 알려 줍니다.
 const CARDS := {
 	"walk": ["이동", ["움직이시려면", {"key": "←"}, {"key": "↑"}, {"key": "↓"}, {"key": "→"}, "를 누르세요"]],
 	"roll": ["회피", ["회피하시려면", {"key": "Shift"}, "나", {"key": "Space"}, "를 누르세요"]],
 	"grasp": ["대검", ["대검을 쥐시려면", {"key": "Q"}, "를 누르세요"]],
 	"bag": ["가방", ["주운 물건을 보시려면", {"key": "I"}, "를 누르세요"]],
+	"release": ["대검의 불", ["달아오른 불을 푸시려면", {"key": "W"}, "를 누르세요"]],
 }
 const WAIT := 2.5         # 처음에 이만큼 움직이지 않으면 걷는 법을 알려 줍니다
 const STAY := 7.0
@@ -110,6 +111,8 @@ func _need() -> String:
 		return "walk"
 	if not done.has("bag") and _found:
 		return "bag"
+	if not done.has("release") and world.barricade.wants_fire():
+		return "release"
 	return ""
 
 

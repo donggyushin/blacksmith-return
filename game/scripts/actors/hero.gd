@@ -190,6 +190,7 @@ func step(dt: float, move: Vector2, aim: Vector2) -> void:
 func _start_release(move: Vector2) -> void:
 	_want = ""
 	_struck = false
+	world.coach.did("release")
 	world.hud.pressed("skill_1")
 	if move != Vector2.ZERO:
 		facing = move.normalized()

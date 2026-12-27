@@ -96,6 +96,11 @@ func set_broken(on: bool) -> void:
 	_sprite.modulate.a = 1.0
 
 
+## 그림을 mat 으로 그립니다(타는 나무: barricade.gd).
+func wear(mat: Material) -> void:
+	_sprite.material = mat
+
+
 ## 뒤집기 전의 그림과, 놓인 그대로의(뒤집혔으면 뒤집힌) 그림에서 땅에 닿는 점.
 func picture() -> Image:
 	return _image

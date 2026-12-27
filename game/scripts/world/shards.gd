@@ -18,8 +18,8 @@ static var _cuts := {}
 var _bits: Array[Dictionary] = []
 
 
-## prop 의 그림을 조각내어 날립니다. way(화면의 방향) 쪽으로 더 날아갑니다.
-func burst(prop: Prop, way: Vector2, world: Fight) -> void:
+## prop 의 그림을 조각내어 날립니다. way(화면의 방향) 쪽으로 더 날아갑니다. tint 는 조각에 입힐 빛깔입니다.
+func burst(prop: Prop, way: Vector2, world: Fight, tint := Color.WHITE) -> void:
 	var ahead := way.normalized()
 	for cut: Dictionary in pieces(prop.kind, prop.picture()):
 		var off: Vector2 = cut.middle - prop.foot()
@@ -28,6 +28,7 @@ func burst(prop: Prop, way: Vector2, world: Fight) -> void:
 		var sprite := Sprite2D.new()
 		sprite.texture = cut.whole
 		sprite.flip_h = prop.flip
+		sprite.modulate = tint
 		var out := Vector2(off.x / maxf(prop.radius, 1.0), randf_range(-0.8, 0.8))
 		var bit := {"sprite": sprite, "flat": cut.flat, "at": prop.position + Vector2(off.x, out.y * prop.radius * 0.35), "high": maxf(-off.y, 4.0),
 			"v": Rules.screen(out * randf_range(90.0, 250.0)) + ahead * randf_range(90.0, 430.0), "up": randf_range(170.0, 500.0),
@@ -95,18 +96,19 @@ func count() -> int:
 
 
 ## 그림을 조각낸 것. 종류마다 한 번만 만듭니다: whole 조각의 그림, flat 바닥에 남을 납작한 그림, middle 그림 안에서의 가운데.
-static func pieces(kind: String, image: Image) -> Array:
+## 큰 그림은 쪼개는 데 오래 걸리니(나무 더미는 0.07초) 맵을 열 때 미리 불러 둡니다. most 는 조각의 가장 많은 수입니다.
+static func pieces(kind: String, image: Image, most := MANY) -> Array:
 	if not _cuts.has(kind):
-		_cuts[kind] = _split(kind, image)
+		_cuts[kind] = _split(kind, image, most)
 	return _cuts[kind]
 
 
-static func _split(kind: String, image: Image) -> Array:
+static func _split(kind: String, image: Image, most: int) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = kind.hash()
 	var box := Rect2(image.get_used_rect())
 	var parts: Array[PackedVector2Array] = [PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)])]
-	var want := clampi(int(box.get_area() / PIECE), FEW, MANY)
+	var want := clampi(int(box.get_area() / PIECE), FEW, most)
 	while parts.size() < want:
 		var big := 0
 		for i in parts.size():

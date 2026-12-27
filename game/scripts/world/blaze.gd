@@ -72,6 +72,14 @@ func nearest(at: Vector2) -> Vector2:
 	return best
 
 
+## 타고 있는 불이 box(화면의 네모)에 옮겨 붙을 만큼 가까우면 그 불의 자리, 아니면 Vector2.INF. 한 줄의 불의 간격(every)보다 가까우면 옮겨 붙습니다.
+func touching(box: Rect2) -> Vector2:
+	for spot in _spots:
+		if spot.wait <= 0.0 and Rules.span(spot.at - spot.at.clamp(box.position, box.end)) < fire.every:
+			return spot.at
+	return Vector2.INF
+
+
 func count() -> int:
 	return _spots.size()
 

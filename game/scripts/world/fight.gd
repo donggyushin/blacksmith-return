@@ -26,6 +26,8 @@ var passage := Passage.new()
 var stroll := Stroll.new()
 ## 동행이 보초들의 등을 돌려 놓는 놀이(맵 json 의 싸움의 lure).
 var lure := Lure.new()
+## 굴 입구를 막은 나무 더미(맵 json 의 barricade).
+var barricade := Barricade.new()
 ## 달아오른 대검을 쥐는 장면(맵 json 의 싸움의 grasp).
 var grasp := Grasp.new()
 ## 보초들을 이긴 뒤 우두머리가 돌아오는 장면(맵 json 의 싸움의 comeback).
@@ -225,7 +227,7 @@ func _ready() -> void:
 		if arg.begins_with("--fight=") and given == "":      # 길을 지나 넘어온 맵에는 쓰지 않습니다
 			_first = clampi(int(arg.trim_prefix("--fight=")), 0, _data.fights.size() - 1)
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -401,6 +403,7 @@ func begin(index: int) -> void:
 		set_door(false)
 	_camera.position = hero.position
 	lure.reset(self, _data.fights[index].get("lure", {}) if index < _data.fights.size() else {})
+	barricade.reset(self, _data.get("barricade", {}))
 	var list: Array = _data.fights[index].enemies if index < _data.fights.size() else []
 	for i in list.size():
 		var foe := _new_foe(list[i][0])
@@ -495,6 +498,7 @@ func _process(delta: float) -> void:
 		_fly(dt)
 		blaze.step(dt)
 		flames.step(dt)
+		barricade.step(dt)
 		scars.step(dt)
 		_keep_apart()
 		_check()
@@ -1243,11 +1247,13 @@ func hero_strike(rules: Dictionary) -> void:
 		if rules.has("crack"):
 			# 금은 칼끝이 박힌 자리에서 판정의 끝까지 갈라집니다
 			struck = hero.position + Rules.screen(Rules.ground(hero.facing).normalized()) * (rules.reach - rules.crack)
+		struck = barricade.stop(struck)
 		_effects.slam(struck)
 		_effects.dust(struck, 14)
 		if rules.has("crack"):
 			scars.crack(struck, hero.facing, rules.crack, burning)
 		_shake = maxf(_shake, 4.0)
+	barricade.struck(rules, burning)
 	if burning:
 		_leave_fire(rules.get("fire", ""))
 
@@ -1278,6 +1284,7 @@ func hero_release() -> void:
 		foe.catch_fire(Rules.HERO_FIRE.cling)
 		_flying_embers(foe.position + Vector2(0, -70), way, 12)
 	flare()
+	barricade.scorched()
 
 
 ## 치켜든 대검에서 불이 터지는 모습. 아무도 다치지 않아 연출(comeback.gd)에서도 씁니다.
