@@ -67,6 +67,6 @@ OUT.mkdir(exist_ok=True)
 Image.fromarray(np.clip(image, 0, 255).astype(np.uint8)).save(OUT / "lair.png", compress_level=6)
 Image.fromarray((walk[2::4, 2::4] > 0).astype(np.uint8) * 255).save(OUT / "lair_walk.png", optimize=True)
 json.dump({"picture": "lair.png", "walk": "lair_walk.png", "sky": "464058", "lit": True, "size": [W, H], "start": START, "zones": {},
-           "braziers": BRAZIERS, "lamps": LAMPS, "music": ["drums_of_the_deep", -9.0, 8.0], "great": True,
+           "braziers": BRAZIERS, "lamps": LAMPS, "music": ["world_op2_box", -9.0, 0.0], "great": True,
            "guest": ["reed", *REED], "lead": LEAD, "pace": 260, "finds": FINDS, "exits": EXITS, "fights": [], "items": [], "props": PROPS},
           open(OUT / "lair.json", "w"), ensure_ascii=False, separators=(",", ":"))

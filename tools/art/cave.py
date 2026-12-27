@@ -111,7 +111,8 @@ BACK = {
     # hint 는 불 없이 베기만 할 때 동행이 귀띔하는 말(초안)이고, light 는 무너진 뒤 바깥에서 드는 빛 [x, y, 폭, 세기, 색](동트기 전의 푸른 빛. 제안)입니다
     "barricade": {
         "at": [452, 2150], "wide": 260, "deep": 80, "gap": 110, "whole": "exit_barricade", "burnt": "exit_barricade_burnt",
-        "hint": "그걸 다 베려면 해 뜨겠다. 태우는 게 빠르지 않아?", "light": [450, 2330, 1700, 1.6, "cddcff"]},
+        "hint": "그걸 다 베려면 해 뜨겠다. 태우는 게 빠르지 않아?", "light": [450, 2330, 1700, 1.6, "cddcff"],
+        "music": ["world_op2", -12.0, 8.0]},      # 무너지는 순간부터 시작 화면의 주제곡이 돌아옵니다
 }
 # 트인 입구. 길의 너비를 덮게 늘어놓습니다. to 에 다음 맵의 이름을 적으면 이어지고, 비어 있으면 만드는 중이라는 한 줄이 나옵니다(passage.gd)
 OUT_TO = ""
@@ -144,8 +145,8 @@ if wrong:
     sys.exit("\n".join(wrong))
 print(f"나가는 길: 곧장 달리면 {sum(np.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(BACK['route'], BACK['route'][1:])) / 300:.1f}초")
 Image.fromarray((cv2.resize(back, (W // 4, H // 4), interpolation=cv2.INTER_AREA) > 0).astype(np.uint8) * 255).save(OUT / "cave_back_walk.png", optimize=True)
-# 곡은 이 방의 것을 낮춘 임시입니다
+# 더미가 무너지기 전까지는 이 방의 곡을 낮춰 틉니다
 json.dump({"picture": "cave.png", "walk": "cave_back_walk.png", "sky": "464058", "lit": True, "size": [W, H], "start": BACK["start"], "zones": {}, "great": True, "guest": ["reed", *BACK["reed"]],
-           "braziers": BACK["braziers"], "music": ["drums_of_the_deep", -5.0, 8.0], "route": BACK["route"], "barricade": pile, "exits": GATES, "fights": [], "items": [],
+           "braziers": BACK["braziers"], "music": ["drums_of_the_deep", -9.0, 8.0], "route": BACK["route"], "barricade": pile, "exits": GATES, "fights": [], "items": [],
            "props": [["cave_" + p[0], *p[1:]] for p in ROCKS] + BACK["traces"]},
           open(OUT / "cave_back.json", "w"), ensure_ascii=False, separators=(",", ":"))

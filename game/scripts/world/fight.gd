@@ -831,7 +831,9 @@ func _check() -> void:
 			guest.place(mate, Vector2.RIGHT)
 		if _come_back():
 			return
-		if not _data.has("gate"):      # 다음 싸움이 시작될 때까지는 맵의 곡으로 돌아갑니다
+		if _data.fights[fight].has("entrance"):      # 우두머리가 나타나는 연출의 곡
+			play_tune(_data.fights[fight].entrance, 0.2)
+		elif not _data.has("gate"):      # 다음 싸움이 시작될 때까지는 맵의 곡으로 돌아갑니다
 			play_map_music()
 		if armed and guest:      # 물러나 있을 자리까지 달려갑니다
 			guest.dash(_point(_data.fights[fight].guest), Rules.HERO.speed)
@@ -1022,17 +1024,20 @@ func _present(rules: Dictionary) -> void:
 	cinema.show_foes(_camera.position, _point(rules.scene.look), _hero_view())
 
 
-## 싸움에 따로 정한 곡이 있으면 그 곡으로 바꿉니다. 맵 json 의 싸움의 music([이름, 음량 dB, 되돌아갈 초])입니다.
-func play_fight_music() -> void:
-	var tune: Array = _data.fights[fight].get("music", [])
+## 맵 json 에 적은 곡([이름, 음량 dB, 되돌아갈 초])으로 sec 초에 걸쳐 바꿉니다. 비어 있으면 지금의 곡 그대로입니다.
+func play_tune(tune: Array, sec: float) -> void:
 	if not tune.is_empty():
-		Sound.music(tune[0], tune[1], tune[2], 0.8)
+		Sound.music(tune[0], tune[1], tune[2], sec)
+
+
+## 싸움에 따로 정한 곡(맵 json 의 싸움의 music)이 있으면 그 곡으로 바꿉니다.
+func play_fight_music() -> void:
+	play_tune(_data.fights[fight].get("music", []), 0.8)
 
 
 ## 맵의 곡으로 돌아갑니다.
 func play_map_music() -> void:
-	if _data.has("music"):
-		Sound.music(_data.music[0], _data.music[1], _data.music[2], 4.0)
+	play_tune(_data.get("music", []), 4.0)
 
 
 ## 적이 주인공을 처음 알아차리며 외칩니다. 그동안은 둘러서기만 하고, 외침이 끝날 즈음 덤빕니다.

@@ -59,6 +59,8 @@ OVER = {
     "to": "jail",                                     # 제목 뒤에 이어질 맵
 }
 
+# 우두머리가 모습을 드러내는 동안의 곡([이름, 음량, 되돌아갈 초]). 첫 만남(reveal)과 돌아오는 장면(COMEBACK)이 함께 씁니다
+ENTRANCE = ["the_summoning", -6.0, 6.0]
 FIGHTS = [{
     "name": "den", "enemies": FOES, "retry": MOUTH, "wake_y": 1590, "music": ["juggernaut", -7.0, 6.0],
     # 다시 할 때는 이미 일어나 있고, 다가가면 바로 덤빕니다
@@ -71,8 +73,8 @@ FIGHTS = [{
     "lines": [[1, "뭘 중얼거리는 거야! 잡아!", 0.9]],
 }, {
     # 우두머리와의 첫 싸움(기획서 4.7.1). 졸개를 모두 물리치면 북쪽 길 앞에 나타나고, 다가가거나 베면 싸움이 시작됩니다.
-    # 등장 연출과 대화는 아직 없습니다(4단계). 쓰러지면 이 싸움부터 다시 합니다
-    "name": "chief", "enemies": [["chief", *CHIEF]], "retry": CHIEF_RETRY, "wake_near": 460, "reveal": True, "talk": TALK, "overpower": OVER, "music": ["goliath", -7.0, 6.0],
+    # 쓰러지면 이 싸움부터 다시 하고, 등장 연출과 대화는 되풀이하지 않습니다
+    "name": "chief", "enemies": [["chief", *CHIEF]], "retry": CHIEF_RETRY, "wake_near": 460, "reveal": True, "entrance": ENTRANCE, "talk": TALK, "overpower": OVER, "music": ["goliath", -7.0, 6.0],
 }]
 # 소품 [그림, x, y, 뒤집기, 밝기]. 앉는 통나무는 앉은 사람보다 조금 뒤에 놓습니다
 PROPS = [["den_campfire", FIRE[0], FIRE[1], False, 1]] + [["den_log_seat", x, y - 6, i % 2 == 1, 1] for i, (_, x, y) in enumerate(FOES)] + [
@@ -147,6 +149,7 @@ GRASP = {
 # talk 는 [누가, 말, 말하기 전에 일어나는 일]: raise(대검을 치켜들자 불이 솟음), turn(우두머리가 리드를 봄), hush(조용해지며 다가감), loud(돌아옴).
 # shout 는 싸움이 시작되며 리드가 물러나다 외치는 말입니다. 이 싸움은 멀리 있을수록 위험합니다
 COMEBACK = {
+    "entrance": ENTRANCE,
     "hear": "……쉿. 사슬 소리야. 그 양반, 철퇴를 꺼냈네.",
     "way": [[1300, 330], [1300, 780], [1307, 960], [1365, 1110], [1395, 1240]], "hero": [1325, 1445], "mate": [1228, 1465],
     "talk": [

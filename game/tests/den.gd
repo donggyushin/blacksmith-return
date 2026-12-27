@@ -102,8 +102,8 @@ func think(dt: float) -> Vector2:
 			return Vector2.UP if move == Vector2.INF else move
 		"won":
 			if _done > 1.2:
-				if Sound.music_id != world._data.music[0]:
-					return _end("FAIL 이긴 뒤 음악이 돌아오지 않음", 1)
+				if Sound.music_id != world._data.fights[1].entrance[0]:
+					return _end("FAIL 이긴 뒤 우두머리가 나타나는 곡으로 바뀌지 않음 " + Sound.music_id, 1)
 				if world.ending.beat == "" or not world.over:
 					return _end("FAIL 우두머리의 등장 연출이 시작되지 않음", 1)
 				_part = "reveal"

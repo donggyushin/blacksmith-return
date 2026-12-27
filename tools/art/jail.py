@@ -105,7 +105,7 @@ json.dump({"picture": "jail.png", "walk": "jail_walk.png", "sky": "464058", "lit
 # 가방은 챙겨 나갔으므로 없고, 이불은 그대로 있습니다. 문은 닫힌 채입니다
 json.dump({"picture": "jail.png", "walk": "jail_walk.png", "sky": "464058", "lit": True, "size": [W, H], "start": BACK["start"], "zones": {},
            "braziers": BRAZIERS, "lamps": BACK["lamps"],
-           "music": ["drums_of_the_deep", -9.0, 8.0], "great": True, "guest": ["reed", *BACK["reed"]], "lead": BACK["lead"], "lockup": LOCKUP,
+           "music": ["world_op2_box", -9.0, 0.0], "great": True, "guest": ["reed", *BACK["reed"]], "lead": BACK["lead"], "lockup": LOCKUP,
            "exits": [{"at": EXITS[0]["at"], "near": 60, "to": "lair"}], "fights": [], "items": [], "props": PROPS},
           open(OUT / "jail_back.json", "w"), ensure_ascii=False, separators=(",", ":"))
 spots = {"start": START, "come": COME, "reed": REED, "key": KEY, "pack": PACK["at"], "exit": EXITS[0]["at"],

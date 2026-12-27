@@ -141,6 +141,8 @@ func think(dt: float) -> Vector2:
 			if pile.open:
 				var lasted := _t - _lit
 				print("%s: %.1f초 타고 무너짐, 처음 0.25초에 불기둥 %d개" % [_want, lasted, _spread])
+				if Sound.music_id != world._data.barricade.music[0]:
+					return _end("FAIL 무너졌는데 곡이 바뀌지 않음 " + Sound.music_id, 1)
 				if lasted < 2.0 or lasted > 3.1 or _spread < 1 or _spread > Barricade.FLAMES.size() - 3:
 					return _end("FAIL 타는 시간이나 번지는 빠르기가 이상함", 1)
 				if _want == "floor" and _from == "" or _from == "leave":
@@ -152,8 +154,8 @@ func think(dt: float) -> Vector2:
 				return _end("OK (%s 만)" % _from, 0)
 			if _from == "" and _t > 2.0:      # 불이 사그라지는 것을 보고 다시 시작합니다
 				world.restart()
-				if pile.open or pile.cause != "" or not pile._pile.visible or pile._ashes.visible or _burning() > 0:
-					return _end("FAIL 다시 시작했는데 더미가 돌아오지 않음", 1)
+				if pile.open or pile.cause != "" or not pile._pile.visible or pile._ashes.visible or _burning() > 0 or Sound.music_id != world._data.music[0]:
+					return _end("FAIL 다시 시작했는데 더미나 곡이 돌아오지 않음", 1)
 				hero.position = FAR
 				hero.heat = 1.0
 				hero.press("skill_1")

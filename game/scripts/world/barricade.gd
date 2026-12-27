@@ -63,6 +63,8 @@ func reset(world_: Fight, rules: Dictionary) -> void:
 		return
 	if _pile == null:
 		_build()
+	if open:      # 무너지며 바뀐 곡을 되돌립니다
+		world.play_map_music()
 	cause = ""
 	open = false
 	blows = 0
@@ -276,5 +278,6 @@ func _fall() -> void:
 	world.shake(17.0)
 	Sound.stop_loop(SMOULDER)
 	Sound.play("crate_smash", 0.0)
+	world.play_tune(_rules.get("music", []), 3.0)
 	Sound.play("chief_land", -3.0)
 	Sound.play("fire_burst", -3.0)

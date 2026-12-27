@@ -78,6 +78,7 @@ func play(boss: FlailChief, scene: Dictionary) -> void:
 	world.dialog.close()
 	# 3. 우두머리가 쇠공을 끌며 어둠에서 걸어 나옵니다. 그동안 두 사람은 마주 설 자리로 갑니다
 	beat = "come"
+	world.play_tune(scene.entrance, 0.2)      # 여린 데서 4~5초에 걸쳐 부풀어 오르는 곡이라, 어둠에서 다 드러날 즈음 가장 커집니다
 	stage.look = world.view()
 	_pan = create_tween()
 	_pan.tween_property(stage, "look", gate + GATE, GO).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -90,7 +91,6 @@ func play(boss: FlailChief, scene: Dictionary) -> void:
 	boss.tread(scene.way, PACE)
 	boss.unveil()
 	boss.create_tween().tween_method(boss.shade, 0.0, 1.0, DARK)
-	world.play_map_music()
 	var stand := Fight._point(scene.way[-1])
 	var back := false
 	while boss.treading():

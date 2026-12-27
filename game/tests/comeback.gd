@@ -185,6 +185,8 @@ func _finished(hero: Hero, scene: Dictionary) -> Vector2:
 
 ## 세 사람이 제자리에 서 있고, 머리부터 발까지 검은 띠와 대화 창 사이에 보이는지. 어긋나면 무엇이 어긋났는지.
 func _standing(scene: Dictionary) -> String:
+	if Sound.music_id != scene.entrance[0]:
+		return "나타나는 곡이 아님 " + Sound.music_id
 	var open := Rect2(0, Cinema.BAR, 1280, world.dialog.place().position.y - Cinema.BAR)
 	for row: Array in [["우두머리", world.chief(), scene.way[-1]], ["주인공", world.hero, scene.hero], ["리드", world.guest, scene.mate]]:
 		var who: Node2D = row[1]

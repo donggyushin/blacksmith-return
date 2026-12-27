@@ -24,6 +24,10 @@ func _ready() -> void:
 	for id: String in ["Music", "Effects"]:
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(AudioServer.bus_count - 1, id)
+	# 큰 소리와 곡이 한꺼번에 겹치면(더미가 무너질 때 등) 넘쳐서 찢어지므로, 맨 끝에서 넘치는 순간만 눌러 줍니다
+	var guard := AudioEffectHardLimiter.new()
+	guard.ceiling_db = -0.8
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("Master"), guard)
 	if not _testing():
 		load_levels()
 	for i in VOICES:
