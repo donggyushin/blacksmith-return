@@ -66,6 +66,9 @@ static var SCENES := {
 	"lair": {"sec": 40.0, "act": "lair"},
 	"pile": {"sec": 50.0, "act": "pile"},
 	"both": {"sec": 14.0, "act": "both"},
+	# 9일차. 문으로 걸어 들어가 다음 맵이 열리는 것을, 맵을 넘어가며 이어서 찍습니다. 적은 맵마다 문의 반대쪽 어디에서 걸어올지입니다. 적히지 않은 맵에 닿으면 잠깐 머물고 끝납니다.
+	# 로딩 화면이 없던 옛 판에서도 같은 연기를 합니다. 화면이 어두워진 장과 회색인 장은 tools/promo/marks.py 가 그림을 보고 찾습니다
+	"gate": {"sec": 30.0, "gate": {"mountain": Vector2(0, 200), "cave": Vector2(0, 220), "burrow": Vector2(230, 0)}},
 }
 ## paint 에서 주인공을 그리는 셰이더. 대검의 여덟 색(hot_blade.gdshader 의 part)만 남기고 몸을 어둡게(alone), 고른 점을 한 가지 색으로(pick) 칠합니다.
 const PICK := "shader_type canvas_item;
@@ -105,6 +108,8 @@ func _ready() -> void:
 		elif arg.begins_with("--seed="):
 			seed(int(arg.trim_prefix("--seed=")))
 	_scene = SCENES[_id]
+	if _scene.has("gate") and ResourceLoader.exists("res://scripts/ui/loading.gd"):
+		load("res://scripts/ui/loading.gd").set("quick", false)      # 이 장면만은 시험에서도 로딩 화면을 보입니다
 
 
 func _begin() -> void:
@@ -137,6 +142,16 @@ func _begin() -> void:
 		hero.facing = Vector2.UP
 	elif _scene.has("still"):
 		hero.position = _scene.still
+	elif _scene.has("gate"):
+		for foe: Bandit in world.foes.duplicate():
+			world.remove(foe)
+		world.fight = world._data.fights.size()      # 적을 다 이긴 것으로 쳐야 문이 열립니다
+		var from = _scene.gate.get(world._data.picture.get_basename())
+		if from == null:
+			_scene.sec = 1.5
+		else:
+			hero.position = Fight._point(world._data.exits[0].at) + from
+			hero.facing = -from.normalized()
 	elif _scene.has("flail"):
 		_pro = load("res://tests/flail.gd").new()
 		_pro.set("world", world)
@@ -280,6 +295,8 @@ func think(dt: float) -> Vector2:
 			return _pile(dt)
 		"both":
 			return _fall_together(dt)
+	if _scene.has("gate"):
+		return hero.facing if _scene.sec > 2.0 else Vector2.ZERO
 	match _id:
 		"tumble":
 			if hero.roll_wait() <= 0.0 and hero.state == "idle" and _time > 0.4:
