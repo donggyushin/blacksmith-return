@@ -731,8 +731,9 @@ func _promise(push: bool, tries: int) -> Array:
 	var called := 0
 	var caught := 0
 	var cut := 0
+	var turn := randf()      # 씨(--seed)를 바꾸면 다른 각도에서 만납니다
 	for i in tries:
-		await _set_up("goblin_knife", "sword", [Vector2.from_angle(TAU * i / tries + 0.3) * 330.0])
+		await _set_up("goblin_knife", "sword", [Vector2.from_angle(TAU * (i + turn) / tries) * 330.0])
 		world.hero.bag.gold = 60
 		_mind = _keep_off
 		if not await _until(func() -> bool: return mate._thief() != null and mate._thief().state == "tease" and mate.ready_to_trip >= 1.0, 18.0):
@@ -798,8 +799,9 @@ func _part_herd() -> void:
 		var took := []
 		var along := 0      # 동행이 자리도 잡지 않은 채 고블린의 바로 옆을 달리는 때. 길면 왜 잡지 않는지 어색해 보입니다
 		var all := 0
+		var turn := randf()
 		for i in _tries:
-			await _set_up("goblin_knife", "sword", [Vector2.from_angle(TAU * i / _tries + 0.3) * 330.0])
+			await _set_up("goblin_knife", "sword", [Vector2.from_angle(TAU * (i + turn) / _tries) * 330.0])
 			world.hero.bag.gold = 60
 			var mate := world.guest
 			_mind = Callable()      # 가만히 서서 먼저 빼앗깁니다
