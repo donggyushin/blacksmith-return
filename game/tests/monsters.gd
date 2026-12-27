@@ -7,12 +7,13 @@ extends Node
 ## 3. 새총 고블린: 돌멩이에 맞으면 킥킥 웃음, 옆으로 비켜서면 맞지 않음, 다가가면 두 번까지 물러남
 ## 4. 봇: frontier 의 네 싸움(FIGHTS)을 칼과 대검으로 합니다. 다 읽고 피하는 봇은 한 대도 맞지 않아야 합니다.
 ## 모두 맞으면 MONSTERS OK, 어긋나면 MONSTERS FAIL.
-##   --part=slime,knife,sling,bot    그것만 봅니다.   --tries=5  싸움마다 하는 횟수.   --slip=0.35  봇이 예고를 놓치는 비율(난이도를 어림할 때)   --seed=11  운을 바꿈   --arm=sword  봇이 드는 무기
+##   --part=slime,knife,sling,bot    그것만 봅니다.   --tries=5  싸움마다 하는 횟수.   --slip=0.35  봇이 예고를 놓치는 비율(난이도를 어림할 때)   --seed=11  운을 바꿈   --arm=sword  봇이 드는 무기   --foes=slime:green,slime  봇이 싸울 짝
 ##   --film=slime:green,goblin_knife    그 적들과 봇이 싸우는 것을 찍습니다(--shots 와 함께). --every=0.1 은 찍는 간격, --sec=8 은 길이, --stand 는 주인공이 가만히 서 있음, --near 는 사람 둘레만 오려 찍음
+##   --spot=2380,2720    그 자리에서 합니다(주인공이 서는 곳). 봇으로 맵의 싸움 자리를 하나씩 살펴볼 때 씁니다.
 ##   --around=slime:hop    한 몬스터의 한 동작을 여덟 방향으로 늘어놓고 찍습니다.
 ## 손으로 해 보기: godot --path game -- --map=mountain_back --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling --both
 
-const SPOT := Vector2(940, 1480)
+const SPOT := Vector2(940, 1480)      # 산속의 나무 계단 위 빈터
 ## 몬스터를 만나는 길(frontier)의 네 싸움(초안). 끝의 봇이 이 짜임으로 난이도를 봅니다.
 const FIGHTS := [
 	"slime:green,slime:yellow",
@@ -22,6 +23,7 @@ const FIGHTS := [
 ]
 
 var world: Fight
+var _spot := SPOT            # 시험하는 자리
 var _move := Vector2.ZERO
 var _mind := Callable()      # 봇이 싸우는 동안 움직임을 정하는 함수
 var _shots := ""
@@ -30,6 +32,7 @@ var _parts: Array[String] = ["slime", "knife", "sling", "bot"]
 var _tries := 3
 var _slip := 0.0
 var _arms: Array[String] = ["sword", "great"]
+var _fights: Array[String] = []
 var _film := ""
 var _every := 0.1
 var _sec := 8.0
@@ -45,11 +48,20 @@ var _last_hp := 100.0
 ## 맵의 이야기를 빼고, 적어 준 적들과의 싸움 하나로 바꿉니다. 적은 "이름:색:크기" 이고, 주인공의 앞에 반원으로 섭니다.
 static func muster(data: Dictionary, list: String) -> void:
 	data.erase("plan")
-	if data.picture == "mountain.png":
-		data.start = [SPOT.x, SPOT.y]
+	var spot := spot_of(data)
+	data.start = [spot.x, spot.y]
 	if data.has("guest"):
 		data.guest = [data.guest[0], data.start[0] - 70.0, data.start[1] + 24.0]
 	data.fights = [{"enemies": line_up(list, Vector2(data.start[0], data.start[1])), "retry": data.start, "wake_near": 420.0}]
+
+
+## 싸울 자리(주인공이 서는 곳). --spot=x,y 로 정하고, 적지 않으면 산속은 나무 계단 위의 빈터, 다른 맵은 그 맵의 처음 자리입니다.
+static func spot_of(data: Dictionary) -> Vector2:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--spot="):
+			var at := arg.trim_prefix("--spot=").split_floats(",")
+			return Vector2(at[0], at[1])
+	return SPOT if data.picture == "mountain.png" else Vector2(data.start[0], data.start[1])
 
 
 static func line_up(list: String, from: Vector2) -> Array:
@@ -80,6 +92,8 @@ func _ready() -> void:
 			_tries = int(value)
 		elif arg.begins_with("--slip="):
 			_slip = float(value)
+		elif arg.begins_with("--foes="):
+			_fights = [value]
 		elif arg.begins_with("--arm="):
 			_arms.assign(value.split(","))
 		elif arg.begins_with("--seed="):
@@ -96,6 +110,9 @@ func _ready() -> void:
 			_stand = true
 		elif arg == "--near":
 			_near = true
+	if _fights.is_empty():
+		_fights.assign(FIGHTS)
+	_spot = spot_of(world._data)
 	muster(world._data, _film if _film != "" else "slime")
 	for card: String in Coach.CARDS:      # 처음 보는 예고에서 시간이 느려지는 안내를 끕니다
 		world.coach.done[card] = true
@@ -123,10 +140,10 @@ func think(dt: float) -> Vector2:
 
 ## 적을 새로 세우고 싸움을 바로 시작합니다. where 를 주면 적마다 그 자리에 섭니다(주인공에게서 잰 바닥의 거리).
 func _set_up(list: String, arm := "sword", where: Array = []) -> void:
-	world._data.fights[0].enemies = line_up(list, SPOT)
+	world._data.fights[0].enemies = line_up(list, _spot)
 	world._data.fights[0].wake_near = 2000.0
 	for i in where.size():
-		var at: Vector2 = SPOT + Rules.screen(where[i])
+		var at: Vector2 = _spot + Rules.screen(where[i])
 		world._data.fights[0].enemies[i][1] = at.x
 		world._data.fights[0].enemies[i][2] = at.y
 	_mind = Callable()
@@ -277,7 +294,7 @@ func _part_slime() -> void:
 		_check("덮치기 전에 떨어질 자리가 보인다", jumper.warning() and jumper.marks()[0].from.distance_to(hero.position) < 6.0)
 		await _until(func() -> bool: return jumper.locked, 2.0)
 		if dodge:
-			_move = Vector2.UP if hero.position.y > SPOT.y else Vector2.DOWN
+			_move = Vector2.UP if hero.position.y > _spot.y else Vector2.DOWN
 			await _frames(16)
 			_move = Vector2.ZERO
 		else:
@@ -396,7 +413,7 @@ func _part_sling() -> void:
 	shooter = _goblin()
 	hero.safe = 0.0
 	await _until(func() -> bool: return shooter.state == "warn" and shooter.locked, 8.0)
-	_move = Vector2.UP if hero.position.y > SPOT.y else Vector2.DOWN
+	_move = Vector2.UP if hero.position.y > _spot.y else Vector2.DOWN
 	await _frames(24)
 	_move = Vector2.ZERO
 	await _until(func() -> bool: return shooter.state == "idle" and world._arrows.is_empty(), 4.0)
@@ -432,7 +449,7 @@ func _part_sling() -> void:
 
 func _part_bot() -> void:
 	for arm in _arms:
-		for list: String in FIGHTS:
+		for list in _fights:
 			var hits := []
 			var times := []
 			var lost := 0

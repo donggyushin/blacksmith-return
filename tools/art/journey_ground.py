@@ -1,0 +1,629 @@
+"""여정의 맵(나루터까지 가는 길, 나루터)의 땅을 3D 높이로 만들어 게임과 같은 각도로 그립니다. 산속 맵(terrain.py)과 같은 방법입니다.
+
+맵 하나는 표를 적은 파이썬 모듈 하나입니다(frontier.py 를 보기로 씁니다). 그 파일의 끝에서 run(표) 를 부르면
+    <표>.py <재료 폴더> <내보낼 폴더>          땅의 그림, 걸을 자리, 물, 맵 json 을 씁니다(약 1분)
+    <표>.py x y --plan <그림>                  땅의 모양과 걸을 자리만 작은 그림으로 봅니다(몇 초). 자리나 길을 고치면 이것부터 봅니다
+
+표에 적는 것: NAME, W, H(화면의 크기), VH(땅의 앞뒤. H 에 가장 높은 땅의 높이와 100 을 더한 값 이상), SPOTS, REACH(걸어서 닿는지 볼 자리의 이름들), TERRACES, SKY, RAMPS, TRAILS,
+CREEKS, LAKES, FORDS, FALLS, LANDMARKS, sunny(land), place(x, y, 햇살), DATA(맵 json 에 그대로 들어갈 것). 없어도 되는 것: STONES, BAKED, PRINTS, GROWTH, SEEN, ALWAYS,
+ALSO(같은 땅을 쓰는 다른 맵: {이름: DATA 에서 바꿀 것}. 값이 None 인 칸은 뺍니다).
+절벽 너머는 비워 둡니다(투명). 게임이 그 뒤에 멀리 내려다보이는 계곡을 그립니다(scripts/world/vista.gd, tools/art/valley.py).
+눈에 띄는 물건은 LANDMARKS 에 손으로 놓고, 나무·꽃·바위는 GROWTH 의 표대로 흩뿌립니다. 사람이 뒤로 지나갈 수 있는 것은 게임의 물건(props)이 되고,
+나머지는 땅의 그림에 함께 굽습니다. 맵 json 은 손으로 고치지 않습니다.
+
+좌표: x 는 맵의 가로, v 는 땅의 앞뒤, L 은 높이(화면에서 올라가는 px). (x, v) 는 화면의 (x, v - L) 에 보입니다.
+"""
+import json
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).parent))
+import journey_props
+
+VOID = -430.0                                        # 절벽 너머로 떨어지는 곳의 높이
+WATER = -40.0
+# 둘레의 땅을 물들이는 것: 이름: (가로 반지름, 더하는 빛)
+GLOW = {"shroom_teal_big": (330, (0.42, 0.24, 0.02)), "shroom_coral_big": (310, (0.42, 0.24, 0.02)), "shroom_teal_mid": (170, (0.34, 0.20, 0.02)), "shroom_coral_mid": (160, (0.34, 0.20, 0.02)), "crystal_b": (130, (0.02, 0.16, 0.34)), "pedestal": (90, (0.02, 0.14, 0.28))}
+# 흩뿌리는 것: (이름들, 한 칸의 px, 나올 확률, 흙길에서 떨어질 거리, 길과 싸움터를 가려도 되는 정도, 자라는 곳). 자라는 곳은 숲 "forest", 풀밭 "meadow", 하늘 절벽 "cliff"
+GROWTH = [
+    (["pine_a", "pine_b", "pine_a", "oak_a"], 230, 0.95, 330, 0.02, "forest"), (["pine_b", "pine_c", "oak_b"], 170, 0.75, 220, 0.03, "forest"), (["shroom_teal_mid", "shroom_coral_mid"], 330, 0.75, 150, 0.06, "forest"),
+    (["oak_a", "oak_b"], 420, 0.55, 260, 0.03, "meadow"), (["pine_a", "pine_b", "oak_a"], 210, 0.95, 620, 0.02, "meadow"), (["cherry"], 460, 0.35, 230, 0.05, "cliff"), (["pine_c", "pine_d", "pine_b"], 210, 0.55, 210, 0.04, "cliff"),
+    (["rock_a", "rock_b", "rock_d", "rock_d"], 300, 0.55, 70, 0.3, "forest meadow cliff"), (["crystal_b"], 560, 0.40, 80, 0.3, "forest cliff"),
+    (["shroom_small_a", "shroom_small_b", "shroom_small_c"], 165, 0.60, 34, 1, "forest"), (["bush_a", "bush_b"], 180, 0.45, 60, 0.5, "forest meadow cliff"), (["fern_a", "fern_b", "fern_a"], 112, 0.62, 26, 1, "forest"),
+    (["flower_blue_a", "flower_blue_b", "flower_lavender_a", "flower_white_a"], 128, 0.42, 14, 1, "forest"),
+]
+BLOOM = [("flower_pink_a", "flower_pink_b"), ("flower_white_a", "flower_white_a"), ("flower_lavender_a", "flower_lavender_b"), ("flower_yellow_a", "flower_yellow_a"), ("flower_blue_a", "flower_blue_b")]
+
+
+def smooth(a, lo, hi):
+    t = np.clip((a - lo) / (hi - lo), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def noise(x, y, scale, seed):
+    """맵 전체에서 이어지는 얼룩. 어느 조각을 어떤 촘촘함으로 읽어도 같은 자리에서 같은 값입니다. 평균 0, 표준편차 1 쯤."""
+    small = np.random.default_rng(seed).standard_normal((int(5200 / scale) + 6, int(7200 / scale) + 6)).astype(np.float32)
+    return cv2.remap(small, (x / scale + 2).astype(np.float32), (y / scale + 2).astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT) / 0.74
+
+
+class View:
+    """화면의 점마다 보이는 땅. 앞(남쪽)에서부터 가려진 곳을 뺍니다. L 은 (v, x) 의 높이, q 는 한 칸의 px."""
+
+    def __init__(self, L, sky, q, H):
+        self.q = q
+        h, w = H // q, L.shape[1]
+        top = np.arange(L.shape[0], dtype=np.float32)[:, None] - L / q
+        seen = np.minimum.accumulate(top[::-1], axis=0)[::-1]
+        pick = np.empty((h, w), np.int32)
+        rows = np.arange(h) + 0.5
+        for c in range(w):
+            pick[:, c] = np.searchsorted(seen[:, c], rows, side="right") - 1
+        none = pick < 0
+        self.pick = np.clip(pick, 0, L.shape[0] - 1)
+        self.cols = np.broadcast_to(np.arange(w), (h, w))
+        self.lift = ((self.pick - np.arange(h)[:, None]) * q).astype(np.float32)
+        steep = np.maximum(self.shift(L, -4) - self.shift(L, 4), 0)
+        wall = (self.at(L) - self.lift > 4.0) | (self.at(steep) > 11.0)
+        self.ledge = np.maximum.reduce([self.at(self.shift(L, -k)) for k in (16, 34, 52)])      # 절벽의 맨 위와 발치의 높이
+        self.foot = np.minimum.reduce([self.at(self.shift(L, k)) for k in (18, 36, 54)])
+        wall &= self.ledge - self.foot > 11
+        # 동쪽이나 서쪽을 보는 절벽은 옆면이 몇 px 만 보입니다. 풀이 아니라 바위로 그립니다(east 는 해를 등진 면)
+        slope = self.shift(L, 0, -4) - self.shift(L, 0, 4)
+        side = (np.abs(self.at(slope)) > 26) & ~wall | (self.lift < -60) & ~wall
+        self.side, self.east = side, self.at(slope) > 0
+        self.wall = wall | side
+        self.open = none | self.at(sky) & ~self.wall | (self.lift < VOID + 6)          # 비어 있는 곳(하늘이 보임)
+        self.steep = steep
+
+    def at(self, a):
+        return a[self.pick, self.cols]
+
+    def shift(self, a, dv, dx=0):
+        """a 를 (v+dv, x+dx) 자리의 값으로 읽습니다. 밖은 가장자리 값."""
+        h, w = a.shape
+        return a[np.clip(np.arange(h) + round(dv / self.q), 0, h - 1)][:, np.clip(np.arange(w) + round(dx / self.q), 0, w - 1)]
+
+
+class Land:
+    """땅의 모양. q px 마다 한 점으로 셉니다. m 은 맵의 표(frontier.py 처럼 이름을 적은 모듈)입니다."""
+
+    def __init__(self, m, q):
+        self.m, self.q = m, q
+        self.X, self.V = np.meshgrid(np.arange(0, m.W, q, dtype=np.float32), np.arange(0, m.VH, q, dtype=np.float32))
+        self.build()
+
+    def noise(self, scale, seed):
+        return noise(self.X, self.V, scale, seed)
+
+    def blur(self, a, px):
+        return cv2.GaussianBlur(a, (0, 0), px / self.q)
+
+    def inside(self, points):
+        """다각형 안쪽으로 양수인 거리(px)."""
+        mask = np.zeros(self.X.shape, np.uint8)
+        cv2.fillPoly(mask, [np.round(np.array(points, np.float32) / self.q).astype(np.int32)], 1)
+        return (cv2.distanceTransform(mask, cv2.DIST_L2, 5) - cv2.distanceTransform(1 - mask, cv2.DIST_L2, 5)) * self.q
+
+    def along(self, points):
+        """꺾은선까지의 거리와, 가장 가까운 자리의 높이(점의 셋째 값)."""
+        best, value = np.full(self.X.shape, 1e9, np.float32), np.zeros(self.X.shape, np.float32)
+        for a, b in zip(points, points[1:]):
+            dx, dv = b[0] - a[0], b[1] - a[1]
+            t = np.clip(((self.X - a[0]) * dx + (self.V - a[1]) * dv) / (dx * dx + dv * dv + 1e-6), 0, 1)
+            d = np.hypot(self.X - a[0] - t * dx, self.V - a[1] - t * dv)
+            near = d < best
+            best = np.where(near, d, best)
+            if len(a) > 2:
+                value = np.where(near, a[2] + (b[2] - a[2]) * t, value)
+        return best, value
+
+    def build(self):
+        X, V, m = self.X, self.V, self.m
+        rough = self.blur(24 * self.noise(130, 1) + 11 * self.noise(46, 2) + 2.5 * self.noise(16, 3), 3)
+        L = np.full(X.shape, 0.0, np.float32)
+        sky = self.inside(m.SKY) + rough
+        L = np.where(sky > 0, VOID, L)
+        for level, edge in m.TERRACES:
+            d = self.inside(edge) + rough
+            up = smooth(d, -5, 7)
+            slope = np.where(L >= 0, level * 0.16 * smooth(d, -46, -4), L)      # 땅 위의 절벽은 밑이 조금 비스듬합니다
+            L = np.maximum(np.maximum(L, slope), np.minimum(L, 0) * (1 - up) + level * up)
+        self.sky = L < VOID * 0.5
+        spot = {k: (x, y + lift, lift, rx, rv) for k, (x, y, lift, rx, rv) in m.SPOTS.items()}
+        flat = L.copy()
+        trail = np.full(X.shape, -1e9, np.float32)         # 길의 한가운데로 갈수록 큰 값(px)
+        for x, v, _, rx, rv in spot.values():
+            trail = np.maximum(trail, (1 - np.hypot((X - x) / rx, (V - v) / rv)) * min(rx, rv) * 1.15 - 22)
+
+        road = np.full(X.shape, -1e9, np.float32)          # 흙이 드러난 길. 걸을 자리보다 좁습니다
+
+        def place(p):
+            return spot[p][:2] if isinstance(p, str) else (p[0], p[1] + p[2])
+        for a, b, bend in m.TRAILS:
+            tall = [spot[p][2] if isinstance(p, str) else p[2] for p in (a, b)]
+            a, b = place(a), place(b)
+            d, _ = self.along([a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + bend), b])
+            d = np.where((flat < min(tall) - 40) | (flat > max(tall) + 40), 1e9, d)      # 위층이나 아래층의 땅에 길이 비쳐 그려지지 않게 합니다
+            trail, road = np.maximum(trail, 84 - d), np.maximum(road, 80 - d)
+        bumps = 7 * self.noise(150, 5) + 5 * self.noise(52, 6) + 2.0 * self.noise(20, 7)
+        calm = smooth(trail, -30, 30)
+        L = np.where(self.sky, L, L + bumps * (1 - 0.72 * calm) - 5 * calm)
+        self.steps = np.zeros(X.shape, bool)
+        for kind, width, points in m.RAMPS:
+            d, target = self.along(points)
+            wide = d + 7 * self.noise(30, 8)
+            mix = 1 - smooth(wide, width * 0.5 - 6, width * 0.5 + (9 if kind != "dirt" else 40))
+            if kind == "stone":
+                mix = np.where(V > points[0][1] + 2, 0, mix)
+            near = smooth(np.minimum(np.hypot(X - points[0][0], V - points[0][1]), np.hypot(X - points[-1][0], V - points[-1][1])), 0, 60)
+            target = target + (bumps * 0.2 if kind == "dirt" else 0) * near
+            L = L * (1 - mix) + target * mix
+            self.steps |= (d < 62) & (kind != "dirt") & (V <= points[0][1] + 2)
+            trail, road = np.maximum(trail, width * 0.5 - 12 - d), np.maximum(road, width * 0.5 - 26 - d)
+        # 물: 물길은 둘레보다 조금 낮게 파고, 물낯은 땅의 높이를 따라 내려갑니다
+        self.water = np.full(X.shape, 1e3, np.float32)     # 물가까지의 거리. 물속이 음수
+        ripple = 9 * self.noise(58, 9) + 3 * self.noise(16, 10)
+        for half, points in m.CREEKS:
+            d, _ = self.along(points)
+            self.carve(L, d + ripple - half)
+        for x, v, rx, rv in m.LAKES:
+            self.carve(L, (np.hypot((X - x) / rx, (V - v) / rv) - 1) * min(rx, rv) + ripple)
+        few, label, stats, _ = cv2.connectedComponentsWithStats((self.water >= 0).astype(np.uint8))
+        for k in range(1, few):                            # 물 가운데 남은 손톱만 한 땅은 물로 메웁니다
+            if stats[k, cv2.CC_STAT_AREA] * self.q ** 2 < 9000:
+                self.water[label == k] = -8
+        self.wet = self.water < 0
+        self.L, self.trail, self.road = L.astype(np.float32), trail.astype(np.float32), road.astype(np.float32)
+        self.sunny = m.sunny(self).astype(np.float32)      # 1 은 햇살 받은 풀밭, 0 은 버섯의 숲
+        self.ford = np.minimum.reduce([np.full(X.shape, 1e9, np.float32)] + [np.hypot((X - x) / 1.5, V - v) for x, v in m.FORDS])
+        self.view = View(self.L, self.sky, self.q, m.H)
+
+    def carve(self, L, d):
+        """d 가 0 보다 작은 곳이 물입니다."""
+        L[:] = np.where(self.sky, L, L - 26 * (1 - smooth(d, -4, 34)))
+        self.water = np.minimum(self.water, np.where(self.sky, 1e3, d)).astype(np.float32)
+
+    def walk(self):
+        """걸을 자리(화면). 표의 REACH 에 적은 자리에서 이어진 곳만 남깁니다."""
+        q, see = self.q, self.view
+
+        def grow(mask, high, wide):
+            return cv2.dilate(mask.astype(np.uint8), np.ones((max(high // q, 1), max(wide // q, 1)), np.uint8)).astype(bool)
+        free = self.trail > -34
+        free &= ~grow(see.steep > 26, 9, 13) | self.steps
+        free &= ~grow(self.wet, 13, 19) | (self.ford < 62)
+        free &= ~grow(self.sky, 31, 41)
+        walk = (see.at(free) & ~see.wall | see.at(self.steps)) & ~see.open
+        n = max(25 // q, 1)
+        walk = cv2.morphologyEx(walk.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((n, n), np.uint8))
+        walk = cv2.erode(walk, np.ones((max(9 // q, 1), max(13 // q, 1)), np.uint8))
+        _, label = cv2.connectedComponents(walk)
+        on = np.zeros(label.shape, bool)
+        for name in self.m.REACH:
+            x, y = self.m.SPOTS[name][:2]
+            on |= label == max(label[y // q, x // q], 1)
+        return on.astype(np.uint8)
+
+
+def plan(m, out):
+    """땅의 모양과 걸을 자리만 작은 그림으로 봅니다."""
+    from PIL import Image, ImageDraw
+    land, W, H = Land(m, 8), m.W, m.H
+    see = land.view
+    L = see.at(land.L)
+    lit = np.clip(1.0 + (see.at(cv2.Sobel(land.blur(land.L, 14), cv2.CV_32F, 1, 0, ksize=3)) / 60), 0.6, 1.4)
+    color = np.dstack([110 + L * 0.16, 150 + L * 0.10, 84 + L * 0.05]) * lit[..., None]
+    color = np.where(see.wall[..., None], [104, 92, 108], color)
+    color = np.where(see.at(land.wet)[..., None], [70, 176, 190], color)
+    color = np.where(see.open[..., None], [176, 208, 246], color)
+    walk = land.walk()
+    color = np.where((walk > 0)[..., None], color * 0.35 + np.array([232, 190, 130]) * 0.65, color)
+    image = Image.fromarray(np.clip(color, 0, 255).astype(np.uint8)).resize((W // 4, H // 4), Image.NEAREST)
+    pen = ImageDraw.Draw(image)
+    for name, (x, y, *_r) in m.SPOTS.items():
+        on = walk[min(y, H - 1) // 8, x // 8]
+        pen.text((x / 4 - 14, y / 4 - 5), name, fill=(20, 10, 20) if on else (220, 0, 0))
+    pen.rectangle((40, 40, 40 + 320, 40 + 180), outline=(255, 0, 0))
+    image.save(out)
+    print("걸을 자리", {k: int(walk[min(y, H - 1) // 8, x // 8]) for k, (x, y, *_r) in m.SPOTS.items()}, f"{walk.mean():.3f}")
+
+
+# --- 그리기 --------------------------------------------------------------------
+KIT = None                                           # 재료 폴더. make 가 채웁니다
+_sheets = {}
+
+
+def sheet(name):
+    from PIL import Image
+    if name not in _sheets:
+        _sheets[name] = np.array(Image.open(KIT / f"{name}.png").convert("RGB")).astype(np.float32)
+    return _sheets[name]
+
+
+def tile(name, y, x):
+    """그림을 뒤집어 이어 깔아 이음매가 보이지 않게 읽습니다."""
+    a = sheet(name)
+    h, w = a.shape[:2]
+    yy, xx = np.mod(y.astype(np.int64), 2 * h), np.mod(x.astype(np.int64), 2 * w)
+    return a[np.where(yy < h, yy, 2 * h - 1 - yy), np.where(xx < w, xx, 2 * w - 1 - xx)]
+
+
+def scatter(name, y, x, seed, size=230):
+    """그림에서 여러 조각을 떼어 울퉁불퉁한 경계로 이어 깝니다. 같은 무늬가 되풀이되거나 비쳐 보이지 않습니다. y, x 는 맵의 자리라 띠로 나눠 불러도 이어집니다."""
+    a = sheet(name)
+    r = np.random.default_rng(seed)
+    ny, nx = 5600 // size + 4, 7600 // size + 4
+    jy, jx = r.uniform(0.15, 0.85, (2, ny, nx)) * size
+    oy, ox = r.integers(0, a.shape[0], (ny, nx)), r.integers(0, a.shape[1], (ny, nx))
+    x, y = np.broadcast_to(x, y.shape).astype(np.float32), y.astype(np.float32)
+    wy = noise(x, y, 24, seed + 1) * 15 + noise(x, y, 6, seed + 2) * 5
+    wx = noise(x, y, 24, seed + 3) * 15 + noise(x, y, 6, seed + 4) * 5
+    cy, cx = (y // size).astype(np.int32), (x // size).astype(np.int32)
+    best, ty, tx = np.full(y.shape, 1e9, np.float32), np.zeros(y.shape, np.int32), np.zeros(y.shape, np.int32)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            gy, gx = np.clip(cy + dy, 0, ny - 1), np.clip(cx + dx, 0, nx - 1)
+            d = np.hypot(gy * size + jy[gy, gx] - y - wy, gx * size + jx[gy, gx] - x - wx)
+            near = d < best
+            best = np.where(near, d, best)
+            ty, tx = np.where(near, y + oy[gy, gx], ty), np.where(near, x + ox[gy, gx], tx)
+    return a[ty.astype(np.int64) % a.shape[0], tx.astype(np.int64) % a.shape[1]]
+
+
+class Light:
+    """땅의 자리마다의 빛. 해는 왼쪽 위(북서쪽)에 있습니다. 두 칸마다 세어 늘립니다."""
+
+    def __init__(self, land):
+        L = land.L[::2, ::2]
+        size = (land.L.shape[1], land.L.shape[0])
+
+        def full(a):
+            return cv2.resize(a.astype(np.float32), size, interpolation=cv2.INTER_LINEAR)
+
+        def shift(a, dv, dx):
+            h, w = a.shape
+            return a[np.clip(np.arange(h) + dv, 0, h - 1)][:, np.clip(np.arange(w) + dx, 0, w - 1)]
+        soft = cv2.GaussianBlur(L, (0, 0), 2.5)
+        gx, gv = cv2.Sobel(soft, cv2.CV_32F, 1, 0, ksize=3) / 16, cv2.Sobel(soft, cv2.CV_32F, 0, 1, ksize=3) / 16
+        self.lit = full(np.clip(gx * 1.3 + gv * 0.35, -0.8, 0.8))
+        self.face = full(np.clip(cv2.GaussianBlur(gx, (0, 0), 5) * 3.0, -0.75, 0.75))     # 절벽의 면이 왼쪽을 볼수록 밝습니다
+        shade = np.zeros(L.shape, np.float32)
+        for k in range(4, 380, 6):
+            shade = np.maximum(shade, shift(L, -round(k * 0.36 / 2), -round(k * 0.93 / 2)) - L - k * 1.15)
+        self.shade = full(cv2.GaussianBlur(smooth(shade, 0, 22), (0, 0), 1.3))
+        self.crook = full(smooth(cv2.GaussianBlur(np.maximum(L, WATER - 60), (0, 0), 10) - L, 4, 80))      # 절벽 아래 구석의 어둠
+
+
+def band(land, light, y0, y1):
+    """화면의 y0~y1 줄을 그려 (색, 비치는 정도)로 돌려줍니다."""
+    see = land.view
+    pick, cols, lift = see.pick[y0:y1], see.cols[y0:y1], see.lift[y0:y1]
+    wall, ledge, foot, side = see.wall[y0:y1], see.ledge[y0:y1], see.foot[y0:y1], see.side[y0:y1]
+    x, v = cols.astype(np.float32), pick.astype(np.float32)
+    sy = np.broadcast_to(np.arange(y0, y1, dtype=np.float32)[:, None], x.shape)
+
+    def at(a):
+        return a[pick, cols]
+
+    def spots(scale, seed):
+        return noise(x, v, scale, seed)
+    # 풀: 버섯의 숲은 깊은 초록 이끼, 언덕과 절벽은 햇살 받은 풀밭
+    sunny = at(land.sunny) + 0.30 * spots(60, 23) + 0.16 * spots(13, 24) + 0.08 * spots(4, 25)
+    turf = np.where((sunny > 0.5)[..., None], scatter("t_meadow", sy, x, 45), scatter("t_glade", sy, x, 40))
+    # 길: 가장자리가 들쭉날쭉하고, 밟히지 않은 자리에는 풀이 섬처럼 남습니다
+    edge = at(land.road) + 9 * spots(72, 16) + 4.5 * spots(15, 17) + 2.0 * spots(5, 18)
+    tuft = spots(70, 19) + 0.35 * spots(12, 17) + 0.12 * spots(4, 18)
+    edge = np.minimum(edge, 34 - 40 * smooth(tuft, 1.75, 2.1))
+    # 버섯의 숲에서도 길섶의 풀은 햇살을 받아 밝습니다
+    verge = (smooth(at(land.road) + 14 * spots(38, 31), -78, -8) * (1 - smooth(sunny, 0.3, 0.7)))[..., None]
+    turf = turf * (1 + verge * np.array([0.34, 0.24, 0.05], np.float32))
+    path = edge > 6
+    image = np.where(path[..., None], scatter("t_path", sy, x, 50), turf)
+    image = np.where(((edge <= 6) & (edge > -6))[..., None], turf * [0.80, 0.84, 0.80], image)      # 길섶 풀의 그늘
+    image = np.where((path & (edge < 11))[..., None], image * [0.76, 0.72, 0.76], image)
+    # 빛
+    shade = at(light.shade)
+    bright = (1.0 + 0.55 * at(light.lit)) * (1 - 0.34 * at(light.crook))
+    leaf = smooth(spots(46, 14) + 0.55 * spots(15, 15) + 0.2 * spots(5, 26), 0.35, 0.60) * (1 - shade)      # 잎 사이로 떨어진 햇살
+    wooded = 1 - smooth(sunny, 0.3, 0.7)
+    cool = np.array([0.80, 0.80, 0.92], np.float32)
+    warm = np.array([1.14, 1.06, 0.86], np.float32)
+    dapple = cool + (warm - cool) * leaf[..., None]
+    drift = smooth(spots(330, 27), 0.6, 1.5)[..., None]                                              # 언덕을 지나는 구름의 그늘
+    open_ = np.array([1.05, 1.02, 0.95], np.float32) * (1 - drift) + np.array([0.90, 0.92, 0.98], np.float32) * drift
+    tone = bright[..., None] * (dapple * wooded[..., None] + open_ * (1 - wooded[..., None]))
+    s = shade[..., None] * 0.9
+    tone = tone * (1 - s) + bright[..., None] * np.array([0.62, 0.66, 0.86], np.float32) * s
+    image = image * tone
+    # 절벽: 바위 그림을 높이에 맞춰 붙이고, 위에는 풀이 늘어집니다
+    up, down, tall = np.maximum(lift - foot, 0), np.maximum(ledge - lift, 0), ledge - foot
+    rock = tile("t_cliff", 3000 - lift, x + (ledge > 260) * 310 + (ledge > 370) * 170)
+    face = (1.02 + 0.42 * at(light.face)) * (0.66 + 0.34 * smooth(up, 0, 70)) * np.where(tall < 40, 0.86, 1.0)
+    rock = rock * face[..., None] * (np.array([1.05, 1.0, 0.98]) * (1 - 0.5 * s) + np.array([0.70, 0.74, 0.94]) * 0.5 * s)
+    rim = noise(x, np.zeros_like(x), 26, 20), noise(x, np.zeros_like(x), 7, 21), noise(x, np.zeros_like(x), 3, 22)
+    hang = np.clip(12 + 9 * rim[0] + 7 * rim[1] + 4 * rim[2], 3, 44) * np.where(tall < 46, 0.5, 1.0)
+    hang = np.where(side, 0.0, hang)
+    rock = np.where(side[..., None], rock * np.where(see.east[y0:y1], 0.80, 1.10)[..., None], rock)
+    vine = scatter("t_meadow", sy, x, 70) * (1.10 - 0.55 * np.clip(down / np.maximum(hang, 1), 0, 1))[..., None] * (1 - 0.4 * s)
+    image = np.where(wall[..., None], np.where((down < hang)[..., None], vine, rock), image)
+    brink = ~wall & (at(see.shift(land.L, 9)) < at(land.L) - 26) & ~path
+    image = np.where(brink[..., None], image * [1.20, 1.14, 0.95], image)
+    # 물
+    deep = -at(land.water)
+    wet = (deep > 0) & ~wall
+    pool = tile("t_water", sy, x)
+    ripple = spots(18, 27)
+    near = smooth(30 - deep + 8 * ripple, 0, 34)[..., None]
+    pool = pool * (1 - 0.35 * near) + np.array([178, 224, 206]) * 0.35 * near
+    pool = np.where(((deep < 2.2) & (deep > 0))[..., None], np.array([206, 240, 234]), pool)
+    image = np.where(wet[..., None], pool * (0.55 + 0.45 * tone), image)
+    fall = np.zeros(wall.shape, bool)
+    for fx, half, top, low in land.m.FALLS:
+        from_side = half + 5 * noise(np.zeros_like(x) + np.sign(x - fx) * 40, sy, 34, 32) + 2 * noise(x, sy, 6, 33) - np.abs(x - fx) + 10 * smooth(sy, top, low)
+        pour = (from_side > 0) & (sy >= top) & (sy < low)
+        streak = noise(x, sy * 0.07, 6, 28) + 0.7 * noise(x, sy * 0.04, 15, 29) - 0.5 * smooth(-from_side, -14, 0)
+        veil = np.where((streak > 0.95)[..., None], np.array([250, 254, 255]), np.where((streak > 0.1)[..., None], np.array([190, 234, 244]), np.where((streak > -0.8)[..., None], np.array([130, 208, 230]), np.array([84, 172, 208]))))
+        image = np.where(pour[..., None], veil, image)
+        foam = 1 - np.hypot((x - fx) / (half + 44), (sy - low) / 32) + 0.30 * noise(x, sy, 9, 34) + 0.16 * noise(x, sy, 4, 35)      # 떨어진 물이 부서지는 자리
+        image = np.where((foam > 0.42)[..., None], np.array([250, 254, 255]), np.where((foam > 0.20)[..., None], np.array([198, 238, 244]), image))
+        fall |= pour | (foam > 0.20)
+    # 골짜기로 떨어지는 절벽은 아래로 갈수록 멀리 있는 땅의 푸르스름한 빛(valley.py 의 HAZE)에 잠깁니다
+    haze = (smooth(-lift, 40, 400) * wall)[..., None]
+    image = image * (1 - 0.72 * haze) + np.array([136, 178, 188]) * 0.72 * haze
+    alpha = np.where(see.open[y0:y1], 0.0, 1 - smooth(-lift, 300, 424) * wall)
+    return np.clip(image, 0, 255).astype(np.uint8), (alpha * 255).astype(np.uint8), (wet | fall)
+
+
+# --- 물건 --------------------------------------------------------------------
+_cuts = {}
+
+
+def piece(name):
+    """물건의 그림과 발의 자리, 반지름."""
+    from PIL import Image
+    if name not in _cuts:
+        if name in journey_props.PROPS:
+            image = journey_props.cut(Image.open(KIT / f"{name}.png"))
+            r = journey_props.row(name, image)
+            _cuts[name] = (np.array(image), r["foot"], r["radius"])
+        else:
+            image = journey_props.cut(Image.open(KIT / f"{name}.png"))
+            _cuts[name] = (np.array(image), [image.width // 2, image.height // 2], 0)
+    return _cuts[name]
+
+
+def flipped(name, flip):
+    a, foot, radius = piece(name)
+    return (a[:, ::-1], [a.shape[1] - foot[0], foot[1]], radius) if flip else (a, foot, radius)
+
+
+class Garden:
+    """물건을 어디에 둘지. 땅과 겹치지 않고 길을 막지 않는 자리만 고릅니다."""
+
+    def __init__(self, land, walk):
+        self.m, self.walk = land.m, walk
+        W, H = land.m.W, land.m.H
+        see = land.view
+        self.solid = ~(see.wall | see.open)
+        self.road, self.water = see.at(land.road), see.at(land.water)
+        steep = see.at(see.steep)
+        self.flat = self.solid & (steep < 14)
+        self.sunny = see.at(land.sunny)
+        self.sums = cv2.integral(walk.astype(np.uint8), sdepth=cv2.CV_64F)
+        self.near = cv2.dilate(cv2.resize(walk, (W // 16, H // 16), interpolation=cv2.INTER_NEAREST), np.ones((2 * 480 // 16 + 1, 2 * 720 // 16 + 1), np.uint8)) > 0      # 카메라에 들어올 수 있는 곳
+        for x0, y0, x1, y1 in getattr(land.m, "SEEN", []):      # 연출이 카메라를 데려가는 곳도 그립니다
+            self.near[max(y0, 0) // 16:y1 // 16 + 1, max(x0, 0) // 16:x1 // 16 + 1] = True
+        self.taken, self.rows = [], []
+
+    def seen(self, x, y):
+        return bool(self.near[min(max(y, 0) // 16, self.m.H // 16 - 1), min(max(x, 0) // 16, self.m.W // 16 - 1)])
+
+    def covers(self, x, y, a, foot):
+        """그림이 가리는 걸을 자리의 비율."""
+        x0, x1 = np.clip([x - foot[0], x - foot[0] + a.shape[1]], 0, self.m.W)
+        y0, y1 = np.clip([y - foot[1], y], 0, self.m.H)
+        got = self.sums[y1, x1] - self.sums[y0, x1] - self.sums[y1, x0] + self.sums[y0, x0]
+        return got / max((x1 - x0) * (y1 - y0), 1)
+
+    def fits(self, x, y, wide, away):
+        """밑동의 너비만큼 평평하고 마른 땅이고 흙길에서 떨어져 있는지."""
+        for dx, dy in ((0, 0), (-wide, 0), (wide, 0), (0, -wide * 0.4), (0, wide * 0.4)):
+            px, py = int(x + dx), int(y + dy)
+            if not (0 <= px < self.m.W and 0 <= py < self.m.H) or not self.flat[py, px] or self.water[py, px] < 14 or self.road[py, px] > -away:
+                return False
+        return True
+
+    def free(self, x, y, wide):
+        return all((x - a) ** 2 + ((y - b) * 1.7) ** 2 > (wide + c) ** 2 for a, b, c in self.taken)
+
+    def put(self, name, x, y, flip, room=None):
+        a, foot, radius = flipped(name, flip)
+        self.taken.append((x, y, radius if room is None else room))
+        self.rows.append([name, int(x), int(y), bool(flip)])
+
+    def grow(self):
+        W, H = self.m.W, self.m.H
+        for name, x, y, flip in self.m.LANDMARKS:
+            self.put(name, x, y, flip, max(piece(name)[2], piece(name)[0].shape[1] * 0.30))
+        rng = np.random.default_rng(12)
+        for names, gap, chance, away, hide, where in getattr(self.m, "GROWTH", GROWTH):
+            for cy in range(0, H, gap):
+                for cx in range(0, W, gap):
+                    x, y = int(cx + rng.uniform(0, gap)), int(cy + rng.uniform(0, gap))
+                    name, flip, roll = names[rng.integers(len(names))], bool(rng.random() < 0.5), rng.random()
+                    if roll > chance or not (0 <= x < W and 0 <= y < H) or not self.seen(x, y - 60):
+                        continue
+                    place = self.m.place(x, y, self.sunny[y, x])
+                    a, foot, radius = flipped(name, flip)
+                    wide = max(radius, a.shape[1] * 0.16)
+                    if place in where.split() and self.fits(x, y, wide, away) and self.free(x, y, wide * 1.25) and self.covers(x, y, a, foot) <= hide:
+                        self.put(name, x, y, flip, wide)
+        # 꽃밭: 한 가지 빛깔이 모여 피고, 군데군데 비웁니다
+        step = 46
+        for cy in range(0, H, step):
+            for cx in range(0, W, step):
+                x, y = int(cx + rng.uniform(0, step)), int(cy + rng.uniform(0, step))
+                roll, pick, flip = rng.random(), rng.integers(2), bool(rng.random() < 0.5)
+                if x >= W or y >= H or not self.seen(x, y) or self.sunny[y, x] < 0.5:
+                    continue
+                spot = np.array([[x]], np.float32), np.array([[y * 1.5]], np.float32)
+                thick, hue = float(noise(*spot, 210, 61)[0, 0]) + 0.4 * float(noise(*spot, 60, 62)[0, 0]), float(noise(*spot, 420, 63)[0, 0]) + 0.25 * float(noise(*spot, 90, 64)[0, 0])
+                kind = BLOOM[int(np.clip((hue + 1.5) / 3 * len(BLOOM), 0, len(BLOOM) - 1))][pick]
+                if roll < 0.92 * smooth(thick, 0.05, 0.75) + 0.05 and self.fits(x, y, 12, 6) and self.free(x, y, 6):
+                    self.put(kind, x, y, flip, 12)
+        self.rows.sort(key=lambda r: r[2])
+
+    def split(self):
+        """게임의 물건으로 둘 것과 땅에 구울 것으로 나눕니다. 사람이 뒤에 설 수 있거나, 그런 물건의 앞에 겹쳐 놓인 것은 게임의 물건입니다."""
+        boxes = []
+        for name, x, y, flip in self.rows:
+            a, foot, _ = flipped(name, flip)
+            boxes.append((x - foot[0], y - foot[1], x - foot[0] + a.shape[1], y - foot[1] + a.shape[0]))
+        live = np.array([self.covers(x, y, *flipped(name, flip)[:2]) > 0.004 or name in getattr(self.m, "ALWAYS", ()) for name, x, y, flip in self.rows])
+        box = np.array(boxes)
+        for k in range(len(self.rows)):                    # 북쪽부터: 앞에 겹친 것이 뒤의 게임 물건보다 아래에 그려지지 않게 합니다
+            if live[k]:
+                continue
+            over = live[:k] & (box[:k, 0] < box[k, 2]) & (box[:k, 2] > box[k, 0]) & (box[:k, 1] < box[k, 3]) & (box[:k, 3] > box[k, 1])
+            if over.any() and piece(self.rows[k][0])[0].shape[0] > 0:
+                live[k] = True
+        return [r for r, on in zip(self.rows, live) if on], [r for r, on in zip(self.rows, live) if not on]
+
+
+def stamp(image, a, x0, y0, tone=1.0):
+    """a(RGBA)를 image 의 (x0, y0) 에 찍습니다."""
+    h, w = a.shape[:2]
+    l, t, r, b = max(x0, 0), max(y0, 0), min(x0 + w, image.shape[1]), min(y0 + h, image.shape[0])
+    if l >= r or t >= b:
+        return
+    part = a[t - y0:b - y0, l - x0:r - x0]
+    mask = part[..., 3:] > 127
+    image[t:b, l:r] = np.where(mask, np.clip(part[..., :3] * tone, 0, 255).astype(np.uint8), image[t:b, l:r])
+
+
+def puddle(image, x, y, rx, ry, dark=0.30):
+    """땅에 드리운 둥근 그늘."""
+    l, t, r, b = max(int(x - rx), 0), max(int(y - ry), 0), min(int(x + rx) + 1, image.shape[1]), min(int(y + ry) + 1, image.shape[0])
+    if l >= r or t >= b:
+        return
+    gy, gx = np.mgrid[t:b, l:r]
+    d = np.hypot((gx - x) / rx, (gy - y) / ry)
+    k = 1 - dark * smooth(1 - d, 0, 0.45)[..., None]
+    image[t:b, l:r] = (image[t:b, l:r] * (1 - (1 - k) * np.array([1.0, 1.0, 0.82]))).astype(np.uint8)
+
+
+def glow(image, x, y, rx, ry, color):
+    """둘레의 땅을 따뜻하게 물들이는 빛."""
+    l, t, r, b = max(int(x - rx), 0), max(int(y - ry), 0), min(int(x + rx) + 1, image.shape[1]), min(int(y + ry) + 1, image.shape[0])
+    if l >= r or t >= b:
+        return
+    gy, gx = np.mgrid[t:b, l:r]
+    k = smooth(1 - np.hypot((gx - x) / rx, (gy - y) / ry), 0, 0.9)[..., None]
+    image[t:b, l:r] = np.clip(image[t:b, l:r] * (1 + k * np.array(color)), 0, 255).astype(np.uint8)
+
+
+def prints(image, walk, ways):
+    """오크 가족의 발자국."""
+    from PIL import Image
+    big, small = (Image.fromarray(piece(n)[0]) for n in ("print_big", "print_small"))
+    rng = np.random.default_rng(4)
+    for way in ways:
+        for image_, stride, side, start, size in ((big, 128, 25, 0, 0.92), (big, 104, 20, 60, 0.66), (small, 58, 11, 30, 1.0)):
+            gone, foot, shift = -start, 1, {128: -16, 104: 34, 58: 62}[stride]
+            for (x0, y0), (x1, y1) in zip(way, way[1:]):
+                far = np.hypot(x1 - x0, y1 - y0)
+                dx, dy = (x1 - x0) / far, (y1 - y0) / far
+                while gone < far:
+                    if gone >= 0:
+                        x, y = x0 + dx * gone - dy * (side * foot + shift), y0 + dy * gone + dx * (side * foot + shift) * 0.7
+                        foot = -foot
+                        turn = np.degrees(np.arctan2(-dy / 0.7, dx)) - 18 + rng.uniform(-7, 7)
+                        one_ = image_.resize((round(image_.width * size), round(image_.height * size / 0.62)), Image.NEAREST).rotate(turn, expand=True, resample=Image.NEAREST)
+                        one_ = np.array(one_.resize((one_.width, max(1, round(one_.height * 0.62))), Image.NEAREST))
+                        px, py = int(np.clip(x, 0, walk.shape[1] - 1)), int(np.clip(y, 0, walk.shape[0] - 1))
+                        if walk[py, px] and rng.random() < 0.93:
+                            stamp(image, one_, int(x - one_.shape[1] / 2), int(y - one_.shape[0] / 2))
+                    gone += stride * rng.uniform(0.9, 1.1)
+                gone -= far
+
+
+def paint(land):
+    light, H = light_of(land), land.m.H
+    rows = list(range(0, H, 240))
+    with ThreadPoolExecutor(5) as pool:
+        parts = list(pool.map(lambda y: band(land, light, y, min(y + 240, H)), rows))
+    return tuple(np.concatenate([p[k] for p in parts]) for k in range(3))
+
+
+def make(m, kit, out):
+    """맵 하나를 그려 <이름>.webp(땅), <이름>_walk.png(걸을 자리), <이름>_water.png(물), <이름>.json 을 씁니다. m 은 맵의 표를 적은 모듈입니다."""
+    global KIT
+    from PIL import Image
+    KIT, out, W, H, begun = Path(kit), Path(out), m.W, m.H, time.time()
+    land = Land(m, 1)
+    print(f"땅 {time.time() - begun:.0f}초")
+    image, alpha, wet = paint(land)
+    print(f"그림 {time.time() - begun:.0f}초")
+    walk = land.walk()
+    garden = Garden(land, walk)
+    garden.grow()
+    live, baked = garden.split()
+    image[alpha < 8] = 0
+    for name, x, y, flip in garden.rows:                # 버섯과 수정은 둘레를 물들입니다
+        if name in GLOW:
+            wide, color = GLOW[name]
+            glow(image, x, y - 10, wide, wide * 0.55, color)
+    prints(image, walk, getattr(m, "PRINTS", []))
+    for k, (x, v) in enumerate(getattr(m, "STONES", [])):      # 물 위로 고개를 내민 징검돌
+        a = piece(["step_a", "step_b", "step_c"][k % 3])[0]
+        y = int(v - land.L[int(v), x] - 8)
+        puddle(image, x + 3, y + 16, a.shape[1] * 0.52, 17, 0.45)
+        stamp(image, a, x - a.shape[1] // 2, y - a.shape[0] // 2)
+    for name, x, y in getattr(m, "BAKED", []):          # 땅과 한 몸인 것(돌계단 등). (x, y) 는 그림의 아래 가운데
+        a = piece(name)[0]
+        stamp(image, a, x - a.shape[1] // 2, y - a.shape[0])
+    dark = land.view.at(light_of(land).shade)
+    for name, x, y, flip in baked:
+        a, foot, radius = flipped(name, flip)
+        wide = max(radius * 1.35, a.shape[1] * 0.27)
+        puddle(image, x + wide * 0.15, y, wide, wide * 0.40, 0.42)
+        gloom = float(dark[min(max(y, 0), H - 1), min(max(x, 0), W - 1)])
+        stamp(image, a, x - foot[0], y - foot[1], 1 - 0.30 * gloom if gloom > 0.3 else 1.0)
+        box = slice(max(y - foot[1], 0), max(y - foot[1] + a.shape[0], 0)), slice(max(x - foot[0], 0), max(x - foot[0] + a.shape[1], 0))
+        top = a[max(foot[1] - y, 0):, max(foot[0] - x, 0):, 3][:alpha[box].shape[0], :alpha[box].shape[1]]
+        alpha[box] = np.maximum(alpha[box], np.where(top > 127, 255, 0))      # 하늘 앞에 선 나무도 비치지 않게 합니다
+    print(f"물건 {len(live)}개, 땅에 구운 것 {len(baked)}개 {time.time() - begun:.0f}초")
+    hidden = cv2.resize(garden.near.astype(np.uint8), (W, H), interpolation=cv2.INTER_NEAREST) == 0      # 카메라가 가지 않는 곳은 비워 파일을 줄입니다
+    image[hidden & (alpha == 255)] = (52, 86, 44)
+    alpha[hidden & (alpha < 255)] = 0
+    image[alpha == 0] = 0
+    data = {"picture": f"{m.NAME}.webp", "walk": f"{m.NAME}_walk.png", "water": f"{m.NAME}_water.png", "sky": "ffffff", "size": [W, H], "zones": {}} | m.DATA
+    data["props"] = [[n, x, y, f, 1.0] for n, x, y, f in live] + data.get("props", [])
+    for name, change in ({m.NAME: {}} | getattr(m, "ALSO", {})).items():
+        json.dump({k: v for k, v in (data | change).items() if v is not None}, open(out / f"{name}.json", "w"), ensure_ascii=False, separators=(",", ":"))
+    Image.fromarray(np.dstack([image, alpha])).save(out / f"{m.NAME}.webp", quality=93, method=4, alpha_quality=100)
+    Image.fromarray((wet * 255).astype(np.uint8)).save(out / f"{m.NAME}_water.png", optimize=True)
+    Image.fromarray((cv2.resize(walk, (W // 4, H // 4), interpolation=cv2.INTER_AREA) > 0).astype(np.uint8) * 255).save(out / f"{m.NAME}_walk.png", optimize=True)
+    print("걸을 자리", {k: int(walk[min(y, H - 1), x]) for k, (x, y, *_r) in m.SPOTS.items()}, f"{walk.mean():.3f}", f"{time.time() - begun:.0f}초")
+
+
+_light = {}
+
+
+def light_of(land):
+    if id(land) not in _light:
+        _light[id(land)] = Light(land)
+    return _light[id(land)]
+
+
+def run(m):
+    """표를 적은 파일의 끝에서 부릅니다."""
+    if "--plan" in sys.argv:
+        plan(m, sys.argv[sys.argv.index("--plan") + 1])
+    else:
+        make(m, sys.argv[1], sys.argv[2])

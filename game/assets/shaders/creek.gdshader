@@ -1,6 +1,11 @@
 shader_type canvas_item;
 // 개울의 물결. 흰 자리만 물이고, 두 픽셀 단위로 끊어 도트에 맞춥니다. 물은 화면 아래로 흐릅니다.
 
+// 1 이면 한낮의 맑은 물. 어두운 골을 깔지 않고 물비늘만 밝게 흐릅니다(맵 json 의 sky 가 밝은 맵).
+uniform float day = 0.0;
+// 1 이면 멀리 내려다보이는 강(vista.gd). 물살은 보이지 않고 볕에 반짝이는 점만 있습니다.
+uniform float far = 0.0;
+
 float dice(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
 float soft(vec2 p) {
@@ -21,5 +26,16 @@ void fragment() {
 	if (x > 0.74) color = vec4(0.74, 0.87, 0.94, 0.85);
 	else if (x > 0.66) color = vec4(0.42, 0.62, 0.78, 0.55);
 	else if (x < 0.30) color = vec4(0.05, 0.12, 0.24, 0.35);
+	if (day > 0.5) {
+		color = vec4(0.0);
+		if (x > 0.77) color = vec4(0.97, 1.0, 1.0, 0.80);
+		else if (x > 0.70) color = vec4(0.72, 0.95, 0.97, 0.50);
+		else if (x < 0.24) color = vec4(0.04, 0.42, 0.56, 0.22);
+	}
+	if (far > 0.5) {
+		vec2 cell = floor(UV / TEXTURE_PIXEL_SIZE);
+		float glint = soft(vec2(cell.x * 0.21, cell.y * 0.33 - t * 0.9)) * 0.55 + soft(vec2(cell.x * 0.05 + t * 0.10, cell.y * 0.08) + 7.0) * 0.45;
+		color = glint > 0.76 ? vec4(1.0, 1.0, 1.0, 0.75) : (glint > 0.71 ? vec4(0.80, 0.96, 0.98, 0.45) : vec4(0.0));
+	}
 	COLOR = vec4(color.rgb, color.a * step(0.5, water));
 }

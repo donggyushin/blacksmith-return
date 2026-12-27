@@ -272,10 +272,10 @@ func _split(way: Vector2) -> void:
 	var side := Rules.ground(way).normalized().orthogonal()
 	for hand: float in [-1.0, 1.0]:
 		var half := world.join(kind, position + Rules.screen(side) * hand * 12.0, {"color": color, "size": "small"}) as WildSlime
+		half.number = number      # 어미의 번호와 무리를 물려받습니다
+		half.group = group
 		half.apart(Rules.screen((side * hand + Rules.ground(way).normalized() * 0.45).normalized()))
-	var remarks: Object = world.get("remarks")      # 처음 갈라지는 것을 보고 동행이 하는 말(remarks.gd). 말이 없는 맵도 있습니다
-	if remarks != null and remarks.has_method("cue"):
-		remarks.call("cue", "split")
+	world.remarks.cue("split")      # 처음 갈라지는 것을 보고 동행이 외칩니다
 	_vanish()
 
 
