@@ -26,6 +26,7 @@ const LINES := {        # 초안. 뒤의 것은 그 싸움에서 두 번째로 �
 const EAGER := 150.0    # 달아나는 고블린이 이만큼 다가오면 발을 내밀고 기다립니다
 const SEEN := Vector2(560, 285)      # 화면의 가운데에서 이 안이면 온몸이 보입니다
 const SHOWN: Array[Vector2] = [Vector2(0, -8), Vector2(-44, -6), Vector2(44, -6), Vector2(0, -60), Vector2(0, -120)]      # 서 있을 때 가려지지 않아야 하는 점(발 기준): 발밑, 고리의 양쪽, 무릎, 가슴
+const SHOWN_BOX := Rect2(-45, -121, 90, 116)      # SHOWN 의 점이 모두 드는 자리
 const SOON := 0.4       # 주인공이 이만큼 뒤에 있을 자리를 보고 비켜섭니다
 const LEG := [0.1, 0.34, 0.24]      # 발을 내미는 시간, 건 뒤에 그대로 뻗고 있는 시간, 거두는 시간
 
@@ -66,6 +67,8 @@ var _way: Array[Vector2] = []
 var _aim := false           # 지금 몰면 훔친 고블린이 이쪽으로 달려올지(_leads). 0.1초마다 다시 봅니다
 var _aim_in := 0.0
 var _slack := 0.0           # 고리가 맞지 않게 된 뒤 지난 시간
+var _near: Array[Prop] = []      # 화면 안을 가릴 만한 물건들(_props_near)
+var _near_from := Vector2.INF    # 그것을 추린 때의 화면 가운데
 var _leg := 0.0          # 내민 발. 0 거둠 ~ 1 다 뻗음
 var _leg_hold := 0.0
 var _leg_t := 0.0
@@ -423,37 +426,51 @@ func _cut_off(thief: Goblin, hero: Hero) -> Vector2:
 	for far: float in [1.0, 0.76]:
 		if most > -1.0:      # 멀찍이 설 자리가 마땅찮을 때만 가까이 섭니다
 			break
+		var spots := []      # [나은 정도, 자리]
 		for turn: float in [0.0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.5, -1.5, 2.0, -2.0]:      # 막다른 데서는 옆으로 빠져나옵니다
 			var at := stop + Rules.screen(away.rotated(turn)) * float(Rules.MATE.ahead) * far
 			at = at.clamp(world.view() - SEEN, world.view() + SEEN)      # 화면 밖에서 기다리면 어디로 몰지 알 수 없습니다
 			if Rules.span(at - stop) < 125.0 or Rules.span(at - thief.position) < 125.0 or not world.free_line(thief.position, at):
 				continue
-			var worth := absf(turn) * -0.5 - (1.0 if _covered(at, near) else 0.0)
+			var worth := absf(turn) * -0.5 - spots.size() * 0.0001
 			var over := at - stop
 			if absf(over.x) < 84.0 and over.y > 50.0 and over.y < 200.0:      # 바로 아래에 서면 내 몸과 말풍선이 고블린을 가립니다
 				worth -= 0.9
-			if not fleeing and not _leads(thief, at):
+			spots.append([worth, at])
+		spots.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+		for spot: Array in spots:      # 몰면 올지와 가려지는지는 품이 들어, 좋은 자리부터 보다가 더 나을 수 없으면 그만둡니다
+			var worth: float = spot[0]
+			if worth <= most:
+				break
+			if not fleeing and not _leads(thief, spot[1]):
 				worth -= 3.0
+			if worth > most and _covered(spot[1], near):
+				worth -= 1.0
 			if worth > most:
 				most = worth
-				best = at
+				best = spot[1]
 	if best != Vector2.INF:
 		return best
 	return _post if _post != Vector2.INF else position
 
 
 ## 거기 서면 버섯이나 나무에 가려지는지. 발 거는 다리와 바닥의 고리도 보여야 합니다. near 는 _props_near 로 추린 물건입니다.
-func _covered(at: Vector2, near: Array) -> bool:
+func _covered(at: Vector2, near: Array[Prop]) -> bool:
+	var body := Rect2(at + SHOWN_BOX.position, SHOWN_BOX.size)
+	var over := near.filter(func(prop: Prop) -> bool: return prop.position.y > at.y and prop.frame().intersects(body))
 	var hidden := 0
 	for point: Vector2 in SHOWN:
-		hidden += int(near.any(func(prop: Prop) -> bool: return prop.covers(at + point, at.y)))
+		hidden += int(over.any(func(prop: Prop) -> bool: return prop.covers(at + point, at.y)))
 	return hidden > 1
 
 
-## 화면 안을 가릴 만한 물건들. 바깥의 맵에는 물건이 700개라, 자리마다 모두 살피지 않습니다.
-func _props_near() -> Array:
+## 화면 안을 가릴 만한 물건들. 바깥의 맵에는 물건이 700개라, 자리마다 모두 살피지 않습니다. 화면이 조금 움직인 동안에는 추려 둔 것을 그대로 씁니다.
+func _props_near() -> Array[Prop]:
 	var middle := world.view()
-	return world.props.filter(func(prop: Prop) -> bool: return absf(prop.position.x - middle.x) < 900.0 and absf(prop.position.y - middle.y - 200.0) < 700.0)
+	if _near_from == Vector2.INF or _near_from.distance_to(middle) > 100.0:
+		_near_from = middle
+		_near.assign(world.props.filter(func(prop: Prop) -> bool: return absf(prop.position.x - middle.x) < 1000.0 and absf(prop.position.y - middle.y - 200.0) < 800.0))
+	return _near
 
 
 ## 서 있기로 한 자리가 아직 괜찮은지. hub 는 주인공이 곧 있을 자리입니다. 조금 벗어난 것은 그대로 두어, 자꾸 자리를 옮기지 않습니다.
