@@ -68,7 +68,7 @@ static var SCENES := {
 	"both": {"sec": 14.0, "act": "both"},
 	# 9일차. 문으로 걸어 들어가 다음 맵이 열리는 것을, 맵을 넘어가며 이어서 찍습니다. 적은 맵마다 문의 반대쪽 어디에서 걸어올지입니다. 적히지 않은 맵에 닿으면 잠깐 머물고 끝납니다.
 	# 로딩 화면이 없던 옛 판에서도 같은 연기를 합니다. 화면이 어두워진 장과 회색인 장은 tools/promo/marks.py 가 그림을 보고 찾습니다
-	"gate": {"sec": 30.0, "gate": {"mountain": Vector2(0, 200), "cave": Vector2(0, 220), "burrow": Vector2(230, 0)}},
+	"gate": {"sec": 30.0, "gate": {"mountain": Vector2(0, 200), "cave": Vector2(0, 220), "burrow": Vector2(230, 0), "frontier": Vector2(0, 200)}},
 }
 ## paint 에서 주인공을 그리는 셰이더. 대검의 여덟 색(hot_blade.gdshader 의 part)만 남기고 몸을 어둡게(alone), 고른 점을 한 가지 색으로(pick) 칠합니다.
 const PICK := "shader_type canvas_item;

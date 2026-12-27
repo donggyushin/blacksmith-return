@@ -171,11 +171,11 @@ func _play() -> void:
 		# 곁에 선 자리의 사람이 내립니다. 뛰어오르는 사람을 도로 내리게 해도 물가로 돌아옵니다
 		if not await _call("reed") or not await _call("elf") or not await _wait_for("둘 다 앉는다", func() -> bool: return ferry.folk.reed.aboard and ferry.folk.elf.aboard, 5.0):
 			return
-		await _go_to(Vector2(ferry.boat.seat(1).x, world._data.ferry.near_edge[0][1]))
+		await _go_to(ferry._ledge(1))
 		if ferry.target != {"do": "off", "who": "elf"}:
 			return _end("FAIL 둘째 자리 곁인데 할 일이 %s" % ferry.target)
 		await _tap(KEY_Q)
-		await _go_to(Vector2(ferry.boat.seat(0).x, world._data.ferry.near_edge[0][1]))
+		await _go_to(ferry._ledge(0))
 		if ferry.target != {"do": "off", "who": "reed"}:
 			return _end("FAIL 첫 자리 곁인데 할 일이 %s" % ferry.target)
 		await _tap(KEY_Q)

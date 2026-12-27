@@ -23,6 +23,7 @@ PROPS = {
     "dragon_skull": (150, 34), "rib_l_1": (30, 16), "rib_r_1": (30, 16), "rib_l_2": (27, 14), "rib_r_2": (27, 14), "rib_l_3": (23, 12), "rib_r_3": (23, 12), "dragon_spine": (96, 20), "dragon_tail": (0, 30),
     "column_a": (34, 16), "column_b": (34, 16), "column_c": (60, 18), "ruin_arch": (0, 22), "ruin_wall": (96, 24), "ruin_stone": (38, 16), "giant_head": (128, 34), "giant_hand": (62, 24),
     "gate": (0, 20), "griffin_l": (44, 18), "griffin_r": (44, 18), "pedestal": (26, 12), "signpost": (12, 8), "camp": (0, 30), "stairs_cliff": (0, 4),
+    "stele": (32, 14),                                # 나루터의 비석. 배와 그 위의 셋이 새겨져 있습니다
 }
 # 뒤에 선 사람을 가려도 비치지 않고 둥근 그림자도 깔지 않는 것(prop.gd 의 see). 납작하거나 틈으로 뒤가 보입니다
 SEE = {"stairs_cliff", "camp", "dragon_tail", "gate", "dragon_spine"}

@@ -7,12 +7,13 @@ const ART := "res://assets/ferry/%s.png"
 const FLOAT := 30.0                    # 떠난 배가 떠오르는 높이
 
 # 그림(640x300)에 맞춘 값입니다. 배의 그림을 바꾸면 여기만 고칩니다. 자리는 모두 position 에서 잽니다.
-const ORIGIN := Vector2(315, 193)      # 그림 안에서 position 이 되는 점
-const BENCH := Vector2(88, -12)        # 뱃머리 쪽 걸상
-const GAP := 124.0                     # 걸상 사이
-const LAMP_Y := 21.0                   # 앞쪽 뱃전에 매단 등불의 가운데
-const STERN := Vector2(-276, -58)      # 쇠사슬을 맨 고물
-const KEEL := Vector2(-24, 56)         # 배 밑의 빛과 가루
+const ORIGIN := Vector2(315, 197)      # 그림 안에서 position 이 되는 점
+const BENCH := Vector2(123, -14)       # 뱃머리 쪽 걸상
+const GAP := 153.0                     # 걸상 사이
+const LAMP_Y := 14.0                   # 앞쪽 뱃전에 건 등불 그림의 가운데
+const GLASS := Vector2(-6, 14)         # 그 그림의 가운데에서 잰 유리알의 자리
+const STERN := Vector2(-300, -114)     # 쇠사슬을 맨 고물
+const KEEL := Vector2(-26, 78)         # 배 밑의 빛과 가루
 const SEATS: Array[Vector2] = [BENCH, BENCH - Vector2(GAP, 0), BENCH - Vector2(GAP * 2.0, 0)]      # 첫 사람이 뱃머리 쪽입니다
 
 ## 자리마다 등불이 켜져 있는지.
@@ -143,7 +144,7 @@ func _aloft() -> bool:
 func _paint_glow() -> void:
 	for i in lit.size():
 		if lit[i]:
-			var at := Vector2(SEATS[i].x, LAMP_Y)
+			var at := Vector2(SEATS[i].x, LAMP_Y) + GLASS
 			var beat := 1.0 + 0.06 * sin(_clock * 5.0 + i) + 0.6 * _pop[i]
 			for k in 4:
 				_glow.draw_circle(at, (24.0 + k * 10.0) * beat, Color(1.0, 0.86, 0.36, 0.26 - k * 0.045))
