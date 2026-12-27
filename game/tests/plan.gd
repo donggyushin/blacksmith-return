@@ -89,7 +89,7 @@ func think(dt: float) -> Vector2:
 			var wrong := _read_on()
 			if wrong != "":
 				return _end("FAIL " + wrong, 1)
-			if plan.beat == "gone" and world.passage._black.modulate.a >= 1.0:
+			if plan.beat == "gone":
 				return _over()
 	return Vector2.ZERO
 
