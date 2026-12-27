@@ -25,6 +25,11 @@ uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-pyt
 uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python -I tools/art/burrow.py "$art/round-2026-12-23-cave/codex" "$to/map"
 uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python -I tools/art/fork.py "$art/round-2026-12-23-cave/codex" "$to/map"
 uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python -I tools/art/lair.py "$art/round-2026-12-23-cave/codex" "$to/map"
+# 나루터까지 가는 길과, 절벽 아래로 멀리 보이는 계곡. 소품은 journey_props.py 가 props.json 에 더합니다
+journey="$art/round-2026-12-28-journey"
+uv run -q --no-project --with pillow --with numpy python -I tools/art/journey_props.py "$journey/kit" "$to/props"
+uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python tools/art/frontier.py "$journey/kit" "$to/map"
+uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python tools/art/valley.py "$journey/kit" "$to/map"
 # 동행 리드는 아직 서 있는 그림 한 장입니다(기획자가 고른 시안 R4 의 칼집을 곧게 고친 것. 그 폴더의 straighten.py)
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/reed_sheets.py
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/sit_sheets.py "$art/round-2026-12-23-den" "$to/characters"

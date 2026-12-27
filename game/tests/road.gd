@@ -1,0 +1,134 @@
+extends Node
+## 나루터까지 가는 길(frontier)을 처음부터 끝까지 걸어 봅니다. 길에서 만난 몬스터와는 싸우고, 끝의 문에서 다음 맵으로 넘어가면 됩니다.
+##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=frontier --road [--shots=폴더]
+## 길은 맵 json 의 route 이고, --side 를 붙이면 호수로 돌아가는 길(side)을 걷습니다. 끝까지 가면 ROAD OK, 막히면 ROAD FAIL.
+## --at=x,y;x,y 는 걷지 않고 그 자리들에 서서 한 장씩만 찍습니다(풍경 보기. 적은 나오지 않음).
+
+const EVERY := 0.8         # 걷는 동안 사진을 찍는 간격
+
+var world: Fight
+var _shots := ""
+var _route: Array[Vector2] = []
+var _leg := 0
+var _time := 0.0
+var _next := 0.0
+var _stuck := 0.0
+var _last := Vector2.ZERO
+var _since := 0.0
+var _tap := 0.0
+var _views: Array[Vector2] = []
+var _still := 0.0
+var _words := {}
+var _fights := 0
+var _was := false
+
+
+func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="):
+			_shots = arg.trim_prefix("--shots=")
+		if arg.begins_with("--at="):
+			for pair in arg.trim_prefix("--at=").split(";"):
+				_views.append(Vector2(float(pair.get_slice(",", 0)), float(pair.get_slice(",", 1))))
+
+
+func _snap(label: String) -> void:
+	if _shots != "":
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_jpg(_shots.path_join(label + ".jpg"), 0.92)
+
+
+func think(dt: float) -> Vector2:
+	var hero := world.hero
+	_time += dt
+	if not _views.is_empty():
+		return _look_around(dt)
+	if _shots != "" and _time > _next:
+		_next = _time + (0.25 if world.fighting else EVERY)
+		_snap("%05d" % int(_time * 100.0))
+	if _route.is_empty():
+		for pair: Array in world._data["side" if "--side" in OS.get_cmdline_user_args() else "route"]:
+			_route.append(Fight._point(pair))
+	for text: String in world.speech.showing():
+		_words[text] = true
+	if world.fighting != _was:
+		_was = world.fighting
+		if _was:
+			_fights += 1
+			print("ROAD 싸움 %d %.1f초 %s" % [world.fight, _time, hero.position.round()])
+		else:
+			print("ROAD 싸움 끝 %.1f초 체력 %d" % [_time, hero.hp])
+	if world.passage.busy:
+		var left: int = world._data.get("remarks", []).size() - world.remarks.said.size()
+		return _end("OK %.1f초 싸움 %d번 말 %d마디 남은 말 %d 체력 %d 쓰러짐 %d" % [_time, _fights, _words.size(), left, hero.hp, world.deaths], 0)
+	if not hero.alive():
+		return Vector2.ZERO
+	if world.fighting:
+		_since = 0.0
+		return _battle(dt)
+	if _leg >= _route.size():
+		return (Fight._point(world._data.exits[0].at) - hero.position).normalized()
+	var goal := _route[_leg]
+	if hero.position.distance_to(goal) < 16.0:
+		_leg += 1
+		_since = 0.0
+	_stuck = _stuck + dt if hero.position.distance_to(_last) < 0.5 else 0.0
+	_last = hero.position
+	_since += dt
+	if _stuck > 1.5 or _since > 14.0:
+		return _end("FAIL %s 에서 %s 로 가다 막힘" % [hero.position, goal], 1)
+	return (goal - hero.position).normalized()
+
+
+## 가까운 적에게 다가가 벱니다. 예고가 보이면 옆으로 구릅니다.
+func _battle(dt: float) -> Vector2:
+	var hero := world.hero
+	_tap -= dt
+	if hero.hp < 40.0:
+		hero.use_quick(0)
+	var target: Bandit
+	for foe in world.foes:
+		if foe.can_be_hit() and (target == null or Rules.span(foe.position - hero.position) < Rules.span(target.position - hero.position)):
+			target = foe
+	if target == null:
+		return Vector2.ZERO
+	var to := target.position - hero.position
+	if target.warning() and Rules.span(to) < 120.0 and _tap <= 0.0:
+		_tap = 0.4
+		hero.press("roll")
+		return to.orthogonal().normalized()
+	if Rules.span(to) < 110.0:
+		if _tap <= 0.0:
+			_tap = 0.15
+			hero.press("attack")
+		return to.normalized() * 0.01
+	return to.normalized()
+
+
+## 자리마다 1초쯤 서서 한 장씩 찍습니다.
+func _look_around(dt: float) -> Vector2:
+	if world.fight < world._data.fights.size():      # 풍경만 봅니다
+		for foe in world.foes:
+			foe.queue_free()
+		world.foes.clear()
+		world.fight = world._data.fights.size()
+	if _leg >= _views.size():
+		return _end("OK 풍경 %d장" % _views.size(), 0)
+	if _still == 0.0:
+		world.hero.position = _views[_leg]
+		if world.guest:
+			world.guest.place(world.settle(_views[_leg] + Vector2(-90, 30)), Vector2.DOWN)
+			world.guest.following = true
+		world.cut_to(world._hero_view())
+	_still += dt
+	if _still > 0.9:
+		_snap("view_%02d" % _leg)
+		_still = 0.0
+		_leg += 1
+	return Vector2.ZERO
+
+
+func _end(text: String, code: int) -> Vector2:
+	print("ROAD " + text)
+	get_tree().quit(code)
+	return Vector2.ZERO
