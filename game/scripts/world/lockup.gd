@@ -13,7 +13,9 @@ const STROLL := 150.0      # 감옥을 나서는 두 사람의 빠르기
 const COOL := 3.2          # 싸움에 달아올랐던 대검이 식는 시간
 const FAR := 1.22          # 감옥에서 물러나 볼 때와
 const NEAR := 1.36         # 가까이 볼 때의 카메라 크기
-const GAZE := 1.9          # 덴 손을 내려다보는 우두머리에게 다가가는 크기
+const SEE := 2.8           # 떠나는 주인공의 장갑 낀 손을 볼 때와
+const GAZE := 1.9          # 제 덴 손을 내려다보는 우두머리를 볼 때의 크기
+const HAND := Vector2(-28, -106)      # 대검을 멘 채 남서쪽을 보고 선 주인공의 발에서 장갑 낀 손까지
 
 var world: Fight
 ## 지금의 마디: kneel, mercy, dark(공터) / open, talk, lock, leave, gaze(감옥). 비어 있으면 이 장면이 아닙니다. 시험이 읽습니다.
@@ -141,43 +143,47 @@ func play(scene: Dictionary) -> void:
 				beat = "talk"
 			"near":
 				_push_in(NEAR, 1.4)
-			"loud":
+			"loud":      # 할 말을 마친 우두머리는 고개를 떨굽니다
+				captive.turn("bow")
 				Sound.soften(0.0)
 				_push_in(FAR, 1.2)
 		if not await _say(line, run):
 			return
 	world.dialog.close()
-	# 3. 두 사람이 돌아서 걸어 나갑니다. 우두머리는 그제야 대검을 쥔 손의 낡은 장갑을 알아봅니다
+	# 3. 주인공이 먼저 나가다 화로 곁에 멈춰 동행을 기다립니다. 고개를 든 우두머리의 눈길을 따라, 대검을 멘 손의 낡은 장갑을 봅니다
 	beat = "leave"
 	Sound.soften(-24.0)
+	captive.turn("look")
 	_pace = STROLL / Rules.HERO.speed
-	_road = world.way_to(hero.position, Fight._point(scene.hero_out))
-	guest.dash(Fight._point(scene.mate_out), STROLL)
-	if not await _wait(1.1, run):
+	_road.assign([Fight._point(scene.halt)])
+	if not await _wait(0.8, run):
 		return
-	stage.show_cut("glove", 0.45, 9.0, 1.0, 1.12, Vector2(0.55, 0.42))
-	if not await _wait(1.5, run):
+	stage.drift(SEE, 1.8)
+	stage.look = Fight._point(scene.halt) + HAND
+	if not await _wait(0.8, run):
+		return
+	guest.dash(Fight._point(scene.mate_out), STROLL)      # 동행은 우두머리를 조금 더 보다가 따라 나섭니다
+	if not await _wait(1.4, run):
+		return
+	# 눈길이 돌아오면, 제 덴 손을 내려다봅니다
+	beat = "gaze"
+	stage.drift(GAZE, 1.0)
+	stage.look = _between(captive.position, captive.position, captive.head, GAZE)
+	if not await _wait(0.8, run):
+		return
+	captive.turn("hand")
+	if not await _wait(1.3, run):
 		return
 	if not await _say(scene.last, run):
 		return
 	world.dialog.close()
-	# 일러스트가 걷히면, 감방에서는 덴 손을 내려다보고 있습니다
-	beat = "gaze"
-	captive.reset()
+	if not await _wait(1.1, run):
+		return
 	_road.clear()
 	stage.walk = Vector2.ZERO
 	hero.position = Fight._point(scene.hero_out)
-	guest.place(Fight._point(scene.mate_out), Vector2.LEFT)
 	hero.facing = Vector2.LEFT
-	stage.zoom = GAZE
-	stage.look = captive.position + Vector2(0, -96)
-	world.cut_to(stage.look)
-	stage.hide_cut("glove", 0.8)
-	if not await _wait(0.7, run):
-		return
-	captive.turn("hand")
-	if not await _wait(2.4, run):
-		return
+	guest.place(Fight._point(scene.mate_out), Vector2.LEFT)
 	# 4. 조작이 돌아오고, 동행이 앞장섭니다
 	stop()
 	stage.finish()

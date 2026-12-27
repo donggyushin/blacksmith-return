@@ -55,11 +55,11 @@ WAKE = {"come": COME, "key": KEY, "talk": TALK}
 # 주인공의 가방: 놓인 자리(at), 챙기지 않고 다가가면 리드가 묻는 자리(edge: x, y, 반지름. 그 안으로는 들어가지 못함)와 묻는 말
 PACK = {"at": [884, 596], "edge": [215, 920, 130], "ask": "어이, 가방 안 챙겨?"}
 EXITS = [{"at": [96, 925], "near": 60, "to": "burrow"}]     # 공터의 옆으로 돌아가는 짧은 굴(burrow.py)
-# 우두머리를 가두는 장면(scripts/world/lockup.gd 의 play). captive 는 우두머리가 앉은 자리, hero_out 과 mate_out 은 돌아서 나간 두 사람이 서는 자리,
-# last 는 일러스트(장갑) 위로 나오는 우두머리의 혼잣말, shout 는 조작이 돌아온 뒤 동행의 말풍선입니다. 문장은 모두 초안입니다.
+# 우두머리를 가두는 장면(scripts/world/lockup.gd 의 play). captive 는 우두머리가 앉은 자리, halt 는 먼저 나가던 주인공이 멈춰 동행을 기다리는 자리(대검을 멘 손이 화로의 불빛을 받습니다),
+# hero_out 과 mate_out 은 돌아서 나간 두 사람이 서는 자리, last 는 그 손의 장갑을 본 우두머리가 제 덴 손을 내려다보며 하는 혼잣말, shout 는 조작이 돌아온 뒤 동행의 말풍선입니다. 문장은 모두 초안입니다.
 # talk 는 [누가, 말, 말하기 전에 일어나는 일, 누구에게]: lift(우두머리가 고개를 듦), lock(동행이 제 열쇠로 잠금. 일러스트), back(일러스트가 걷힘), near(다가감), loud(조용해졌던 것이 돌아옴)
 LOCKUP = {
-    "captive": [850, 662], "hero_out": [392, 905], "mate_out": [286, 930],
+    "captive": [850, 662], "halt": [590, 930], "hero_out": [392, 905], "mate_out": [286, 930],
     "talk": [
         ["hero", "천장 낮지? 그래도 방값은 안 받아."],
         ["reed", "밥값도 안 받아. 밥이 안 나오거든."],
@@ -109,7 +109,7 @@ json.dump({"picture": "jail.png", "walk": "jail_walk.png", "sky": "464058", "lit
            "exits": [{"at": EXITS[0]["at"], "near": 60, "to": "lair"}], "fights": [], "items": [], "props": PROPS},
           open(OUT / "jail_back.json", "w"), ensure_ascii=False, separators=(",", ":"))
 spots = {"start": START, "come": COME, "reed": REED, "key": KEY, "pack": PACK["at"], "exit": EXITS[0]["at"],
-         "back_start": BACK["start"], "back_reed": BACK["reed"], "hero_out": LOCKUP["hero_out"], "mate_out": LOCKUP["mate_out"], **{f"lead{i}": p[:2] for i, p in enumerate(BACK["lead"])}}
+         "back_start": BACK["start"], "back_reed": BACK["reed"], "halt": LOCKUP["halt"], "hero_out": LOCKUP["hero_out"], "mate_out": LOCKUP["mate_out"], **{f"lead{i}": p[:2] for i, p in enumerate(BACK["lead"])}}
 bad = [k for k, (x, y) in spots.items() if not walk[y, x]]
 x0, y0, x1, y1 = DOOR["gap"]
 if walk[BARS - 10:BARS + 10, x0:x1].any():

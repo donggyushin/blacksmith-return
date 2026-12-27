@@ -2,8 +2,9 @@ extends Node
 ## 우두머리를 가두는 장면의 시험.  ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=den_back --fight=2 --lockup [--shots=폴더]
 ## 공터: 이긴 자리 여러 곳에서 장면을 틀어 봅니다(동행이 곁에 서고, 세 사람이 모두 보이고, 대검이 식는지. 둘째 자리는 우두머리와 함께 쓰러진 판입니다)
 ## → 어두울 때 처음부터 다시 해도 말짱한지 → 어두워진 뒤 감옥(jail_back)이 열리는지.
-## 감옥: 말의 차례, 말할 때마다 세 사람이 모두 보이는지, 일러스트가 제때 뜨고 걷히는지, 자물쇠가 잠긴 뒤에 조작이 돌아오고 대검을 들고 있는지, 동행이 앞장서 어귀에 서는지
-## → 장면 도중(일러스트가 떠 있을 때, 돌아서 나갈 때)에 처음부터 다시 해도 말짱한지 → 리드를 따라 나가면 우두머리의 방(lair)에 함께 서는지.
+## 감옥: 말의 차례, 말할 때마다 세 사람이 모두 보이는지, 자물쇠의 일러스트가 제때 뜨고 걷히는지, 떠나는 주인공의 장갑 낀 손이 화면 한가운데에 오는지,
+## 마지막 말에서 덴 손을 보는 우두머리가 가리지 않는지, 조작이 돌아오고 대검을 들고 있는지, 동행이 앞장서 어귀에 서는지
+## → 장면 도중(일러스트 위로 말이 나올 때, 우두머리가 마지막 말을 할 때)에 처음부터 다시 해도 말짱한지 → 리드를 따라 나가면 우두머리의 방(lair)에 함께 서는지.
 ## 감옥만: --map=jail_back --lockup. 끝까지 가면 LOCKUP OK, 어긋나면 LOCKUP FAIL.
 ##   --every=0.1    장면을 그 간격(초)으로 찍습니다(도중에 다시 해 보는 시험은 하지 않음). 주지 않으면 말이 다 나온 때마다 한 장씩 찍습니다.
 ##   --read=0.6     말이 다 나온 뒤 넘기기까지의 시간(초).
@@ -31,6 +32,7 @@ var _breaks := 0
 var _said: Array[String] = []
 var _beats: Array[String] = []
 var _cuts: Array[String] = []
+var _hand := Vector2.INF     # 떠나는 주인공의 장갑 낀 손이 마지막으로 보인 화면의 자리
 
 
 func _ready() -> void:
@@ -99,15 +101,20 @@ func _act(hero: Hero, guest: Companion, beat: String) -> Vector2:
 			var cut := _shown()
 			if cut != "" and (_cuts.is_empty() or _cuts[-1] != cut):
 				_cuts.append(cut)
-			var wrong := _read_on(func() -> String: return _seen_all([world.lockup.captive, hero, guest]) if beat == "talk" else "" if cut == {"lock": "lock", "leave": "glove"}.get(beat, "-") else "%s 에 일러스트가 없음" % beat)
-			if wrong != "":
-				return _end("FAIL 감옥, " + wrong, 1)
-			if _breaks < 2 and cut == ["lock", "glove"][_breaks] and _said.size() > 4 + _breaks * 9 and world.dialog.open:      # 일러스트 위로 말이 나오는 때에 처음부터 다시 합니다
+			if beat == "leave":
+				_hand = hero.get_global_transform_with_canvas() * Lockup.HAND
+			elif beat == "gaze" and _hand.distance_to(get_viewport().get_visible_rect().get_center()) > 40.0:
+				return _end("FAIL 떠나는 주인공의 장갑 낀 손을 비추지 않음 %s" % _hand, 1)
+			if _breaks < 2 and beat == ["lock", "gaze"][_breaks] and world.dialog.open and world.dialog.full():      # 말이 떠 있을 때 처음부터 다시 합니다
 				world.restart()
 				_breaks += 1
-				if world.dialog.open or world.ending._cuts[cut].modulate.a > 0.0 or world.lockup.captive.pose != "bow" or world.lockup.beat != "open":
+				if world.dialog.open or _shown() != "" or world.lockup.captive.pose != "bow" or world.lockup.beat != "open" or world.ending.zoom != Lockup.NEAR:
 					return _end("FAIL 감옥에서 다시 시작하자 처음 모습이 아님 %s" % world.lockup.beat, 1)
 				_start("cell")
+				return Vector2.ZERO
+			var wrong := _read_on(_looks.bind(beat, cut))
+			if wrong != "":
+				return _end("FAIL 감옥, " + wrong, 1)
 		"free":
 			if _time > 1.0 and (not world.hud.visible or world.ending.visible or world.cinema._tall > 0.0):
 				return _end("FAIL 화면 틀이 돌아오지 않음", 1)
@@ -154,10 +161,12 @@ func _win(won: Array) -> void:
 
 func _freed(hero: Hero, scene: Dictionary) -> Vector2:
 	var want := _lines(scene.talk) + [scene.last[1]]
-	if _said != want or _beats != ["open", "talk", "lock", "leave", "gaze"] or _cuts != ["lock", "glove"]:
+	if _said != want or _beats != ["open", "talk", "lock", "leave", "gaze"] or _cuts != ["lock"]:
 		return _end("FAIL 감옥의 말이나 마디, 일러스트의 차례가 다름 %s %s %s" % [_said, _beats, _cuts], 1)
 	if world.over or not hero.has_fire() or world.unarmed() or hero.hp < Rules.HERO.hp or world.lockup.captive.pose != "hand":
 		return _end("FAIL 장면이 끝난 뒤의 모습이 다름 체력 %.0f 우두머리 %s" % [hero.hp, world.lockup.captive.pose], 1)
+	if world.ending.brought() != ["lock"] or Ending.needs(world._data) != ["lock"]:
+		return _end("FAIL 읽은 일러스트가 맵에 적힌 것과 다름 %s" % [world.ending.brought()], 1)
 	print("감옥의 장면 %.1f초" % _time)
 	_start("free")
 	return Vector2.ZERO
@@ -182,6 +191,18 @@ func _read_on(check: Callable) -> String:
 	return ""
 
 
+## 감옥에서 말이 다 나왔을 때의 화면이 맞는지. 대화에서는 세 사람이 모두, 잠글 때는 일러스트가, 마지막 말에서는 덴 손을 보는 우두머리가 보여야 합니다.
+func _looks(beat: String, cut: String) -> String:
+	match beat:
+		"talk":
+			return _seen_all([world.lockup.captive, world.hero, world.guest])
+		"lock":
+			return "" if cut == "lock" else "일러스트가 없음"
+		"gaze":
+			return _seen_all([world.lockup.captive]) if world.lockup.captive.pose == "hand" else "우두머리가 덴 손을 보고 있지 않음"
+	return "말할 때가 아님 (%s)" % beat
+
+
 ## 머리부터 발까지 검은 띠와 대화 창 사이에 보이는지. 어긋나면 무엇이 어긋났는지.
 func _seen_all(people: Array) -> String:
 	var open := Rect2(0, Cinema.BAR, 1280, world.dialog.place().position.y - Cinema.BAR)
@@ -194,7 +215,7 @@ func _seen_all(people: Array) -> String:
 
 
 func _shown() -> String:
-	for id: String in ["lock", "glove"]:
+	for id: String in Ending.CUTS:
 		if world.ending._cuts[id].modulate.a > 0.9:
 			return id
 	return ""
@@ -219,6 +240,7 @@ func _start(part: String) -> void:
 		_said.clear()
 		_beats.clear()
 		_cuts.clear()
+		_hand = Vector2.INF
 
 
 func _shoot(label: String) -> void:

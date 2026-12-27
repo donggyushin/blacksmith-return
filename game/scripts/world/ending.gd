@@ -12,8 +12,10 @@ const HAZE := preload("res://assets/shaders/heat_haze.gdshader")
 const RING := preload("res://assets/shaders/shock_ring.gdshader")
 const GLOW := preload("res://assets/shaders/fire_glow.gdshader")
 const LIT := preload("res://assets/shaders/firelit.gdshader")
-## 일러스트 컷(assets/ending/cut_*.png). 그리는 순서대로 적습니다.
-const CUTS := ["smile", "chief", "that_night", "child", "now", "hand", "grip", "lock", "glove"]
+## 일러스트 컷(assets/ending/cut_*.png). 그리는 순서대로 적습니다. 한 장을 읽는 데 0.05초쯤 걸려, 맵을 열 때는 그 맵에 적힌 것(needs)만 읽습니다.
+const CUTS := ["smile", "chief", "that_night", "child", "now", "hand", "grip", "lock"]
+## 마당의 끝 장면(play)이 보여 주는 컷들. 맵 json 에 적혀 있지 않아 장면을 시작하며 뒤에서 읽습니다.
+const PLAYED := ["smile", "chief", "that_night", "child", "now"]
 ## 아이와 지금의 주인공의 두 눈 사이(화면에서 0~1).
 const EYES := Vector2(0.5, 0.29)
 ## 대화에 맞춰 띄우는 컷의 움직임: [나타나는 초, 처음 크기, 끝 크기, 다가가는 자리]. 읽는 동안 떠 있어야 해서 아주 천천히 움직입니다.
@@ -61,8 +63,9 @@ var _things: Array[Node] = []
 var _tweens: Array[Tween] = []
 var _black := ColorRect.new()
 var _white := ColorRect.new()
-## 일러스트 컷들(이름 → 그림). 뒤의 것이 위에 그려집니다.
+## 일러스트 컷들(이름 → 그림이 놓일 자리). 뒤의 것이 위에 그려집니다. 그림은 _bring 이 넣습니다.
 var _cuts := {}
+var _asked := {}      # 뒤에서 읽고 있는 컷들
 var _sparkle := CPUParticles2D.new()
 var _title := Label.new()
 var _again := Label.new()
@@ -80,7 +83,6 @@ func _ready() -> void:
 	_white.offset_bottom = -Cinema.BAR
 	for id: String in CUTS:
 		var cut := TextureRect.new()
-		cut.texture = load(DIR % ("cut_" + id))
 		cut.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		cut.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		cut.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -88,6 +90,8 @@ func _ready() -> void:
 		cut.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(cut)
 		_cuts[id] = cut
+	for id in needs(world._data):
+		_bring(id)
 	_make_sparkle()
 	var font := FontVariation.new()
 	font.base_font = load(TITLE_FONT)
@@ -109,6 +113,50 @@ func _ready() -> void:
 	for node: Control in [_black, _title, _again]:
 		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_reset()
+
+
+## 맵 json(data)에 적힌 일러스트 컷의 이름들: 대사 줄([누가, 말, 함께 일어나는 일])의 셋째 칸과, 장면의 cut 칸.
+## 맵을 열 때 이것만 읽습니다. 로딩 화면이 다음 맵의 것을 미리 읽을 때도 씁니다.
+static func needs(data: Dictionary) -> Array[String]:
+	var named := _named(data)
+	var out: Array[String] = []
+	out.assign(CUTS.filter(func(id: String) -> bool: return named.has(id)))
+	return out
+
+
+static func _named(part: Variant) -> Array:
+	var out := []
+	if part is Dictionary:
+		out.append(part.get("cut", ""))
+		for line: Array in part.get("talk", []):
+			out.append_array(line.slice(2, 3))
+		part = part.values()
+	if part is Array:
+		for inner: Variant in part:
+			out.append_array(_named(inner))
+	return out
+
+
+## 그림을 읽어 둔 컷들. 시험이 needs 와 견줍니다.
+func brought() -> Array:
+	return CUTS.filter(func(id: String) -> bool: return _cuts[id].texture != null)
+
+
+## 맵 json 에 적히지 않은 컷을 곧 쓸 때, 보이는 순간 멈칫하지 않게 뒤에서 미리 읽습니다.
+func fetch(ids: Array) -> void:
+	for id: String in ids:
+		if _cuts[id].texture == null and not _asked.has(id):
+			_asked[id] = true
+			ResourceLoader.load_threaded_request(DIR % ("cut_" + id))
+
+
+## 그림이 들어 있는 컷. 아직 읽지 않은 것이면 이 자리에서 읽습니다.
+func _bring(id: String) -> TextureRect:
+	var cut: TextureRect = _cuts[id]
+	if cut.texture == null:
+		var path := DIR % ("cut_" + id)
+		cut.texture = ResourceLoader.load_threaded_get(path) if _asked.erase(id) else load(path)
+	return cut
 
 
 func stop() -> void:
@@ -221,6 +269,7 @@ func play() -> void:
 	var run := _run
 	var hero := world.hero
 	visible = true
+	fetch(PLAYED)
 	# 1. 조용해집니다. 주인공이 안쪽 문을 보며 마당 가운데로 걸어갑니다.
 	beat = "quiet"
 	world.cinema.open(0.8)
@@ -294,7 +343,7 @@ func play() -> void:
 	# 같은 자리의 두 눈이 겹치며 아이가 자랍니다. 두 컷은 같은 빠르기로 다가갑니다.
 	beat = "cut_now"
 	var child: TextureRect = _cuts.child
-	var now: TextureRect = _cuts.now
+	var now := _bring("now")
 	now.pivot_offset = child.pivot_offset
 	now.scale = child.scale
 	_tween().tween_method(func(_v: float) -> void: now.scale = child.scale, 0.0, 1.0, 3.6)
@@ -794,14 +843,14 @@ func overpower(chief: Chief, talk: Dictionary) -> void:
 	_sparkle.modulate.a = 1.0
 	_sparkle.visible = true
 	_sparkle.emitting = true
-	_cut("hand", 0.35, HOLD, 1.0, 1.08, Vector2(0.70, 0.50))       # 덴 손 쪽으로 천천히 다가갑니다
+	_cut(talk.cut, 0.35, HOLD, 1.0, 1.08, Vector2(0.70, 0.50))       # 덴 손 쪽으로 천천히 다가갑니다
 	if not await _wait(1.3, run):
 		return
 	if not await _say(talk.get("last", []), run):
 		return
 	beat = "dark"
 	_black.modulate.a = 1.0
-	_fade(_cuts.hand, 0.0, 1.1)
+	_fade(_cuts[talk.cut], 0.0, 1.1)
 	_fade(_sparkle, 0.0, 1.1)
 	if not await _wait(2.0, run):
 		return
@@ -842,7 +891,7 @@ func _talk(lines: Array, run: int) -> bool:
 			elif cut == "now" and shown == "child":
 				# 같은 자리의 두 눈이 겹치며 아이가 자랍니다. 두 컷은 같은 빠르기로 다가갑니다.
 				var child: TextureRect = _cuts.child
-				var now: TextureRect = _cuts.now
+				var now := _bring("now")
 				now.pivot_offset = child.pivot_offset
 				now.scale = child.scale
 				_tween().tween_method(func(_v: float) -> void: now.scale = child.scale, 0.0, 1.0, HOLD)
@@ -904,7 +953,7 @@ func _cuts_off(run: int) -> void:
 
 ## 컷 하나를 fade 초 동안 띄우고, sec 초 동안 크기를 from 에서 to 로 바꿉니다. at 은 다가가는 자리(0~1).
 func _cut(id: String, fade: float, sec: float, from: float, to: float, at: Vector2) -> void:
-	var cut: TextureRect = _cuts[id]
+	var cut := _bring(id)
 	cut.pivot_offset = cut.size * at
 	cut.scale = Vector2.ONE * from
 	_tween().tween_property(cut, "scale", Vector2.ONE * to, sec).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)

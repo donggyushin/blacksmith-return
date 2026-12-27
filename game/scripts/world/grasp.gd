@@ -89,7 +89,7 @@ func play(scene: Dictionary) -> void:
 	Sound.play("hit_heavy", -2.0, 0.0)
 	Sound.play("fire_burst", 0.0, 0.0)
 	world.shake(12.0)
-	stage.show_cut("grip", 0.08, HOLD + 1.0, 1.0, 1.08, GRIP)
+	stage.show_cut(scene.cut, 0.08, HOLD + 1.0, 1.0, 1.08, GRIP)
 	if not await _wait(HOLD * 0.5, run):
 		return
 	world.take_sword()          # 그림 뒤에서 대검이 바닥에서 손으로 옮겨집니다
@@ -99,7 +99,7 @@ func play(scene: Dictionary) -> void:
 		return
 	# 6. 대검을 머리 위로 휘돌리며 일어섭니다
 	beat = "rise"
-	stage.hide_cut("grip", 0.25)
+	stage.hide_cut(scene.cut, 0.25)
 	stage.drift(1.0, 0.6)
 	if not await _wait(0.2, run):
 		return

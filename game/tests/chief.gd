@@ -194,6 +194,8 @@ func think(dt: float) -> Vector2:
 				if not world._data.fights[1].overpower.has("to"):
 					return _end("OK over=%.1f" % _done, 0)
 				print("연출 %.1f초" % _done)
+				if world.ending.brought() != ["chief", "that_night", "child", "now", "hand"] or world.ending.brought() != Ending.needs(world._data):
+					return _end("FAIL 읽은 일러스트가 맵에 적힌 것과 다름 %s" % [world.ending.brought()], 1)
 				_carried = hero.bag.count("potion")
 				_part = "title"
 				_done = 0.0

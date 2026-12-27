@@ -114,6 +114,8 @@ func _act(hero: Hero, guest: Companion) -> Vector2:
 					return _end("FAIL 장면의 차례가 다름 %s" % [_beats], 1)
 				if world.unarmed() or hero.figure.who != "hero_great" or not world.fighting or world.foes.size() != rules.enemies.size() or not world.foes.all(func(f: Bandit) -> bool: return f.awake):
 					return _end("FAIL 대검을 쥔 뒤 싸움이 시작되지 않음", 1)
+				if world.ending.brought() != ["grip"] or Ending.needs(world._data) != ["grip"]:
+					return _end("FAIL 읽은 일러스트가 맵에 적힌 것과 다름 %s" % [world.ending.brought()], 1)
 				if _said.slice(_quiet) != [rules.grasp.aside]:
 					return _end("FAIL 쥐는 장면의 말이 다름 %s" % [_said.slice(_quiet)], 1)
 				_start("sweep")
