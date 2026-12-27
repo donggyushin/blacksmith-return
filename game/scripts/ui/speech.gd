@@ -31,8 +31,9 @@ func _ready() -> void:
 
 ## who 는 머리의 높이(head)를 아는 사람입니다(Actor 또는 Companion).
 ## tag 는 말하는 사람의 이름입니다. 적어 두면, 그 사람이 화면 밖에 있을 때 이름과 그쪽을 가리키는 화살촉을 함께 그립니다(멀리서 외치는 말).
-func say(who: Node2D, text: String, after := 0.0, stay := STAY, tag := "") -> void:
-	_said.append({"who": who, "text": text, "t": -after, "stay": stay, "tag": tag})
+## beside 를 적으면 말풍선이 그 사람을 가리지 않게 옆으로 비켜 놓입니다.
+func say(who: Node2D, text: String, after := 0.0, stay := STAY, tag := "", beside: Node2D = null) -> void:
+	_said.append({"who": who, "text": text, "t": -after, "stay": stay, "tag": tag, "beside": beside})
 
 
 ## 읽는 데 걸리는 만큼 말풍선이 머무는 시간.
@@ -89,7 +90,13 @@ func _tip(line: Dictionary) -> Vector2:
 func place(line: Dictionary) -> Rect2:
 	var wide := _font.get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
 	var size := Vector2(roundf(wide) + 36.0, 46.0)
-	var at := _tip(line) + Vector2(-size.x * 0.5, -size.y - 12.0)
+	var tip := _tip(line)
+	var at := tip + Vector2(-size.x * 0.5, -size.y - 12.0)
+	if is_instance_valid(line.beside):
+		var feet: Vector2 = line.beside.get_global_transform_with_canvas().origin
+		var body := Rect2(feet + Vector2(-46, -line.beside.head), Vector2(92, line.beside.head))
+		if body.intersects(Rect2(at, size)):      # 꼬리가 머리 위에 남는 데까지 비킵니다
+			at.x = maxf(body.position.x - size.x - 4.0, tip.x - size.x + 26.0) if feet.x >= tip.x else minf(body.end.x + 4.0, tip.x - 26.0)
 	var edge := EDGE + (ARROW if _away(line) != 0.0 else 0.0)
 	at.x = clampf(at.x, edge, _face.size.x - size.x - edge)
 	at.y = clampf(at.y, bar + EDGE, _face.size.y - bar - size.y - EDGE)

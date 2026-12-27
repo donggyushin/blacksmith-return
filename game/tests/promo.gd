@@ -87,7 +87,8 @@ static var SCENES := {
 	"pack": {"sec": 20.0, "pack": "sword", "gold": 60, "slip": 0.2},      # 봇 여럿을 나란히 보일 때. 무기는 --arm 으로 바꿉니다
 	# 13일차. 하늘 나룻배입니다. crew 는 차례로 올라탈 셋, trip 은 배가 몇 번 건너간 뒤인지, at 은 주인공이 설 자리입니다. 셋을 먼저 보내면 혼자 남아 몰립니다. 만나서 나누는 말(이름표가 보임)은 건너뜁니다
 	"rush": {"sec": 22.0, "crew": ["reed", "elf", "priest"], "trip": 0, "at": Vector2(1700, 1420), "gaze": Vector2(1570, 1370)},      # gaze 는 몰리는 동안 카메라가 볼 자리
-	"aboard": {"sec": 22.0, "crew": ["axe", "boss", "elf"], "trip": 0, "at": Vector2(1700, 1420)},      # 오크 둘 사이에 태연히 앉은 엘프
+	"aboard": {"sec": 22.0, "crew": ["axe", "boss", "elf"], "trip": 0, "at": Vector2(1700, 1420), "lift": 100.0},      # 오크 둘 곁에 태연히 앉은 엘프. lift 만큼 배를 화면 위쪽에 담습니다
+	"dock": {"sec": 12.0, "crew": [], "trip": 0, "at": Vector2(1290, 1400), "to": Vector2(1600, 1420), "panel": true},      # 아직 아무도 타지 않은 배 앞으로 걸어갑니다
 	"small": {"sec": 6.0, "trek": [Vector2(420, 420), Vector2(700, 350), Vector2(1040, 480)]},      # 좁고 하늘섬 같던 첫 나루터
 }
 ## paint 에서 주인공을 그리는 셰이더. 대검의 여덟 색(hot_blade.gdshader 의 part)만 남기고 몸을 어둡게(alone), 고른 점을 한 가지 색으로(pick) 칠합니다.
@@ -371,7 +372,11 @@ func think(dt: float) -> Vector2:
 		_quiet()
 		var ferry = world.ferry
 		world.hud.visible = false
-		ferry.panel.visible = false
+		ferry.panel.visible = _scene.has("panel")
+		if _scene.has("to"):
+			return (_scene.to - hero.position).normalized() if hero.position.distance_to(_scene.to) > 14.0 else Vector2.ZERO
+		if _stage != "" and _scene.has("lift"):
+			ferry.set("_gaze", ferry.boat.position + Vector2(0, _scene.lift - 90.0))
 		if _stage == "danger" and _scene.has("gaze"):
 			ferry.set("_gaze", _scene.gaze)
 		if ferry.beat == "load" and _stage == "" and _time > 0.35 + 0.42 * _leg and _leg <= _scene.crew.size():
@@ -385,6 +390,8 @@ func think(dt: float) -> Vector2:
 		return Vector2.ZERO
 	if _scene.has("pack"):
 		_quiet()
+		if _stage != "won" and _time > 0.5 and not world.foes.any(func(foe: Bandit) -> bool: return foe.alive()):
+			_mark("won")
 		if _scene.has("daze") and _stage == "":      # 털릴 때까지는 어리둥절 서 있습니다
 			if hero.bag.gold < int(_scene.gold):
 				_mark("robbed")

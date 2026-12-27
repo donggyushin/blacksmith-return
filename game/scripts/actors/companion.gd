@@ -63,6 +63,9 @@ var _called: Goblin      # 이번에 부른 고블린. 한 번 훔칠 때마다 
 var _post := Vector2.INF      # 싸우는 동안 서 있을 자리
 var _post_in := 0.0
 var _way: Array[Vector2] = []
+var _aim := false           # 지금 몰면 훔친 고블린이 이쪽으로 달려올지(_leads). 0.1초마다 다시 봅니다
+var _aim_in := 0.0
+var _slack := 0.0           # 고리가 맞지 않게 된 뒤 지난 시간
 var _leg := 0.0          # 내민 발. 0 거둠 ~ 1 다 뻗음
 var _leg_hold := 0.0
 var _leg_t := 0.0
@@ -283,6 +286,7 @@ func _stand_down() -> void:
 	_post = Vector2.INF
 	_post_in = 0.0
 	_way.clear()
+	_aim = false
 	ready_to_trip = 0.0
 	_leg = 0.0
 	_leg_hold = 0.0
@@ -300,17 +304,22 @@ func _thief() -> Goblin:
 ## 자리를 잡으면 몰아오라고 부르고, 다가오면 발을 내밀고, 곁을 지나면 겁니다.
 func _mind_thief(dt: float, thief: Goblin) -> void:
 	var could: bool = thief != null and thief.at_large() > Rules.MATE.ready and trips < Rules.MATE.trips
-	# 자리를 잡고 서면 바닥의 고리가 차오르고, 다 차야 걸 수 있습니다. 고블린이 주인공과 나의 사이에 있어, 주인공이 몰면 이쪽으로 달려올 때만입니다
-	var stood := could and _speed < 40.0 and (_between(thief) > (0.2 if ready_to_trip > 0.0 else 0.4) or _comes(thief))
+	# 자리를 잡고 서면 바닥의 고리가 차오르고, 다 차야 걸 수 있습니다. 주인공이 지금 몰면 고블린이 이쪽으로 달려올 때만입니다
+	_aim_in -= dt
+	if _aim_in <= 0.0:
+		_aim_in = 0.1
+		_aim = could and _leads(thief, position)
+	var stood := could and _speed < 40.0 and (_aim or _comes(thief))
+	_slack = 0.0 if stood else _slack + dt
 	if stood or _leg > 0.0:
 		ready_to_trip = move_toward(ready_to_trip, 1.0, dt / float(Rules.MATE.settle))
-	else:
+	elif _slack > 0.2 or _speed >= 40.0:      # 잠깐 어긋나는 것으로는 꺼지지 않습니다
 		ready_to_trip = move_toward(ready_to_trip, 0.0, dt * 6.0)
 	if not is_instance_valid(_called) or _called.stolen.is_empty():
 		_called = null
 	if stood and _called != thief:
 		_called = thief
-		world.speech.say(self, LINES.call[mini(_calls, 1)], 0.0, 1.7)
+		world.speech.say(self, LINES.call[mini(_calls, 1)], 0.0, 1.7, "", thief)
 		_calls += 1
 	var gap := Rules.span(thief.position - position) if thief else INF
 	if could and ready_to_trip >= 1.0 and thief.state == "flee" and gap < Rules.MATE.reach:
@@ -352,9 +361,10 @@ func _stand_by(dt: float, hero: Hero) -> Vector2:
 	return (_way[0] - position).normalized()
 
 
-## 고블린이 주인공과 나의 사이에 있는 정도 -1~1. 1 이면 셋이 한 줄입니다.
-func _between(thief: Goblin) -> float:
-	return Rules.ground(position - thief.position).normalized().dot(Rules.ground(thief.position - world.hero.position).normalized())
+## 내가 at 에 서 있을 때, 주인공이 지금 몰면 고블린이 그리로 달려올지. 구석에서는 셋이 한 줄이 아니어도 그리로 빠져나옵니다.
+func _leads(thief: Goblin, at: Vector2) -> bool:
+	var me := Rules.ground(at - thief.position)
+	return me.length() < 330.0 and thief.escape(world.hero.position - thief.position, true, at).dot(me.normalized()) > 0.7 and world.free_line(thief.position, at)
 
 
 ## at 까지 갈 길을 정합니다. around(주인공이나 훔친 고블린)의 둘레 room 은 스치지 않고 돌아서 갑니다.
@@ -380,14 +390,13 @@ func _straight(to: Vector2, around: Vector2, room: float) -> bool:
 
 ## 훔친 고블린을 기다릴 자리로 갑니다. 고블린이 서서 놀리는 동안에는 한 번 잡은 자리를 지켜, 플레이어가 그쪽으로 몰 수 있게 합니다.
 func _wait_for(thief: Goblin, hero: Hero) -> void:
-	if _comes(thief):      # 이쪽으로 달려오고 있습니다. 그대로 서서 기다립니다
+	if _comes(thief) or (_aim and ready_to_trip > 0.0):      # 이쪽으로 달려오고 있거나, 지금 몰면 이쪽으로 옵니다. 그대로 서서 기다립니다
 		_post = position
 		_way.clear()
 		return
 	var at := _post
 	var off := Rules.ground(_post - thief.position)
-	if _post == Vector2.INF or thief.state == "flee" or off.length() < 110.0 or off.length() > 300.0 \
-			or off.normalized().dot(Rules.ground(thief.position - hero.position).normalized()) < 0.35:
+	if _post == Vector2.INF or thief.state == "flee" or off.length() < 110.0 or off.length() > 300.0 or not _leads(thief, _post):
 		at = _cut_off(thief, hero)
 		if _post != Vector2.INF and Rules.span(at - _post) < 70.0:
 			at = _post
@@ -401,24 +410,35 @@ func _comes(thief: Goblin) -> bool:
 	return thief.state == "flee" and me.length() < 420.0 and me.normalized().dot(thief.heading()) > 0.75
 
 
-## 고블린을 사이에 둔 주인공의 맞은편. 달아나는 중이면 멈춰 서서 놀릴 자리를 짐작해 그 너머로 갑니다.
+## 주인공이 몰면 고블린이 달아날 쪽에 섭니다. 대개 주인공의 맞은편이고, 달아나는 중이면 멈춰 서서 놀릴 자리를 짐작해 그 너머로 갑니다.
 func _cut_off(thief: Goblin, hero: Hero) -> Vector2:
 	var away := thief.escape(hero.position - thief.position, true)
 	var stop := thief.position
-	if thief.state == "flee":
+	var fleeing := thief.state == "flee"
+	if fleeing:
 		stop += Rules.screen(thief.heading()) * clampf(float(thief.rules.safe) - Rules.span(hero.position - thief.position), 0.0, 260.0)
-	var spare := Vector2.INF
+	var best := Vector2.INF
+	var most := -INF
 	var near := _props_near()
-	for turn: float in [0.0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]:
-		var at := stop + Rules.screen(away.rotated(turn)) * float(Rules.MATE.ahead)
-		at = at.clamp(world.view() - SEEN, world.view() + SEEN)      # 화면 밖에서 기다리면 어디로 몰지 알 수 없습니다
-		if Rules.span(at - stop) > 125.0 and Rules.span(at - thief.position) > 125.0 and world.free_line(thief.position, at):
-			if not _covered(at, near):
-				return at
-			if spare == Vector2.INF:
-				spare = at
-	if spare != Vector2.INF:
-		return spare
+	for far: float in [1.0, 0.76]:
+		if most > -1.0:      # 멀찍이 설 자리가 마땅찮을 때만 가까이 섭니다
+			break
+		for turn: float in [0.0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.5, -1.5, 2.0, -2.0]:      # 막다른 데서는 옆으로 빠져나옵니다
+			var at := stop + Rules.screen(away.rotated(turn)) * float(Rules.MATE.ahead) * far
+			at = at.clamp(world.view() - SEEN, world.view() + SEEN)      # 화면 밖에서 기다리면 어디로 몰지 알 수 없습니다
+			if Rules.span(at - stop) < 125.0 or Rules.span(at - thief.position) < 125.0 or not world.free_line(thief.position, at):
+				continue
+			var worth := absf(turn) * -0.5 - (1.0 if _covered(at, near) else 0.0)
+			var over := at - stop
+			if absf(over.x) < 84.0 and over.y > 50.0 and over.y < 200.0:      # 바로 아래에 서면 내 몸과 말풍선이 고블린을 가립니다
+				worth -= 0.9
+			if not fleeing and not _leads(thief, at):
+				worth -= 3.0
+			if worth > most:
+				most = worth
+				best = at
+	if best != Vector2.INF:
+		return best
 	return _post if _post != Vector2.INF else position
 
 

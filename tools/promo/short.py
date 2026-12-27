@@ -305,16 +305,18 @@ DAYS = {
     },
     # 한 박은 0.48초이고 모두 66박입니다. hues 는 게임의 셰이더와 같은 셈으로 색을 돌립니다
     "12": {
-        "song": ART / "round-2026-12-22-bgm/mountain/original/3_Nostalgic_Jig.mp3", "music": (16.4, 31.68), "gain": 0.42,
+        "song": ART / "round-2026-12-22-bgm/mountain/original/3_Nostalgic_Jig.mp3", "music": (16.366, 31.68), "gain": 0.36,
         "credit": "음악  Nostalgic_Jig  PeriTune (peritune.com)  CC BY 4.0", "back": (JOURNEY / "loading/frontier_b.png", 0.42),
-        "cuts": [("split", 12, 0), ("hues", 10, 0), ("burst", 12, 0), ("thief", 16, 0), ("bots", 8, 0), ("title", 8, 0, "13일차에 계속", "Blacksmith Return")],
+        "duel": (("duel_sword", "칼", 300), ("duel_great", "대검", 300)), "slow": {"trip": 2},
+        "cuts": [("split", 12, 0), ("hues", 10, 0), ("burst", 10, 12), ("duel", 8, 0), ("thief", 10, "robbed-64"), ("trip", 8, "robbed+88"), ("title", 8, 0, "13일차에 계속", "Blacksmith Return")],
         "head": (5, "AI로 게임 만들기", "12일차"),
         "cards": [
             (12, "오늘의 고민", "길에서 만날 첫 몬스터.\n칼로 벴더니 둘로 늘었다.\n그럼 어떻게 이기지?", LOW),
             (10, "12월 27일  밤 11:54", "파란 슬라임 하나만 그리고\n빛깔은 코드로 돌린다.\n그래서 일곱 가지.", HIGH),
-            (12, "답은 무기", "불의 대검으로 치면\n갈라지지 않고 터진다.\n두 자루를 바꿔 들 까닭.", LOW),
-            (16, "고블린은", "때리러 온 게 아니라\n지갑을 털러 왔다.", LOW),
-            (8, "그리고", "봇이 먼저 걸어 봤다.", LOW),
+            (10, "답은 무기", "불의 대검으로 치면\n갈라지지 않고 터진다.\n두 자루를 바꿔 들 까닭.", LOW),
+            (8, "봇에게 똑같이 시켜 보니", "대검이 두 배쯤 빠르다.", 870),
+            (10, "고블린은", "때리러 온 게 아니라\n지갑을 털러 왔다.", LOW),
+            (8, "그럴 땐", "리드 쪽으로 몬다.\n발은 리드가 건다.", LOW),
         ],
     },
     # 한 박은 0.489초(왈츠 반 마디)이고 모두 66박입니다. 답은 보이지 않습니다
@@ -322,14 +324,14 @@ DAYS = {
         "song": ART / "round-2026-12-22-bgm/original/Peritune_Whistling_Winds_loop.ogg", "music": (0.22, 32.28), "gain": 0.42,
         "credit": "음악  Whistling_Winds  PeriTune (peritune.com)  CC BY 4.0", "back": (JOURNEY / "loading/ferry_a.png", 0.62),
         "casts": {"orcs": [(JOURNEY / "codex/orc1.png", 2, 540, 1240, 0, 5), *((JOURNEY / f"orcs/try2/ref_{who}.png", 2, x, y, 5 + 0.5 * k, 99) for k, (who, x, y) in enumerate((("boss", 300, 1330), ("axe", 790, 1330), ("club", 340, 1800), ("runt", 780, 1800))))]},
-        "cuts": [("meet", 12, 0), ("count", 12, 0), ("orcs", 12, 0), ("rush", 12, 0), ("sail", 10, 0), ("title", 8, 0, "14일차에 계속", "Blacksmith Return")],
+        "cuts": [("aboard", 12, "full+24"), ("rush", 12, "danger-10"), ("count", 12, 0), ("orcs", 12, 0), ("dock", 10, 0), ("title", 8, 0, "14일차에 계속", "Blacksmith Return")],
         "head": (5, "AI로 게임 만들기", "13일차"),
         "cards": [
-            (12, "오늘의 고민", "오크와 한배를 타야 한다.\n배는 꼭 셋이 타야 뜨고,\n오크가 더 많아지면 큰일 난다.", LOW),
-            (12, "너무 쉬우면 안 되니까", "첫 배에 태울 셋은 스무 가지.\n모든 경우를 세어 보고, 길이\n하나뿐인 수를 골랐다.", HIGH),
+            (12, "오늘의 고민", "오크와 한배를 타야 한다.\n배는 꼭 셋이 타야 뜨고,\n오크가 더 많아지면 솥행이다.", LOW),
+            (12, "이렇게 된다", "다치지는 않는다.\n배가 놀라 되돌아올 뿐.", HIGH),
+            (12, "너무 쉬우면 안 되니까", "첫 배에 태울 셋은 스무 가지.\n모두 해 보고, 맞는 것이\n하나뿐이게 만들었다.", HIGH),
             (12, "그리고 오크", "처음 그린 오크 가족은\n너무 착해 보였다.\n그래서 진짜 몬스터로.", HIGH),
-            (12, "틀리면", "달려든다. 다치지는 않는다.\n배가 놀라 되돌아올 뿐.", HIGH),
-            (10, "셋을 맞추면", "골짜기 위로 떠오른다.", LOW),
+            (10, "마지막 문제", "모두 여덟. 셋씩 타면\n하나가 모자란다.\n누구를 태우지?", HIGH),
         ],
     },
 }
@@ -663,12 +665,36 @@ def hues_frame(i, n):
         up = max(math.sin(math.pi * min(max((t - 0.22) / 0.46, 0), 1)), 0)
         cell = 1 if t < 0.10 else 2 if t < 0.22 else 3 + int((t - 0.22) / 0.46 * 6) if t < 0.68 else min(9 + int((t - 0.68) / 0.32 * 4), 12)
         come = min(age / (step * 0.9), 1.0) if k else 1.0   # 화면 아래에서 뛰어 들어옵니다
-        sx, sy = x + (1 - come) * (540 - x) * 0.4, y + (1 - come) ** 2 * 620
+        sx, sy = x + (1 - come) * (540 - x) * 0.4, y + 70 + (1 - come) ** 2 * 620
         wide = 128 * (1 - 0.35 * up)
         pen.ellipse((sx - wide, sy - 30 * (1 - 0.3 * up), sx + wide, sy + 30 * (1 - 0.3 * up)), fill=(10, 30, 20, 120))
         im = dyed(k)[0][min(cell, 12)]
         out.paste(im, (round(sx - 400), round(sy - 775 - 150 * up)), im)
     return out
+
+
+def duel_frame(i, n):
+    """같은 자리의 같은 적을 위는 칼로, 아래는 대검으로 잡습니다. 다 잡으면 멎는 시계를 얹습니다. (장면, 이름, 화면의 위쪽 자리)는 DAYS 의 duel 입니다."""
+    out = Image.new("RGB", (W, H), "#120c10")
+    pen = ImageDraw.Draw(out)
+    for k, (scene, name, top) in enumerate(DAYS[DAY]["duel"]):
+        shots = duel_shots(scene)
+        won = start_of(scene, "won+0")
+        at = min(i * 2, len(shots) - 1)
+        im = Image.open(shots[at]).convert("RGB").crop((0, top, 720, top + 636)).resize((W, 954), Image.NEAREST)
+        out.paste(im, (0, k * 966))
+        done = at >= won
+        text = f"{name}  {min(at, won) / 60:.1f}초"
+        x, y = 80, (752, 1078)[k]                          # 가운데의 글 바로 위와 아래
+        wide = pen.textlength(text, font=font(64, 800))
+        pen.rounded_rectangle((x, y, x + wide + 56, y + 92), 14, fill="#f6efdc" if done else "#2c2428", outline="#120c10", width=6)
+        pen.text((x + 28, y + 46), text, font=font(64, 800), fill="#8a3a1c" if done else "#fff4e0", anchor="lm")
+    return out
+
+
+@lru_cache(maxsize=4)
+def duel_shots(scene):
+    return sorted((SHOTS / scene).glob("*.png"))
 
 
 def cast_frame(scene, i, n):
@@ -906,7 +932,7 @@ def draw(index):
         pages = {p: page(*p) for p in dict.fromkeys(PAGES[scene])}
         turn = max(beat, len(PAGES[scene]))      # 그림이 박보다 많으면 고르게 나눠 넘깁니다(움직이는 그림)
         frames = [pages[PAGES[scene][min(i * turn // n, len(PAGES[scene]) - 1)]] for i in range(n)]
-    made = {"title": title_frame, "plan": plan_frame, "grip": grip_frame, "wall": wall_frame, "bots": bots_frame, "crew": crew_frame, "waves": wave_frame, "strip": strip_frame, "hues": hues_frame, "count": count_frame}.get(scene)
+    made = {"title": title_frame, "plan": plan_frame, "grip": grip_frame, "wall": wall_frame, "bots": bots_frame, "crew": crew_frame, "waves": wave_frame, "strip": strip_frame, "hues": hues_frame, "count": count_frame, "duel": duel_frame}.get(scene)
     if scene in DAYS[DAY].get("pans", {}):
         made = partial(pan_frame, scene)
     if scene in DAYS[DAY].get("pairs", {}):

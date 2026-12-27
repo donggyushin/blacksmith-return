@@ -69,6 +69,8 @@ var _turn: Bandit
 var _turn_wait := 0.0
 var _arrows: Array[Arrow] = []
 var props: Array[Prop] = []
+var _patches := {}      # 맵을 PATCH 칸으로 나누어, 칸마다 그 안에 선 몸이 부딪힐 수 있는 물건들을 props 의 차례대로 적은 것(_near)
+var _patched := false
 ## 싸우지 않고 곁에 있는 동행(맵 json 의 guest). 없으면 null.
 var guest: Companion
 ## 주인공이 가방을 지니고 있는지. 맵 json 에 pack 이 있으면 땅에 놓인 가방을 주워야 가방 창과 단축 칸을 씁니다.
@@ -76,6 +78,8 @@ var packed := true
 var _asked := 0.0
 var _ember := 0.0
 const EMBER := 0.11        # 바닥의 대검에서 불티가 오르는 간격(초)
+const PATCH := 256.0       # 가까운 물건을 빨리 찾으려고 맵을 나누는 칸의 너비
+const REACH := 160.0       # 물건의 둘레로 이만큼 더 넓게, 그 물건을 살펴야 하는 칸으로 봅니다
 var _ajar: Prop
 var _stands: Array[Vector2] = []      # 굴 안에 세운 화로. 몸이 지나가지 못합니다
 ## 걸을 자리를 칠한 그림(맵 json 의 walk). 흰 곳만 걸을 수 있습니다. 없으면 zones 의 다각형을 씁니다.
@@ -641,6 +645,7 @@ func set_door(open: bool) -> void:
 		_ajar.setup(door.ajar[0], Vector2(door.ajar[1], door.ajar[2]), false)
 		_sorted.add_child(_ajar)
 		props.append(_ajar)
+		_patched = false
 	_ajar.visible = open
 	for prop in props:
 		if prop.kind == door.shut:
@@ -755,12 +760,14 @@ func door_open() -> bool:
 
 ## 주인공과 깨어 있는 적, 함께 싸우는 동행을 가리는 물건을 비치게 합니다. 숨어 있는 적은 비추지 않습니다.
 func _see_through(dt: float) -> void:
-	var mate := guest != null and guest.fights()
+	var bodies: Array[Vector2] = [hero.position]
+	if guest != null and guest.fights():
+		bodies.append(guest.position)
+	for foe in foes:
+		if foe.awake and foe.alive():
+			bodies.append(foe.position)
 	for prop in props:
-		var clear := prop.hides(hero.position) or (mate and prop.hides(guest.position))
-		if not clear:
-			clear = foes.any(func(f: Bandit) -> bool: return f.alive() and f.awake and prop.hides(f.position))
-		prop.fade(clear, dt)
+		prop.fade(bodies.any(prop.hides), dt)
 
 
 ## 맵 json 의 items 를 땅에 놓습니다.
@@ -1384,7 +1391,7 @@ func spotted(foe: Bandit) -> void:
 
 ## 걸을 수 있는 자리로 고칩니다. 밖이면 가장 가까운 가장자리로 옮겨, 벽을 따라 미끄러집니다.
 func settle(at: Vector2) -> Vector2:
-	for prop in props:
+	for prop: Prop in _near(at):
 		at = prop.push_out(at, 14.0)
 	for stand in _stands:
 		var off := Rules.ground(at - stand)
@@ -1408,6 +1415,24 @@ func settle(at: Vector2) -> Vector2:
 				least = d
 				best = near
 	return best
+
+
+## at 에 선 몸이 부딪힐 수 있는 물건들. 바깥의 맵에는 물건이 700개라, 스무 명이 걸음마다 모두 살피면 화면이 느려집니다.
+## 밀려난 자리에서 다시 부딪히는 이웃까지 들어가도록 REACH 만큼 넉넉히 적습니다.
+func _near(at: Vector2) -> Array:
+	if not _patched:
+		_patched = true
+		_patches.clear()
+		for prop in props:
+			if prop.radius <= 0.0:
+				continue
+			var far := Vector2.ONE * (prop.radius + REACH)
+			var from := Vector2i(((prop.position - far) / PATCH).floor())
+			var to := Vector2i(((prop.position + far) / PATCH).floor())
+			for y in range(from.y, to.y + 1):
+				for x in range(from.x, to.x + 1):
+					_patches.get_or_add(Vector2i(x, y), []).append(prop)
+	return _patches.get(Vector2i((at / PATCH).floor()), [])
 
 
 ## 그림에서 걸을 수 있는 가장 가까운 자리.

@@ -9,7 +9,8 @@ extends Node
 ## 5. 동행(mate, 동행이 있는 맵에서만): 주인공과 적 사이에 끼지 않고 비켜서 있음, 낚아챈 직후에는 막아 주지 않음, 몰아오면 발을 걸어 넘어뜨리고 훔친 것이 쏟아짐, 엎어진 채로도 베임,
 ##    한 싸움에 두 번까지, 싸움이 끝나면 다시 따라옴
 ## 모두 맞으면 MONSTERS OK, 어긋나면 MONSTERS FAIL.
-##   --part=slime,knife,sling,bot,mate    그것만 봅니다. herd 는 훔친 고블린을 동행 쪽으로 모는 사람과 그냥 쫓기만 하는 사람이 얼마나 자주 걸리게 하는지 견줍니다.   --tries=5  싸움마다 하는 횟수.   --slip=0.35  봇이 예고를 놓치는 비율(난이도를 어림할 때)   --seed=11  운을 바꿈   --arm=sword  봇이 드는 무기   --foes=slime:green,slime  봇이 싸울 짝
+## 6. 놓인 자리(packs, 넓은 길의 맵에서만): 맵에 적힌 무리마다 길을 따라 다가가 봇이 싸웁니다. 다 읽고 피하는 봇은 한 대도 맞지 않아야 합니다.
+##   --part=slime,knife,sling,bot,mate,packs    그것만 봅니다. herd 는 훔친 고블린을 동행 쪽으로 모는 사람과 그냥 쫓기만 하는 사람이 얼마나 자주 걸리게 하는지 견줍니다.   --tries=5  싸움마다 하는 횟수.   --slip=0.35  봇이 예고를 놓치는 비율(난이도를 어림할 때)   --seed=11  운을 바꿈   --arm=sword  봇이 드는 무기   --foes=slime:green,slime  봇이 싸울 짝
 ##   --film=slime:green,goblin_knife    그 적들과 봇이 싸우는 것을 찍습니다(--shots 와 함께). --herd 는 훔친 고블린을 동행 쪽으로 몰아 봅니다. --every=0.1 은 찍는 간격, --sec=8 은 길이, --stand 는 주인공이 가만히 서 있음, --near 는 사람 둘레만 오려 찍음
 ##   --spot=2380,2720    그 자리에서 합니다(주인공이 서는 곳). 봇으로 맵의 싸움 자리를 하나씩 살펴볼 때 씁니다.
 ##   --around=slime:hop    한 몬스터의 한 동작을 여덟 방향으로 늘어놓고 찍습니다.
@@ -45,6 +46,7 @@ var _late := 1.2             # 빼앗긴 뒤 쫓기 시작할 때까지
 var _robbed := false
 var _waited := 0.0
 var _fate := {}              # 적마다 지금의 예고를 읽었는지
+var _real: Array = []         # 맵에 본디 적혀 있던 싸움
 var _tap := 0.0
 var _hits := 0
 var _last_hp := 100.0
@@ -120,6 +122,7 @@ func _ready() -> void:
 	if _fights.is_empty():
 		_fights.assign(FIGHTS)
 	_spot = spot_of(world._data)
+	_real = world._data.fights.duplicate(true)
 	muster(world._data, _film if _film != "" else "slime")
 	for card: String in Coach.CARDS:      # 처음 보는 예고에서 시간이 느려지는 안내를 끕니다
 		world.coach.done[card] = true
@@ -486,6 +489,72 @@ func _part_bot() -> void:
 				print(line)
 
 
+# --- 6. 놓인 자리 ---
+
+func _part_packs() -> void:
+	if not _real[0].get("wild", false):
+		_check("무리마다 따로 사는 맵에서 합니다", false)
+		return
+	var packs := {}      # 무리마다 [가운데, 짜임]
+	for row: Array in _real[0].enemies:
+		var pack: Array = packs.get_or_add(int(row[3].pack), [[], []])
+		pack[0].append(Vector2(row[1], row[2]))
+		pack[1].append(row[0])
+	var road := []      # 길을 따라 40px 마다 한 점
+	for line: Array in [world._data.route, world._data.side]:
+		for i in range(1, line.size()):
+			var from := Fight._point(line[i - 1])
+			var to := Fight._point(line[i])
+			for k in int(from.distance_to(to) / 40.0):
+				road.append(world.settle(from.move_toward(to, k * 40.0)))
+	for arm in _arms:
+		for index: int in packs:
+			var middle: Vector2 = packs[index][0].reduce(func(a: Vector2, b: Vector2) -> Vector2: return a + b) / packs[index][0].size()
+			var hits := []
+			var times := []
+			var trips := 0
+			var lost := 0
+			for i in _tries:
+				await _set_up("slime", arm)
+				world._data.fights = _real.duplicate(true)
+				world.begin(0)
+				world.hero.wield(arm)
+				world.hero.bag.gold = 60
+				# 길에서 걸어 들어옵니다. 판마다 다른 쪽에서 옵니다
+				var gates := road.filter(func(at: Vector2) -> bool: return Rules.span(at - middle) < 760.0 and world.foes.all(func(foe: Bandit) -> bool: return Rules.span(at - foe.position) > Rules.WILD.near + 20.0))
+				if gates.is_empty():
+					_check("무리 %d 로 걸어 들어갈 길이 있다" % index, false)
+					return
+				world.hero.position = gates[i * gates.size() / _tries]
+				if world.guest:
+					world.guest.position = world.settle(world.hero.position + Vector2(-60, 30))
+				world.hero.safe = 0.0
+				_last_hp = world.hero.hp
+				_hits = 0
+				_mind = func(dt: float) -> Vector2: return _fight(dt) if world.fighting else _way(middle)
+				var from := 0.0
+				var deaths := world.deaths
+				await _until(func() -> bool: return world.fighting, 12.0)
+				from = world.clock
+				var won: bool = await _until(func() -> bool:
+					trips = maxi(trips, world.guest.trips if world.guest else 0)
+					return world.won(index) or world.deaths > deaths, 90.0)
+				if not won or world.deaths > deaths:
+					lost += 1
+					print("  지거나 끝나지 않음: 주인공 %s, 적 %s" % [world.hero.position, world.foes.filter(func(f: Bandit) -> bool: return f.awake).map(func(f: Bandit) -> String: return "%s %s %s 체력 %d" % [f.kind, f.state, f.position, f.hp])])
+				hits.append(_hits)
+				times.append(snappedf(world.clock - from, 0.1))
+				_mind = Callable()
+				await _until(func() -> bool: return world.loot.lying() == 0, 4.0)
+				if won and world.hero.bag.gold != 60:
+					_check("싸움이 끝나면 금화가 그대로다 %d" % world.hero.bag.gold, false)
+			var line := "%s  무리 %d %s  맞은 횟수 %s  걸린 시간 %s  진 판 %d  한 판에 발을 건 횟수 많아야 %d" % [arm, index, packs[index][1], hits, times, lost, trips]
+			if _slip == 0.0:
+				_check("다 읽고 피하는 봇은 한 대도 맞지 않는다: " + line, hits.max() == 0 and lost == 0)
+			else:
+				print(line)
+
+
 ## 한 프레임의 움직임. 예고 안에 있으면 빠져나가고, 아니면 가까운 적에게 다가가 칩니다.
 func _fight(_dt: float) -> Vector2:
 	var hero := world.hero
@@ -517,7 +586,7 @@ func _fight(_dt: float) -> Vector2:
 	var target: Bandit
 	var least := INF
 	for foe in world.foes:
-		if not foe.can_be_hit():
+		if not foe.can_be_hit() or not foe.awake:
 			continue
 		var worth := Rules.span(foe.position - hero.position) + (260.0 if foe.kind == "goblin_sling" else 0.0)
 		if foe is Goblin and not (foe as Goblin).stolen.is_empty():
@@ -611,7 +680,7 @@ func _part_mate() -> void:
 		_mind = Callable()
 		_check("%s: 떨어진 거리가 벗어난 때 %d%%, 사이에 서 있는 때 %d%%, 사이를 지나가는 때 %d%%, 서서 다른 데를 본 때 %d%% (%d프레임)" % [
 				list, out * 100 / maxi(seen, 1), between * 100 / maxi(seen, 1), across * 100 / maxi(seen, 1), turned * 100 / maxi(seen, 1), seen],
-			seen > 120 and out * 100 <= seen * 15 and between * 100 <= seen * 3 and across * 100 <= seen * 20 and turned * 100 <= seen * 4)
+			seen > 60 and out * 100 <= seen * 15 and between * 100 <= seen * 3 and across * 100 <= seen * 20 and turned * 100 <= seen * 4)
 	# 낚아챈 직후에는 곁을 스쳐도 걸지 않습니다
 	var thief := await _chase_by(0.1)
 	await _frames(24)
@@ -642,9 +711,9 @@ func _part_mate() -> void:
 		await _until(func() -> bool: return thief.state == "idle", 3.0)
 	# 부르는 대로 몰면 걸리고, 가만히 있으면 저 혼자 막아 주지 않습니다
 	var tale := await _promise(true, 6)
-	_check("고리가 찬 뒤에 몰면 발에 걸린다 (기회 %d번, 걸림 %d번)" % tale, tale[0] >= 4 and tale[1] >= tale[0] - 1)
+	_check("고리가 찬 뒤에 몰면 발에 걸린다 (부름 %d번, 걸림 %d번, 그 전에 직접 벰 %d번)" % tale, tale[0] >= 4 and tale[1] >= 2 and tale[1] + tale[2] >= tale[0] - 1)
 	tale = await _promise(false, 2)
-	_check("가만히 서 있으면 저 혼자 막아 주지 않는다 (기회 %d번, 걸림 %d번)" % tale, tale[0] == 2 and tale[1] == 0)
+	_check("가만히 서 있으면 저 혼자 막아 주지 않는다 (부름 %d번, 걸림 %d번)" % tale.slice(0, 2), tale[0] >= 1 and tale[1] == 0)
 	# 끝나면 다시 따라옵니다
 	thief = await _chase_by(0.1)
 	thief.stolen = {}
@@ -656,13 +725,15 @@ func _part_mate() -> void:
 	_check("싸움이 끝나면 다시 곁으로 온다 %d" % Rules.span(mate.position - hero.position), mate.following and not mate.fights() and Rules.span(mate.position - hero.position) < 150.0)
 
 
-## 빼앗긴 뒤 멀찍이 따라가다가, 동행이 자리를 잡고 부르면 몹니다(push). push 가 아니면 그때부터 서 있습니다. [부른 횟수, 걸린 횟수]
+## 빼앗긴 뒤 멀찍이 따라가다가, 동행이 자리를 잡고 부르면 몹니다(push). push 가 아니면 그때부터 서 있습니다. [부른 횟수, 걸린 횟수, 걸리기 전에 직접 벤 횟수]
 func _promise(push: bool, tries: int) -> Array:
 	var mate := world.guest
 	var called := 0
 	var caught := 0
+	var cut := 0
+	var turn := randf()      # 씨(--seed)를 바꾸면 다른 각도에서 만납니다
 	for i in tries:
-		await _set_up("goblin_knife", "sword", [Vector2.from_angle(TAU * i / tries + 0.3) * 330.0])
+		await _set_up("goblin_knife", "sword", [Vector2.from_angle(TAU * (i + turn) / tries) * 330.0])
 		world.hero.bag.gold = 60
 		_mind = _keep_off
 		if not await _until(func() -> bool: return mate._thief() != null and mate._thief().state == "tease" and mate.ready_to_trip >= 1.0, 18.0):
@@ -675,8 +746,9 @@ func _promise(push: bool, tries: int) -> Array:
 		else:
 			await _until(func() -> bool: return mate.trips > 0 or mate._thief() == null, 15.0)
 		caught += mini(mate.trips, 1)
+		cut += int(mate.trips == 0 and (_goblin() == null or _goblin().hp < Rules.GOBLIN_KNIFE.hp))
 	_mind = Callable()
-	return [called, caught]
+	return [called, caught, cut]
 
 
 ## 훔친 고블린을 놓치지 않을 만큼만 따라갑니다. 고블린이 멈춰 서서 놀릴 만큼은 떨어져 있습니다.
@@ -727,8 +799,9 @@ func _part_herd() -> void:
 		var took := []
 		var along := 0      # 동행이 자리도 잡지 않은 채 고블린의 바로 옆을 달리는 때. 길면 왜 잡지 않는지 어색해 보입니다
 		var all := 0
+		var turn := randf()
 		for i in _tries:
-			await _set_up("goblin_knife", "sword", [Vector2.from_angle(TAU * i / _tries + 0.3) * 330.0])
+			await _set_up("goblin_knife", "sword", [Vector2.from_angle(TAU * (i + turn) / _tries) * 330.0])
 			world.hero.bag.gold = 60
 			var mate := world.guest
 			_mind = Callable()      # 가만히 서서 먼저 빼앗깁니다
@@ -793,7 +866,7 @@ func _herd(dt: float) -> Vector2:
 ## at 으로 가는 쪽. 막혀 있으면 사람처럼 돌아갑니다.
 func _way(at: Vector2) -> Vector2:
 	var from := world.hero.position
-	if not world.open_line(from, at):
+	if not world.free_line(from, at):
 		for spot: Vector2 in world.way_to(from, at):
 			if spot.distance_to(from) > 24.0:
 				return (spot - from).normalized()

@@ -282,8 +282,9 @@ func _split(way: Vector2) -> void:
 	var side := Rules.ground(way).normalized().orthogonal()
 	for hand: float in [-1.0, 1.0]:
 		var half := world.join(kind, position + Rules.screen(side) * hand * 12.0, {"color": color, "size": "small"}) as WildSlime
-		half.number = number      # 어미의 번호와 무리를 물려받습니다
+		half.number = number      # 어미의 번호와 무리, 놀던 자리를 물려받습니다
 		half.group = group
+		half._home = _home
 		half.apart(Rules.screen((side * hand + Rules.ground(way).normalized() * 0.45).normalized()))
 	world.remarks.cue("split")      # 처음 갈라지는 것을 보고 동행이 외칩니다
 	_vanish()
@@ -293,7 +294,6 @@ func _split(way: Vector2) -> void:
 func apart(way: Vector2) -> void:
 	awake = true
 	facing = (world.hero.position - position).normalized()
-	_home = position
 	_leap(world.settle(position + way * float(Rules.JELLY.apart_far)), Rules.JELLY.apart, Rules.JELLY.apart_high, "apart")
 	_again = randf_range(0.7, 1.3)
 

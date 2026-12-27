@@ -44,6 +44,10 @@ var _lap := 0.0
 var _last := Vector2.ZERO
 var _hero_was := Vector2.INF
 var _chased := 0.0           # 주인공이 이쪽으로 달려오고 있는 정도 0~1
+var _fright := 0.0           # 쫓겨서 앞을 보지 못하는 시간. 주인공이 멈춰 서도 조금 더 이어집니다
+var _jam := 0.0              # 달리는데 나아가지 못한 시간
+var _shut := Vector2.ZERO    # 막혀서 잠깐 고르지 않는 쪽
+var _shut_in := 0.0
 
 
 func setup(world_: Fight, kind_: String) -> void:
@@ -193,8 +197,7 @@ func step(dt: float) -> void:
 				enter("idle")
 		"away":
 			_way = escape(to, true)
-			position = world.settle(position + Rules.screen(_way) * float(rules.flee) * 1.15 * dt)
-			facing = Rules.screen(_way).normalized()
+			_run(dt, 1.15)
 			figure.modulate.a = clampf(1.0 - (t - 0.35) / FADE, 0.0, 1.0)
 			if t > 0.35 + FADE:      # 여기서 쓰러진 것으로 셉니다. 먼저 세면 하던 말이 곧바로 지워집니다
 				hp = 0.0
@@ -310,12 +313,12 @@ func _flee(dt: float, to: Vector2) -> void:
 	if _since_grab > rules.give_up:
 		_drop_and_go()
 		return
+	_fright = 0.7 if _chased > 0.3 and Rules.span(to) < rules.panic else maxf(0.0, _fright - dt)
 	_pick_in -= dt
 	if _pick_in <= 0.0:
 		_pick_in = 0.16
-		_way = escape(to, _chased > 0.3 and Rules.span(to) < rules.panic)
-	facing = Rules.screen(_way).normalized()
-	position = world.settle(position + Rules.screen(_way) * float(rules.flee) * dt)
+		_way = escape(to, _fright > 0.0, world.guest.position if world.guest and world.guest.ready_to_trip >= 1.0 else Vector2.INF)
+	_run(dt, 1.0)
 	if _tease_in <= 0.0 and Rules.span(to) > rules.safe:
 		facing = to.normalized()
 		_shout("tease", 1.6)
@@ -323,16 +326,31 @@ func _flee(dt: float, to: Vector2) -> void:
 		enter("tease")
 
 
+## _way 로 달립니다. 물건의 한가운데에 걸려 나아가지 못하면, 잠깐 그쪽을 빼고 다시 고릅니다. 제자리에서 뛰지 않습니다.
+func _run(dt: float, pace: float) -> void:
+	facing = Rules.screen(_way).normalized()
+	var was := position
+	position = world.settle(position + Rules.screen(_way) * float(rules.flee) * pace * dt)
+	_shut_in = maxf(0.0, _shut_in - dt)
+	_jam = _jam + dt if Rules.span(position - was) < float(rules.flee) * pace * dt * 0.35 else 0.0
+	if _jam > 0.1:
+		_jam = 0.0
+		_shut = _way
+		_shut_in = 0.6
+		_pick_in = 0.0
+
+
 ## 달아날 쪽(바닥의 단위 벡터). 벽과 짐에 막히지 않고, 가던 쪽에서 많이 꺾지 않습니다.
-## 바짝 쫓기지(blind) 않으면 동행을 보고 비켜 갑니다. 쫓기면 뒤만 돌아보느라, 주인공의 맞은편에서 기다리는 동행에게 그대로 달려듭니다.
-func escape(to: Vector2, blind: bool) -> Vector2:
+## 바짝 쫓기지(blind) 않으면 동행을 보고 비켜 갑니다. 쫓기면 뒤만 돌아보느라, 발을 걸 채비를 하고 기다리는 동행(lure)에게 그대로 달려듭니다.
+func escape(to: Vector2, blind: bool, lure := Vector2.INF) -> Vector2:
 	var away := -Rules.ground(to).normalized()
 	var shy := Vector2.ZERO
-	if world.guest:
+	if world.guest and not blind:
 		var off := Rules.ground(world.guest.position - position)
-		if not blind:
-			shy = off.normalized() * maxf(0.0, 1.0 - off.length() / 330.0) * 2.4
-		elif world.guest.ready_to_trip >= 1.0 and off.length() < 330.0 and off.normalized().dot(away) > 0.15:
+		shy = off.normalized() * maxf(0.0, 1.0 - off.length() / 330.0) * 2.4
+	elif blind and lure != Vector2.INF:
+		var off := Rules.ground(lure - position)
+		if off.length() < 330.0 and off.normalized().dot(away) > 0.15:
 			shy = off.normalized() * -1.6
 	var home := Rules.ground(_home - position)
 	var pull := clampf((home.length() - LEASH * 0.6) / (LEASH * 0.4), 0.0, 1.6)
@@ -342,7 +360,9 @@ func escape(to: Vector2, blind: bool) -> Vector2:
 		var way := Vector2.from_angle(TAU * i / WAYS)
 		var room := world.walk_way(position, Rules.screen(way), 230.0) / 230.0
 		var score := way.dot(away) * 1.0 + room * 1.5 + way.dot(_way) * 0.35 + way.dot(home.normalized()) * pull - way.dot(shy)
-		score -= maxf(0.0, 0.3 - room) * 16.0      # 구석에 몰려도 벽을 보고 제자리에서 뛰지 않습니다
+		score -= maxf(0.0, 0.3 - room) * 16.0      # 구석에 몰려도 벽을 보고 뛰지 않습니다
+		if _shut_in > 0.0 and way.dot(_shut) > 0.6:
+			score -= 8.0
 		if score > most:
 			most = score
 			best = way
