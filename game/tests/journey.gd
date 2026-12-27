@@ -387,7 +387,7 @@ func _goods(from: int) -> Dictionary:
 		var rules: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(Fight.MAP % "ferry")) as Dictionary).ferry
 		tale.ferry = Ferry.after(2, rules)
 		if STEPS[from] == "ferry_again":
-			tale.ferry.slime = "green"
+			tale.ferry.slime = "yellow"
 	return {"hp": 100.0, "cells": bag.cells, "quick": bag.quick, "gold": bag.gold, "owned": owned, "held": "great", "tale": tale,
 		"done": {"walk": true, "roll": true, "bag": true, "swap": true, "map": true}}
 

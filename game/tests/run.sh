@@ -56,6 +56,7 @@ one "몬스터와 싸우는 봇(대검)" "MONSTERS OK" 40000 -- --map=mountain_b
 one "세계의 지도" "WORLD_MAP OK" 2000 res://tests/world_map.tscn & pids+=($!)
 one "시작 화면" "TITLE OK" 1200 -- --title & pids+=($!)
 one "로딩 화면" "LOADING OK" 20000 -- --loading & pids+=($!)
+one "굴 어귀부터 나루터까지 한 판으로" "JOURNEY OK" 40000 -- --journey & pids+=($!)
 one "저장과 이어하기(감옥까지)" "SAVE OK" 12000 -- --save --part=first & pids+=($!)
 one "저장과 이어하기(돌아온 공터부터)" "SAVE OK" 12000 -- --save --part=back & pids+=($!)
 one "저장과 이어하기(모든 맵)" "SAVE OK" 12000 -- --save --part=maps & pids+=($!)

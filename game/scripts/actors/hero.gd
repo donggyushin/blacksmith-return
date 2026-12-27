@@ -355,7 +355,7 @@ func _show(move: Vector2) -> void:
 	figure.lean = 0.0
 	figure.squeeze = 1.0
 	figure.blade = 0.9
-	figure.modulate.a = 0.55 if safe > 0.0 and not state in ["roll", "release"] and fmod(safe, 0.14) > 0.07 else 1.0
+	figure.modulate.a = 0.55 if safe > 0.0 and world.fighting and not state in ["roll", "release"] and fmod(safe, 0.14) > 0.07 else 1.0
 	match state:
 		"attack":
 			var now: Dictionary = blows[stage]
