@@ -8,6 +8,7 @@ extends CanvasLayer
 
 const REACH := 100.0         # 이만큼 가까운 사람과 말뚝에 손을 씁니다(바닥의 px)
 const LEDGE := 58.0          # 배에 탄 사람을 부를 수 있는, 물가에서의 거리
+const STONE := 66.0          # 비석은 이만큼 다가서야 읽습니다. 둘레에 선 사람을 태우는 일을 가로채지 않습니다
 const DOCK := 170.0          # 말뚝에서 이만큼 서쪽부터를 선착장으로 봅니다
 const SHADE := Vector2(190, 84)      # 골짜기 바닥에 떨어진 배의 그림자. 배의 바로 아래에서 햇빛의 반대쪽으로 비껴난 만큼
 const CHARGE := 470.0        # 수가 많아진 오크들이 달려드는 빠르기
@@ -59,6 +60,7 @@ var _pot := Sprite2D.new()
 var _steam := Node2D.new()
 var _post := Sprite2D.new()
 var _chain := Node2D.new()
+var _stele := Node2D.new()        # 비석의 이름표가 뜨는 자리
 var _heal := 0.0                  # 성직자의 치료가 빛나는 남은 시간
 var _idle := 0.0                  # 처음 태우기까지 망설인 시간
 
@@ -168,6 +170,8 @@ func setup(rules: Dictionary) -> void:
 		world.vista.move_child(_shade, 1)      # 골짜기 바닥 위, 안개 아래
 	_chain.draw.connect(_paint_chain)
 	_post.add_child(_chain)
+	_stele.position = Fight._point(rules.stele) - Vector2(0, 38)
+	people.add_child(_stele)
 	_camp.position = Fight._point(rules.pot) + Vector2(0, 1)
 	people.add_child(_camp)
 	var fire := Flame.column(Vector2(0, 6), 66.0, 74.0)
@@ -389,7 +393,7 @@ func _mind_dock() -> void:
 
 # --- 손짓 ---
 
-## 가장 가까운 할 일. do: board 태우기, off 내리기, ride 주인공이 타기, steer 아직 탈 차례가 아님, cast 사슬 풀기, sign 말뚝의 글 읽기.
+## 가장 가까운 할 일. do: board 태우기, off 내리기, ride 주인공이 타기, steer 아직 탈 차례가 아님, cast 사슬 풀기, early 아직 풀 때가 아님, sign 비석 읽기.
 func _find() -> Dictionary:
 	if world.over or not _docked or beat != "load" or world.hero.position.x < _rules.west:
 		return {}
@@ -421,7 +425,11 @@ func _find() -> Dictionary:
 			best = {"do": "steer", "who": "hero"}
 	var post := Rules.span(_post.position - hero.position)
 	if post < REACH and post < least:
-		best = {"do": "ride" if mine else ("cast" if full() else "sign"), "who": "post"}
+		best = {"do": "ride" if mine else ("cast" if full() else "early"), "who": "post"}
+		least = post
+	var stone := Rules.span(Fight._point(_rules.stele) - hero.position)
+	if stone < STONE and stone < least:
+		best = {"do": "sign", "who": "stele"}
 	return best
 
 
@@ -469,8 +477,10 @@ func press() -> void:
 		"cast":
 			_sail()
 		"sign":
+			_say("sign")
+		"early":
 			if crew().is_empty():
-				_say("sign")
+				_say("empty")
 			else:
 				var line: String = _rules.say.few[1] % ["하나", "둘"][mini(crew().size(), 2) - 1]
 				world.speech.clear()
@@ -1108,11 +1118,11 @@ func _paint_chain() -> void:
 		_chain.draw_circle(at.round(), 4.4, Color("8c8795") if i % 2 == 0 else Color("5d5866"))
 
 
-## 이름표를 달 사람이나 말뚝.
+## 이름표를 달 사람이나 말뚝, 비석.
 func mark() -> Node2D:
 	if folk.has(target.who):
 		return folk[target.who]
-	return _post if target.who == "post" else world.hero
+	return {"post": _post, "stele": _stele}.get(target.who, world.hero)
 
 
 func post() -> Node2D:
