@@ -100,6 +100,7 @@ var _first := 0
 ## 앞의 싸움이 끝난 뒤 숨을 돌리는 시간. 그동안은 다음 적에게 다가가도 싸움이 시작되지 않습니다(베면 시작됩니다).
 var _calm := 0.0
 const CALM := 2.5
+var _chased := 0.0        # 넓은 길에서, 덤비는 적이 마지막으로 가까이 있던 때(clock)
 var _gate: Node2D
 var _bot: Node
 var _drop := 0.0
@@ -374,9 +375,9 @@ func _retry() -> void:
 	hero.bag = Bag.new()
 	var living := foes.filter(func(f: Bandit) -> bool: return f.alive()).map(func(f: Bandit) -> int: return f.number)
 	begin(fight)
-	if rules.get("sneak", false):
+	if loose(rules):
 		for foe: Bandit in foes.duplicate():
-			if not living.has(foe.number):      # 이미 쓰러뜨린 보초는 다시 나오지 않습니다
+			if not living.has(foe.number):      # 이미 쓰러뜨린 적은 다시 나오지 않습니다
 				remove(foe)
 	for id: String in Items.START:
 		while bag.count(id) < Items.START[id]:
@@ -386,6 +387,8 @@ func _retry() -> void:
 	_keep_items(left)
 	hero.position = _point(rules.retry) if _camp == Vector2.INF else _camp
 	_camera.position = hero.position
+	if rules.get("wild", false):      # 덤비던 무리의 곡에서 맵의 곡으로
+		play_map_music()
 	_come_back()      # 마지막 적과 함께 쓰러져 아직 보지 못했으면 여기서 봅니다
 
 
@@ -550,7 +553,7 @@ func _process(delta: float) -> void:
 		scars.step(dt)
 		_keep_apart()
 		_check()
-		if fight >= _data.fights.size() or _data.fights[fight].get("sneak", false):      # 몰래 지나가는 굴은 보초를 남기고 떠날 수 있습니다
+		if fight >= _data.fights.size() or loose(_data.fights[fight]):      # 몰래 지나가는 굴과 넓은 길은 적을 남기고 떠날 수 있습니다
 			passage.step(_data.get("exits", []))
 	if guest:
 		guest.step(dt)
@@ -832,6 +835,9 @@ func _check() -> void:
 	if _data.fights[fight].get("sneak", false):
 		_check_sneak()
 		return
+	if _data.fights[fight].get("wild", false):
+		_check_wild()
+		return
 	var living := foes.any(func(f: Bandit) -> bool: return f.alive())
 	if not fighting and (living or foes.is_empty()):      # 시작하기도 전에 모두 쓰러뜨렸으면 이긴 것으로 보고 아래로 넘어갑니다
 		_present(_data.fights[fight])
@@ -957,6 +963,76 @@ func _check_sneak() -> void:
 	for pair: Array in _data.get("camps", []):
 		if Rules.span(hero.position - _point(pair)) < 150.0:
 			_camp = _point(pair)
+
+
+## 넓은 길의 몬스터들. 무리마다 따로 삽니다: 다가간 무리만 덤비고, 멀리 달아나면 그만 쫓으며, 쓰러뜨린 무리는 다시 나오지 않습니다.
+## 갈림길이 있는 맵에서 어느 길로 가도 만나고, 다 쓰러뜨리지 않아도 지나갈 수 있습니다. 무리의 번호는 적의 겉모습에 적습니다({"pack": 2}).
+func _check_wild() -> void:
+	if not hero.alive():
+		return
+	var up := {}      # 덤비고 있거나 이제 덤빌 무리
+	for foe in foes:
+		if foe.alive() and (foe.awake or (Rules.span(hero.position - foe.position) < Rules.WILD.near and open_line(hero.position, foe.position))):
+			up[foe.group] = true
+	for foe in foes:
+		if up.has(foe.group) and not foe.awake:
+			foe.awake = true
+	for pack: int in up:
+		_call_out(pack)
+	if not up.is_empty() and not fighting:
+		fighting = true
+		_chased = clock
+		play_fight_music()
+	elif up.is_empty():
+		if fighting:
+			_lull()
+		if not foes.any(func(f: Bandit) -> bool: return f.alive()):
+			fight += 1
+			return
+	if not fighting:
+		for pair: Array in _data.get("camps", []):
+			if Rules.span(hero.position - _point(pair)) < 150.0:
+				_camp = _point(pair)
+		return
+	if foes.any(func(f: Bandit) -> bool: return f.awake and f.alive() and Rules.span(hero.position - f.position) < Rules.WILD.far):
+		_chased = clock
+	elif clock - _chased > Rules.WILD.lose:      # 다들 놓쳤습니다
+		for foe in foes:
+			if foe.awake:
+				foe.calm()
+		_lull()
+
+
+## 덤비던 무리가 없어졌습니다. 맵의 곡으로 돌아가고 다시 걷습니다.
+func _lull() -> void:
+	fighting = false
+	play_map_music()
+
+
+## 무리가 처음 알아차리며 외칩니다(맵 json 의 싸움의 lines 가운데 그 무리의 것).
+func _call_out(pack: int) -> void:
+	if _heard.has(Vector2i(fight, pack)):
+		return
+	_heard[Vector2i(fight, pack)] = true
+	for line: Array in _data.fights[fight].get("lines", []):
+		for foe in foes:
+			if foe.number == line[0] and foe.group == pack and foe.alive():
+				speech.say(foe, line[1], line[2])
+	_turn_wait = maxf(_turn_wait, 0.9)
+
+
+## 무리마다 따로 벌어지는 싸움인지(몰래 지나가는 굴 sneak, 넓은 길 wild). 적을 남기고 떠날 수 있고, 쓰러뜨린 적은 다시 해도 나오지 않습니다.
+static func loose(rules: Dictionary) -> bool:
+	return rules.get("sneak", false) or rules.get("wild", false)
+
+
+## 그 차례의 싸움을 이겼는지. 넓은 길에서는 그 번호의 무리를 모두 쓰러뜨렸는지입니다.
+func won(index: int) -> bool:
+	if index < 0 or fight >= _data.fights.size():
+		return true
+	if _data.fights[fight].get("wild", false):
+		return not foes.any(func(f: Bandit) -> bool: return f.group == index and f.alive())
+	return fight > index
 
 
 ## 맨손으로 foe 에게 들켰습니다. 정해진 횟수까지는 동행이 둘러대 주고, 그 뒤에는 잡혀서 어귀에서 다시 합니다(기획서 4.7 의 4번).

@@ -307,6 +307,13 @@ func _walk(dt: float, spot: Vector2, pace := 1.0) -> void:
 	position = world.settle(position + way.limit_length(1.0) * float(rules.speed) * pace * dt)
 
 
+## 그만 쫓고 여기서 다시 제 할 일을 합니다(Rules.WILD).
+func calm() -> void:
+	awake = false
+	if alive() and state != "idle":
+		enter("idle")
+
+
 func can_be_hit() -> bool:
 	return alive() and state != "lie"
 
