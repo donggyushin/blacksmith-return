@@ -1,7 +1,7 @@
 class_name Passage
 extends CanvasLayer
 ## 맵에서 맵으로 넘어가는 길. 맵 json 의 exits([{"at", "near", "to"}])에 다가가면 화면이 어두워지고, 로딩 화면(ui/loading.gd)을 지나 다음 맵이 열립니다.
-## 싸우는 중에는 열리지 않습니다. 짐과 체력, 이미 본 안내는 다음 맵으로 들고 갑니다.
+## 싸우는 중에는 열리지 않습니다(넓은 길에서 쫓기는 중에는 열려, 문으로 달아날 수 있습니다). 짐과 체력, 이미 본 안내는 다음 맵으로 들고 갑니다.
 
 const DARK := 0.55
 const UNMADE := "(밖의 길은 아직 만드는 중입니다)"      # exits 의 to 가 비어 있으면 어두워진 채 이 한 줄로 끝납니다
@@ -39,10 +39,11 @@ func _process(delta: float) -> void:
 
 
 func step(exits: Array) -> void:
-	if busy or world.fighting or not world.hero.alive():
+	if busy or (world.fighting and not world.wild()) or not world.hero.alive():
 		return
 	for exit: Dictionary in exits:
 		if Rules.span(world.hero.position - Vector2(exit.at[0], exit.at[1])) < exit.near:
+			world.slip_away(DARK)
 			_go(exit.to)
 			return
 

@@ -173,7 +173,7 @@ FERRY = {
 }
 DATA = {
     "vista": {"at": [3300, 1400], "look": [1800, 1050]}, "breeze": [{"kind": "petal", "in": [0, 0, W, H]}],
-    "music": ["whistling_winds", -12.5, 0.0], "start": SPOTS["gate"][:2], "great": True, "guest": ["reed", 262, 1352], "ferry": FERRY, "fights": [],
+    "music": ["whistling_winds", -12.5, 0.0], "start": SPOTS["gate"][:2], "face": [1, 0.8], "great": True, "guest": ["reed", 262, 1352], "ferry": FERRY, "fights": [],
     "items": [["potion", 1210, 700], ["potion", 560, 2060], ["potion", 5330, 700], ["potion", 5930, 1990]],
     "exits": [{"at": [360, 1210], "near": 46, "to": "frontier_back"}] + [{"at": [6352, y], "near": 60, "to": ""} for y in (1210, 1270, 1330)],
 }

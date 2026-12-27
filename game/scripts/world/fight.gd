@@ -110,7 +110,7 @@ var _first := 0
 ## 앞의 싸움이 끝난 뒤 숨을 돌리는 시간. 그동안은 다음 적에게 다가가도 싸움이 시작되지 않습니다(베면 시작됩니다).
 var _calm := 0.0
 const CALM := 2.5
-var _chased := 0.0        # 넓은 길에서, 덤비는 적이 마지막으로 가까이 있던 때(clock)
+var _chased := {}         # 넓은 길에서, 덤비는 무리의 적이 마지막으로 가까이 있던 때(무리의 번호 → clock)
 var _gate: Node2D
 var _bot: Node
 var _drop := 0.0
@@ -452,7 +452,7 @@ func begin(index: int) -> void:
 	herd.reset()
 	hero.slide = Vector2.ZERO
 	hero.safe = 0.5
-	hero.facing = Vector2.UP
+	hero.facing = _point(_data.face).normalized() if index == 0 and _data.has("face") else Vector2.UP      # 맵 json 의 face 는 들어서서 갈 쪽입니다. 적지 않으면 북쪽을 봅니다
 	hero.position = _point(_data.gate.at) if index > 0 and _data.has("gate") else _point(_data.start)
 	hero.enter("idle")
 	hero.staged = ""
@@ -1037,11 +1037,19 @@ func _check_wild() -> void:
 	for foe in foes:
 		if up.has(foe.group) and not foe.awake:
 			foe.awake = true
-	for pack: int in up:
+	for pack: int in up.keys():
 		_call_out(pack)
+		var mates: Array[Bandit] = foes.filter(func(f: Bandit) -> bool: return f.group == pack and f.alive())
+		if not _chased.has(pack) or mates.any(func(f: Bandit) -> bool: return Rules.span(hero.position - f.position) < Rules.WILD.far):
+			_chased[pack] = clock
+		elif clock - _chased[pack] > Rules.WILD.lose:      # 이 무리는 놓쳤습니다. 빼앗긴 것은 돌아옵니다
+			for foe in mates:
+				foe.calm()
+			loot.take_back(mates)
+			_chased.erase(pack)
+			up.erase(pack)
 	if not up.is_empty() and not fighting:
 		fighting = true
-		_chased = clock
 		play_fight_music()
 	elif up.is_empty():
 		if fighting:
@@ -1054,15 +1062,18 @@ func _check_wild() -> void:
 		for pair: Array in _data.get("camps", []):
 			if Rules.span(hero.position - _point(pair)) < 150.0:
 				_camp = _point(pair)
-		return
-	if foes.any(func(f: Bandit) -> bool: return f.awake and f.alive() and Rules.span(hero.position - f.position) < Rules.WILD.far):
-		_chased = clock
-	elif clock - _chased > Rules.WILD.lose:      # 다들 놓쳤습니다
-		for foe in foes:
-			if foe.awake:
-				foe.calm()
+
+
+## 넓은 길을 걷는 중인지.
+func wild() -> bool:
+	return fight < _data.fights.size() and _data.fights[fight].get("wild", false)
+
+
+## 쫓기며 문으로 달아납니다. 빼앗긴 것은 모두 돌아오고, 화면이 어두워지는 sec 초 동안에는 맞지 않습니다.
+func slip_away(sec: float) -> void:
+	if fighting:
 		loot.refund()
-		_lull()
+		hero.safe = maxf(hero.safe, sec + 0.5)
 
 
 ## 덤비던 무리가 없어졌습니다. 맵의 곡으로 돌아가고 다시 걷습니다.

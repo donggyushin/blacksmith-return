@@ -108,7 +108,7 @@ if wrong:
 
 Image.fromarray(np.clip(image, 0, 255).astype(np.uint8)).save(OUT / "fork.png", compress_level=6)
 Image.fromarray((cv2.resize(walk, (W // 4, H // 4), interpolation=cv2.INTER_AREA) > 0).astype(np.uint8) * 255).save(OUT / "fork_walk.png", optimize=True)
-json.dump({"picture": "fork.png", "walk": "fork_walk.png", "sky": "464058", "lit": True, "size": [W, H], "start": START, "zones": {},
+json.dump({"picture": "fork.png", "walk": "fork_walk.png", "sky": "464058", "lit": True, "size": [W, H], "start": START, "face": [-1, 0], "zones": {},
            "braziers": BRAZIERS, "lamps": LAMPS,
            # 곡은 새 굴과 같은 임시 곡입니다
            "music": ["drums_of_the_deep", -4.0, 8.0], "unarmed": True, "guest": ["reed", *REED], "lead": LEAD, "pace": PACE, "barred": BARRED, "stroll": STROLL,

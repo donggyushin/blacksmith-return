@@ -9,6 +9,8 @@ extends Node
 
 const TITLE := "res://scenes/title.tscn"
 
+## 다른 시험(tests/journey.gd)이 껐다 켜는 손(_same, _reopen, _opened)만 빌려 쓸 때 켭니다. 제 차례의 시험은 하지 않습니다.
+var lent := false
 var world: Fight
 var _shots := ""
 var _failed := 0
@@ -16,6 +18,8 @@ var _count := 0
 
 
 func _ready() -> void:
+	if lent:
+		return
 	Engine.time_scale = 2.0      # 긴 장면을 기다리는 시간을 줄입니다. 한 프레임이 1/30초로, 게임이 한 번에 나아가는 가장 큰 걸음입니다
 	var parts := ["first", "back", "maps"]
 	for arg in OS.get_cmdline_user_args():
