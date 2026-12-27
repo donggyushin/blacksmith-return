@@ -218,6 +218,7 @@ func _resume(saved: Dictionary) -> void:
 			_win()
 		else:
 			world.freeze(Passage.LIGHT)      # 곧바로 시작하는 싸움에서, 화면이 다 밝아지기도 전에 베이지 않습니다
+			world.hero.safe = 0.0            # 멈춰 있는 동안 깜빡이다 만 모습(반투명)으로 서 있지 않습니다
 	world.passage.unpack(world.hero, saved.goods)
 	world.hero.hp = Rules.HERO.hp
 	Passage.brought.done = world.coach.done      # 맵의 처음으로 돌아가도, 이미 본 안내는 다시 나오지 않습니다
