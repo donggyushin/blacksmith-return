@@ -95,7 +95,7 @@ func _act(hero: Hero, rules: Dictionary) -> Vector2:
 			if _wait <= 0.0:
 				_wait = 1.6
 				_shoot("stolen")
-			if _heard(things[2].talk):
+			if _heard(things[2].talk + rules.done):
 				_go("bag")
 		"bag":      # 창을 열어 넘겨 봅니다. 게임은 멈추지 않습니다
 			if hero.bag.quick != ["potion", ""]:
@@ -127,7 +127,7 @@ func _held(ask: String, next: String) -> Vector2:
 
 
 func _open_box(hero: Hero, box: Prop, thing: Dictionary) -> Vector2:
-	if not _heard(thing.hint) or Rules.span(box.position - hero.position) > box.radius + 66.0:
+	if not _heard(thing.hint) or Rules.span(box.position - hero.position) > box.radius + 66.0 or (_round == 1 and not _heard(thing.nudge)):      # 둘째 바퀴에는 머뭇거려 봅니다
 		return _walk(Fight._point(thing.at))
 	hero.facing = (box.position - hero.position).normalized()
 	if _wait <= 0.0:

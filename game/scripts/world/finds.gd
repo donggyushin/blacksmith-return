@@ -2,12 +2,14 @@ class_name Finds
 extends Node
 ## 뒤져서 찾는 방(맵 json 의 finds. 우두머리의 방은 tools/art/lair.py 의 FINDS). 싸움이 없는 방이라 조작을 빼앗지 않고, 말도 말풍선으로 흘러갑니다.
 ## 찾을 것(things)마다: 다가가면(near) hint 를 말합니다. hits 가 있으면 그만큼 베어야 열리고(first 는 처음 벤 순간의 말), 없으면 다가가기만 해도 얻습니다.
+## 베어야 열리는 것 곁에서 베지 않고 PUZZLED 초를 머뭇거리면 nudge 로 귀띔합니다. 다 찾으면 마지막 말 뒤에 done 이 이어집니다.
 ## 얻으면 소품이 shut 에서 open 으로 바뀌고(open 이 없으면 사라짐), 물건(gains)과 금화(gold)를 챙기며 talk 를 말합니다.
 ## 무기와 뒤의 이야기에 쓰일 물건이라, 다 챙기기 전에는 나가지 못합니다. 나가려 하면(edge) 동행이 아직 챙기지 않은 첫째 것의 left 를 말합니다.
 
 const WEAPONS := {"sword": "내 칼을 되찾았습니다"}
 const GAP := 0.22         # 한 사람의 말이 끝나고 다음 말까지
 const SHAKE := 0.26       # 베인 소품이 흔들리는 시간
+const PUZZLED := 5.0
 
 var world: Fight
 ## 이미 찾은 것의 이름. 저장(core/save.gd)도 이것을 적습니다.
@@ -21,6 +23,7 @@ var _told := {}
 var _lines: Array = []    # 이어서 할 말
 var _talk := ""           # 지금 하는 말의 이름
 var _wait := 0.0
+var _puzzled := 0.0
 var _rattle := {}         # 이름 → 흔들릴 남은 시간
 
 
@@ -51,6 +54,7 @@ func reset(already: Array = []) -> void:
 	_rattle.clear()
 	_lines.clear()
 	_talk = ""
+	_puzzled = 0.0
 	for id: String in _glints:
 		_show(id)
 	if already.is_empty():
@@ -80,6 +84,9 @@ func step(dt: float) -> void:
 		if thing.has("hits"):
 			if _lines.is_empty() and _wait <= 0.0:      # 하던 말이 끝난 뒤에 말합니다
 				_say(thing.id + "?", thing.get("hint", []))
+				_puzzled += dt
+				if _puzzled > PUZZLED and not _hits.has(thing.id):
+					_say(thing.id + "~", thing.get("nudge", []))
 		else:
 			_find(thing)
 
@@ -136,7 +143,7 @@ func _find(thing: Dictionary) -> void:
 	if thing.has("gold"):
 		bag.earn(int(thing.gold))
 		world.hud.notice("icon_gold", "금화 +%d" % int(thing.gold))
-	_say(thing.id, thing.get("talk", []), 0.35)
+	_say(thing.id, thing.get("talk", []) + (_rules.get("done", []) if found.size() == _rules.things.size() else []), 0.35)
 
 
 ## lines 를 after 초 뒤부터 이어서 말합니다. 같은 말(key)은 한 번만 하지만, 다른 말에 끊겨 다 하지 못한 것은 나중에 다시 합니다.
