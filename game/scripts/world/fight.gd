@@ -364,6 +364,7 @@ func _make_fires() -> void:
 
 ## 맵의 처음부터 다시 합니다. `-- --fight=2 --scene` 을 적으면 그 싸움 앞의 장면부터 봅니다.
 func restart() -> void:
+	passage.reopen()
 	_seen.clear()
 	_heard.clear()
 	_camp = Vector2.INF

@@ -179,8 +179,7 @@ func _go_east() -> void:
 	_check("건너편에서 이어지고, 배에는 할 일이 없다 %s" % world.hero.position.round(), world.ferry.beat == "free" and world.hero.position.x > world.map_size.x * 0.5)
 	if not await _go_to(Vector2(6300, 1270), func() -> bool: return world.passage.busy, 24.0):
 		return
-	await _frames(70)
-	_shoot("unmade")
+	_over = not await _over_again()
 
 
 # --- 맵을 넘어가기 ---
