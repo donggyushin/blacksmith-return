@@ -1486,6 +1486,7 @@ func hero_strike(rules: Dictionary) -> void:
 		_shake = maxf(_shake, 4.0)
 	barricade.struck(rules, burning)
 	finds.struck(rules)
+	herd.struck(rules)
 	if burning:
 		_leave_fire(rules.get("fire", ""))
 
@@ -1519,6 +1520,7 @@ func hero_release() -> void:
 	flare()
 	barricade.scorched()
 	finds.struck({"reach": heat.reach, "arc": 360.0})
+	herd.struck({"reach": heat.reach, "arc": 360.0})
 
 
 ## 치켜든 대검에서 불이 터지는 모습. 아무도 다치지 않아 연출(comeback.gd)에서도 씁니다.

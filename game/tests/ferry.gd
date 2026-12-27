@@ -7,6 +7,7 @@ extends Node
 ##   --only=solve   잘못 태우는 것 없이 되는 차례로만.
 ##   --only=early   첫 배가 뜨기도 전에 슬라임부터 잡아 와서 풀기.
 ##   --only=hunt    슬라임 몰기만 되풀이해 걸리는 시간을 잽니다(--map=frontier_back --tries=30). --naive 는 돌아가서 몰 줄 모르고 곧장 쫓아가기만 하는 사람입니다.
+##   --only=swat    처음 지나는 길의 꽃밭에서 순한 슬라임을 칼, 대검, 불타는 대검으로 베어 봅니다(--map=frontier). 베이지 않고 튕겨 달아나기만 하는지.
 ##   --every=0.5    촘촘히 찍음.   --fast  배가 건너는 동안 Q 를 누르고 있음.
 
 const STEP := 12.0         # 가려는 자리에 이만큼 가까우면 다 온 것으로 봅니다
@@ -50,6 +51,8 @@ func _ready() -> void:
 	world._bot = null      # 사람과 똑같이 키 입력으로 움직입니다
 	if _only == "hunt":
 		await _hunts()
+	elif _only == "swat":
+		await _swat()
 	elif _leg == "fetch":
 		await _fetch()
 	elif _leg == "again":
@@ -504,6 +507,51 @@ func _hunts() -> void:
 	times.sort()
 	print("슬라임 몰기 %d번(문에서부터): 가운데 %.1f초, 가장 짧게 %.1f초, 가장 길게 %.1f초 %s" % [_tries, times[times.size() / 2], times[0], times[-1], times.map(func(t: float) -> int: return roundi(t))])
 	_end("OK" if times[-1] < 60.0 else "FAIL 너무 오래 걸림")
+
+
+## 길에서 슬라임 베는 법을 배운 사람이, 문 앞의 순한 슬라임도 베려고 합니다. 세 가지 무기로 네 번씩 맞힙니다.
+func _swat() -> void:
+	var hero := world.hero
+	var herd := world.herd
+	var many := herd.critters.size()
+	hero.position = world.settle(Vector2(herd._meadow.position.x + 60.0, herd._meadow.get_center().y))
+	hero.owned.assign(["sword", "great"])
+	await _frames(20)
+	for arm: String in ["sword", "great", "fire"]:
+		hero.wield("sword" if arm == "sword" else "great")
+		var goal := herd.knocked + 4
+		var from := _clock
+		while herd.knocked < goal and _clock - from < 60.0:
+			if arm == "fire":
+				hero.ablaze = 5.0
+			var near: Critter = herd.critters[0]
+			for one in herd.critters:
+				if Rules.span(one.position - hero.position) < Rules.span(near.position - hero.position):
+					near = one
+			if Rules.span(near.position - hero.position) > 120.0:
+				_steer_to(near.position if world.open_line(hero.position, near.position) else world.way_to(hero.position, near.position)[0])
+				await _frames(1)
+				continue
+			_let_go()
+			hero.facing = (near.position - hero.position).normalized()
+			var before := herd.knocked
+			await _tap(KEY_Q)
+			await _frames(16)
+			if herd.knocked > before:
+				await _frames(6)
+				_shoot("swat_" + arm)
+			await _frames(16)
+		_let_go()
+		print("%s: 네 번 맞히는 데 %.1f초, 남은 슬라임 %d" % [arm, _clock - from, herd.critters.filter(func(one: Critter) -> bool: return one.visible).size()])
+		if herd.knocked < goal:
+			_end("FAIL %s 로 순한 슬라임을 맞히지 못함(%d번, 주인공 %s %s, 슬라임 %s)" % [arm, herd.knocked, hero.position.round(), hero.state, herd.critters.map(func(one: Critter) -> Vector2: return one.position.round())])
+			return
+	await _frames(120)
+	for one in herd.critters:
+		if not one.visible or not herd._meadow.has_point(one.position):
+			_end("FAIL 순한 슬라임이 베였거나 꽃밭을 벗어남 %s" % one.position)
+			return
+	_end("OK 순한 슬라임 %d마리가 모두 그대로" % many if herd.critters.size() == many and not world.fighting else "FAIL 싸움이 벌어짐")
 
 
 # --- 손과 눈 ---

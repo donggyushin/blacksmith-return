@@ -50,6 +50,7 @@ var _legs := 60.0         # 앉으면 뱃전에 가려지는 다리의 길이
 var _sizes := {}          # 시트마다의 [키, 너비]. ferry.py 가 그림에서 재어 적습니다
 var _looks := {}          # 손에 든 것마다 갈아입을 시트의 이름
 var _brow: Array = []     # 얼굴의 자리 [발에서 잰 x, y, 한 변]
+var _bowl: Array = []     # 그릇의 자리 [발에서 잰 x, y]. 빈손이 있으면 그 손이고, 두 손이 무기를 쥐었으면 발치입니다. 비어 있으면 등에 가려 보이지 않습니다
 var _seated := Sprite2D.new()      # 배에 앉아 허리 위만 보이는 모습
 var _hand := Sprite2D.new()
 var _spit := Node2D.new()
@@ -77,6 +78,7 @@ func outfit(row: Dictionary) -> void:
 	_legs = row.legs
 	_sizes = row.size
 	_brow = row.face
+	_bowl = row.get("bowl", [])
 	_looks = row.get("looks", {}).merged({"": row.who})
 	_age = home.x * 0.013
 	for part: Sprite2D in [_seated, _hand]:
@@ -160,7 +162,7 @@ func walk(to: Vector2, speed := RUN, then := Callable()) -> void:
 	following = false
 	_leap = -1.0
 	_air = 0.0
-	_run_speed = speed * (HEAVY if tall > 180.0 else 1.0)
+	_run_speed = speed * (HEAVY if tall > 180.0 and figure.columns("run") == 0 else 1.0)
 	_after = then
 	if world.open_line(position, to):
 		_road.assign([to])
@@ -188,6 +190,12 @@ func tag_along() -> void:
 	following = true
 	_met = true
 	_trail.clear()
+
+
+## 이 자리에 서서 기다리다가, 주인공이 다가오면 그때부터 따라다닙니다.
+func wait_up() -> void:
+	tag_along()
+	_met = false
 
 
 func look_at_spot(at: Vector2) -> void:
@@ -300,24 +308,20 @@ func _seen() -> float:
 	return tall - _legs if aboard else tall * LOW.get(_acting, 1.0)
 
 
-## 손에 든 그릇과, 앞에 내놓은 가마솥.
+## 손에 들거나 발치에 내려놓은 그릇과, 앞에 내놓은 가마솥.
 func _show_hand(up: float) -> void:
-	_hand.visible = held in ["bowl", "pot"]
+	_hand.visible = held == "pot" or (held == "bowl" and not _bowl.is_empty())
 	if not _hand.visible:
 		return
 	_hand.texture = load(ART % ("cauldron" if held == "pot" else held))
 	var size := _hand.texture.get_size()
-	var wave := sin(_age * 9.0)
 	_hand.offset = -Vector2(size.x * 0.5, size.y)
 	_hand.scale = Vector2.ONE
 	if held == "pot":      # 배에서는 뱃전 뒤에 낮게 안아 옆 사람의 얼굴을 가리지 않습니다
-		_hand.position = Vector2(0, up + (44.0 if aboard else 14.0) - 5.0 * absf(wave))
+		_hand.position = Vector2(0, up + (44.0 if aboard else 14.0) - 5.0 * absf(sin(_age * 9.0)))
 		_hand.scale = Vector2.ONE * (0.8 if aboard else 1.0)
-	elif glee > 0.0:      # 신이 나면 높이 흔듭니다
-		_hand.position = Vector2(wide * 0.40, up - _seen() * 0.62 + 8.0 * absf(wave))
-	else:                 # 먹을 때는 가슴 앞에 듭니다. 등을 보이고 서면 몸에 가립니다
-		_hand.position = Vector2(facing.x * wide * 0.2, up - _seen() * 0.42 + 2.0 * wave)
-		_hand.visible = facing.y > -0.35
+	else:
+		_hand.position = Vector2(_bowl[0], _bowl[1] + (up if _bowl[1] < 0.0 else 0.0))      # 발치의 그릇은 몸이 뛰어도 가만히 있습니다
 
 
 ## 으르렁거리며 흘리는 침.

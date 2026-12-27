@@ -49,6 +49,7 @@ var _west := false                # 서쪽 문으로 되돌아가는 중인지
 var _eager := false               # 셋째 배에 졸개 오크가 제가 먼저 올라탔는지
 var _road: Array[Vector2] = []    # 연출에서 주인공이 걸어갈 길
 var _gaze := Vector2.INF          # 연출이 정한 카메라의 자리
+var _pan: Tween                   # 카메라의 자리를 천천히 옮기는 중이면 그것
 var _double := Traveler.new()     # 배에 탄 주인공. 진짜 주인공은 걸을 자리에 묶여 있어, 타는 동안 숨기고 대신 태웁니다
 var _camp := Node2D.new()         # 저쪽에 건 가마솥과 모닥불
 var _pot := Sprite2D.new()
@@ -195,6 +196,8 @@ func reset() -> void:
 	_eager = false
 	_road.clear()
 	_brisk = false
+	if _pan:
+		_pan.kill()
 	_gaze = Vector2.INF
 	_heal = 0.0
 	_camp.visible = false
@@ -742,6 +745,8 @@ func _hand_back(next := "load") -> void:
 	world.over = false
 	world.hud.visible = true
 	world.speech.clear()
+	if _pan:
+		_pan.kill()
 	_gaze = Vector2.INF
 
 
@@ -963,10 +968,20 @@ func _feast(run: int) -> void:
 	for one: Traveler in folk.values():
 		one.glee = 0.0
 	folk.boss.motion = "stir"
+	# 리드가 앞서 달려가, 다음에 갈 길을 알려 줍니다
+	var reed: Traveler = folk.reed
+	reed.held = ""
+	reed.walk(Fight._point(_rules.onward.stand))
+	_pan = create_tween()
+	_pan.tween_property(self, "_gaze", Fight._point(_rules.onward.look), 1.2).set_trans(Tween.TRANS_SINE)
+	if not await _until(reed.idle, 4.0, run):
+		return
+	reed.facing = Vector2.DOWN
+	if not await _tell("onward", run):
+		return
 	_dismount(_double.position)
 	_hand_back("free")
-	folk.reed.held = ""
-	folk.reed.tag_along()
+	reed.wait_up()
 	_write_down()
 
 

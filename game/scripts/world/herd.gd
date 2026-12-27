@@ -19,6 +19,7 @@ var runt: Traveler
 ## 지금의 마디: "" 구경거리, tag 졸개 오크가 따라다님, wait 냄비를 들고 기다림, catch 덮는 중. 시험이 읽습니다.
 var beat := ""
 var hunt := 0.0              # 쫓은 시간
+var knocked := 0             # 무기로 튕겨 낸 횟수. 시험이 셉니다
 var _meadow := Rect2()
 var _stand := Vector2.ZERO
 var _homes: Array[Vector2] = []
@@ -123,6 +124,16 @@ func step(dt: float) -> void:
 				_catch(close)
 			elif hunt > CREEP[0]:
 				runt.walk(close.position, CREEP[1])
+
+
+## 주인공이 휘두른 무기(rules 의 reach, arc)나 대검의 불에 닿은 슬라임은, 베이지 않고 공처럼 튕겨 납니다. 닿은 것이 있으면 true.
+func struck(rules: Dictionary) -> bool:
+	var hero := world.hero
+	var hit := critters.filter(func(one: Critter) -> bool: return one.visible and Rules.in_arc(hero.position, hero.facing, one.position, Critter.WIDE, rules.reach, rules.arc))
+	for one: Critter in hit:
+		one.bounce((one.position - hero.position).normalized() if one.position != hero.position else hero.facing)
+	knocked += hit.size()
+	return not hit.is_empty()
 
 
 ## 졸개 오크에게 가장 가까운 슬라임.

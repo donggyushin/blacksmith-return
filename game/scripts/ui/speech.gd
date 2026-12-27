@@ -58,10 +58,14 @@ func step(dt: float) -> void:
 	for line: Dictionary in _said.duplicate():
 		var before: float = line.t
 		line.t += dt
-		# 뒷말이 나오면 앞말은 바로 물러나, 가까이 선 두 사람의 말이 겹치지 않습니다
+		# 뒷말이 나오면 앞말은 바로 물러나, 가까이 선 두 사람의 말이 겹치지 않습니다. 같은 사람의 앞말은 그 자리에서 지웁니다
 		if before < 0.0 and line.t >= 0.0:
-			for other: Dictionary in _said:
-				if other != line and other.t >= 0.0:
+			for other: Dictionary in _said.duplicate():
+				if is_same(other, line) or other.t < 0.0:
+					continue
+				if other.who == line.who:
+					_said.erase(other)
+				else:
 					other.t = maxf(other.t, other.stay - 0.08)
 		# 말하던 사람이 쓰러지면 말도 끊깁니다
 		if line.t > line.stay or not is_instance_valid(line.who) or not line.who.alive():

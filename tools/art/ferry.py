@@ -66,15 +66,15 @@ def by_camp(x, y):
 
 
 # 사람들. side 는 어느 편인지(us 우리, orc 오크), who 는 인물 시트의 이름(assets/characters/), near·far 는 이쪽과 저쪽에서 설 자리, legs 는 배에 앉으면 뱃전에 가려지는 다리의 길이,
-# face 는 화면 위의 표에 쓸 얼굴의 자리(발에서 잰 왼쪽 위 x, y 와 한 변), looks 는 무엇을 들면 갈아입을 시트(pot 앞에 내놓은 가마솥, lid 머리 위로 쳐든 냄비, catch 슬라임을 담아 안은 냄비)
+# face 는 화면 위의 표에 쓸 얼굴의 자리(발에서 잰 왼쪽 위 x, y 와 한 변), bowl 은 저쪽에서 국을 먹을 때 그릇의 자리(발에서 잰 x, y. 빈손이나, 두 손이 무기를 쥐었으면 발치. 없으면 등에 가려 보이지 않음), looks 는 무엇을 들면 갈아입을 시트(pot 앞에 내놓은 가마솥, lid 머리 위로 쳐든 냄비, catch 슬라임을 담아 안은 냄비)
 FOLK = [
-    {"id": "reed", "name": "리드", "side": "us", "who": "reed", "near": [1424, 1296], "far": by_camp(-164, 96), "legs": 58, "face": [-17, -157, 40]},
-    {"id": "elf", "name": "엘프", "side": "us", "who": "elf", "near": [1484, 1430], "far": by_camp(84, 104), "legs": 60, "face": [-20, -160, 40]},
+    {"id": "reed", "name": "리드", "side": "us", "who": "reed", "near": [1424, 1296], "far": by_camp(-164, 96), "legs": 58, "face": [-17, -157, 40], "bowl": [26, -54]},
+    {"id": "elf", "name": "엘프", "side": "us", "who": "elf", "near": [1484, 1430], "far": by_camp(84, 104), "legs": 60, "face": [-20, -160, 40], "bowl": [-26, -62]},
     {"id": "priest", "name": "성직자", "side": "us", "who": "priest", "near": [1572, 1330], "far": by_camp(-48, 116), "legs": 52, "face": [-18, -150, 40]},
     {"id": "boss", "name": "대장 오크", "side": "orc", "who": "orc_boss", "near": [1330, 1612], "far": by_camp(8, -62), "legs": 86, "face": [-38, -221, 80], "looks": {"pot": "orc_boss_bare"}},
-    {"id": "axe", "name": "도끼 오크", "side": "orc", "who": "orc_axe", "near": [1520, 1650], "far": by_camp(-206, -78), "legs": 84, "face": [-37, -229, 80]},
-    {"id": "club", "name": "몽둥이 오크", "side": "orc", "who": "orc_club", "near": [1120, 1650], "far": by_camp(214, -72), "legs": 78, "face": [-40, -223, 80]},
-    {"id": "runt", "name": "졸개 오크", "side": "orc", "who": "orc_runt", "near": [1214, 1494], "far": by_camp(262, 62), "legs": 34, "face": [-35, -119, 60], "looks": {"lid": "orc_runt_pot", "catch": "orc_runt_hug"}},
+    {"id": "axe", "name": "도끼 오크", "side": "orc", "who": "orc_axe", "near": [1520, 1650], "far": by_camp(-206, -78), "legs": 84, "face": [-37, -229, 80], "bowl": [74, 8]},
+    {"id": "club", "name": "몽둥이 오크", "side": "orc", "who": "orc_club", "near": [1120, 1650], "far": by_camp(214, -72), "legs": 78, "face": [-40, -223, 80], "bowl": [-70, 8]},
+    {"id": "runt", "name": "졸개 오크", "side": "orc", "who": "orc_runt", "near": [1214, 1494], "far": by_camp(262, 62), "legs": 34, "face": [-35, -119, 60], "bowl": [-26, -22], "looks": {"lid": "orc_runt_pot", "catch": "orc_runt_hug"}},
 ]
 # 만남의 대화([누가, 말, 말하기 전에 일어나는 일]. grab 은 졸개 오크가 주인공의 대검에 달라붙음). 규칙 둘과, 같은 편과 적에 대한 문답은 기획자가 정한 것이고 나머지는 초안입니다.
 # 오크는 말이 짧고 셈이 서툽니다: 낱말만 잇고, 셋이 넘으면 "많이"이고, 사이사이에 "취익" 하는 콧소리가 섞입니다
@@ -110,6 +110,7 @@ SAY = {
     "three": ["hero", "좋아, 이제 셋이야!"],
     "here": ["runt", "취익! 이리! 이리!"],
     "early": ["reed", "나루터는 저쪽이야."],
+    "onward": ["reed", "가자. 마을은 이 길 끝이야."],
 }
 # 수가 밀렸을 때: 맨 먼저 알아챈 오크의 말, 그다음 오크들의 말, 밀린 우리의 비명
 MORE = "하나, 둘, 많이! 우리가 더 많다! 취이익!"
@@ -148,7 +149,7 @@ HERD = {
 FERRY = {
     "seats": 3,                                       # 딱 이만큼 타야 뜹니다
     "steer": "hero", "steer_far": by_camp(160, 118),  # 사슬을 푸는 사람(맨 마지막 배에만 탐)과, 건너가서 설 자리
-    "hero": {"id": "hero", "name": "", "side": "us", "who": "hero_great", "near": [0, 0], "far": [0, 0], "legs": 58, "face": [-22, -153, 40]},      # 배에 탄 주인공
+    "hero": {"id": "hero", "name": "", "side": "us", "who": "hero_great", "near": [0, 0], "far": [0, 0], "legs": 58, "face": [-22, -153, 40], "bowl": [-30, -54]},      # 배에 탄 주인공
     "shy": "runt",                                    # 제 무리가 이쪽에 남아 있는 동안은 타지 않고, 다 건너가면 제가 먼저 올라탑니다
     "boat": {"near": [NEAR_DECK[0] + 340, EDGE + 172], "far": [FAR_DECK[0] + 122, EDGE + 172], "time": 6.6, "back": 3.0},
     "deck": [NEAR_DECK, FAR_DECK], "post": [NEAR_DECK[0] + 14, EDGE + 14], "chalk": [1150, 1376],
@@ -158,8 +159,9 @@ FERRY = {
     "door": [360, 1210, 80],                          # 들어온 문 [x, y, 반지름]. 만나기 전에는 되돌아가지 못합니다
     "scare": {"near": [1480, 1430], "far": [5010, 1380]},      # 이쪽과 저쪽이 밀렸을 때 카메라의 자리
     "dock": [1870, 1430],                             # 선착장에서 태우는 동안 카메라가 당겨 가는 자리. 배와 사람들이 함께 보입니다
-    "meet": {"from": 1010, "stand": [1212, 1392], "side": [1136, 1340], "look": [1410, 1396], "talk": MEET},      # 주인공의 x 가 from 을 넘으면 만납니다
+    "meet": {"from": 1010, "stand": [1212, 1392], "side": [1136, 1340], "look": [1410, 1442], "talk": MEET},      # 주인공의 x 가 from 을 넘으면 만납니다
     "feast": {"look": by_camp(20, -48), "slime": by_camp(330, 90), "talk": FEAST},      # 카메라의 자리, 냄비에서 풀려난 슬라임이 노는 자리
+    "onward": {"stand": [5910, 1318], "look": [5740, 1330]},      # 다 먹은 뒤 리드가 앞서 달려가 다음 길(동쪽 끝)을 알려 주는 자리와, 그때의 카메라. 돌계단은 구경하는 언덕으로 가는 곁길입니다
     "say": SAY, "more": MORE, "threat": THREAT, "scream": SCREAM, "hints": HINTS, "herd": HERD,
 }
 DATA = {
