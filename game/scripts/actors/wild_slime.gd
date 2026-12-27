@@ -58,6 +58,7 @@ func _become() -> void:
 	core = 36.0 if size == "big" else 24.0
 	budge = 5.0
 	figure.dye(COLORS[color][0], COLORS[color][1], COLORS[color][2])
+	_blink = 0.3      # 젤리는 본디 밝아서 사람처럼 번쩍이면 새하얘집니다
 	_wait = randf_range(rules.pause[0], rules.pause[1])
 
 
@@ -391,7 +392,7 @@ func _show(_moved: float) -> void:
 		"swell":
 			var x := clampf(t / Rules.JELLY.swell, 0.0, 1.0)
 			figure.position.x = roundf(sin(t * 80.0) * 2.0 * x)
-			figure.light(0.25 + 0.75 * x)
+			figure.light(lerpf(0.08, 0.3, x))      # 더 밝히면 젤리의 빛깔이 하얗게 날아갑니다
 			figure.show_frame("swell", clampi(int(x * figure.columns("swell")), 0, maxi(figure.columns("swell") - 1, 0)), facing)
 		_:
 			figure.position.x = 0.0

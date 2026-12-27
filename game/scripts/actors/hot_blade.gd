@@ -80,7 +80,7 @@ func follow(dt: float) -> void:
 	# 칼날의 불빛이 굴과 주인공을 비춥니다
 	var bright := 0.16 * _seen * _seen + 0.78 * _fire
 	_lamp.position = _place((line[0] + line[1]) * 0.5) + Vector2(0, 30)
-	_lamp.energy = bright * (1.0 + 0.07 * sin(_clock * 17.0) + 0.05 * sin(_clock * 31.0))
+	_lamp.energy = _hero.world.glare() * bright * (1.0 + 0.07 * sin(_clock * 17.0) + 0.05 * sin(_clock * 31.0))
 	_lit = true
 	_hero.figure.light(0.20 * _fire + 0.05 * _seen)
 	# 불티: 뜨거울수록 자주, 휘두르는 동안에는 더 많이

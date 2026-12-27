@@ -1759,6 +1759,11 @@ func cut_to(at: Vector2) -> void:
 	_camera.position = at
 
 
+## 불타는 대검과 바닥의 불이 둘레를 비추는 정도. 햇빛이 환한 맵에서는 옅어야 땅과 적이 하얗게 날아가지 않습니다.
+func glare() -> float:
+	return 1.0 if _data.get("lit", false) else 0.3
+
+
 ## 화면을 sec 초 동안 멈춥니다(크게 맞부딪친 순간).
 func freeze(sec: float) -> void:
 	_stop = maxf(_stop, sec)
