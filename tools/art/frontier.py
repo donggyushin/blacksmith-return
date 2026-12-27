@@ -122,7 +122,7 @@ BREEZE = [{"kind": "spore", "in": [0, 1400, 2620, 2200]}, {"kind": "pollen", "in
 VISTA = {"at": [5000, 1500], "look": [1760, 1050]}
 # 문 앞 꽃밭에서 뛰노는 작은 슬라임들. 싸우지 않고, 다가가면 달아납니다. 길을 처음 지날 때부터 보입니다
 CRITTERS = [["pink", 4960, 1130], ["mint", 5230, 1080], ["yellow", 5120, 1200]]
-DATA = {"vista": VISTA, "breeze": BREEZE, "critters": CRITTERS, "music": ["skye_cuillin", -7.5, 8.0], "start": [430, 3110], "great": True, "guest": ["reed", 330, 3140], "route": ROUTE, "side": SIDE, "fights": FIGHTS, "camps": CAMPS, "items": ITEMS, "exits": EXITS, "remarks": REMARKS}
+DATA = {"vista": VISTA, "breeze": BREEZE, "critters": CRITTERS, "music": ["overworld_folk", -13.5, 23.0975], "start": [430, 3110], "great": True, "guest": ["reed", 330, 3140], "route": ROUTE, "side": SIDE, "fights": FIGHTS, "camps": CAMPS, "items": ITEMS, "exits": EXITS, "remarks": REMARKS}
 ALSO = {"frontier_back": {"start": [5850, 930], "guest": ["reed", 5780, 960], "route": None, "side": None, "fights": [], "camps": [], "items": [], "remarks": []}}
 BAKED = [("stairs_cliff", 4560, 1486)]                 # 절벽을 오르는 돌계단의 아래 끝(x, 화면 y)
 ALWAYS = ("gate", "arch_root_l", "arch_root_r")        # 땅에 굽지 않고 늘 게임의 물건으로 둘 것
