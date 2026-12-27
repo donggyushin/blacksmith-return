@@ -17,6 +17,7 @@ const KEYS := {
 	"slot_2": [KEY_2],
 	"bag": [KEY_I, KEY_TAB],
 	"map": [KEY_M],
+	"hint": [KEY_H],         # 퍼즐(나룻배)에서 막혔을 때 한 단계씩 듣는 힌트
 	"restart": [KEY_R],      # 끝 화면에서만 읽으므로 기술 키와 겹쳐도 됩니다
 	"pause": [KEY_ESCAPE],
 }

@@ -3,7 +3,7 @@ extends Node
 ## 저장과 이어하기. 기록은 하나이고 저절로 저장됩니다. Fight 에 하나씩 딸려 세상을 지켜보다가, 이어 할 자리가 바뀌면 파일에 적습니다.
 ## 맵과 장면의 이름은 모르므로, 새 맵이나 새 장면을 만들 때 따로 부를 것이 없습니다. 장면은 시작하는 그 프레임에 world.over 를 켜거나 cinema 를 열기만 하면 됩니다.
 ##
-## 저장하는 때: 맵에 들어섰을 때와, _place 가 적는 것이 하나라도 바뀌었을 때(싸움이 넘어감, 싸움 앞에 닿음, 쉼터를 지남, 가방을 챙김, 대검을 쥠, 방에서 무엇을 찾음, 막은 더미를 태움, 장면을 다 봄).
+## 저장하는 때: 맵에 들어섰을 때와, _place 가 적는 것이 하나라도 바뀌었을 때(싸움이 넘어감, 싸움 앞에 닿음, 쉼터를 지남, 가방을 챙김, 대검을 쥠, 방에서 무엇을 찾음, 막은 더미를 태움, 장면을 다 봄, 나룻배를 한 번 건넘).
 ## 장면이 나오거나 쓰러져 있는 동안에는 기다립니다. 그래서 장면 도중에 끄면 그 장면부터 다시 봅니다:
 ## 맵이 열리며 나오는 장면은 맵에 들어선 때부터, 이기자마자 이어지는 장면은 이긴 순간(won)부터 다시 흐르게 합니다. 이긴 싸움을 또 하지는 않습니다.
 ##
@@ -33,7 +33,8 @@ const FIELDS := {
 	"taken": [],         # 이미 주운 물건이 놓여 있던 자리
 	"found": [],         # 뒤지는 방에서 이미 찾은 것(Finds.found)
 	"burnt": false,      # 길을 막은 더미가 타서 트였는지(Barricade.open)
-	"fallen": [],        # 몰래 지나가는 굴에서 이미 쓰러뜨린 보초의 차례
+	"fallen": [],        # 몰래 지나가는 굴이나 넓은 길에서 이미 쓰러뜨린 적의 차례
+	"tale": {},          # 여정에서 벌어진 일(Passage.tale). 짐(goods)에도 들어 있고 그것으로 이어 합니다. 여기에는 바뀐 것을 알아채고 저장하려고 적습니다
 }
 
 ## 시작 화면이 연 기록. 게임이 열리면 이어하고 비웁니다.
@@ -45,6 +46,7 @@ var _fight := 0          # 마지막으로 조작할 수 있던 때의 싸움과
 var _seen := {}
 var _met := false
 var _begun := false
+var _fallen := []
 
 
 ## 저장할 파일. 조각만 열어 해 보는 판(-- --map=... 등)과 시험은 플레이어의 기록을 읽지도 쓰지도 않으므로 "" 입니다.
@@ -113,16 +115,19 @@ func _enter() -> void:
 	_seen = {}
 	_met = false
 	_begun = not (world.over or world.cinema.busy)
+	_fallen = []
 	_keep()
 
 
 func _process(_delta: float) -> void:
 	var calm := world.hero.alive() and not (world.over or world.cinema.busy or world.passage.busy)
 	if calm:
-		_met = (world.fighting and not _rules(world.fight).get("sneak", false)) or (_met and world.fight == _fight)
+		_met = (world.fighting and not Fight.loose(_rules(world.fight))) or (_met and world.fight == _fight)
 		_fight = world.fight
 		_seen = world._seen.duplicate()
 		_begun = true
+		if not world.fighting:      # 무리 하나를 다 이긴 뒤에 한 번만 저장합니다
+			_fallen = _count()
 	var place := _place()
 	if (calm or place.won) and place != _kept:
 		_keep()
@@ -145,21 +150,29 @@ func _place() -> Dictionary:
 		"found": world.finds.found.duplicate(),
 		"burnt": world.barricade.open,
 		"seen": _seen,
+		"fallen": _fallen,
+		"tale": world.passage.tale.duplicate(true),
 	}
+
+
+## 굴이나 넓은 길에서 이미 쓰러뜨린 적의 차례.
+func _count() -> Array:
+	var rules := _rules(world.fight)
+	if not Fight.loose(rules):
+		return []
+	var living := world.foes.filter(func(foe: Bandit) -> bool: return foe.alive()).map(func(foe: Bandit) -> int: return foe.number)
+	return range(rules.enemies.size()).filter(func(number: int) -> bool: return not living.has(number))
 
 
 func _keep() -> void:
 	_kept = _place()
 	var laid := world._pickups.map(func(pickup: Pickup) -> Vector2: return pickup.position)
-	var living := world.foes.filter(func(foe: Bandit) -> bool: return foe.alive()).map(func(foe: Bandit) -> int: return foe.number)
-	var guards: int = _rules(_kept.fight).enemies.size() if _rules(_kept.fight).get("sneak", false) else 0
 	var what := _kept.merged({
 		"version": VERSION,
 		"map": Passage.brought.get("map", Fight.FIRST_MAP),
 		"entry": Passage.brought,
 		"goods": world.passage.belongings(),
 		"taken": world._data.get("items", []).map(func(row: Array) -> Vector2: return Vector2(row[1], row[2])).filter(func(at: Vector2) -> bool: return not laid.has(at)),
-		"fallen": range(guards).filter(func(number: int) -> bool: return not living.has(number)),
 	})
 	if _write(what):
 		world.hud.saved()
@@ -205,6 +218,7 @@ func _resume(saved: Dictionary) -> void:
 	_seen = world._seen.duplicate()
 	_met = saved.met
 	_begun = saved.begun
+	_fallen = saved.fallen.duplicate()
 	for id: String in _place():      # 이어하기만 했을 때는 다시 저장하지 않습니다
 		_kept[id] = saved[id]
 

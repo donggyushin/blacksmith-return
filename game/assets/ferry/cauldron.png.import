@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b7jddy6ehwasm"
-path="res://.godot/imported/ferry.webp-9e33e63ef08cc5b98cfeeb9f5c98843f.ctex"
+uid="uid://dxnngjk82roq1"
+path="res://.godot/imported/cauldron.png-aa74d95595baae4ec82173df8c1b1dec.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/loading/ferry.webp"
-dest_files=["res://.godot/imported/ferry.webp-9e33e63ef08cc5b98cfeeb9f5c98843f.ctex"]
+source_file="res://assets/ferry/cauldron.png"
+dest_files=["res://.godot/imported/cauldron.png-aa74d95595baae4ec82173df8c1b1dec.ctex"]
 
 [params]
 

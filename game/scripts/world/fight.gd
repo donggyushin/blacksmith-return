@@ -41,6 +41,10 @@ var lockup := Lockup.new()
 var plan := Plan.new()
 ## 뒤져서 찾는 방(맵 json 의 finds).
 var finds := Finds.new()
+## 하늘 나룻배의 퍼즐(맵 json 의 ferry).
+var ferry := Ferry.new()
+## 꽃밭의 순한 슬라임과, 그 하나를 몰아 냄비에 담는 놀이(맵 json 의 critters, herd).
+var herd := Herd.new()
 ## 고블린이 낚아챈 것과, 바닥에 쏟아진 것.
 var loot := Loot.new()
 ## 절벽 너머로 멀리 내려다보이는 계곡(맵 json 의 vista). 없으면 null.
@@ -102,6 +106,7 @@ var _first := 0
 ## 앞의 싸움이 끝난 뒤 숨을 돌리는 시간. 그동안은 다음 적에게 다가가도 싸움이 시작되지 않습니다(베면 시작됩니다).
 var _calm := 0.0
 const CALM := 2.5
+var _chased := 0.0        # 넓은 길에서, 덤비는 적이 마지막으로 가까이 있던 때(clock)
 var _gate: Node2D
 var _bot: Node
 var _drop := 0.0
@@ -223,6 +228,14 @@ func _ready() -> void:
 	_camera.limit_top = 0
 	_camera.limit_right = int(map_size.x)
 	_camera.limit_bottom = int(map_size.y)
+	ferry.world = self
+	add_child(ferry)
+	if _data.has("ferry"):
+		ferry.setup(_data.ferry)
+	herd.world = self
+	add_child(herd)
+	if _data.has("critters") and _data.has("meadow"):
+		herd.setup(_data)
 	add_child(hud)
 	coach.world = self
 	add_child(coach)
@@ -234,6 +247,7 @@ func _ready() -> void:
 	add_child(map_window)
 	menu.map = map_window
 	add_child(menu)
+	speech.hud = hud
 	add_child(speech)
 	add_child(dialog)
 	cinema.world = self
@@ -269,7 +283,7 @@ func _ready() -> void:
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -381,9 +395,9 @@ func _retry() -> void:
 	hero.bag = Bag.new()
 	var living := foes.filter(func(f: Bandit) -> bool: return f.alive()).map(func(f: Bandit) -> int: return f.number)
 	begin(fight)
-	if rules.get("sneak", false):
+	if loose(rules):
 		for foe: Bandit in foes.duplicate():
-			if not living.has(foe.number):      # 이미 쓰러뜨린 보초는 다시 나오지 않습니다
+			if not living.has(foe.number):      # 이미 쓰러뜨린 적은 다시 나오지 않습니다
 				remove(foe)
 	for id: String in Items.START:
 		while bag.count(id) < Items.START[id]:
@@ -393,6 +407,8 @@ func _retry() -> void:
 	_keep_items(left)
 	hero.position = _point(rules.retry) if _camp == Vector2.INF else _camp
 	_camera.position = hero.position
+	if rules.get("wild", false):      # 덤비던 무리의 곡에서 맵의 곡으로
+		play_map_music()
 	_come_back()      # 마지막 적과 함께 쓰러져 아직 보지 못했으면 여기서 봅니다
 
 
@@ -428,6 +444,8 @@ func begin(index: int) -> void:
 	hero.bag.reset()
 	_lay_items()
 	finds.reset()
+	ferry.reset()
+	herd.reset()
 	hero.slide = Vector2.ZERO
 	hero.safe = 0.5
 	hero.facing = Vector2.UP
@@ -471,6 +489,7 @@ func begin(index: int) -> void:
 					(foe as Chief).only = arg.trim_prefix("--only=")
 		foe.sneaky = _data.fights[index].get("sneak", false)
 		foe.number = i
+		foe.group = look.get("pack", 0)
 		if list[i].size() > 4:
 			foe.group = list[i][3]
 			foe.set_watch(list[i][4])
@@ -522,6 +541,11 @@ func _process(delta: float) -> void:
 		if dialog.open:
 			if Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("roll"):
 				dialog.press()
+		elif ferry.on():      # 나루터에는 싸움이 없어, 공격 키로 태우고 내리고 사슬을 풉니다
+			if Input.is_action_just_pressed("attack"):
+				ferry.press()
+			elif not over and Input.is_action_just_pressed("roll"):
+				hero.press("roll")
 		elif over:
 			if Input.is_action_just_pressed("attack"):
 				grasp.press()
@@ -535,6 +559,9 @@ func _process(delta: float) -> void:
 			hero.press("attack")
 		elif Input.is_action_pressed("attack"):
 			hero.hold_attack()
+		if Input.is_action_just_pressed("hint"):
+			ferry.hint()
+			herd.hint()
 		if not over and Input.is_action_just_pressed("swap"):
 			hero.press("swap")
 		for i in 2:
@@ -572,8 +599,8 @@ func _process(delta: float) -> void:
 		scars.step(dt)
 		_keep_apart()
 		_check()
-		if fight >= _data.fights.size() or _data.fights[fight].get("sneak", false):      # 몰래 지나가는 굴은 보초를 남기고 떠날 수 있습니다
-			passage.step(_data.get("exits", []))
+		if fight >= _data.fights.size() or loose(_data.fights[fight]):      # 몰래 지나가는 굴과 넓은 길은 적을 남기고 떠날 수 있습니다
+			passage.step([] if ferry.shut() else _data.get("exits", []))
 	if guest:
 		guest.step(dt)
 		lure.step(dt)
@@ -589,6 +616,8 @@ func _process(delta: float) -> void:
 	_smoulder(dt)
 	_mind_edges(dt)
 	finds.step(dt)
+	ferry.step(dt)
+	herd.step(dt)
 	coach.step(real)
 	speech.step(real)
 	if not hero.alive():
@@ -797,9 +826,9 @@ func _mind_edges(dt: float) -> void:
 		_hold_back(_data.pack)
 	if _data.has("barred") and _hold_back(_data.barred) and guest:
 		guest.fetch()
-	var stay := finds.hold()
-	if not stay.is_empty():
-		_hold_back(stay)
+	for stay: Dictionary in [finds.hold(), ferry.hold()]:
+		if not stay.is_empty():
+			_hold_back(stay)
 
 
 ## 주인공을 rule.edge([x, y, 반지름]) 밖으로 세우고 동행이 rule.ask 를 말합니다. 막았으면 true.
@@ -821,6 +850,8 @@ func _hold_back(rule: Dictionary) -> bool:
 
 ## 주인공을 따라갈 때 카메라가 볼 자리.
 func _hero_view() -> Vector2:
+	if ferry.on():
+		return ferry.view()
 	return hero.position + Vector2(0, -50) + hero.facing * 26.0
 
 
@@ -854,6 +885,9 @@ func _check() -> void:
 		return
 	if _data.fights[fight].get("sneak", false):
 		_check_sneak()
+		return
+	if _data.fights[fight].get("wild", false):
+		_check_wild()
 		return
 	var living := foes.any(func(f: Bandit) -> bool: return f.alive())
 	var nobody := foes.is_empty() and _fallen == 0      # 적이 없는 싸움(장면만 있는 자리)인지. 터진 슬라임은 바로 치워지므로 쓰러진 적이 있었는지도 봅니다
@@ -982,6 +1016,79 @@ func _check_sneak() -> void:
 	for pair: Array in _data.get("camps", []):
 		if Rules.span(hero.position - _point(pair)) < 150.0:
 			_camp = _point(pair)
+
+
+## 넓은 길의 몬스터들. 무리마다 따로 삽니다: 다가간 무리만 덤비고, 멀리 달아나면 그만 쫓으며, 쓰러뜨린 무리는 다시 나오지 않습니다.
+## 갈림길이 있는 맵에서 어느 길로 가도 만나고, 다 쓰러뜨리지 않아도 지나갈 수 있습니다. 무리의 번호는 적의 겉모습에 적습니다({"pack": 2}).
+func _check_wild() -> void:
+	if not hero.alive():
+		return
+	var up := {}      # 덤비고 있거나 이제 덤빌 무리
+	for foe in foes:
+		if foe.alive() and (foe.awake or (Rules.span(hero.position - foe.position) < Rules.WILD.near and open_line(hero.position, foe.position))):
+			up[foe.group] = true
+	for foe in foes:
+		if up.has(foe.group) and not foe.awake:
+			foe.awake = true
+	for pack: int in up:
+		_call_out(pack)
+	if not up.is_empty() and not fighting:
+		fighting = true
+		_chased = clock
+		play_fight_music()
+	elif up.is_empty():
+		if fighting:
+			loot.collect()      # 바닥에 남은 것은 모두 주인공에게 돌아옵니다
+			_lull()
+		if not foes.any(func(f: Bandit) -> bool: return f.alive()):
+			fight += 1
+			return
+	if not fighting:
+		for pair: Array in _data.get("camps", []):
+			if Rules.span(hero.position - _point(pair)) < 150.0:
+				_camp = _point(pair)
+		return
+	if foes.any(func(f: Bandit) -> bool: return f.awake and f.alive() and Rules.span(hero.position - f.position) < Rules.WILD.far):
+		_chased = clock
+	elif clock - _chased > Rules.WILD.lose:      # 다들 놓쳤습니다
+		for foe in foes:
+			if foe.awake:
+				foe.calm()
+		loot.refund()
+		_lull()
+
+
+## 덤비던 무리가 없어졌습니다. 맵의 곡으로 돌아가고 다시 걷습니다.
+func _lull() -> void:
+	fighting = false
+	play_map_music()
+
+
+## 무리가 처음 덤빕니다. 적이 외치고(맵 json 의 싸움의 lines 가운데 그 무리의 것), 동행이 그 무리를 두고 한마디 합니다(remarks 의 cue 가 pack0, pack1, ...).
+func _call_out(pack: int) -> void:
+	if _heard.has(Vector2i(fight, pack)):
+		return
+	_heard[Vector2i(fight, pack)] = true
+	for line: Array in _data.fights[fight].get("lines", []):
+		for foe in foes:
+			if foe.number == line[0] and foe.group == pack and foe.alive():
+				speech.say(foe, line[1], line[2])
+	remarks.cue("pack%d" % pack)
+	_turn_wait = maxf(_turn_wait, 0.9)
+
+
+## 무리마다 따로 벌어지는 싸움인지(몰래 지나가는 굴 sneak, 넓은 길 wild). 적을 남기고 떠날 수 있고, 쓰러뜨린 적은 다시 해도 나오지 않습니다.
+static func loose(rules: Dictionary) -> bool:
+	return rules.get("sneak", false) or rules.get("wild", false)
+
+
+## 그 차례의 싸움을 이겼는지. 넓은 길에서는 그 번호의 무리를 모두 쓰러뜨렸는지입니다.
+func won(index: int) -> bool:
+	if index < 0 or fight >= _data.fights.size():
+		return true
+	if _data.fights[fight].get("wild", false):
+		return not foes.any(func(f: Bandit) -> bool: return f.group == index and f.alive())
+	return fight > index
 
 
 ## 맨손으로 foe 에게 들켰습니다. 정해진 횟수까지는 동행이 둘러대 주고, 그 뒤에는 잡혀서 어귀에서 다시 합니다(기획서 4.7 의 4번).
@@ -1417,6 +1524,7 @@ func hero_strike(rules: Dictionary) -> void:
 		_shake = maxf(_shake, 4.0)
 	barricade.struck(rules, burning)
 	finds.struck(rules)
+	herd.struck(rules)
 	if burning:
 		_leave_fire(rules.get("fire", ""))
 
@@ -1450,6 +1558,7 @@ func hero_release() -> void:
 	flare()
 	barricade.scorched()
 	finds.struck({"reach": heat.reach, "arc": 360.0})
+	herd.struck({"reach": heat.reach, "arc": 360.0})
 
 
 ## 치켜든 대검에서 불이 터지는 모습. 아무도 다치지 않아 연출(comeback.gd)에서도 씁니다.

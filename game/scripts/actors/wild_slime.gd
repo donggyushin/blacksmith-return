@@ -2,7 +2,7 @@ class_name WildSlime
 extends Bandit
 ## 길에서 만나는 슬라임(Rules.SLIME). 통통 튀어 다니다가, 납작 웅크린 뒤 튀어 올라 덮칩니다. 떨어질 자리는 웅크릴 때부터 바닥에 보입니다.
 ## 칼에 쓰러지면 작은 둘로 갈라지고(작은 것은 더 갈라지지 않음), 대검에 닿거나 불에 데면 갈라지지 않고 부풀었다가 터집니다.
-## 나루터에서 잡아 배에 태우는 슬라임(actors/slime.gd)은 싸우지 않는 다른 것이고, 그림의 시트만 함께 쓸 수 있습니다.
+## 나루터에서 잡아 배에 태우는 슬라임(actors/critter.gd)은 싸우지 않는 다른 것이고, 그림의 시트만 함께 쓸 수 있습니다.
 ##
 ## 상태: idle 땅에 앉아 있음, hop 자리를 옮기며 튐, warn 덮치려고 웅크림, strike 덮치러 날아감, rest 떨어져 납작해진 틈, stagger 맞고 출렁임,
 ## apart 막 갈라져 튀어 나감, swell 불에 데어 부풂, dead 사라짐(그 자리에서 바로 치웁니다).
@@ -142,8 +142,14 @@ func _settle_down() -> void:
 	enter("idle")
 
 
-## 아직 모르고 놉니다. 제자리 둘레에서 통통 튑니다.
+## 아직 모르고 놉니다. 제자리 둘레에서 통통 튑니다. 멀리까지 쫓아갔다가 그만두었으면 튀어서 돌아갑니다.
 func _play() -> void:
+	if Rules.span(_home - position) > ROAM * 1.5:
+		var way := _toward(_home)
+		facing = Rules.screen(way).normalized()
+		_leap(world.settle(position + Rules.screen(way) * float(rules.hop)), rules.hop_time, rules.hop_high, "hop")
+		_wait = 0.08
+		return
 	var spot := _home + Rules.screen(Vector2.from_angle(randf() * TAU)) * randf_range(0.0, ROAM)
 	if Rules.span(spot - position) > 12.0:
 		facing = (spot - position).normalized()
@@ -168,16 +174,25 @@ func _think(to: Vector2) -> void:
 		way = way.rotated(PI * 0.5 * _spin)
 	elif world.open_line(position, world.hero.position):
 		way = way.rotated(randf_range(-0.45, 0.45))
-	else:      # 턱이나 벽 너머면 돌아가는 길을 따라 튑니다
-		for spot: Vector2 in world.way_to(position, world.hero.position):
-			if spot.distance_to(position) > rules.hop or not world.open_line(position, spot):
-				break
-			way = Rules.ground(spot - position).normalized()
+	else:
+		way = _toward(world.hero.position)
 	way = (way + Rules.ground(world.apart(self)) * 1.2).normalized()
 	var spot := position + Rules.screen(way) * float(rules.hop)
 	if world.settle(spot).distance_to(spot) > 24.0:      # 막힌 쪽이면 다음에는 반대로 맴돕니다
 		_spin = -_spin
 	_leap(world.settle(spot), rules.hop_time, rules.hop_high, "hop")
+
+
+## goal 로 갈 때 튈 쪽(바닥의 단위 벡터). 턱이나 벽 너머면 돌아가는 길을 따릅니다.
+func _toward(goal: Vector2) -> Vector2:
+	var way := Rules.ground(goal - position).normalized()
+	if world.open_line(position, goal):
+		return way
+	for spot: Vector2 in world.way_to(position, goal):
+		if spot.distance_to(position) > rules.hop or not world.open_line(position, spot):
+			break
+		way = Rules.ground(spot - position).normalized()
+	return way
 
 
 func _may_pounce() -> bool:
@@ -272,8 +287,9 @@ func _split(way: Vector2) -> void:
 	var side := Rules.ground(way).normalized().orthogonal()
 	for hand: float in [-1.0, 1.0]:
 		var half := world.join(kind, position + Rules.screen(side) * hand * 12.0, {"color": color, "size": "small"}) as WildSlime
-		half.number = number      # 어미의 번호와 무리를 물려받습니다
+		half.number = number      # 어미의 번호와 무리, 놀던 자리를 물려받습니다
 		half.group = group
+		half._home = _home
 		half.apart(Rules.screen((side * hand + Rules.ground(way).normalized() * 0.45).normalized()))
 	world.remarks.cue("split")      # 처음 갈라지는 것을 보고 동행이 외칩니다
 	_vanish()
@@ -283,7 +299,6 @@ func _split(way: Vector2) -> void:
 func apart(way: Vector2) -> void:
 	awake = true
 	facing = (world.hero.position - position).normalized()
-	_home = position
 	_leap(world.settle(position + way * float(Rules.JELLY.apart_far)), Rules.JELLY.apart, Rules.JELLY.apart_high, "apart")
 	_again = randf_range(0.7, 1.3)
 

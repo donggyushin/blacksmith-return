@@ -35,6 +35,8 @@ SWAP = {
 }
 # 다른 이름의 인물로 뽑은 동작을 그 사람의 시트로 넣습니다: 이름: [(뽑은 이름, 동작)]. 발의 자리는 뽑은 인물의 것으로 맞춥니다
 ALSO = {"elf": [("elf_sit", "sit")]}
+# 선 모습보다 크게 뽑힌 동작을 줄이는 배수. 얼굴의 너비가 선 모습과 같아지게 잽니다(엘프: 서면 44px, 앉은 그림은 71px)
+SCALE = {("elf", "sit"): 0.62}
 # 앞쪽 다섯 방향만 뽑은 동작. 뒤를 보는 세 줄은 서 있는(앉은) 그림 한 장으로 채웁니다. 그 밖에 남쪽만 뽑은 동작(roar, thump, stir)은 나머지 줄이 비어 있습니다
 FILL = {"sit", "panic"}
 # 그림에 멋대로 들어간 불빛을 지울 동작. 몸에는 이런 주황이 없습니다
@@ -70,6 +72,14 @@ def clean(image, embers=False, lid=False):
     return a
 
 
+def shrink(a, by):
+    """by 배로 줄이고, 흐려진 가장자리는 또렷하게 자릅니다."""
+    a = np.array(Image.fromarray(a).convert("RGBa").resize((round(a.shape[1] * by), round(a.shape[0] * by)), Image.LANCZOS).convert("RGBA"))
+    a[a[..., 3] < 128] = 0
+    a[..., 3] = np.where(a[..., 3] > 0, 255, 0)
+    return a
+
+
 def anchor(root):
     """방향마다 두 발의 가운데(그림의 한가운데에서 잰 거리). 발의 높이는 여덟 방향의 가운데 값을 함께 써서 돌아설 때 오르내리지 않습니다."""
     spots, lows = {}, []
@@ -95,7 +105,9 @@ def pack(name, motion, root, folder):
     """한 동작을 여덟 줄의 시트로 묶습니다. folder 가 없으면 서 있는 그림 한 장입니다."""
     cell = CELL[name]
     foot = (cell // 2, 200 + (cell - 256) // 2)
+    by = SCALE.get((name, motion), 1.0)
     spots, low = anchor(root)
+    spots, low = {d: spot * by for d, spot in spots.items()}, low * by
     rows = []
     for d in DIRS:
         source, flip = SWAP.get((name, motion), {}).get(d, (d, False))
@@ -110,6 +122,8 @@ def pack(name, motion, root, folder):
     for j, (files, spot, flip) in enumerate(rows):
         for i, file in enumerate(files):
             a = clean(Image.open(file), (name, motion) in EMBERS, name in LID)
+            if by != 1.0:
+                a = shrink(a, by)
             if flip:
                 a = a[:, ::-1]
             h, w = a.shape[:2]

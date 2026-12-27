@@ -62,11 +62,16 @@ FIRES = [(None, ("ideas", IDEAS, None))] * 5 + [(None, ("ideas", IDEAS, 0))] * 3
 AFTER, DAY8 = ART / "round-2026-12-27-after-boss", ART / "shorts/day8"
 SEAT = [(AFTER / "pixellab/clips/breathe/0.png", ("sprite", 7, "앉힌다"))] * 6 + [(AFTER / f"pixellab/clips/up/{i}.png", ("sprite", 7, "고개를 든다")) for i in range(9)] + [
     (AFTER / f"pixellab/clips/gaze/{i}.png", ("sprite", 7, "덴 손을 본다")) for i in range(9)]
+# 9일차: 맵마다 다른 로딩 그림
+LOADING = ART / "round-2026-12-27-loading/codex2"
+DOORS = [LOADING / f"{n}.png" for n in ("mountain_a", "cave", "den", "jail", "burrow", "fork", "den_back", "jail_back", "lair", "cave_back", "mountain_back", "mountain_b")]
 # music: 곡에서 쓸 자리(초)와 길이. gain: 곡의 크기. back: 마지막 컷의 그림과, 세로로 자를 때 가운데에 둘 가로 자리(0~1)
 # cuts: (장면, 길이(박), 시작할 장, 작은 글, 큰 글[, 글의 세로 자리]). 박을 모두 더하면 네 박자의 마디로 떨어져야 합니다
 # 시작할 장에는 "whirl+20" 처럼 장면이 적어 둔 표시(기록의 PROMO <이름> <장>)에서 몇 장 뒤인지를 적어도 됩니다. 싸움이 조금 달라져도 같은 자리에서 자릅니다
 # parts 는 곡을 갈아 끼우는 자리 [곡, 그 곡의 시각이 music 의 시각보다 얼마나 앞서는지(초), 첫 박, 크기]입니다. 빠르기와 선율이 같은 두 판을 이어, 바꾸는 자리에서도 가락이 끊기지 않습니다
 # pans 는 일러스트 위를 천천히 옆으로 지나가는 컷 {장면: (그림, 처음의 가운데 자리, 마지막 자리)}입니다
+# pairs 는 가로로 긴 그림을 위아래로 둘씩 놓고 한 박에 하나씩 갈아 끼우는 컷 {장면: 그림들}, strip 은 찍은 장 셋을 나란히 놓고 가운데가 바뀌는 컷입니다
+# dark 는 까만 장이 있어도 되는 장면(맵을 넘어가는 장면)입니다
 # "title" 은 그림 위에 제목을 얹고, "plan" 은 굴의 지도 위로 숨어 갈 길을 그립니다. pages 에 적은 장면은 그림을 한 박에 하나씩 넘깁니다
 DAYS = {
     "1": {
@@ -241,6 +246,22 @@ DAYS = {
             (8, "밤 9:31", "AI는 소리를 듣지 못한다.\n대신 숫자로 찾아냈다.\n너무 커서 잘린 소리다.", HIGH),
             (8, "밤 9:41", "저장을 만들던 AI가 찾았다.\n보스와 같이 쓰러지면\n빈 공터에 혼자 갇힌다.", HIGH),
             (8, "한 시간 남짓", "이긴 다음의 이야기가\n끝까지 이어졌다.\n이제 동굴 밖으로 나간다.", HIGH),
+        ],
+    },
+    # 9일차부터는 35초 이내입니다. 한 박은 0.43796초이고 모두 64박(16마디)입니다. gate_old 는 로딩 화면이 없던 옛 커밋에서 찍은 것이고, 회색 장은 marks.py 가 실제로 보이던 만큼 늘려 둔 것입니다
+    "9": {
+        "song": ART / "round-2026-12-22-bgm/mountain/original/6_Skye_Cuillin.mp3", "music": (7.21, 28.03), "gain": 0.83,
+        "credit": "음악  Skye Cuillin  Kevin MacLeod (incompetech.com)  CC BY 4.0", "back": (LOADING / "mountain_back.png", 0.34),
+        "pairs": {"doors": DOORS}, "dark": ("gate_old", "gate"),
+        "strip": (("gate_old", "gray1-34", "굴 앞"), ("gate_old", "gray1+2", "이 틈", "gate", "dark1+90"), ("gate_old", "gray1+50", "굴 안")),
+        "cuts": [("gate_old", 10, 0), ("strip", 12, 0), ("doors", 14, 0), ("gate", 20, "dark1-42"), ("title", 8, 0, "10일차에 계속", "Blacksmith Return")],
+        "head": (5, "AI로 게임 만들기", "9일차"),
+        "cards": [
+            (10, "오늘의 고민", "맵을 넘어갈 때마다\n화면이 회색으로 번쩍인다.\n이야기가 뚝 끊긴다.", LOW),
+            (12, "12월 27일  밤 11:00", "한 장씩 넘겨 보고 찾았다.\n새 맵을 여는 틈에 가리는 게\n없어서 바탕색이 비쳤다.", HIGH),
+            (14, "밤 11:14", "그 틈에 그림을 걸자.\n맵마다 다른 그림으로,\n밝고 재미있게.", HIGH),
+            (10, "밤 11:38", "그림을 보는 동안\n뒤에서 다음 맵을 읽는다.", HIGH),
+            (10, "읽는 만큼", "대검이 칼끝부터 달아오른다.\n이제 회색 화면은 없다.", HIGH),
         ],
     },
 }
@@ -468,6 +489,46 @@ def pan_frame(scene, i, n):
     return out
 
 
+def pairs_frame(scene, i, n):
+    """가로로 긴 그림을 위아래로 둘씩 놓고, 한 박에 하나씩 번갈아 갈아 끼웁니다. 새로 들어온 그림은 살짝 밝았다가 가라앉습니다."""
+    arts, beat = DAYS[DAY]["pairs"][scene], total / beats
+    now = min(int(i / beat), len(arts) - 1)
+    out = Image.new("RGB", (W, H), "#120c10")
+    for slot in range(2):
+        k = max(now if now % 2 == slot else now - 1, slot)
+        picture = flat_art(arts[k])
+        age = i - k * beat
+        if k >= 2 and 0 <= age < 8:
+            picture = Image.blend(picture, Image.new("RGB", picture.size, INK), 0.55 * (1 - age / 8) ** 2)
+        out.paste(picture, (0, 590 + 640 * slot))
+    return out
+
+
+@lru_cache(maxsize=16)
+def flat_art(path):
+    art = Image.open(path).convert("RGB")
+    return art.resize((W, round(art.height * W / art.width)), Image.LANCZOS)
+
+
+def strip_frame(i, n):
+    """찍은 장 셋을 나란히 놓습니다. 가운데는 절반이 지나면 다른 장면의 장으로 바뀝니다: (장면, 장, 이름[, 바뀔 장면, 장])"""
+    out = Image.new("RGB", (W, H), "#241c22")
+    pen = ImageDraw.Draw(out)
+    for k, (scene, first, name, *then) in enumerate(DAYS[DAY]["strip"]):
+        if i < n * 0.09 * k:
+            continue
+        new = then and i >= n * 0.62
+        if new:
+            scene, first = then
+        wide = 486 if then else 264                     # 가운데 것을 크게
+        shot = Image.open(shots(scene)[start_of(scene, first)]).convert("RGB").resize((wide, wide * 16 // 9), Image.LANCZOS)
+        x, y = (16, 297, 800)[k], 1160 - shot.height // 2
+        out.paste(shot, (x, y))
+        pen.rectangle((x - 5, y - 5, x + wide + 4, y + shot.height + 4), outline=(GOLD if new else "#ff4a36") if then else "#6a5048", width=9 if then else 5)
+        pen.text((x + wide / 2, y + shot.height + 58), name, font=font(50, 700), fill=(GOLD if new else "#ff6a50") if then else INK, anchor="mm")
+    return out
+
+
 CREW = (("cell", "talk+30", 0.345, "AI 1   감옥과 보스의 방"), ("pile", "lit-36", 0.70, "AI 2   막힌 입구"), (None, None, 0, "AI 3   저장과 이어하기"))
 STRIP = 434      # 나란히 일하는 셋의 띠 하나의 높이
 
@@ -593,7 +654,7 @@ def start_of(scene, first):
     if isinstance(first, int):
         return first
     name, sign, more = re.fullmatch(r"(\w+)([+-])(\d+)", first).groups()
-    log = (SHOTS.parent / f"{(SHOTS / scene).resolve().name}.log").read_text()
+    log = (SHOTS.parent / f"{(SHOTS / scene).resolve().name.removesuffix('_held')}.log").read_text()
     found = re.search(rf"^PROMO {name} (\d+)$", log, re.M)
     assert found, f"{scene}: 기록에 {name} 이 없습니다"
     return int(found[1]) + int(sign + more)
@@ -615,9 +676,11 @@ def draw(index):
         pages = {p: page(*p) for p in dict.fromkeys(PAGES[scene])}
         turn = max(beat, len(PAGES[scene]))      # 그림이 박보다 많으면 고르게 나눠 넘깁니다(움직이는 그림)
         frames = [pages[PAGES[scene][min(i * turn // n, len(PAGES[scene]) - 1)]] for i in range(n)]
-    made = {"title": title_frame, "plan": plan_frame, "grip": grip_frame, "wall": wall_frame, "bots": bots_frame, "crew": crew_frame, "waves": wave_frame}.get(scene)
+    made = {"title": title_frame, "plan": plan_frame, "grip": grip_frame, "wall": wall_frame, "bots": bots_frame, "crew": crew_frame, "waves": wave_frame, "strip": strip_frame}.get(scene)
     if scene in DAYS[DAY].get("pans", {}):
         made = partial(pan_frame, scene)
+    if scene in DAYS[DAY].get("pairs", {}):
+        made = partial(pairs_frame, scene)
     slow = SLOW.get(scene, 1)
     assert made or scene in PAGES or len(frames) >= first + math.ceil(n / slow), f"{scene}: {len(frames)}장뿐입니다. {first + math.ceil(n / slow)}장이 필요합니다"
     part = f"{OUT}.{index}.mp4"
@@ -630,7 +693,7 @@ def draw(index):
             lowered = Image.new("RGB", (W, H))
             lowered.paste(image, (0, DROP[scene]))
             image = lowered
-        assert max(image.resize((9, 16)).convert("L").getdata()) > 12, f"{scene}: {first + i}번째 장이 검습니다. 다시 찍어야 합니다"
+        assert scene in DAYS[DAY].get("dark", ()) or max(image.resize((9, 16)).convert("L").getdata()) > 12, f"{scene}: {first + i}번째 장이 검습니다. 다시 찍어야 합니다"
         if scene in TAGS:
             tag(image, TAGS[scene], TAG_Y)
         t = min(1.0, (i + 1) / 7) if index else 1.0     # 글이 살짝 커졌다 제자리로 옵니다. 첫 장은 그대로 표지가 됩니다
