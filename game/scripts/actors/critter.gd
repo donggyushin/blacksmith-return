@@ -28,6 +28,8 @@ var head := 76.0
 var home := Vector2.ZERO
 ## from 에서 to 로 뛰어도 되는지. 비어 있으면 어디든 됩니다.
 var open := Callable()
+## 겁이 없으면 주인공이 다가오거나 무기를 휘둘러도 달아나지 않고, 제자리 둘레에서 놉니다.
+var tame := false
 var _from := Vector2.ZERO
 var _to := Vector2.ZERO
 var _t := 0.0
@@ -123,7 +125,7 @@ func step(dt: float) -> void:
 		_wait -= dt
 		_scared = maxf(0.0, _scared - dt)
 		var gap := Rules.span(world.hero.position - position)
-		if gap < (STARTLE if world.hero.state == "attack" else FEAR):
+		if not tame and gap < (STARTLE if world.hero.state == "attack" else FEAR):
 			_wait = minf(_wait, REST) if _scared <= 0.0 else _wait
 			_scared = 0.5
 		_pose(-1.0, 0.0)

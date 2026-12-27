@@ -354,9 +354,29 @@ func _again() -> void:
 	await _go_east()
 
 
+## 냄비에서 풀려난 슬라임은, 주인공이 바로 곁에 와서 무기를 휘둘러도 달아나지 않고 솥 앞에서 놉니다. 놀던 자리에서 가장 멀어진 거리를 돌려줍니다.
+func _by_the_pot() -> float:
+	var pet := world.ferry.pet
+	var home := Fight._point(world._data.ferry.feast.slime)
+	if not await _go_to(home + Vector2(-70, 0)):
+		return INF
+	_hold(KEY_Q, true)
+	await _frames(2)
+	_let_go()
+	var far := 0.0 if pet.visible else INF
+	for i in 240:
+		far = maxf(far, pet.position.distance_to(home))
+		await _frames(1)
+	_shoot("by_the_pot")
+	return far
+
+
 ## 끝난 뒤에는 동쪽 끝까지 걸어가 맵을 떠납니다.
 func _go_east() -> void:
-	if await _go_to(Vector2(6300, 1270), func() -> bool: return world.passage.busy, 20.0) and await _over_again():
+	var far := await _by_the_pot()
+	if far > 100.0:
+		_end("FAIL 풀려난 슬라임이 솥 앞에 없음(%.0f)" % far)
+	elif await _go_to(Vector2(6300, 1270), func() -> bool: return world.passage.busy, 20.0) and await _over_again():
 		_end("OK")
 
 

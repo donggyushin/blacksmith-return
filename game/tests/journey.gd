@@ -175,8 +175,10 @@ func _on_ferry_again() -> void:
 
 ## 다 건넌 뒤에 껐다 켜고, 동쪽 끝까지 걸어가 맵을 떠납니다.
 func _go_east() -> void:
+	_check("풀려난 슬라임이 주인공 곁에서도 달아나지 않는다", await _by_the_pot() < 100.0)
 	await _resume("다 건넌 뒤")
 	_check("건너편에서 이어지고, 배에는 할 일이 없다 %s" % world.hero.position.round(), world.ferry.beat == "free" and world.hero.position.x > world.map_size.x * 0.5)
+	_check("이어한 뒤에도 그 자리에서 논다", await _by_the_pot() < 100.0)
 	if not await _go_to(Vector2(6300, 1270), func() -> bool: return world.passage.busy, 24.0):
 		return
 	_over = not await _over_again()
