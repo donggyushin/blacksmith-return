@@ -81,6 +81,8 @@ uv run -q --no-project --with pillow --with numpy python -I tools/art/lair_props
 uv run -q --no-project --with pillow --with numpy python -I tools/art/cave_props.py "$after/codex1" "$to/props" exit
 uv run -q --no-project --with pillow --with numpy python -I tools/art/journey_props.py "$journey/kit" "$to/props"
 uv run -q --no-project --with pillow --with numpy python tools/art/kiln_props.py "$village/kit" "$to/props"
+# 그날 밤의 대장간: 벽에 걸리는 리드의 칼, 밟힌 풀무, 박자를 짚는 망치 표시
+uv run -q --no-project --with pillow --with numpy python -I tools/art/night_props.py "$village/kit" "$to"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/camp_props.py "$art/round-2026-12-28-camp/kit" "$to/props"
 cuts="$art/round-2026-12-22-memory-cuts"
 cp "$cuts/fix/5_smile.png" "$to/ending/cut_smile.png"
