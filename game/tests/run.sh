@@ -52,6 +52,7 @@ one "꽃밭의 순한 슬라임을 베어 보기" "FERRY OK" 12000 -- --map=fron
 one "무리마다 따로 사는 길" "PACKS OK" 6000 -- --map=frontier --packs & pids+=($!)
 one "길에서 만나는 몬스터" "MONSTERS OK" 24000 -- --map=mountain_back --monsters --part=slime,knife,sling & pids+=($!)
 one "싸울 때의 동행" "MONSTERS OK" 24000 -- --map=frontier --monsters --part=mate --spot=2820,1780 & pids+=($!)
+one "리드를 불러 함께 싸우기" "KILN OK" 12000 -- --map=frontier --spot=2416,2792 --kiln --part=call & pids+=($!)
 one "놓인 자리에서 싸우는 봇" "MONSTERS OK" 40000 -- --map=frontier --monsters --part=packs --tries=1 & pids+=($!)
 one "몬스터와 싸우는 봇(칼)" "MONSTERS OK" 40000 -- --map=mountain_back --monsters --part=bot --arm=sword --tries=2 & pids+=($!)
 one "몬스터와 싸우는 봇(대검)" "MONSTERS OK" 40000 -- --map=mountain_back --monsters --part=bot --arm=great --tries=2 & pids+=($!)

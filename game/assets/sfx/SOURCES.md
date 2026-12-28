@@ -40,6 +40,7 @@
 | `map_ring.ogg` | Freesound 856167 "Ink Quill Writing on Parchment ASMR" (brktkrgll). 짧은 획을 늘려 겹침. 지도에 동그라미를 침. **임시, 듣지 않음** | CC0 1.0 | 2026-12-27 |
 | `morning_birds.ogg` | Freesound 512805 "House sparrows" (deleted_user_11205508). 낮은 소리를 깎고 이음매를 다듬음. 굴을 나온 아침의 참새들. **임시, 듣지 않음** | CC0 1.0 | 2026-12-27 |
 | `night_crickets.ogg`, `tent_peg.ogg`, `snore.ogg` | PixelLab 의 소리 만들기(`create_sound_effect`)로 만듦. 밤의 풀벌레(되풀이. 끊어 우는 두 마리를 얹음), 천막 말뚝, 코 고는 소리. **임시, 듣지 않음** | PixelLab 이용 약관(만든 사람이 씀) | 2026-12-28 |
+| `sheath_rap.ogg`, `disarm.ogg`, `blade_stick.ogg` | PixelLab 의 소리 만들기로 만듦. 리드가 칼집으로 손목을 침, 적의 칼이 손에서 튕겨 나감, 그 칼이 땅에 꽂힘. 자르고 겹침. 그림 폴더의 `round-2026-12-29-village/bandits/sound/pick.py game`. **임시, 듣지 않음** | PixelLab 이용 약관(만든 사람이 씀) | 2026-12-29 |
 
 원본 주소: `https://freesound.org/s/<번호>/`
 다듬은 과정: 그림 폴더의 `round-2026-12-22-arrow-sound/pick.py` (후보 3번), `round-2026-12-22-sword-sound/pick.py` (4번), `round-2026-12-22-heavy-sound/pick.py` (2번), `round-2026-12-23-chief-sound/pick.py` (우두머리), `round-2026-12-24-jail-sound/pick.py game` (감옥), `round-2026-12-26-heat/pick.py game` (대검이 달아오르고 꺼지는 소리), `round-2026-12-26-flail-sound/pick.py game` (철퇴와 상자. 사슬만 녹음한 것이 없어 작은 쇳소리를 한 알씩 잘라 촘촘히 늘어놓음), `round-2026-12-27-comeback/pick.py game` (철퇴를 끌고 돌아오는 우두머리), `round-2026-12-27-ground-fire/pick.py game` (바닥의 불에 데는 적), `round-2026-12-27-great-sound/pick.py game` (주인공의 대검), `round-2026-12-27-plan-sound/pick.py game <assets/sfx>` (지도를 펴고 길을 고르는 장면)

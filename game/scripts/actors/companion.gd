@@ -4,7 +4,8 @@ extends Node2D
 ## 그림은 인물 시트와 같은 규칙입니다(assets/characters/<이름>/idle.png, run.png. 칸 256, 발 (128,200)). tools/art/reed_sheets.py 가 만듭니다.
 ## 싸우는 동안(fights)에는 따라붙지 않고, 주인공과 적 사이에 끼지 않게 비켜서서 적 쪽을 봅니다.
 ## 고블린이 물건을 훔쳐 달아나면 그 앞쪽으로 돌아가 기다리다가, 주인공이 몰아온 고블린에게 발을 겁니다(trip.png).
-## 값은 rules.gd 의 MATE 입니다.
+## 주인공이 부르면(tandem.gd) 달려들어 칼을 뽑지 않고 칼집째로 적의 손목을 칩니다(strike.png).
+## 값은 rules.gd 의 MATE 와 CALL 입니다.
 
 const NEAR := 84.0      # 이만큼 가까워지면 멈춥니다
 const FAR := 132.0      # 이만큼 멀어지면 다시 따라옵니다
@@ -22,6 +23,7 @@ const OUTSIDE := 90.0   # 연출에 불려 올 때 멀리 있었으면 화면 �
 const LINES := {        # 초안. 뒤의 것은 그 싸움에서 두 번째로 할 때의 말입니다
 	"call": ["이쪽으로 몰아!", "여기야, 여기!"],      # 발을 걸 채비를 하고
 	"trip": ["어딜!", "또 걸렸네?"],                  # 발을 걸며
+	"strike": ["손목 조심!", "여기!", "담 결린 거 다 나았네."],      # 불려 와 칼집으로 치며(tandem.gd)
 }
 const EAGER := 150.0    # 달아나는 고블린이 이만큼 다가오면 발을 내밀고 기다립니다
 const SEEN := Vector2(560, 285)      # 화면의 가운데에서 이 안이면 온몸이 보입니다
@@ -29,6 +31,9 @@ const SHOWN: Array[Vector2] = [Vector2(0, -8), Vector2(-44, -6), Vector2(44, -6)
 const SHOWN_BOX := Rect2(-45, -121, 90, 116)      # SHOWN 의 점이 모두 드는 자리
 const SOON := 0.4       # 주인공이 이만큼 뒤에 있을 자리를 보고 비켜섭니다
 const LEG := [0.1, 0.34, 0.24]      # 발을 내미는 시간, 건 뒤에 그대로 뻗고 있는 시간, 거두는 시간
+const GHOST := 0.2      # 치러 달려드는 자리마다 잔상이 남는 시간
+## 칼집으로 치는 그림(strike.png)의 장: 치켜들기, 치기, 버티기, 거두기. [처음, 장 수]
+const STRIKE := {"raise": [0, 3], "hit": [3, 1], "hold": [4, 2], "back": [6, 2]}
 
 var world: Fight
 var figure := Figure.new()
@@ -72,6 +77,14 @@ var _near_from := Vector2.INF    # 그것을 추린 때의 화면 가운데
 var _leg := 0.0          # 내민 발. 0 거둠 ~ 1 다 뻗음
 var _leg_hold := 0.0
 var _leg_t := 0.0
+var _blow := ""          # 칼집으로 치러 가는 중: rush 달려들기, raise 치켜들며 내딛기, hold 친 뒤 버티기, back 거두기. "" 이면 아닙니다
+var _blow_t := 0.0
+var _prey: Bandit        # 칠 적
+var _path_in := 0.0
+var _from := Vector2.ZERO      # 치켜들기 시작한 자리와, 치며 멈출 자리(적에게서 잰 거리)
+var _to := Vector2.ZERO
+var _ghosts: Array[Sprite2D] = []
+var _ghost_in := 0.0
 var _was_fighting := false
 var _hero_was := Vector2.INF
 var _drift := Vector2.ZERO      # 주인공이 움직이는 빠르기(고르게 다듬은 것). 주인공이 이쪽으로 오면 미리 비켜섭니다
@@ -96,6 +109,9 @@ func place(at: Vector2, face: Vector2) -> void:
 	_still = 0.0
 	_trail.clear()
 	_detour.clear()
+	_blow = ""
+	_prey = null
+	_fade_ghosts(GHOST)
 	_stand_down()
 	_show()
 
@@ -199,6 +215,12 @@ func step(dt: float) -> void:
 	var way := Vector2.ZERO
 	var wish := 0.0
 	_mind_fight(dt, hero)
+	_fade_ghosts(dt)
+	if _blow != "":
+		if not world.halted():      # 크게 맞부딪쳐 화면이 멈춘 동안에는 함께 멈춥니다
+			_charge(dt)
+		_show()
+		return
 	while not _detour.is_empty() and position.distance_to(_detour[0]) < 14.0:
 		_detour.remove_at(0)
 	if following and not _detour.is_empty():      # 되돌아가는 동안에도 발자취를 남겨, 주인공이 그새 옮겨 가도 이어서 따라갑니다
@@ -302,6 +324,148 @@ func _stand_down() -> void:
 	_leg = 0.0
 	_leg_hold = 0.0
 	_was_fighting = false
+
+
+# --- 불려 와서 치기 ---
+
+## 지금 불러도 되는지. 훔친 고블린을 막아서는 동안과, 이미 치고 있는 동안에는 받지 않습니다.
+func can_strike() -> bool:
+	return following and _blow == "" and _leg <= 0.0 and pull == Vector2.INF and goal == Vector2.INF and _thief() == null
+
+
+## 달려들어 foe 의 손목을 칩니다.
+func strike(foe: Bandit) -> void:
+	_prey = foe
+	_blow = "rush"
+	_blow_t = 0.0
+	_path_in = 0.0
+	_detour.clear()
+	_way.clear()
+	world.dust(position, 5)
+	Sound.play("roll", -9.0)
+
+
+## 치고 있는지(달려드는 때부터 거두는 때까지).
+func striking() -> bool:
+	return _blow != ""
+
+
+func _charge(dt: float) -> void:
+	var rules: Dictionary = Rules.CALL
+	_blow_t += dt
+	match _blow:
+		"rush":
+			if not is_instance_valid(_prey) or not _prey.wristy():      # 달려가는 사이에 쓰러졌으면 가까운 다른 적을 칩니다
+				_prey = world.tandem.instead(position)
+			if _prey == null or _blow_t > rules.give_up:
+				_give_up()
+				return
+			_path_in -= dt
+			if _path_in <= 0.0:
+				_path_in = 0.1
+				_to = _landing(_prey)
+				if world.free_line(position, _prey.position + _to):
+					_way = [_prey.position + _to]
+				else:
+					_way = world.way_to(position, _prey.position + _to)
+			if position.distance_to(_prey.position + _to) < rules.lift and world.free_line(position, _prey.position + _to):
+				_from = position
+				_enter("raise")
+				return
+			while _way.size() > 1 and position.distance_to(_way[0]) < 16.0:
+				_way.remove_at(0)
+			var was := position
+			position = world.settle(position.move_toward(_way[0], float(rules.speed) * dt))
+			if position != was:
+				facing = (position - was).normalized()
+			_speed = rules.speed
+			_lap = fposmod(_lap + was.distance_to(position) / (_gait()[1] * stride * 1.35), 1.0)      # 큰 걸음으로 달립니다
+			_leave_ghost(dt)
+		"raise":
+			var x := minf(_blow_t / rules.windup, 1.0)
+			if is_instance_valid(_prey):      # 적이 움직이는 만큼 함께 옮겨, 늘 손목에 닿습니다
+				position = world.settle(_from.lerp(_prey.position + _to, x * (2.0 - x)))
+				if _prey.position != position:
+					facing = (_prey.position - position).normalized()
+			_leave_ghost(dt)
+			if x >= 1.0:
+				_enter("hold")
+				if is_instance_valid(_prey) and _prey.wristy() and Rules.span(_prey.position - position) < rules.near + 60.0:
+					world.tandem.wrist(_prey, position)
+				else:
+					world.tandem.refund()      # 닿기 직전에 쓰러져 헛쳤습니다
+		"hold":
+			if _blow_t >= rules.hold:
+				_enter("back")
+		"back":
+			if _blow_t >= rules.back:
+				_blow = ""
+				_prey = null
+				_speed = 0.0
+				_post = Vector2.INF
+				_post_in = 0.0
+				_trail.assign([world.hero.position])
+
+
+func _enter(what: String) -> void:
+	_blow = what
+	_blow_t = 0.0
+	_speed = 0.0
+
+
+## 닿지 못해 그만둡니다. 곧바로 다시 부를 수 있습니다.
+func _give_up() -> void:
+	_blow = ""
+	_prey = null
+	_way.clear()
+	_trail.assign([world.hero.position])
+	world.tandem.refund()
+
+
+## 칠 때 멈출 자리(적에게서 잰 거리). 주인공이 베러 들어올 길을 비워 두고 적의 옆구리 쪽에 섭니다. 달려온 쪽에서 가까운 옆을 고르고, 적을 몸으로 가리는 아래쪽은 되도록 피합니다.
+func _landing(foe: Bandit) -> Vector2:
+	var mine := Rules.ground(position - foe.position)
+	var lane := Rules.ground(world.hero.position - foe.position)
+	var best := Vector2.ZERO
+	var most := -INF
+	for i in 16:
+		var way := Vector2.from_angle(TAU * i / 16.0)
+		var off := Rules.screen(way) * float(Rules.CALL.near)
+		var at := foe.position + off
+		var worth := -absf(mine.angle_to(way)) * 22.0 - maxf(0.0, way.y - 0.3) * 40.0
+		if lane.length() < 420.0:
+			worth -= maxf(0.0, 1.2 - absf(lane.angle_to(way))) * 90.0
+		worth -= maxf(0.0, 84.0 - Rules.span(at - world.hero.position)) * 2.0
+		if world.settle(at).distance_to(at) > 2.0 or not world.free_line(foe.position, at):
+			worth -= 200.0
+		for other in world.foes:
+			if other != foe:
+				worth -= maxf(0.0, 64.0 - Rules.span(at - other.position))
+		if worth > most:
+			most = worth
+			best = off
+	return best
+
+
+## 달려드는 동안 지나온 자리에 잔상을 남깁니다.
+func _leave_ghost(dt: float) -> void:
+	_ghost_in -= dt
+	if _ghost_in > 0.0:
+		return
+	_ghost_in = 0.035
+	var one := figure.ghost()
+	one.position = position
+	one.modulate = Color(0.75, 0.92, 1.0, 0.4)
+	get_parent().add_child(one)
+	_ghosts.append(one)
+
+
+func _fade_ghosts(dt: float) -> void:
+	for i in range(_ghosts.size() - 1, -1, -1):
+		_ghosts[i].modulate.a -= 0.4 * dt / GHOST
+		if _ghosts[i].modulate.a <= 0.0:
+			_ghosts[i].queue_free()
+			_ghosts.remove_at(i)
 
 
 ## 물건을 훔쳐 달아나고 있는 고블린. 없으면 null.
@@ -510,6 +674,8 @@ func _pick_post(hub: Vector2) -> Vector2:
 			var past := Geometry2D.get_closest_point_to_segment(Vector2.ZERO, from, here)
 			worth -= maxf(0.0, 110.0 - past.length()) * 1.5      # 주인공을 스치고 지나가지 않습니다
 			for foe in world.foes:
+				if foe.state == "yield":      # 주저앉은 적을 밟고 서지 않습니다
+					worth -= maxf(0.0, 84.0 - Rules.span(foe.position - at)) * 3.0
 				if not _counts(foe):
 					continue
 				var to := Rules.ground(foe.position - hub)
@@ -597,7 +763,14 @@ func _gait() -> Array:
 
 
 func _show() -> void:
-	if _leg > 0.0 and figure.columns("trip") > 0:      # 내밀기 0, 뻗고 있기 1~3, 거두기 4~5
+	if _blow != "" and _blow != "rush" and figure.columns("strike") > 0:
+		var part: Array = STRIKE[_blow]
+		var x: float = _blow_t / float({"raise": Rules.CALL.windup, "hold": Rules.CALL.hold, "back": Rules.CALL.back}[_blow])
+		if _blow == "hold" and _blow_t < 0.05:      # 치는 장. 옅은 잔상이 그림 안에 있습니다
+			part = STRIKE.hit
+			x = 0.0
+		figure.show_frame("strike", part[0] + clampi(int(x * part[1]), 0, part[1] - 1), facing)
+	elif _leg > 0.0 and figure.columns("trip") > 0:      # 내밀기 0, 뻗고 있기 1~3, 거두기 4~5
 		var pull_back := _leg_hold <= 0.0 and _leg < 1.0 and _leg_t > LEG[0]
 		var shot := 1 + int(_leg_t * 6.0) % 3
 		if pull_back:

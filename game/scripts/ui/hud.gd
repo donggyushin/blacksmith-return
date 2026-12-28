@@ -12,6 +12,7 @@ const SLOTS := [
 	{"id": "attack", "key": "Q", "at": Vector2(-98, -104), "frame": "button_big", "hole": 34.0},
 	{"id": "roll", "key": "Space", "at": Vector2(-196, -74), "frame": "button_small", "hole": 17.0},
 	{"id": "skill_1", "key": "W", "at": Vector2(-270, -122), "frame": "button_small", "hole": 17.0},      # 불의 대검을 든 동안에만 보입니다
+	{"id": "skill_2", "key": "E", "at": Vector2(-264, -206), "frame": "button_small", "hole": 17.0},      # 동행을 부를 수 있는 싸움에서만 보입니다(tandem.gd)
 	{"id": "swap", "at": Vector2(-46, -184), "frame": "button_small", "hole": 17.0},      # 바꿔 들 다른 무기. 둘을 지닌 동안에만 보입니다. 키는 core/controls.gd 의 표에서 읽습니다
 	{"id": "slot_1", "key": "1", "at": Vector2(-184, -164), "frame": "button_small", "hole": 17.0, "quick": 0},
 	{"id": "slot_2", "key": "2", "at": Vector2(-116, -214), "frame": "button_small", "hole": 17.0, "quick": 1},
@@ -27,6 +28,8 @@ const SAVED := 1.2         # 저장했다고 알리는 불씨가 켜졌다 꺼�
 const SAVED_AT := Vector2(34, -34)      # 왼쪽 아래 모서리에서 잰 그 불씨의 가운데
 const TEXT_X := 58.0
 const MATE_AT := Vector2(16, 66)
+const MATE_BAR := Rect2(58, 33, 84, 4)      # 그 띠에서 잰, 다시 부를 수 있을 때까지 차오르는 막대
+const READY := Color("8fd0c4")
 const BURNT := 0.55        # 우두머리가 불에 탄 만큼이 막대에 남아 있는 시간
 const BOSS_HOLE := Vector2(50, 22)      # 우두머리의 막대 틀(boss_frame) 안에서 채움이 들어갈 자리의 왼쪽 위
 
@@ -43,6 +46,7 @@ var _boss_in := 0.0       # 우두머리의 체력 칸이 나타난 정도(0~1)
 var _toasts: Array[Dictionary] = []
 var _press := {}          # 행동 이름 → 눌린 느낌(1 → 0)
 var _saved := SAVED       # 마지막으로 저장한 뒤 지난 시간
+var _call_ready := 9.0    # 동행을 다시 부를 수 있게 된 뒤 지난 시간
 var _art := {}
 var _cap_box := StyleBoxTexture.new()
 var _body: FontVariation
@@ -53,7 +57,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS      # 가방에서 쓴 것이 뒤의 체력과 칸에도 바로 보이게
 	_body = Coach.font(500)
 	_strong = Coach.font(700)
-	for id: String in ["plate_hero", "plate_reed", "band_hero", "band_reed", "bar_fill", "bar_lag", "ember", "excuse", "button_big", "button_small", "icon_attack", "icon_roll", "icon_skill_1", "icon_bag", "icon_map", "icon_gold", "icon_sword", "icon_great", "icon_slash", "boss_frame", "boss_fill", "boss_mark"]:
+	for id: String in ["plate_hero", "plate_reed", "band_hero", "band_reed", "bar_fill", "bar_lag", "ember", "excuse", "button_big", "button_small", "icon_attack", "icon_roll", "icon_skill_1", "icon_reed", "icon_bag", "icon_map", "icon_gold", "icon_sword", "icon_great", "icon_slash", "boss_frame", "boss_fill", "boss_mark"]:
 		_art[id] = load(ART % id)
 	_cap_box = key_box("key_small", 8, 7, 11)
 	_shade.color = Color(0.03, 0.02, 0.03, 0.0)
@@ -137,6 +141,7 @@ func _process(delta: float) -> void:
 		_boss_lag = 1.0
 		_boss_was = 1.0
 		_boss_hold = 0.0
+	_call_ready = _call_ready + delta if world.tandem.wait <= 0.0 else 0.0
 	for id: String in _press:
 		_press[id] = maxf(0.0, _press[id] - delta * 6.0)
 	_face.queue_redraw()
@@ -146,7 +151,7 @@ func _paint() -> void:
 	_health()
 	_boss()
 	for slot: Dictionary in SLOTS:
-		if (slot.id == "skill_1" and (not world.hero.has_fire() or world.ferry.on())) or (slot.id == "swap" and world.hero.other() == "") or (slot.id == "map" and world.hero.bag.count("map") == 0):
+		if (slot.id == "skill_2" and not world.tandem.on()) or (slot.id == "skill_1" and (not world.hero.has_fire() or world.ferry.on())) or (slot.id == "swap" and world.hero.other() == "") or (slot.id == "map" and world.hero.bag.count("map") == 0):
 			continue
 		if slot.id == "attack" and world.ferry.camp.on():      # 무기를 내려놓고 쉬는 밤입니다. 말을 거는 키는 그 사람의 머리 위에 적습니다
 			continue
@@ -207,6 +212,13 @@ func _mate() -> void:
 	var x := roundf(where.x + _strong.get_string_size(who.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 12.0)
 	for i in world.excuses():
 		_face.draw_texture(_art.excuse, Vector2(x + i * 18.0, MATE_AT.y + 15.0), Color.WHITE if i < world.excuses_left() else Color(0.45, 0.42, 0.5, 0.6))
+	if world.tandem.on():
+		var part := world.tandem.full()
+		var bar := Rect2(MATE_AT + MATE_BAR.position, MATE_BAR.size)
+		var glow := maxf(0.0, 1.0 - _call_ready * 2.5) if part >= 1.0 else 0.0
+		_face.draw_rect(bar.grow(1.0), Color(0.05, 0.03, 0.05, 0.78))
+		_face.draw_rect(Rect2(bar.position, Vector2(roundf(bar.size.x * part), bar.size.y)), READY.lerp(Color.WHITE, glow) if part >= 1.0 else Color(READY, 0.62).darkened(0.18))
+		_face.draw_rect(Rect2(bar.position, Vector2(roundf(bar.size.x * part), 1)), Color(1, 1, 1, 0.35))
 
 
 ## 우두머리의 체력. 싸우는 동안 화면 위 가운데에 보입니다. 아직 임시 그림이라 네모로 그립니다.
@@ -271,6 +283,8 @@ func _slot(slot: Dictionary) -> void:
 		_face.draw_texture(icon, (at - icon.get_size() * 0.5).round(), tint)
 	elif id == "skill_1":
 		_heat(at, hole)
+	elif id == "skill_2":
+		_call(at, hole)
 	elif id == "swap":
 		_middle("icon_" + hero.other(), at, tint)
 	elif id == "attack" and hero.other() != "":      # 무기가 둘이면 지금 든 것을 보입니다
@@ -307,6 +321,19 @@ func _heat(at: Vector2, r: float) -> void:
 	if lit > 0:
 		var corner := (at - icon.get_size() * 0.5).round()
 		_face.draw_texture_rect_region(icon, Rect2(corner + Vector2(0, tall - lit), Vector2(icon.get_width(), lit)), Rect2(0, tall - lit, icon.get_width(), lit))
+
+
+## 동행을 부르는 칸. 부르고 나면 어두운 부채꼴로 덮였다가 걷히고, 다시 부를 수 있게 되면 한 번 번쩍입니다.
+func _call(at: Vector2, r: float) -> void:
+	var ready := world.tandem.wait <= 0.0
+	if ready:
+		var wave := clampf(_call_ready * 2.2, 0.0, 1.0)
+		for i in 3:
+			_face.draw_circle(at, r + 14.0 + i * 4.0, Color(READY, 0.13 - i * 0.035), true, -1.0, true)
+		if wave < 1.0:
+			_face.draw_circle(at, r + 6.0 + 26.0 * wave, Color(READY, 0.9 * (1.0 - wave)), false, 3.0, true)
+	_middle("icon_reed", at, Color.WHITE if ready else Color(0.55, 0.52, 0.58))
+	_wait(at, r, 1.0 - world.tandem.full())
 
 
 ## 저장했다고 알리는 불씨. x 는 0(켜짐)에서 1(꺼짐)까지입니다. 확 켜졌다가 천천히 꺼지며 불티 몇 개가 오릅니다.

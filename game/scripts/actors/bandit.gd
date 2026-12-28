@@ -13,6 +13,7 @@ var sneaky := false
 var noticed := 0.0       # 0 모름 ~ 1 들킴
 var fooled := 0.0        # 동행의 변명에 넘어가 주인공을 보아도 모르는 남은 시간
 var number := 0          # 맵 json 에 적힌 차례
+var bout := 0            # 몇 번째 싸움의 적인지. 항복한 적은 다음 싸움으로 넘어가도 그 자리에 앉아 있습니다
 var group := 0           # 한 명이 알아차리면 같은 무리가 함께 덤빕니다
 ## 두리번거리는 차례 [[볼 쪽(도. 0 오른쪽, 90 아래), 머무는 초], ...]. 되풀이합니다.
 var watch: Array = []
@@ -48,6 +49,9 @@ var _blazing: BodyFire    # 몸에 붙은 불꽃. 처음 불이 붙을 때 만�
 var _breath := 0.0
 var _glance := -1.0       # 둘러보기 시작한 뒤의 시간. 음수면 둘러보지 않습니다
 var _glance_in := 0.0     # 다음에 스스로 둘러보기까지
+var _dizzy: Dizzy         # 휘청이는 동안 머리 위를 도는 별. 처음 휘청일 때 만듭니다
+var _back := 0.0          # 항복하고 뒷걸음으로 더 물러날 거리
+var _sat := -1.0          # 주저앉기 시작한 뒤의 시간. 음수면 아직 서 있습니다
 
 const BREATH_FPS := 5.0
 const GLANCE_FPS := 8.0
@@ -59,6 +63,12 @@ const SIT := {
 	"sword_S": {"rest": [0, 13], "talk": [14, 21], "laugh": [14, 21]},
 	"bow_E": {"rest": [0, 23]},
 }
+## 항복한 모습의 장(assets/characters/<이름>/yield.png. tools/art/bandit_yield_sheets.py 의 차례와 같습니다): 두 손을 들고 물러나기, 털썩 주저앉기, 앉아서 떨기. [처음, 장 수]
+const YIELD := {"back": [0, 6], "flop": [6, 2], "sit": [8, 4]}
+const YIELD_LAP := 21.0   # 뒷걸음치는 한 장에 가는 거리
+const FLOP := 0.09        # 주저앉는 한 장의 시간
+const TREMBLE_FPS := 6.0
+const REEL_FPS := 9.0
 
 
 func setup(world_: Fight, kind_: String) -> void:
@@ -137,7 +147,17 @@ func roams() -> bool:
 
 ## 제 차례를 쥐고 있는지. 덤비고 난 뒤나 쓰러졌을 때는 다음 적에게 넘어갑니다.
 func keeps_turn() -> bool:
-	return state not in ["flung", "lie", "dead", "stagger", "rest"]
+	return state not in ["flung", "lie", "dead", "stagger", "rest", "reel", "yield"]
+
+
+## 동행이 칼집으로 손목을 칠 수 있는 적인지. 손에 무기를 든 도적뿐이고, 이미 휘청이거나 넘어진 적은 치지 않습니다.
+func wristy() -> bool:
+	return kind in ["sword", "bow"] and awake and can_be_hit() and state not in ["reel", "flung"]
+
+
+## 휘청이는 남은 시간. 휘청이지 않으면 0 입니다.
+func dizzy() -> float:
+	return maxf(0.0, Rules.CALL.reel - t) if state == "reel" else 0.0
 
 
 ## 머리 위를 지나가고 있어 주인공과 부딪히지 않는지.
@@ -213,6 +233,12 @@ func step(dt: float) -> void:
 		"stagger":
 			if t >= rules.stagger:
 				enter("idle")
+		"reel":
+			if t >= Rules.CALL.reel:      # 놓쳤습니다. 정신을 차리고 잠깐 뒤에 다시 덤빕니다
+				_wait = 0.5
+				enter("idle")
+		"yield":
+			_step_back(dt)
 		"flung":
 			world.domino(self, _bumped)
 			if air == 0.0 and t > 0.1 and slide.length() < 60.0:
@@ -227,6 +253,8 @@ func step(dt: float) -> void:
 				world.remove(self)
 				return
 	_show(before.distance_to(position))
+	if _dizzy:
+		_dizzy.follow(head, dizzy(), dt)
 
 
 ## 두리번거리기 시작한 지 time 초 뒤에 보는 쪽(도). tools/art/cave.py 의 gaze_at 과 같은 계산입니다.
@@ -364,10 +392,14 @@ func take(damage: float, way: Vector2, push: float, heavy: bool) -> void:
 	rested = 0.0
 	awake = true
 	flash()
-	if heavy or not alive():
+	if not alive() and world.gives_up(bout):      # 여기서는 아무도 죽지 않습니다. 무기를 놓치고 두 손을 듭니다
+		world.tandem.knock(self, way, push, false, heavy)
+	elif heavy or not alive():
 		fling(way, maxf(push, 130.0))
 	elif state == "strike" or (state == "warn" and ripe() >= rules.get("poise", 1.0)):
 		pass  # 이미 휘두르기 시작했습니다
+	elif state == "reel":
+		pass  # 휘청이던 대로 휘청입니다
 	else:
 		shove(way, push)
 		facing = -way.normalized()
@@ -433,9 +465,67 @@ func fling(way: Vector2, push: float) -> void:
 
 
 func landed() -> void:
-	if state == "flung":
+	if state == "flung" or _sat >= 0.0:
 		Sound.play("fall", -4.0)
 		world.dust(position, 10)
+
+
+## 손목을 맞아 하던 공격을 놓치고 휘청입니다. way 는 밀려나는 쪽입니다.
+func reel(way: Vector2, push: float) -> void:
+	rested = 0.0
+	locked = false
+	flash()
+	shove(way, push)
+	facing = (world.hero.position - position).normalized() if world.hero.position != position else facing
+	enter("reel")
+	if _dizzy == null:
+		_dizzy = Dizzy.new()
+		add_child(_dizzy)
+
+
+## 무기를 놓쳤습니다. 두 손을 들고 뒷걸음치다가 주저앉습니다. 세게 맞았으면(heavy) 맞은 쪽으로 미끄러지며 바로 주저앉습니다.
+func give_up(way: Vector2, push: float, heavy: bool) -> void:
+	hp = 0.0
+	afire = 0.0
+	locked = false
+	seated = false
+	head = 150.0
+	facing = -way.normalized() if way != Vector2.ZERO else facing
+	enter("yield")
+	_sat = 0.0 if heavy else -1.0
+	_back = 0.0 if heavy else Rules.CALL.shove
+	_step = 0.0
+	shove(way, clampf(push, 130.0, 210.0) if heavy else 26.0)
+	if heavy:
+		air_speed = 200.0
+
+
+## 앞의 싸움에서 이미 진 적으로 세워 둡니다. 무기 없이 앉아서 떱니다.
+func sit_beaten(way: Vector2) -> void:
+	give_up(-way, 0.0, false)
+	slide = Vector2.ZERO
+	_back = 0.0
+	_sat = 9.0
+
+
+## 주저앉아 있는지. 두 손을 들고 뒷걸음치는 동안에는 아닙니다.
+func beaten() -> bool:
+	return state == "yield" and _sat > FLOP * YIELD.flop[1]
+
+
+func _step_back(dt: float) -> void:
+	if _sat >= 0.0:
+		_sat += dt
+		return
+	if t < 0.16:      # 두 손을 번쩍 드는 짧은 틈
+		return
+	var was := position
+	position = world.settle(position - facing * minf(150.0 * dt, _back))
+	_back -= 150.0 * dt
+	if _back <= 0.0 or was.distance_to(position) < 40.0 * dt:      # 다 물러났거나, 등이 무엇에 닿았습니다
+		_sat = 0.0
+		Sound.play("fall", -9.0)
+		world.dust(position, 6)
 
 
 func _show(moved: float) -> void:
@@ -460,6 +550,17 @@ func _show(moved: float) -> void:
 			figure.position.x = 0.0
 			figure.lean = -0.25
 			figure.show_frame("hurt", 0, facing)
+		"reel":
+			var shots := figure.columns("reel")
+			figure.position.x = sin(t * 60.0) * 3.0 * maxf(0.0, 1.0 - t * 5.0)      # 맞은 순간에만 부르르 떱니다
+			figure.lean = -0.25 + 0.1 * sin(t * 8.0)
+			figure.show_frame("reel" if shots > 0 else "hurt", int(t * REEL_FPS) % maxi(shots, 1), facing)
+		"yield":
+			figure.position.x = 0.0
+			figure.lean = -0.3
+			var part: Array = YIELD.back if _sat < 0.0 else (YIELD.flop if _sat < FLOP * YIELD.flop[1] else YIELD.sit)
+			var shot := stride(moved, YIELD_LAP, part[1]) if _sat < 0.0 else int(_sat / FLOP if _sat < FLOP * YIELD.flop[1] else (_sat + _breath) * TREMBLE_FPS) % int(part[1])
+			figure.show_frame("yield" if figure.columns("yield") > 0 else "down", part[0] + shot, facing)
 		"flung":
 			figure.position.x = 0.0
 			figure.lean = -minf(t * 7.0, 1.45)

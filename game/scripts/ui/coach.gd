@@ -3,7 +3,7 @@ extends CanvasLayer
 ## 처음 하는 사람에게 조작을 알려 주는 안내 창. 그 조작이 필요한 순간에 한 번씩만 나옵니다.
 ## 해내면 바로 닫히고, 해내지 않아도 STAY 초 뒤에 닫힌 다음 다시 나오지 않습니다.
 
-## [작은 제목, 문장 조각들]. {"key"} 는 키 모양으로 그립니다. {"action"} 은 그 행동의 키(core/controls.gd)입니다.
+## [작은 제목, 문장 조각들, 둘째 줄(없어도 됨)]. {"key"} 는 키 모양으로 그립니다. {"action"} 은 그 행동의 키(core/controls.gd)입니다.
 ## 공격과 회복약은 화면의 아이콘(hud.gd)에 키가 적혀 있어 알려 주지 않습니다. 불을 푸는 것(release)은 길을 막은 나무 더미 앞에서만 알려 줍니다.
 const CARDS := {
 	"walk": ["이동", ["움직이시려면", {"key": "←"}, {"key": "↑"}, {"key": "↓"}, {"key": "→"}, "를 누르세요"]],
@@ -13,10 +13,13 @@ const CARDS := {
 	"swap": ["무기", ["무기를 바꾸시려면", {"action": "swap"}, "를 누르세요"]],
 	"map": ["지도", ["지도를 펼치시려면", {"action": "map"}, "을 누르세요"]],
 	"ferry": ["나룻배", ["태울 사람 곁에서", {"action": "attack"}, "를 누르세요"]],
+	"mate": ["함께 싸우기", ["리드를 부르시려면", {"action": "skill_2"}, "를 누르세요"], "리드가 칼집으로 적의 손을 치면, 그때 베어서 칼을 떨어뜨릴 수 있습니다"],
 	"release": ["대검의 불", ["달아오른 불을 푸시려면", {"key": "W"}, "를 누르세요"]],
 }
 const WAIT := 2.5         # 처음에 이만큼 움직이지 않으면 걷는 법을 알려 줍니다
 const STAY := 7.0
+const LONG := 12.0        # 두 줄짜리 안내가 떠 있는 시간
+const FIRST := 1.2        # 동행을 부르는 안내는 싸움이 시작되고 이만큼 뒤에 나옵니다
 const READ := 2.5         # 이만큼 떠 있었으면 읽은 것으로 봅니다
 const SLOW := 0.12        # 회피를 알려 줄 때의 시간의 빠르기. 적의 칼이 오는 동안 읽을 수 있게 합니다
 const SLOW_FOR := 4.0
@@ -38,6 +41,7 @@ var _shown := ""          # 사라지는 동안에도 그릴 안내
 var _open := 0.0          # 0 닫힘 ~ 1 열림
 var _age := 0.0
 var _still := 0.0
+var _fought := 0.0        # 싸움이 시작된 뒤 지난 시간
 var _body: FontVariation
 var _strong: FontVariation
 var _board := StyleBoxTexture.new()
@@ -88,16 +92,17 @@ func found() -> void:
 
 ## 이 안내가 떠 있는 동안의 시간의 빠르기.
 func pace() -> float:
-	return SLOW if now == "roll" and _age < SLOW_FOR else 1.0
+	return SLOW if now in ["roll", "mate"] and _age < SLOW_FOR else 1.0
 
 
 ## dt 는 느려지지 않은 실제 시간입니다.
 func step(dt: float) -> void:
 	_still = 0.0 if done.has("walk") or world.cinema.busy else _still + dt
 	_age += dt
-	if world.over or world.cinema.busy or not world.hero.alive() or _age > STAY:
+	_fought = _fought + dt if world.fighting else 0.0
+	if world.over or world.cinema.busy or not world.hero.alive() or _age > (LONG if now == "mate" else STAY):
 		now = ""
-	if world.fighting and now != "" and now != "roll":      # 싸움에 필요 없는 안내는 거둡니다. 읽을 틈이 없었으면 싸움이 끝난 뒤에 다시 보입니다
+	if world.fighting and now != "" and not now in ["roll", "mate"]:      # 싸움에 필요 없는 안내는 거둡니다. 읽을 틈이 없었으면 싸움이 끝난 뒤에 다시 보입니다
 		if _age < READ:
 			done.erase(now)
 		now = ""
@@ -116,6 +121,8 @@ func _need() -> String:
 	var hero := world.hero
 	if not done.has("roll") and world.foes.any(func(f: Bandit) -> bool: return f.alive() and f.warning() and (f.kind == "bow" or Rules.span(f.position - hero.position) < 190.0)):
 		return "roll"
+	if not done.has("mate") and world.fighting and _fought > FIRST and world.tandem.on() and world.tandem.prey() != null:
+		return "mate"
 	if world.fighting:
 		return ""
 	if not done.has("walk") and _still > WAIT:
@@ -138,6 +145,8 @@ func _need() -> String:
 const SIZE := 23
 const GAP := 9.0
 const TALL := 116.0
+const MORE := 34.0        # 둘째 줄이 있으면 판자가 이만큼 커집니다
+const SMALL := 18
 const PLAQUE := "res://assets/ui/plaque.png"
 const GEM := "res://assets/ui/plaque_gem.png"
 
@@ -161,8 +170,12 @@ func _paint() -> void:
 	var wide := -GAP
 	for part: Variant in parts:
 		wide += _width(part) + GAP
-	var middle := Vector2(_card.size.x * 0.5, _card.size.y - 138.0 + 16.0 * (1.0 - ease_))
-	_back(middle, wide * 0.5 + 62.0)
+	var more: String = CARDS[_shown][2] if CARDS[_shown].size() > 2 else ""
+	var under := _body.get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL).x if more != "" else 0.0
+	var middle := Vector2(_card.size.x * 0.5, _card.size.y - 138.0 - (MORE if more != "" else 0.0) + 16.0 * (1.0 - ease_))
+	_back(middle, maxf(wide * 0.5 + 62.0, under * 0.5 + 44.0), MORE if more != "" else 0.0)
+	if more != "":
+		_card.draw_string(_body, Vector2(middle.x - under * 0.5, middle.y + 16.0 + 48.0).round(), more, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL, Color(INK, 0.86))
 	# 작은 제목과 양옆의 마름모
 	var title: String = CARDS[_shown][0]
 	var tw := _strong.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
@@ -180,9 +193,9 @@ func _paint() -> void:
 		x += w + GAP
 
 
-## 청동 테를 두른 판자. 위아래 가운데에 장식이 박혀 있습니다.
-func _back(middle: Vector2, half: float) -> void:
-	var board := Rect2(middle - Vector2(half, TALL * 0.5), Vector2(half * 2.0, TALL))
+## 청동 테를 두른 판자. 위아래 가운데에 장식이 박혀 있습니다. more 만큼 아래로 더 큽니다.
+func _back(middle: Vector2, half: float, more := 0.0) -> void:
+	var board := Rect2(middle - Vector2(half, TALL * 0.5), Vector2(half * 2.0, TALL + more))
 	board.position = board.position.round()
 	board.size = board.size.round()
 	var dark := StyleBoxFlat.new()

@@ -11,6 +11,8 @@ func _draw() -> void:
 	if world.guest and world.guest.ready_to_trip > 0.0:
 		_draw_catch(world.guest)
 	for foe in world.foes:
+		if foe.dizzy() > 0.0:
+			_draw_dizzy(foe)
 		if foe.sneaky and not foe.awake and foe.alive() and not world.cinema.busy:
 			_draw_sight(foe)
 		if not foe.warning():
@@ -60,6 +62,22 @@ func _draw_catch(mate: Companion) -> void:
 		for i in 33:
 			points.append(mate.position + Rules.screen(Vector2.from_angle(TAU * i / 32.0)) * far * (1.0 + 0.45 * wave))
 		draw_polyline(points, Color(1.0, 0.98, 0.88, 0.75 * (1.0 - wave)), 3.0)
+
+
+## 손목을 맞아 휘청이는 적의 발밑. 지금 베면 무기를 놓칩니다. 남은 시간만큼 고리가 줄어들고, 적의 예고(붉은빛)와 헷갈리지 않게 금빛입니다.
+func _draw_dizzy(foe: Bandit) -> void:
+	var part := foe.dizzy() / float(Rules.CALL.reel)
+	var pop := clampf(foe.t * 6.0, 0.0, 1.0)
+	var far := 46.0 + 26.0 * (1.0 - pop)
+	var disc := PackedVector2Array()
+	for i in 28:
+		disc.append(foe.position + Rules.screen(Vector2.from_angle(TAU * i / 28.0)) * far)
+	draw_colored_polygon(disc, Color(1.0, 0.80, 0.30, 0.16 * pop))
+	for layer: Array in [[Color(0.16, 0.09, 0.03, 0.75), 8.0], [Color("ffd65a"), 4.0]]:
+		var points := PackedVector2Array()
+		for i in 29:
+			points.append(foe.position + Rules.screen(Vector2.from_angle(-PI * 0.5 + TAU * part * i / 28.0)) * far)
+		draw_polyline(points, Color(layer[0], layer[0].a * pop), layer[1])
 
 
 ## 눈치채지 못한 적의 시야. 안에 머무는 동안 눈에서부터 차오릅니다.

@@ -15,6 +15,8 @@ for who in sword bow; do
 done
 # 칼 든 졸개의 숨쉬기(8장)와 둘러보기(16장). PixelLab 으로 뽑은 것이 위의 한 장짜리 idle 을 대신합니다
 cp "$art/round-2026-12-22-guard-idle/out/"{idle,look}.png "$to/characters/sword/"
+# 손목을 맞아 휘청이고, 무기를 놓치고 두 손을 들고 물러나 앉는 졸개와, 튕겨 나간 무기
+uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/bandit_yield_sheets.py
 [ -f "$bandits/arrow.png" ] && cp "$bandits/arrow.png" "$to/characters/bow/arrow.png"
 [ -f "$bandits/map.png" ] && cp "$bandits/map.png" "$bandits/gate.png" "$to/map/"
 cp "$art/round-2026-12-22-bandit-chief/codex/A3.png" "$to/characters/chief/stand.png"
@@ -45,6 +47,8 @@ cp "$after/codex4/"icon_{gold,order,ledger,sword,great}.png "$to/ui/"
 # 오른쪽의 성은 본디 무너진 옛 수도였습니다. 기획자가 지금의 수도로 정해, 그 자리만 사람 사는 도성으로 다시 그렸습니다(2026-12-28). 그림 폴더의 round-2026-12-28-camp/codex/ 의 두 안 가운데 map_a 이고, 옛 그림은 maps/styles/B_tint.png 입니다
 world="$art/round-2026-12-27-world-map/codex"
 cp "$world/icon_map.png" "$to/ui/"
+# 동행을 부르는 칸(E)의 아이콘
+uv run -q --no-project --with pillow --with numpy python -I tools/art/kit_icons.py "$art/round-2026-12-29-village/kit" "$to/ui" icon_reed
 uv run -q --no-project --with pillow --with numpy python -I tools/art/world_map.py "$art/round-2026-12-28-camp/codex/map_a.png" "$to/ui/world_map.png"
 for part in frame fill mark; do cp "$after/codex4/B1_$part.png" "$to/ui/boss_$part.png"; done
 mkdir -p "$to/props" && cp "$art/round-2026-12-22-forest-props/out/"{pine,spruce,stump,rock,bush}[1-5].png "$to/props/"
