@@ -8,6 +8,9 @@ const LAP := 215.0      # 달리기 한 바퀴(두 걸음)에 가는 거리. 짧
 const WALK_LAP := 52.0  # 천천히 걷는 그림(walk.png)의 한 바퀴. 발이 디딘 만큼은 45 이고, 종종걸음이 되지 않게 조금 늘렸습니다
 const BREATH := 6.0     # 서 있을 때 1초에 넘기는 장
 const GLINT := 0.6       # 무기를 바꿀 때 번쩍이는 세기. 맞았을 때(1)보다 옅어야 다친 것으로 보이지 않습니다
+const HUG := [0, 11, 7, 8, 10, 12, 12, 8]      # 꾸러미를 안고 서 있을 때 쓸 장(방향의 줄마다. 두 발이 모인 장)
+const HUG_LAP := 118.0      # 안고 걷는 그림(carry.png)의 한 바퀴에 가는 거리와, 그 빠르기(달릴 때의 몫)
+const HUG_PACE := 0.68
 const WEAPONS := {"sword": [Rules.SWORD, "hero"], "great": [Rules.GREATSWORD, "hero_great"]}      # 무기마다의 공격표와 그림
 
 var blows := Rules.SWORD    # 든 무기의 공격표. wield 로 바꿉니다
@@ -39,6 +42,8 @@ var owned: Array[String] = []
 var held := "sword"
 ## 마을에서 넣어 둔 무기. 없으면 "" 입니다.
 var sheathed := ""
+## 칼 꾸러미를 두 팔에 안고 있는지. 무기를 넣은(sheathe) 뒤에만 켭니다. 안은 채로는 느리게 걷기만 합니다.
+var burden := false
 ## 싸우고 있지 않던 때에 마지막으로 든 무기. 쓰러져 그 싸움을 다시 할 때 이것부터 듭니다.
 var drawn := "sword"
 
@@ -196,7 +201,7 @@ func step(dt: float, move: Vector2, aim: Vector2) -> void:
 		"idle":
 			if move != Vector2.ZERO:
 				facing = move.normalized()
-				position = world.settle(position + move * Rules.HERO.speed * dt)
+				position = world.settle(position + move * Rules.HERO.speed * (HUG_PACE if burden else 1.0) * dt)
 				world.coach.did("walk")
 		"attack":
 			var now: Dictionary = blows[stage]
@@ -386,6 +391,10 @@ func _show(move: Vector2) -> void:
 		"down":
 			figure.lean = -minf(t * 5.0, 1.45)
 			figure.show_frame("down", mini(int(t / 0.13), maxi(figure.row_frames("down", facing), 2) - 1), facing)
+		_ when burden:
+			var steps := maxi(figure.row_frames("carry", facing), 1)
+			_lap = fposmod(_lap + move.length() * Rules.HERO.speed * HUG_PACE * get_process_delta_time() / HUG_LAP, 1.0) if move != Vector2.ZERO else float(HUG[maxi(figure.row("carry", facing), 0)]) / steps
+			figure.show_frame("carry", int(_lap * steps + 0.001), facing)
 		_:
 			if move != Vector2.ZERO:
 				# 방향마다 장 수가 달라, 장이 아니라 한 바퀴에서 온 만큼(0~1)으로 넘깁니다.

@@ -52,6 +52,8 @@ var herd := Herd.new()
 var loot := Loot.new()
 ## 동행을 불러 함께 싸우기(맵 json 의 싸움의 mate_strike). 튕겨 나간 무기들도 여기에 있습니다.
 var tandem := Tandem.new()
+## 숯가마의 장면들과 굴러 내려가는 통나무, 되찾은 칼의 셈(맵 json 의 kiln).
+var kiln := Kiln.new()
 ## 절벽 너머로 멀리 내려다보이는 계곡(맵 json 의 vista). 없으면 null.
 var vista: Vista
 ## 바람에 실려 떠다니는 꽃잎과 홀씨, 구름 그림자(맵 json 의 breeze). 없으면 null.
@@ -78,7 +80,10 @@ var _open := false
 var _stop := 0.0
 var _shake := 0.0
 var _turn: Bandit
+var _pair: Bandit         # 맞은편에서 함께 덤비는 짝(싸움의 pincer). 없으면 null
+var _paired := 0.0        # 먼저 닿은 쪽이 짝을 기다린 시간
 var _turn_wait := 0.0
+var _rush_wait := 0.0      # 다음에 달려들기까지
 var _arrows: Array[Arrow] = []
 var props: Array[Prop] = []
 var _patches := {}      # 맵을 PATCH 칸으로 나누어, 칸마다 그 안에 선 몸이 부딪힐 수 있는 물건들을 props 의 차례대로 적은 것(_near)
@@ -122,6 +127,7 @@ var _first := 0
 ## 앞의 싸움이 끝난 뒤 숨을 돌리는 시간. 그동안은 다음 적에게 다가가도 싸움이 시작되지 않습니다(베면 시작됩니다).
 var _calm := 0.0
 const CALM := 2.5
+const PINCER_CRY := "양쪽에서!"      # 초안
 var _chased := {}         # 넓은 길에서, 덤비는 무리의 적이 마지막으로 가까이 있던 때(무리의 번호 → clock)
 var _gate: Node2D
 var _bot: Node
@@ -310,6 +316,10 @@ func _ready() -> void:
 	add_child(town)
 	if _data.has("town"):
 		town.setup(_data.town)
+	kiln.world = self
+	add_child(kiln)
+	if _data.has("kiln"):
+		kiln.setup(_data.kiln)
 	menu.restart.connect(restart)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--fight=") and given == "":      # 길을 지나 넘어온 맵에는 쓰지 않습니다
@@ -382,7 +392,7 @@ func _make_fires() -> void:
 			var light := Flame.sheet(preload("res://assets/shaders/fire_glow.gdshader"), area, -area * 0.5)
 			light.position = spot.position
 			light.flicker = 0.07
-			light._put("gain", 0.85)
+			light._put("gain", pair[2] if pair.size() > 2 else 0.85)      # 셋째 칸은 둘레를 비추는 세기. 아직 해가 있는 맵에서는 옅게 적습니다
 			_marks.add_child(light)
 	for row: Array in _data.get("lamps", []):
 		var lamp := Flame.light(row[2], row[3], Color(row[4]))
@@ -455,6 +465,7 @@ func begin(index: int, going_on := false) -> void:
 	comeback.stop()
 	lockup.stop()
 	plan.stop()
+	kiln.stop()
 	loot.refund()
 	_fallen = 0
 	for foe in foes:
@@ -473,6 +484,7 @@ func begin(index: int, going_on := false) -> void:
 	fighting = false
 	over = false
 	_turn = null
+	_pair = null
 	_open = index > 0
 	if _gate:
 		_gate.visible = not _open
@@ -489,12 +501,14 @@ func begin(index: int, going_on := false) -> void:
 	ferry.reset()
 	town.reset()
 	herd.reset()
+	kiln.reset()
 	hero.slide = Vector2.ZERO
 	hero.safe = 0.5
 	hero.facing = _point(_data.face).normalized() if index == 0 and _data.has("face") else Vector2.UP      # 맵 json 의 face 는 들어서서 갈 쪽입니다. 적지 않으면 북쪽을 봅니다
 	hero.position = _point(_data.gate.at) if index > 0 and _data.has("gate") else _point(_data.start)
 	hero.enter("idle")
 	hero.staged = ""
+	hero.burden = false
 	hero.cool()
 	Sound.soften(0.0)
 	packed = not _data.has("pack")
@@ -502,6 +516,7 @@ func begin(index: int, going_on := false) -> void:
 	_caught = -1.0
 	_excused = 0
 	_turn_wait = 0.0
+	_rush_wait = 1.2
 	if guest and not (going_on and guest.following):      # 따라다니던 동행은 이긴 자리에 그대로 있습니다
 		guest.place(Vector2(_data.guest[1], _data.guest[2]), Vector2.LEFT)
 		guest.following = not _data.has("wake") and not _data.has("lead")
@@ -625,6 +640,9 @@ func _process(delta: float) -> void:
 		elif over:
 			if Input.is_action_just_pressed("attack"):
 				grasp.press()
+				kiln.press()
+		elif hero.burden:
+			pass      # 꾸러미를 안고는 걷기만 합니다
 		elif Input.is_action_just_pressed("roll"):
 			hero.press("roll")
 		elif unarmed():
@@ -665,11 +683,15 @@ func _process(delta: float) -> void:
 	else:
 		hero.step(dt, move if not over else ending.walk, aim)
 		_turn_wait -= dt
+		_mind_rush(dt)
 		_calm -= dt
 		for foe: Bandit in foes.duplicate():
+			if kiln.holds(foe):
+				continue
 			foe.step(dt)
 			foe.smolder(dt)
-		_fly(dt)
+		if not kiln.watching():
+			_fly(dt)
 		tandem.step(real, dt)
 		loot.step(dt)
 		blaze.step(dt)
@@ -678,6 +700,7 @@ func _process(delta: float) -> void:
 		scars.step(dt)
 		_keep_apart()
 		_check()
+		kiln.step(dt)
 		if fight >= _data.fights.size() or loose(_data.fights[fight]):      # 몰래 지나가는 굴과 넓은 길은 적을 남기고 떠날 수 있습니다
 			passage.step([] if ferry.shut() else _data.get("exits", []).filter(town.holds) if town.on() else _data.get("exits", []))
 	if guest:
@@ -983,12 +1006,12 @@ func _check() -> void:
 	var nobody := foes.is_empty() and _fallen == 0      # 적이 없는 싸움(장면만 있는 자리)인지. 터진 슬라임은 바로 치워지므로 쓰러진 적이 있었는지도 봅니다
 	if not fighting and (living or nobody):      # 시작하기도 전에 모두 쓰러뜨렸으면 이긴 것으로 보고 아래로 넘어갑니다
 		_present(_data.fights[fight])
-		if cinema.busy:      # 비추는 동안에는 가까이 있어도 싸움을 시작하지 않습니다
+		if cinema.busy or over:      # 비추는 동안에는 가까이 있어도 싸움을 시작하지 않습니다
 			return
 		if living and _begins(_data.fights[fight]):
 			fighting = true
 			for foe in foes:
-				foe.awake = true
+				foe.awake = not foe.away
 			_shout(_data.fights[fight])
 			play_fight_music()
 			if fight == 1 and _gate:
@@ -1060,6 +1083,8 @@ func _begins(rules: Dictionary) -> bool:
 	if not rules.has("wake_y") and not rules.has("wake_near"):
 		_turn_wait = 0.9
 		return true
+	if rules.get("scene", {}).has("act") and not _seen.has(fight):      # 앞의 장면을 보기 전에는, 베지 않는 한 시작하지 않습니다
+		return foes.any(func(f: Bandit) -> bool: return f.awake and f.alive())
 	return (hero.position.y < rules.get("wake_y", -INF) or foes.any(func(f: Bandit) -> bool: return f.awake and f.alive())
 			or (_calm <= 0.0 and Rules.span(hero.position - foes[0].position) < rules.get("wake_near", -INF)))
 
@@ -1321,7 +1346,7 @@ func _make_grid() -> void:
 			var off := Rules.ground(at - stand)
 			return Rules.screen(off.normalized() * maxf(44.0 - off.length(), 0.0)).length() > 1.0)
 	for foe in foes:
-		if not foe.roams():
+		if not foe.roams() and not gives_up(foe.bout):      # 싸우며 돌아다니는 적은 막힌 자리가 아닙니다
 			_block(foe.position, 48.0, func(at: Vector2) -> bool: return Rules.span(at - foe.position) < 48.0)
 
 
@@ -1360,6 +1385,9 @@ func _present(rules: Dictionary) -> void:
 	hero.enter("idle")
 	hero._want = ""
 	hero.slide = Vector2.ZERO
+	if rules.scene.has("act"):
+		kiln.play(rules.scene)
+		return
 	if rules.scene.has("chat"):
 		cinema.overhear(rules.scene, _camera.position, _hero_view())
 		return
@@ -1544,7 +1572,7 @@ func _on_path(at: Vector2) -> Vector2:
 func apart(me: Bandit) -> Vector2:
 	var out := Vector2.ZERO
 	for foe in foes:
-		if foe != me and (foe.alive() or foe.state == "yield"):
+		if foe != me and not foe.away and (foe.alive() or foe.state == "yield"):
 			var gap := me.position - foe.position
 			var d := gap.length()
 			if d > 0.1 and d < 90.0:
@@ -1559,7 +1587,7 @@ func _keep_apart() -> void:
 			var off := hero.position - foe.position
 			if off.length() < 34.0 and off != Vector2.ZERO:
 				hero.position = settle(hero.position + off.normalized() * (34.0 - off.length()))
-		if not foe.alive() or foe.state in ["flung", "lie"] or foe.overhead():      # 뛰어오른 우두머리는 머리 위를 지나갑니다
+		if not foe.alive() or foe.away or foe.state in ["flung", "lie"] or foe.overhead():      # 뛰어오른 우두머리는 머리 위를 지나갑니다
 			continue
 		if hero.state != "roll":
 			var gap := foe.position - hero.position
@@ -1654,6 +1682,7 @@ func hero_strike(rules: Dictionary) -> void:
 	barricade.struck(rules, burning)
 	finds.struck(rules)
 	herd.struck(rules)
+	kiln.struck(rules)
 	if burning:
 		_leave_fire(rules.get("fire", ""))
 
@@ -1692,6 +1721,7 @@ func hero_release() -> void:
 	barricade.scorched()
 	finds.struck({"reach": heat.reach, "arc": 360.0})
 	herd.struck({"reach": heat.reach, "arc": 360.0})
+	kiln.struck({"reach": heat.reach, "arc": 360.0})
 
 
 ## 치켜든 대검에서 불이 터지는 모습. 아무도 다치지 않아 연출(comeback.gd)에서도 씁니다.
@@ -1813,20 +1843,96 @@ func _fly(dt: float) -> void:
 			arrow.queue_free()
 
 
-## 칼 든 도적과 단검 든 고블린은 한 번에 한 명씩만 덤빕니다.
+## 칼 든 도적과 단검 든 고블린은 한 번에 한 명씩만 덤빕니다. 싸움에 pincer(확률)가 적혀 있으면 이따금 맞은편의 한 명이 짝이 되어 함께 덤빕니다.
 func my_turn(foe: Bandit) -> bool:
-	if _turn != null and (not is_instance_valid(_turn) or not _turn.alive() or not _turn.keeps_turn()):
-		_turn = null
-		_turn_wait = Rules.TURN_GAP
+	if _spent(_pair):
+		_pair = null
+	if _turn != null and _spent(_turn):
+		_turn = _pair      # 짝이 남아 있으면 그대로 이어서 덤빕니다
+		_pair = null
+		if _turn == null:
+			_turn_wait = Rules.TURN_GAP
 	if _turn == null and _turn_wait <= 0.0:
 		var least := INF
 		for other in foes:
-			if other.queues() and other.awake and other.alive() and other.state == "idle":
+			if _ready_to_turn(other):
 				var d := Rules.span(other.position - hero.position) + (400.0 if other.rested < 1.2 else 0.0)
 				if d < least:
 					least = d
 					_turn = other
-	return _turn == foe
+		_paired = 0.0
+		if _turn != null and fight < _data.fights.size() and randf() < _data.fights[fight].get("pincer", 0.0):
+			_pair = _across(_turn)
+			if _pair != null and not _heard.has("pincer%d" % fight):      # 처음 한 번은 외치며 덤벼, 옆으로 굴러야 하는 것을 알립니다
+				_heard["pincer%d" % fight] = true
+				speech.say(_pair, PINCER_CRY, 0.0, 1.2)
+	return foe != null and (_turn == foe or _pair == foe)
+
+
+## 차례를 쥐었던 적이 이제 그 차례를 다 쓴 것인지.
+func _spent(foe: Variant) -> bool:
+	return foe == null or not is_instance_valid(foe) or not foe.alive() or not foe.keeps_turn()
+
+
+func _ready_to_turn(foe: Bandit) -> bool:
+	return foe.queues() and foe.awake and not foe.away and foe.alive() and foe.state == "idle" and foe.errand.is_empty()
+
+
+## 차례와 상관없이, 떨어져 있던 졸개 하나가 이따금 단번에 달려듭니다(Rules.RUSH). 싸움의 rush 는 그 사이의 초이고, 적혀 있지 않으면 달려들지 않습니다.
+func _mind_rush(dt: float) -> void:
+	var every: float = _data.fights[fight].get("rush", 0.0) if fight < _data.fights.size() else 0.0
+	if every <= 0.0 or not fighting or not hero.alive():
+		return
+	_rush_wait -= dt
+	if _rush_wait > 0.0:
+		return
+	var ready := foes.filter(func(foe: Bandit) -> bool:
+		var d := Rules.span(foe.position - hero.position)
+		return foe.kind == "sword" and _ready_to_turn(foe) and d >= Rules.RUSH.near and d <= Rules.RUSH.far and free_line(foe.position, hero.position))
+	var idle := ready.filter(func(foe: Bandit) -> bool: return foe != _turn and foe != _pair)      # 지금 덤비러 오는 적보다, 곁에서 맴돌던 적이 먼저입니다
+	if not idle.is_empty():
+		ready = idle
+	if ready.is_empty():
+		_rush_wait = 0.2
+		return
+	ready[randi() % ready.size()].rush()
+	_rush_wait = every * randf_range(0.8, 1.25)
+
+
+## foe 의 맞은편에 있는 적. 충분히 벌어진 적이 없으면 null.
+func _across(foe: Bandit) -> Bandit:
+	var best: Bandit
+	var most := deg_to_rad(Rules.PINCER.apart)
+	var mine := Rules.ground(foe.position - hero.position)
+	for other in foes:
+		if other == foe or not _ready_to_turn(other) or Rules.span(other.position - hero.position) > 320.0:
+			continue
+		var turn := absf(mine.angle_to(Rules.ground(other.position - hero.position)))
+		if turn > most:
+			most = turn
+			best = other
+	return best
+
+
+## 덤비던 foe 가 칼이 닿는 거리에 왔습니다. 이제 휘둘러도 되는지. 짝이 있으면 둘이 다 왔을 때 함께 휘두르고, 짝이 너무 늦으면 혼자 휘두릅니다.
+func set_to(foe: Bandit) -> bool:
+	var mate := _pair if foe == _turn else _turn
+	if _pair == null or mate == null or mate.state != "idle" or Rules.span(mate.position - hero.position) <= mate.rules.start + 6.0:
+		return true
+	_paired += get_process_delta_time()
+	return _paired > Rules.PINCER.wait
+
+
+## 남은 적이 sec 초 동안 덤비지도 쏘지도 못하고 둘러서 있기만 합니다. 이미 휘두르거나 활을 당기기 시작한 적은 끝까지 합니다.
+func daunt(sec: float) -> void:
+	_turn_wait = maxf(_turn_wait, sec)
+	_rush_wait = maxf(_rush_wait, sec)
+	for foe in foes:
+		if foe.kind == "bow" and foe.alive() and foe.state == "idle":
+			foe._wait = maxf(foe._wait, sec)
+	if _turn != null and _turn.state == "idle":
+		_turn = null
+		_pair = null
 
 
 func turn_used() -> void:

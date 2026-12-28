@@ -51,6 +51,26 @@ var _glance := -1.0       # 둘러보기 시작한 뒤의 시간. 음수면 둘�
 var _glance_in := 0.0     # 다음에 스스로 둘러보기까지
 var _dizzy: Dizzy         # 휘청이는 동안 머리 위를 도는 별. 처음 휘청일 때 만듭니다
 var pot: Pot              # 두목 노릇을 하는 졸개가 머리에 쓴 냄비. 다른 적은 없습니다
+## 곧장 달려가야 할 길과 그 빠르기(rules.speed 의 배수). 다 갈 때까지 덤비지 않습니다(뒤에서 덮치러 비탈을 오름: world/kiln.gd). 맞으면 잊습니다.
+var errand: Array[Vector2] = []
+var haste := 1.0
+## 아직 싸움터에 나오지 않은 적(가마 안에서 낮잠을 잠). 보이지 않고 맞지도 덤비지도 않지만, 싸움이 끝났는지 셀 때는 남은 적입니다.
+var away := false:
+	set(value):
+		away = value
+		visible = not value
+var _mired := 0.0         # 물건에 걸려 제자리걸음을 한 시간
+var _detour: Array[Vector2] = []      # 돌아가는 길
+var _astray := 0.0        # 그 길로 들어선 뒤의 시간
+var _tough := 0.0         # 이 적만의 체력(적의 줄의 {"hp": 86}). 0 이면 규칙의 값
+## 활 든 적이 옮겨 다니며 쏘는 자리들(적의 줄의 {"cover": [[x, y], ...]}). 비어 있으면 거리만 지킵니다.
+var cover: Array[Vector2] = []
+var rushing := false      # 떨어진 자리에서 달려들며 베는 중입니다(rush)
+var _rush_far := 0.0      # 달려가는 거리
+var _kick := 0.0          # 다음 흙먼지까지
+var _perch := -1          # 지금(또는 이제 갈) 자리의 차례
+var _route: Array[Vector2] = []
+var _shots := 0           # 그 자리에서 쏜 횟수
 var _back := 0.0          # 항복하고 뒷걸음으로 더 물러날 거리
 var _sat := -1.0          # 주저앉기 시작한 뒤의 시간. 음수면 아직 서 있습니다
 
@@ -70,6 +90,7 @@ const YIELD_LAP := 21.0   # 뒷걸음치는 한 장에 가는 거리
 const FLOP := 0.09        # 주저앉는 한 장의 시간
 const TREMBLE_FPS := 6.0
 const REEL_FPS := 9.0
+const DETOUR := {"wait": 0.4, "time": 3.0}      # 물건에 걸려 제자리걸음을 이만큼 하면 돌아가는 길을 찾고, 그 길을 많아야 이만큼 따라갑니다(초)
 
 
 func setup(world_: Fight, kind_: String) -> void:
@@ -84,6 +105,9 @@ func setup(world_: Fight, kind_: String) -> void:
 		rules = rules.merged(Rules.POT, true)
 		hp = rules.hp
 		pot.wear(self)
+	if _tough > 0.0:
+		rules = rules.merged({"hp": _tough}, true)
+		hp = _tough
 	_wait = randf_range(0.2, 0.7)
 	_breath = fmod(position.x * 0.011, 1.6)
 	_act_t = _breath
@@ -92,7 +116,7 @@ func setup(world_: Fight, kind_: String) -> void:
 
 ## 고개를 돌려 주위를 한 번 둘러봅니다. 그 그림이 없는 적은 그대로 서 있습니다.
 func look_around() -> void:
-	if Figure.frames(kind, "look") > 0:
+	if Figure.frames(kind, "look") > 0 and pot == null:      # 고개를 돌리는 그림에는 냄비가 얹힐 자리를 재어 두지 않았습니다
 		_glance = 0.0
 	_glance_in = 6.0 + fmod(position.x * 0.013, 3.0)
 
@@ -132,13 +156,25 @@ func warning() -> bool:
 
 ## 바닥에 그릴 예고. 판정과 같은 값을 줍니다. shape 는 fan(부채꼴이나 동그라미) 또는 lane(곧은 줄)입니다. 비어 있으면 종류마다 정해진 모양을 그립니다.
 func marks() -> Array[Dictionary]:
+	if rushing and state == "warn":
+		return [{"facing": facing, "shape": "lane", "from": position, "near": 0.0, "far": _rush_far + float(Rules.RUSH.reach), "wide": Rules.RUSH.wide}]
 	return []
 
 
-## 맵 json 에 적힌 꾸밈(적의 줄의 넷째 칸이 {} 일 때). 졸개는 {"pot": true} 로 냄비를 쓰고, 슬라임은 색과 크기를 정합니다.
+func enter(next: String) -> void:
+	super(next)
+	if next not in ["warn", "strike", "rest"]:
+		rushing = false
+
+
+## 맵 json 에 적힌 꾸밈(적의 줄의 넷째 칸이 {} 일 때). 졸개는 {"pot": true} 로 냄비를 쓰고, {"nap": true} 로 아직 자고 있으며, {"cover": [...]} 의 자리를 옮겨 다니며 쏘고, {"hp": 86} 으로 체력을 따로 적습니다. 슬라임은 색과 크기를 정합니다.
 func adorn(look: Dictionary) -> void:
 	if look.get("pot", false):
 		pot = Pot.new()
+	away = look.get("nap", false)
+	_tough = look.get("hp", 0.0)
+	for pair: Array in look.get("cover", []):
+		cover.append(Fight._point(pair))
 
 
 ## 한 번에 한 명씩 덤비는 차례(Fight.my_turn)를 기다리는 적인지.
@@ -158,7 +194,7 @@ func keeps_turn() -> bool:
 
 ## 동행이 칼집으로 손목을 칠 수 있는 적인지. 손에 무기를 든 도적뿐이고, 이미 휘청이거나 넘어진 적은 치지 않습니다.
 func wristy() -> bool:
-	return kind in ["sword", "bow"] and awake and can_be_hit() and state not in ["reel", "flung"]
+	return kind in ["sword", "bow"] and (awake or not errand.is_empty()) and can_be_hit() and state not in ["reel", "flung"]
 
 
 ## 휘청이는 남은 시간. 휘청이지 않으면 0 입니다.
@@ -183,10 +219,12 @@ func ambushable() -> bool:
 
 ## 예고가 얼마나 찼는지 0~1.
 func ripe() -> float:
-	return clampf(t / rules.warn, 0.0, 1.0)
+	return clampf(t / float(Rules.RUSH.warn if rushing else rules.warn), 0.0, 1.0)
 
 
 func step(dt: float) -> void:
+	if away:
+		return
 	step_body(dt)
 	_wait = maxf(0.0, _wait - dt)
 	rested += dt
@@ -209,7 +247,9 @@ func step(dt: float) -> void:
 	var before := position
 	match state:
 		"idle":
-			if awake and hero.alive():
+			if not errand.is_empty():
+				_run_errand(dt)
+			elif awake and hero.alive():
 				if kind == "sword":
 					_think_sword(dt, to)
 				else:
@@ -217,20 +257,28 @@ func step(dt: float) -> void:
 		"warn":
 			if kind == "bow" and t < rules.warn - rules.lock:
 				facing = to.normalized()
-			if t >= rules.warn:
+			if rushing:
+				_take_aim(to)
+			if ripe() >= 1.0:
 				_struck = false
 				enter("strike")
+				if rushing:
+					shove(facing, _rush_far)
+					Sound.play("swing2", -1.0)
+					return
 				if kind == "sword":
 					shove(facing, rules.lunge)
 					Sound.play("swing2", -3.0)
 				else:
 					world.shoot(self, facing)
 		"strike":
-			if kind == "sword" and not _struck and t >= 0.04:
+			if rushing:
+				_charge(dt)
+			elif kind == "sword" and not _struck and t >= 0.04:
 				_struck = true
 				if Rules.in_arc(position, facing, hero.position, hero.radius * 0.5, rules.reach, rules.arc):
 					world.hero_hit(rules.damage, facing)
-			if t >= (rules.strike if kind == "sword" else 0.15):
+			if t >= (Rules.RUSH.time if rushing else (rules.strike if kind == "sword" else 0.15)):
 				enter("rest")
 		"rest":
 			if t >= rules.rest:
@@ -356,6 +404,8 @@ func _think_sword(dt: float, to: Vector2) -> void:
 	facing = to.normalized()
 	if world.my_turn(self):
 		if Rules.span(to) <= rules.start:
+			if not world.set_to(self):      # 맞은편의 짝이 다 올 때까지 겨누고 기다립니다
+				return
 			world.turn_used()
 			enter("warn")
 			Sound.play("warn", -8.0)
@@ -369,7 +419,101 @@ func _think_sword(dt: float, to: Vector2) -> void:
 		_walk(dt, spot, 0.75)
 
 
+## 떨어진 자리에서 달려들 채비를 합니다. 언제 누가 달려들지는 Fight._mind_rush 가 정합니다.
+func rush() -> void:
+	enter("warn")
+	rushing = true
+	_take_aim(world.hero.position - position)
+	Sound.play("warn", -6.0)
+
+
+## 달려들 쪽과 거리를 정합니다. 달려들기 조금 전에 굳습니다.
+func _take_aim(to: Vector2) -> void:
+	locked = state == "warn" and t >= Rules.RUSH.warn - Rules.RUSH.lock
+	if not locked:
+		facing = to.normalized()
+		_rush_far = minf(to.length() + float(Rules.RUSH.past), Rules.RUSH.far + Rules.RUSH.past)
+
+
+## 달려가는 동안. 스친 순간 한 번만 벱니다. 구르며 지나쳤으면 다시 맞지 않습니다.
+func _charge(dt: float) -> void:
+	locked = false
+	var near := world.hero.position - position
+	if not _struck and Rules.span(near) <= Rules.RUSH.reach + world.hero.radius:
+		_struck = true
+		world.hero_hit(rules.damage, facing)
+	_kick -= dt
+	if _kick <= 0.0 and t < Rules.RUSH.time * 0.7:      # 발밑에서 이는 흙먼지
+		_kick = 0.045
+		world.dust(position - facing * 14.0, 3)
+
+
+## 길을 따라 곧장 달려갑니다. 사람이 막고 서 있으면 조금 못 미쳐서도 다 온 것으로 칩니다.
+func _run_errand(dt: float) -> void:
+	while not errand.is_empty() and position.distance_to(errand[0]) < (18.0 if errand.size() > 1 else 26.0):
+		errand.remove_at(0)
+	if not errand.is_empty():
+		facing = (errand[0] - position).normalized()
+		_walk(dt, errand[0], haste)
+
+
+## 가려 주는 물건 곁의 자리들을 옮겨 다니며 쏩니다. 한 자리에서 몇 번 쏘거나 주인공이 다가오면 다른 자리로 달아납니다(값은 Rules.SNIPE).
+func _snipe(dt: float, to: Vector2) -> void:
+	var rule: Dictionary = Rules.SNIPE
+	var d := Rules.span(to)
+	if not _route.is_empty():      # 옮겨 가는 중
+		while not _route.is_empty() and position.distance_to(_route[0]) < 12.0:
+			_route.remove_at(0)
+		if not _route.is_empty():
+			facing = (_route[0] - position).normalized()
+			_walk(dt, _route[0], rule.speed / float(rules.speed))
+			return
+		_wait = maxf(_wait, rule.settle)
+	facing = to.normalized()
+	if _wait > 0.0:
+		return
+	var clear := world.free_line(position, world.hero.position)
+	if _perch < 0 or _shots >= rule.shots or not clear or d < rules.near or d > rules.far:
+		var next := _pick_perch()
+		if next != _perch:
+			_perch = next
+			_shots = 0
+			_route = world.way_to(position, cover[next])
+			return
+		if not clear or d > rules.far:      # 어디서도 보이지 않습니다. 잠깐 뒤에 다시 봅니다
+			_wait = 0.4
+			return
+	_shots += 1
+	enter("warn")
+	Sound.play("bow_draw", -6.0)
+
+
+## 다음에 쏠 자리. 주인공이 보이고, 너무 가깝지도 멀지도 않고, 가는 길이 짧고, 다른 활 든 적이 없는 곳입니다.
+func _pick_perch() -> int:
+	var best := maxi(_perch, 0)
+	var least := INF
+	for i in cover.size():
+		var gap := Rules.span(world.hero.position - cover[i])
+		var cost := position.distance_to(cover[i]) * 0.4 + maxf(0.0, rules.near + 40.0 - gap) * 5.0 + maxf(0.0, gap - rules.far) * 3.0
+		if i == _perch and _shots >= int(Rules.SNIPE.shots):
+			cost += 260.0
+		if not world.free_line(cover[i], world.hero.position):
+			cost += 420.0
+		var road := Geometry2D.get_closest_point_to_segment(world.hero.position, position, cover[i])      # 주인공의 곁을 스쳐 달아나지 않습니다
+		cost += maxf(0.0, 150.0 - Rules.span(road - world.hero.position)) * 1.5
+		for foe in world.foes:
+			if foe != self and foe.kind == "bow" and foe.alive() and foe._perch >= 0 and foe._perch < foe.cover.size() and foe.cover[foe._perch].distance_to(cover[i]) < 120.0:
+				cost += 500.0
+		if cost < least:
+			least = cost
+			best = i
+	return best
+
+
 func _think_bow(dt: float, to: Vector2) -> void:
+	if not cover.is_empty():
+		_snipe(dt, to)
+		return
 	facing = to.normalized()
 	var d := Rules.span(to)
 	if d < rules.near and _wait > 0.0:
@@ -382,8 +526,27 @@ func _think_bow(dt: float, to: Vector2) -> void:
 
 
 func _walk(dt: float, spot: Vector2, pace := 1.0) -> void:
+	var goal := spot if not (errand.is_empty() and _route.is_empty()) else world.hero.position
+	if not _detour.is_empty():
+		_astray += dt
+		while not _detour.is_empty() and position.distance_to(_detour[0]) < 14.0:
+			_detour.remove_at(0)
+		if _astray > DETOUR.time or world.free_line(position, goal):
+			_detour.clear()
+		if not _detour.is_empty():
+			spot = _detour[0]
 	var way := (spot - position).normalized() + world.apart(self)
-	position = world.settle(position + way.limit_length(1.0) * float(rules.speed) * pace * dt)
+	var before := position
+	var far := float(rules.speed) * pace * dt
+	position = world.settle(position + way.limit_length(1.0) * far)
+	if kind not in ["sword", "bow"]:
+		return
+	# 가마 같은 큰 물건 뒤로 밀려나면 곧장 걸어서는 나오지 못합니다. 제자리걸음을 하면 돌아가는 길을 찾습니다
+	_mired = maxf(0.0, _mired + (dt if before.distance_to(position) < far * 0.4 and before.distance_to(spot) > 30.0 else -dt))
+	if _mired > DETOUR.wait:
+		_mired = 0.0
+		_astray = 0.0
+		_detour = world.way_to(position, goal)
 
 
 ## 그만 쫓고 다시 제 할 일을 합니다(Rules.WILD). 하던 동작은 끝까지 하고, 놀던 자리로 돌아갑니다.
@@ -392,7 +555,7 @@ func calm() -> void:
 
 
 func can_be_hit() -> bool:
-	return alive() and state != "lie"
+	return alive() and state != "lie" and not away
 
 
 func take(damage: float, way: Vector2, push: float, heavy: bool) -> void:
@@ -402,6 +565,8 @@ func take(damage: float, way: Vector2, push: float, heavy: bool) -> void:
 	hp = maxf(0.0, hp - damage)
 	rested = 0.0
 	awake = true
+	errand.clear()
+	_route.clear()
 	flash()
 	if not alive() and world.gives_up(bout):      # 여기서는 아무도 죽지 않습니다. 무기를 놓치고 두 손을 듭니다
 		world.tandem.knock(self, way, push, false, heavy)
@@ -484,6 +649,9 @@ func landed() -> void:
 ## 손목을 맞아 하던 공격을 놓치고 휘청입니다. way 는 밀려나는 쪽입니다.
 func reel(way: Vector2, push: float) -> void:
 	rested = 0.0
+	awake = true
+	errand.clear()
+	_route.clear()
 	locked = false
 	flash()
 	if pot:

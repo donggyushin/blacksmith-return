@@ -57,6 +57,8 @@ world="$art/round-2026-12-27-world-map/codex"
 cp "$world/icon_map.png" "$to/ui/"
 # 동행을 부르는 칸(E)의 아이콘과, 첫 마을에서 사고 받는 물건들
 uv run -q --no-project --with pillow --with numpy python -I tools/art/kit_icons.py "$village/kit" "$to/ui" icon_reed icon_bread icon_blanket icon_shoes icon_spoon icon_horse icon_horse_ear
+# 숯가마에서 되찾은 칼을 세는 작은 칼
+uv run -q --no-project --with pillow --with numpy python -I tools/art/kit_icons.py "$village/kit" "$to/ui" sword_mark:38
 # 리드가 장부에 그려 둔 펜 그림
 uv run -q --no-project --with pillow --with numpy python -I tools/art/ledger_sketches.py "$village/kit" "$to/ui"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/world_map.py "$art/round-2026-12-28-camp/codex/map_a.png" "$to/ui/world_map.png" "$to/ui/map_smoke.png"

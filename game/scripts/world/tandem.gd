@@ -136,6 +136,7 @@ func knock(foe: Bandit, way: Vector2, push: float, clean: bool, heavy: bool) -> 
 	blade.fly(foe.position, HAND, _landing(foe, way))
 	if clean:
 		world.sparks(foe.position + Vector2(0, -HAND), way, 26, 1.7)
+		world.daunt(Rules.CALL.daunt)
 	Sound.play("disarm", 1.0 if clean else -7.0, 0.03)
 
 

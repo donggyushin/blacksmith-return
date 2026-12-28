@@ -1,6 +1,8 @@
 """codex 가 64px 로 그린 아이콘을 화면의 칸에 맞는 크기(40px)로 줄여 assets/ui 에 넣습니다.
 
-    uv run --no-project --with pillow --with numpy python tools/art/kit_icons.py <그림 폴더>/round-2026-12-29-village/kit game/assets/ui icon_reed icon_spoon
+    uv run --no-project --with pillow --with numpy python tools/art/kit_icons.py <그림 폴더>/round-2026-12-29-village/kit game/assets/ui icon_reed icon_spoon sword_mark:38
+
+이름 뒤에 ":크기" 를 적으면 긴 쪽을 그 크기로 줄입니다.
 
 화면의 작은 칸(button_small)은 안쪽이 34px 라, 64px 그대로 넣으면 틀을 넘고 게임에서 줄이면 뭉개집니다. 줄인 뒤 색을 다시 모으고 어두운 테두리를 한 줄 둘러 다른 아이콘과 맞춥니다.
 """
@@ -39,6 +41,7 @@ def shrink(image, side=SIDE):
 if __name__ == "__main__":
     kit, to = Path(sys.argv[1]), Path(sys.argv[2])
     for name in sys.argv[3:]:
-        image = shrink(Image.open(kit / f"{name}.png").convert("RGBA"))
+        name, _, side = name.partition(":")
+        image = shrink(Image.open(kit / f"{name}.png").convert("RGBA"), int(side or SIDE))
         image.save(to / f"{name}.png", optimize=True)
         print(name, image.size)
