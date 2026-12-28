@@ -56,6 +56,13 @@ var tandem := Tandem.new()
 var vista: Vista
 ## 바람에 실려 떠다니는 꽃잎과 홀씨, 구름 그림자(맵 json 의 breeze). 없으면 null.
 var breeze: Breeze
+## 굴뚝과 가마의 연기(맵 json 의 smoke). 없으면 null.
+var smoke: Smoke
+## 마을의 집들: 창, 덧문, 문, 불(맵 json 의 homes). 없으면 null.
+var homes: Homes
+## 하루의 때(맵 json 의 hour). 없으면 하늘빛은 늘 같습니다.
+var daylight := Daylight.new()
+var _creek: ShaderMaterial
 ## 걷다가 저절로 나누는 짧은 말(맵 json 의 remarks).
 var remarks := Remarks.new()
 ## 맨손인 맵에서 대검을 되찾았는지.
@@ -186,7 +193,8 @@ func _ready() -> void:
 		creek.centered = false
 		creek.material = ShaderMaterial.new()
 		creek.material.shader = preload("res://assets/shaders/creek.gdshader")
-		creek.material.set_shader_parameter("day", 1.0 if dusk.get_luminance() > 0.97 else 0.0)
+		_creek = creek.material
+		wet(1.0 if dusk.get_luminance() > 0.97 else 0.0)
 		add_child(creek)
 	add_child(_marks)
 	scars.material = clear
@@ -212,6 +220,17 @@ func _ready() -> void:
 		prop.setup(row[0], Vector2(row[1], row[2]), row.size() > 3 and row[3], row[4] if row.size() > 4 else 1.0)
 		_sorted.add_child(prop)
 		props.append(prop)
+	if _data.has("smoke"):
+		smoke = Smoke.new()
+		add_child(smoke)
+		smoke.setup(_data.smoke)
+	if _data.has("homes"):
+		homes = Homes.new()
+		homes.world = self
+		add_child(homes)
+		homes.setup(_data.homes)
+	daylight.world = self
+	add_child(daylight)
 	if _data.has("guest"):
 		guest = Companion.new()
 		_sorted.add_child(guest)
@@ -298,7 +317,7 @@ func _ready() -> void:
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--village", "--kiln", "--forge"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -461,6 +480,12 @@ func begin(index: int, going_on := false) -> void:
 	hero.bag.reset()
 	_lay_items()
 	finds.reset()
+	if smoke:
+		smoke.reset(_data.get("cold", []))
+	if homes:
+		homes.reset()
+	if _data.has("hour"):
+		daylight.turn(_data.hour)
 	ferry.reset()
 	town.reset()
 	herd.reset()
@@ -664,6 +689,11 @@ func _process(delta: float) -> void:
 		vista.step(dt, eye())
 	if breeze:
 		breeze.step(dt, eye())
+	daylight.step(dt)
+	if homes:
+		homes.step(dt)
+	if smoke:
+		smoke.step(dt, eye())
 	remarks.step(dt)
 	_see_through(real)
 	_pick_up()
@@ -1842,6 +1872,12 @@ func halted() -> bool:
 
 func shake(amount: float) -> void:
 	_shake = maxf(_shake, amount)
+
+
+## 물의 빛깔. 1 은 한낮의 반짝이는 물, 0 은 저녁과 밤의 짙은 물입니다.
+func wet(day: float) -> void:
+	if _creek:
+		_creek.set_shader_parameter("day", day)
 
 
 func floor_layer() -> Node2D:

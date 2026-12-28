@@ -11,6 +11,7 @@
 서쪽 길(나루터에서 옴) → 밀밭 → 둥근 돌다리 → 큰 나무 광장. 다리를 건너 남쪽으로 내려가면 개울이 감싸고 도는 자리에 대장간이 있습니다. 북쪽 언덕에 풍차, 남동쪽 끝이 뒷산, 북동쪽 끝이 얼어붙은 호수로 가는 길입니다.
 자리나 길을 고치면 --plan 부터 봅니다(몇 초). 좌표는 (x, 화면 y) 입니다.
 """
+import json
 import sys
 from pathlib import Path
 
@@ -19,6 +20,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import journey_ground
+import village_homes
 import village_props
 from journey_ground import smooth
 from village_story import ARRIVAL, DAY, MORNING
@@ -95,6 +97,28 @@ PATCHES = {
     "t_wheat": [[(-100, 1230), (700, 1210), (740, 1400), (720, 1590), (-100, 1590)], [(-100, 1950), (600, 1950), (620, 2150), (580, 2440), (-100, 2460)], [(3610, 380, 170), (4050, 360, 170), (4070, 560, 170), (3630, 580, 170)], [(4750, 380, 170), (5010, 400, 170), (5010, 640, 170), (4750, 620, 170)]],
     "t_garden": [[(480, 2700), (690, 2690), (700, 2860), (480, 2870)], [(5700, 1580), (5830, 1580), (5830, 1700), (5700, 1700)]],
 }
+# 집과 등의 이름: 그 물건이 놓인 자리, 처음에 켜진 불(0~1). 게임의 homes.gd 가 이 이름으로 창과 문, 불, 연기를 다룹니다
+HOMES = {"inn": (3480, 1500), "bakery": (2540, 1490), "smithy": SMITHY, "mill": (4400, 740), "west": (1000, 1450), "field": (900, 2430), "east": (5390, 2060), "hill": (5880, 1520), "south": (4180, 3200), "corner": (4960, 3140),
+         "lamp_inn": (3560, 1900), "lamp_well": (4850, 1900), "lamp_green": (3870, 2600), "lamp_bridge": (2240, 1610), "lamp_street": (3000, 1590)}
+
+
+def lit(much, **others):
+    """맵 json 의 homes. 집의 창은 much, 이름을 적은 것은 그 값, 길의 등불과 대장간의 등은 꺼 둡니다(등불은 daylight.gd 가 켭니다)."""
+    return {name: [*at, others.get(name, 0.0 if name.startswith("lamp") or name == "smithy" else much)] for name, at in HOMES.items()}
+
+
+def chimneys():
+    """맵 json 의 smoke. 집마다 굴뚝의 자리(village_homes.py 의 VENTS)를 맵의 자리로 옮깁니다."""
+    table = json.loads((Path(__file__).parents[2] / "game/assets/props/props.json").read_text())
+    out = [[*FORGE["chimney"], 1.5, "smithy"]]
+    for name, at in HOMES.items():
+        kind, _, _, flip = next(row for row in LANDMARKS if tuple(row[1:3]) == tuple(at))
+        for x, y in village_homes.VENTS.get(kind, []):
+            fx, fy = table[kind]["foot"]
+            out.append([at[0] + (fx - x if flip else x - fx), at[1] + y - fy, 1.25 if name == "bakery" else 1.0, name])
+    return out
+
+
 SEEN = [(700, 0, 5600, 3400)]                         # 셋째 날 아침, 카메라가 물러나며 온 마을을 비춥니다
 ALWAYS = tuple(PROPS)                                 # 마을의 물건은 멀리 있는 집까지 모두 게임의 물건입니다(창에 불을 켜야 하므로)
 BANK = [(["rock_d", "rock_a", "rock_d", "bush_b"], 74, 0.62), (["flower_lavender_a", "flower_white_a", "fern_a", "flower_blue_a"], 60, 0.5)]
@@ -106,13 +130,14 @@ GROWTH = [
 DATA = {
     "start": [260, 1760], "face": [1, 0], "great": True, "guest": ["reed", 170, 1780], "fights": [], "items": [], "exits": [],
     "music": ["overworld_folk", -13.5, 23.0975], "breeze": [{"kind": "pollen", "in": [0, 0, W, H]}], "forge": FORGE,
+    "hour": "gold", "homes": lit(0.6), "smoke": chimneys(), "cold": ["smithy"],      # 대장간의 굴뚝에서만 연기가 나지 않습니다(셋째 날 아침까지)
 } | ARRIVAL
 # 때마다 다른 것. 낮의 이야기는 village_story.py, 밤의 장면은 village_night.py 의 NIGHT 에 적습니다. 첫날의 이야기(town)는 다른 때에 따라가지 않습니다
 INN = {"start": [3480, 1580], "face": [0, 1], "guest": ["reed", 3390, 1600], "town": None}
 ALSO = {
-    "village_day": INN | DAY,
-    "village_night": {"start": [2960, 1750], "face": [-1, 0], "guest": ["reed", 3050, 1770], "town": None} | NIGHT,
-    "village_morning": INN | MORNING,
+    "village_day": INN | {"hour": "noon", "homes": lit(0.0)} | DAY,
+    "village_night": {"hour": "night", "homes": lit(0.0), "start": [2960, 1750], "face": [-1, 0], "guest": ["reed", 3050, 1770], "town": None} | NIGHT,
+    "village_morning": INN | {"hour": "dawn", "homes": lit(0.0), "cold": []} | MORNING,
 }
 BAKED = [("stairs_cliff", 4630, 1306)]
 
