@@ -3,10 +3,13 @@ extends Node
 ## call: 부르면(E) 보는 쪽의 가까운 적에게 달려들어 손목을 침, 휘청이는 적을 베면 체력과 상관없이 무기를 놓고 항복함, 베지 않으면 정신을 차림, 다시 부르기까지 기다림,
 ##       절벽 너머의 적에게는 보내지 않음, 훔친 고블린을 쫓는 동안에는 받지 않음, mate_strike 가 없는 싸움에서는 아무 일도 없음, 쓰러져 다시 하면 처음으로 돌아감
 ## 모두 맞으면 KILN OK, 어긋나면 KILN FAIL.
+## tour: 숯가마(--map=kiln)의 세 층을 처음부터 끝까지 걸어 봅니다. --at=x,y;x,y 는 걷지 않고 그 자리들의 풍경만 찍습니다.
 ##   --film=sword,sword,bow    그 적들과 봇이 싸우는 것을 찍습니다(--shots 와 함께). --every=0.1 은 찍는 간격, --sec=8 은 길이, --near 는 사람 둘레만 오려 찍음, --alone 은 부르지 않음, --calm 은 휘청이는 적만 벰
 ## 손으로 해 보기: godot --path game -- --map=frontier --foes=sword,sword,bow --spot=2416,2792 --mate --both
 
 const Monsters := preload("res://tests/monsters.gd")
+const TOUR := {"오르는 길": [1680, 2780], "아랫마당": [2400, 2800], "아랫마당의 가마 앞": [2360, 2480], "동쪽 비탈 밑": [3060, 2540], "동쪽 비탈 위": [3060, 1880], "가운데 마당": [2310, 1880], "가마 사이": [2320, 1620], "서쪽 비탈 밑": [1565, 1750],
+	"서쪽 비탈 위": [1565, 960], "윗마당": [2340, 900], "숯 굽는 오두막 앞": [2700, 860], "다시 아래로": [1330, 2945]}
 const EDGE: Array[Vector2] = [Vector2(4380, 948), Vector2(4044, 1116)]      # 여정의 길(frontier)의 절벽 위와 아래
 
 var world: Fight
@@ -28,6 +31,7 @@ var _tap := 0.0
 var _fate := {}
 var _hits := 0
 var _last_hp := 100.0
+var _views: Array[Vector2] = []
 
 
 func _ready() -> void:
@@ -40,6 +44,9 @@ func _ready() -> void:
 			_parts.assign(value.split(","))
 		elif arg.begins_with("--film="):
 			_film = value
+		elif arg.begins_with("--at="):
+			for pair in value.split(";"):
+				_views.append(Vector2(float(pair.get_slice(",", 0)), float(pair.get_slice(",", 1))))
 		elif arg.begins_with("--every="):
 			_every = float(value)
 		elif arg.begins_with("--sec="):
@@ -50,6 +57,8 @@ func _ready() -> void:
 			_arm = value
 		elif arg.begins_with("--seed="):
 			seed(int(value))
+		elif arg.begins_with("--sky="):      # 하늘빛을 바꿔 봅니다
+			world.sky.color = Color(value)
 		elif arg == "--near":
 			_near = true
 		elif arg == "--alone":
@@ -66,6 +75,8 @@ func _ready() -> void:
 	await _frames(3)
 	if _film != "":
 		await _make_film()
+	elif not _views.is_empty():
+		await _look_around()
 	else:
 		for part in _parts:
 			await call("_part_" + part)
@@ -153,6 +164,33 @@ func _hold(foes: Array) -> void:
 		foe.rules = foe.rules.duplicate()
 		foe.rules.speed = 0.0
 	world._turn_wait = 99.0
+
+
+# --- 걸어 보기 ---
+
+func _look_around() -> void:
+	for at in _views:
+		world.hero.position = at
+		world.guest.place(world.settle(at + Vector2(-80, 30)), Vector2.RIGHT)
+		world.cut_to(world._hero_view())
+		await _frames(40)
+		_shoot("%d_%d" % [int(at.x), int(at.y)])
+
+
+func _part_tour() -> void:
+	for where: String in TOUR:
+		var to := Fight._point(TOUR[where])
+		var way := world.way_to(world.hero.position, to)
+		var from := world.clock
+		while world.hero.position.distance_to(to) > 26.0 and world.clock - from < 30.0:
+			while way.size() > 1 and world.hero.position.distance_to(way[0]) < 14.0:
+				way.pop_front()
+			_move = (way[0] - world.hero.position).normalized()
+			await _frames(1)
+		_move = Vector2.ZERO
+		_check("%s 까지 걸어간다 %.1f초" % [where, world.clock - from], world.hero.position.distance_to(to) <= 26.0)
+		_check("리드가 따라온다", world.guest.position.distance_to(to) < 420.0)
+		_shoot("tour_" + where)
 
 
 # --- 부르기 ---

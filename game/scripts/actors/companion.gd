@@ -17,6 +17,7 @@ const BREATH := 6.0     # 서 있을 때 1초에 넘기는 장
 const PUSH := 1100.0    # 속도가 붙고 줄어드는 빠르기
 const LEAD := 205.0      # 앞장서 걷는 빠르기. 주인공(300)보다 느려, 숨어 가는 주인공이 뒤처지지 않습니다
 const CALL := 250.0     # 앞장서다 멈춘 자리에서, 주인공이 이만큼 다가오면 다시 걷습니다
+const LOST := 0.3        # 발자취로 곧장 갈 수 없게 된 뒤, 길을 새로 찾기까지의 시간
 const JUMP := 900.0     # 이보다 멀어지면 걸어서 따라잡지 않고 곁으로 옮깁니다
 const BESIDE := 88.0    # 연출에서 주인공의 곁에 서는 거리
 const OUTSIDE := 90.0   # 연출에 불려 올 때 멀리 있었으면 화면 밖 이만큼에서 달려 들어옵니다
@@ -62,6 +63,7 @@ var _speed := 0.0
 var _lap := 0.0
 var _still := 0.0
 var _trail: Array[Vector2] = []
+var _lost := INF         # 발자취로 곧장 갈 수 없게 된 때
 ## 발을 걸 채비를 한 정도 0~1. 바닥에 고리가 보입니다(floor_marks.gd).
 var ready_to_trip := 0.0
 ## 이 싸움에서 발을 건 횟수.
@@ -745,8 +747,17 @@ func _chase(hero: Hero, gap: float) -> Vector2:
 		if world.open_line(position, _trail[i]):
 			open = i
 			break
-	if open < 0:
-		return Vector2.ZERO       # 길이 막혀 있으면(잠긴 문) 기다립니다
+	if open < 0:       # 물건의 모서리에 걸렸으면 길을 찾아 돌아가고, 갈 길이 없으면(잠긴 문) 기다립니다
+		if _lost == INF:
+			_lost = world.clock
+		elif world.clock - _lost > LOST:
+			_lost = world.clock + 1.0
+			var road := world.way_to(position, hero.position)
+			if road.size() > 1 and road[-2].distance_to(hero.position) < 48.0:
+				_detour = road
+				_hurry = Rules.HERO.speed * 1.12
+		return Vector2.ZERO
+	_lost = INF
 	_trail = _trail.slice(open)
 	while _trail.size() > 1 and position.distance_to(_trail[0]) < 14.0:
 		_trail.remove_at(0)
