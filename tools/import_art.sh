@@ -31,6 +31,9 @@ uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-pyt
 journey="$art/round-2026-12-28-journey"
 uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python tools/art/frontier.py "$journey/kit" "$to/map"
 uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python tools/art/valley.py "$journey/kit" "$to/map"
+# 마을 뒷산의 숯가마. 소품은 아래쪽의 kiln_props.py 가 더합니다. 굴에서 쓰던 물건(모닥불, 깃발)도 놓이므로 재료 폴더의 끝에 게임의 폴더를 적습니다
+village="$art/round-2026-12-29-village"
+uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python tools/art/kiln.py "$village/kit:$journey/kit:$to/props" "$to/map"
 # 동행 리드는 아직 서 있는 그림 한 장입니다(기획자가 고른 시안 R4 의 칼집을 곧게 고친 것. 그 폴더의 straighten.py)
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/reed_sheets.py
 # 불가에 앉은 주인공·리드·성직자와, 두 팔을 벌려 막아선 리드
@@ -48,7 +51,7 @@ cp "$after/codex4/"icon_{gold,order,ledger,sword,great}.png "$to/ui/"
 world="$art/round-2026-12-27-world-map/codex"
 cp "$world/icon_map.png" "$to/ui/"
 # 동행을 부르는 칸(E)의 아이콘
-uv run -q --no-project --with pillow --with numpy python -I tools/art/kit_icons.py "$art/round-2026-12-29-village/kit" "$to/ui" icon_reed
+uv run -q --no-project --with pillow --with numpy python -I tools/art/kit_icons.py "$village/kit" "$to/ui" icon_reed
 uv run -q --no-project --with pillow --with numpy python -I tools/art/world_map.py "$art/round-2026-12-28-camp/codex/map_a.png" "$to/ui/world_map.png"
 for part in frame fill mark; do cp "$after/codex4/B1_$part.png" "$to/ui/boss_$part.png"; done
 mkdir -p "$to/props" && cp "$art/round-2026-12-22-forest-props/out/"{pine,spruce,stump,rock,bush}[1-5].png "$to/props/"
@@ -60,6 +63,7 @@ uv run -q --no-project --with pillow --with numpy python -I tools/art/jail_props
 uv run -q --no-project --with pillow --with numpy python -I tools/art/lair_props.py "$after/codex3" "$to/props" "$world"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/cave_props.py "$after/codex1" "$to/props" exit
 uv run -q --no-project --with pillow --with numpy python -I tools/art/journey_props.py "$journey/kit" "$to/props"
+uv run -q --no-project --with pillow --with numpy python tools/art/kiln_props.py "$village/kit" "$to/props"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/camp_props.py "$art/round-2026-12-28-camp/kit" "$to/props"
 cuts="$art/round-2026-12-22-memory-cuts"
 cp "$cuts/fix/5_smile.png" "$to/ending/cut_smile.png"
