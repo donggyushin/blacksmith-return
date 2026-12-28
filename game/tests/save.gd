@@ -3,7 +3,7 @@ extends Node
 ## 시작 화면(기록 없음) → 시작하기 → 깨진 파일들 → 맵마다 저장하고 껐다 켠 것처럼 시작 화면으로 나갔다가 "이어하기"를 눌러, 나가기 전과 같은지 봅니다.
 ## 장면 도중에 나가면 그 장면부터 다시 나오는지, 다 본 장면은 다시 나오지 않는지, 이긴 싸움을 또 하지 않는지도 봅니다. 끝으로 두 "처음부터"를 눌러 봅니다.
 ## 다 맞으면 SAVE OK, 어긋나면 SAVE FAIL.
-## 서로 기대지 않는 다섯 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=village(첫 마을), --part=maps(모든 맵).
+## 서로 기대지 않는 여섯 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=village(첫 마을), --part=forge(그날 밤의 대장간), --part=maps(모든 맵).
 ## 조각만 연 판:  ... -- --map=mountain --save  (이기고 맵을 넘어가도 아무것도 저장하지 않는지)
 ## 적은 한 번에 쓰러뜨리고 주인공은 옮겨 놓습니다. 싸움과 잠입과 장면 자체는 다른 시험이 봅니다.
 
@@ -21,7 +21,7 @@ func _ready() -> void:
 	if lent:
 		return
 	Engine.time_scale = 2.0      # 긴 장면을 기다리는 시간을 줄입니다. 한 프레임이 1/30초로, 게임이 한 번에 나아가는 가장 큰 걸음입니다
-	var parts := ["first", "back", "night", "village", "maps"]
+	var parts := ["first", "back", "night", "village", "forge", "maps"]
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			_shots = arg.trim_prefix("--shots=")
@@ -48,6 +48,8 @@ func _ready() -> void:
 		if "village" in parts:
 			await _village()
 			await _third_morning()
+		if "forge" in parts:
+			await _forge()
 		if "maps" in parts:
 			await _every_map()
 		if "first" in parts:
@@ -511,6 +513,16 @@ func _village() -> void:
 	await _frames(5)
 	_check("멈춤 화면의 처음부터는 해 지기 전의 마을이고, 장부도 다시 들고 있다 (%s, %s, %s, 장부 %d, %s)" % [world.daylight.hour, Sound.music_id, world.homes.looks().inn, world.hero.bag.count("ledger"), world.passage.tale], world.daylight.hour == "gold" and not world.town.did("meet") and world.hero.bag.count("ledger") == 1 \
 		and world.homes.looks().inn[1] and Sound.music_id == "echoes_of_home")
+	await _go("inn")
+	for id: String in ["welcome", "innkeeper", "priest", "elf", "kid", "rooms"]:
+		world.town.mark(id)
+	await _frames(5)
+	world.hero.position = _inside("night")
+	await _until(func() -> bool: return world.passage.busy, 120.0)
+	await _reopen()
+	await _until(func() -> bool: return _map() == "village_day", 20.0)
+	await _opened()
+	_check("첫날 밤이 끝나 다음 날로 넘어가는 도중에 껐어도 이튿날이 온다 (%s)" % world.place, world.place == "village_day")
 	world.hero.bag.earn(50)
 	await _go("village_day")
 	await _settled_town("wake")
@@ -575,6 +587,84 @@ func _third_morning() -> void:
 		await _settled_town(row[1])
 	await _same("대장장이에게 인사한 뒤")
 	_check("한낮이고, 인사한 뒤의 곡이 흐른다 (%s, %s)" % [world.daylight.hour, Sound.music_id], world.daylight.hour == "noon" and Sound.music_id == "echoes_of_home" and world.town.did("last"))
+
+
+## 그날 밤의 대장간. 네 장면이 이어져 흐르므로 도중에 끄면 그 장면의 처음부터 다시 하고, 앞의 장면이 남긴 것(옷, 벽, 화덕, 깨어난 마을)은 그대로여야 합니다. 박자를 치는 놀이 자체는 tests/forge.gd 가 봅니다.
+func _forge() -> void:
+	world.hero.owned.append("great")
+	world.hero.bag.earn(20)
+	await _go("village_night")
+	var gold := world.hero.bag.gold
+	var swords := []
+	swords.resize(11)
+	swords.fill("sword")
+	await _settled_town("asleep")
+	world.hero.position = Vector2(2100, 2300)
+	await _settled_town("lamp")
+	await _same("대장간의 불빛을 본 뒤")
+	for line: String in ["……문 닫았다.", "……만든 날 그대로구먼. 한 번도 안 뽑았어."]:
+		world.hero.position = _inside("twelfth")
+		await _cut(func() -> bool: return world.dialog.showing() == line)
+		var now := _workshop()
+		_check("칼을 거는 도중('%s')에 껐으면, 다시 꾸러미를 안고 길에 서 있다 %s" % [line, now], now.안은_것 and now.벽.count("") == 12 and now.화덕 == 0.0 and now.옷 == ["smith", "reed"] and now.몸짓 == "wipe" and now.켜진_집 == ["smithy"] \
+			and world.town.folk.reed.following and world.hero.position.distance_to(Vector2(2100, 2300)) < 30.0 and not world.over)
+	world.hero.position = _inside("twelfth")
+	for when: Array in [["불을 풀기를 기다릴 때", func() -> bool: return world.town.stage.mode == "light"], ["큰 망치를 받은 뒤", func() -> bool: return world.dialog.showing() == "후치요!"]]:
+		await _cut(when[1])
+		await _bright("fire")
+		var now := _workshop()
+		_check("%s에 껐으면, 꺼진 화덕 앞에서 다시 시작한다 %s" % [when[0], now], not now.안은_것 and now.벽 == swords + ["reed"] and now.화덕 == 0.0 and now.옷 == ["smith_apron", "reed_bare"] and now.켜진_집 == ["smithy"] \
+			and now.곡 == "the_long_way_home" and world.daylight.hour == "deep" and world.hero.figure.who == "hero_bare")
+	await _cut(func() -> bool: return world.town.playing == "hammer" and world.town.stage.beat == world._data.night.beats[2] and world.town.stage.next == 2)
+	await _bright("hammer")
+	var again := _workshop()
+	_check("셋째 박자를 치다가 껐으면, 첫 박자부터 다시 친다 %s" % again, again.벽 == swords + ["reed"] and again.화덕 >= 1.0 and again.옷 == ["smith_apron", "reed_bare"] and again.몸짓 == "tap" and again.켜진_집 == ["smithy"] \
+		and again.곡 == "with_these_hands" and world.hero.staged == "hammer" and world.town.stage.blows == 0)
+	for line: String in ["이건 지키라고 만든 칼이다. 그렇게 쓴 놈은 너뿐이야.", "우아, 이제 빵도 썰리겠다!"]:
+		await _cut(func() -> bool: return world.dialog.showing() == line)
+		await _bright("home")
+		var now := _workshop()
+		_check("끝 장면의 도중('%s')에 껐으면, 온 마을이 깨어 있는 데서 다시 시작하고 값도 아직 치르지 않았다 %s, 금화 %d, 숟가락 %d" % [line, now, world.hero.bag.gold, world.hero.bag.count("spoon")], now.벽 == Hooks.household() + ["reed"] and now.화덕 > 0.5 and now.옷 == ["smith_apron", "reed_bare"] \
+			and now.켜진_집.size() == 10 and world.homes.looks().inn[1] and world.homes.looks().bakery[1] and now.곡 == "with_these_hands" and world.hero.bag.gold == gold and world.hero.bag.count("spoon") == 0)
+	await _until(func() -> bool: return world.dialog.showing() == "우아, 이제 빵도 썰리겠다!", 200.0)
+	world.town.mark("home")      # 저장한 바로 그 장에 새벽으로 넘어가므로, 여기서 저장하고 끕니다
+	await _reopen()
+	await _until(func() -> bool: return _map() == "inn_morning", 20.0)
+	await _opened()
+	_check("다 보고 새벽으로 넘어가는 순간에 껐어도 새벽이 오고, 값은 한 번만 치렀다 (%s, 금화 %d → %d, 숟가락 %d)" % [world.place, gold, world.hero.bag.gold, world.hero.bag.count("spoon")], world.place == "inn_morning" and world.hero.bag.gold == gold - 1 and world.hero.bag.count("spoon") == 1)
+
+
+## when 이 되는 순간에 껐다 켭니다.
+func _cut(when: Callable) -> void:
+	await _until(when, 200.0)
+	await _reopen()
+
+
+## 껐다 켠 뒤 장면 id 가 다시 시작되고 화면이 다 밝아질 때까지 기다립니다.
+func _bright(id: String) -> void:
+	await _until(func() -> bool: return world.town.playing == id and not world.ending.visible, 20.0)
+
+
+## 지금 대장간의 모습.
+func _workshop() -> Dictionary:
+	var town := world.town
+	return {"안은_것": world.hero.burden, "벽": town.stage.hooks.things(), "화덕": snappedf(town.stage.forge.heat(), 0.1), "옷": [town.folk.smith.figure.who, town.folk.reed.figure.who], "몸짓": town.folk.smith.motion,
+		"켜진_집": world.homes.names().filter(func(id: String) -> bool: return not id.begins_with("lamp_") and world.homes.looks()[id][0] > 0.0), "곡": Sound.music_id}
+
+
+## 밤의 대장간에서 불을 풀고, 짚은 박자대로 망치를 칩니다.
+func _swing() -> void:
+	var stage := world.town.stage
+	if stage.mode == "light":
+		stage.key("skill_1")
+	elif stage.mode == "answer" and stage.next < stage.beat.size() and (stage.next == 0 or stage._t - stage._hit_at > stage._gap() - 0.02):
+		stage.key("attack")
+
+
+## 들어서면 시작되는 마을의 장면 id 의 자리.
+func _inside(id: String) -> Vector2:
+	var area: Array = world._data.town.scenes.filter(func(scene: Dictionary) -> bool: return scene.id == id)[0]["in"]
+	return world.settle(Vector2(area[0] + area[2], area[1] + area[3]) * 0.5)
 
 
 ## 마을의 장면 id 를 끝까지 보고, 사람들이 제자리로 돌아갈 때까지 기다립니다.
@@ -695,7 +785,7 @@ func _reopen() -> void:
 	await _tap(KEY_ENTER)
 	await _opened()
 	await _frames(3)
-	await _until(func() -> bool: return world._stop <= 0.0)      # 화면이 다 밝아질 때까지는 멈춰 있습니다
+	await _until(func() -> bool: return not is_instance_valid(world) or world._stop <= 0.0)      # 화면이 다 밝아질 때까지는 멈춰 있습니다. 넘어가는 도중에 끈 판은 곧바로 다음 맵으로 떠납니다
 
 
 ## 게임을 껐다 켠 것처럼, 메모리에 남은 것을 모두 잊고 시작 화면을 엽니다.
@@ -783,7 +873,11 @@ func _until(done: Callable, sec := 60.0) -> void:
 		if done.call():
 			return
 		await get_tree().process_frame
-		if world and is_instance_valid(world) and world.is_inside_tree() and i % 6 == 0:
+		if not world or not is_instance_valid(world) or not world.is_inside_tree():
+			continue
+		if world.place == "village_night":
+			_swing()
+		if i % 6 == 0:
 			if world.hero.alive() and not world.fighting:
 				world.hero.safe = 1.0
 			world.dialog.press()
