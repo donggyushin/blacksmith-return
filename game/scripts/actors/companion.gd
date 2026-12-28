@@ -295,7 +295,7 @@ func fights() -> bool:
 
 
 func _counts(foe: Bandit) -> bool:
-	return foe.awake and foe.alive() and not foe.sneaky
+	return foe.awake and foe.alive() and not foe.sneaky and not foe.away
 
 
 ## 싸움이 시작되고 끝나는 때와, 훔쳐 달아나는 고블린을 살핍니다.

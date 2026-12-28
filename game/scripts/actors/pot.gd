@@ -62,6 +62,14 @@ func doff(to: Vector2) -> void:
 	_clanks = 0
 
 
+## 벗은 지 오래된 모습으로 to 에 놓아둡니다.
+func lay(to: Vector2) -> void:
+	off = true
+	_to = to
+	_t = 9.0
+	_clanks = BOUNCES + 1
+
+
 ## 사람의 그림을 그린 뒤에 부릅니다.
 func follow(dt: float) -> void:
 	_t += dt

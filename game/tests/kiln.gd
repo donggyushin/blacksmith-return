@@ -3,16 +3,24 @@ extends Node
 ## call: 부르면(E) 보는 쪽의 가까운 적에게 달려들어 손목을 침, 휘청이는 적을 베면 체력과 상관없이 무기를 놓고 항복함, 베지 않으면 정신을 차림, 다시 부르기까지 기다림,
 ##       절벽 너머의 적에게는 보내지 않음, 훔친 고블린을 쫓는 동안에는 받지 않음, mate_strike 가 없는 싸움에서는 아무 일도 없음, 쓰러져 다시 하면 처음으로 돌아감
 ## 모두 맞으면 KILN OK, 어긋나면 KILN FAIL.
-## tour: 숯가마(--map=kiln)의 세 층을 처음부터 끝까지 걸어 봅니다. --at=x,y;x,y 는 걷지 않고 그 자리들의 풍경만 찍습니다.
+## whole: 숯가마(--map=kiln)를 처음부터 끝까지 합니다. 엿듣기 → 첫 싸움 → 둘째 → 뒤에서 덮치기와 통나무 → 셋째 → 이긴 뒤 → 꾸러미를 안고 내려가기.
+##   되찾은 칼이 늘 열하나로 끝나는지 봅니다. --read=0 은 말을 바로 넘김(적지 않으면 읽는 만큼 기다림), --from=2 는 그 싸움(0부터)의 앞에서 시작, --keep 은 통나무를 베지 않음
+##   --shots 와 --every=0.1 을 함께 적으면 촘촘히 찍습니다(--only=trap 은 그 마디만: hear, trap, watch, after, down, fight)
+## again: 세 싸움에서 저마다 도중에 쓰러져 봅니다. 그 싸움의 앞에서 다시 하는지, 칼의 셈과 적과 통나무가 처음으로 돌아가는지, 장면이 또 나오지 않는지 봅니다.
+## measure: 세 싸움의 난이도를 봇으로 잽니다. --tries=10 --slip=0.35 --alone(부르지 않음) --arm=sword(great) --keep --pick=1(그 싸움만)
+## tour: 숯가마(--map=kiln)의 세 층을, 싸움을 비우고 처음부터 끝까지 걸어 봅니다. --at=x,y;x,y 는 걷지 않고 그 자리들의 풍경만 찍습니다.
 ##   --film=sword,sword,bow    그 적들과 봇이 싸우는 것을 찍습니다(--shots 와 함께). --every=0.1 은 찍는 간격, --sec=8 은 길이, --near 는 사람 둘레만 오려 찍음, --alone 은 부르지 않음, --calm 은 휘청이는 적만 벰
 ## 손으로 해 보기: godot --path game -- --map=frontier --foes=sword,sword,bow --spot=2416,2792 --mate --both
 
+## 다른 시험(tests/journey.gd)이 손만 빌려 쓸 때는 lent 를 켜고 world 를 넣어 준 뒤 go_through() 를 부릅니다: 지금 있는 자리에서 숯가마의 끝까지 갑니다.
+
 const Monsters := preload("res://tests/monsters.gd")
-const TOUR := {"오르는 길": [1680, 2780], "아랫마당": [2400, 2800], "아랫마당의 가마 앞": [2360, 2480], "동쪽 비탈 밑": [3060, 2540], "동쪽 비탈 위": [3060, 1880], "가운데 마당": [2310, 1880], "가마 사이": [2320, 1620], "서쪽 비탈 밑": [1565, 1750],
-	"서쪽 비탈 위": [1565, 960], "윗마당": [2340, 900], "숯 굽는 오두막 앞": [2700, 860], "다시 아래로": [1330, 2945]}
+const TOUR := {"숲길": [1340, 3400], "오르는 길": [1680, 2780], "아랫마당": [2400, 2800], "아랫마당의 가마 앞": [2360, 2480], "동쪽 비탈 밑": [3060, 2540], "동쪽 비탈 위": [3060, 1880], "가운데 마당": [2310, 1880], "가마 사이": [2320, 1620], "서쪽 비탈 밑": [1565, 1750],
+	"서쪽 비탈 위": [1565, 960], "윗마당": [2340, 900], "숯 굽는 오두막 앞": [2700, 860], "다시 아래로": [2560, 3480]}
 const EDGE: Array[Vector2] = [Vector2(4380, 948), Vector2(4044, 1116)]      # 여정의 길(frontier)의 절벽 위와 아래
 
 var world: Fight
+var lent := false
 var _spot := Vector2.ZERO
 var _move := Vector2.ZERO
 var _mind := Callable()
@@ -31,11 +39,29 @@ var _tap := 0.0
 var _fate := {}
 var _hits := 0
 var _last_hp := 100.0
+var _by := {}                # 한 번에 잃은 체력마다의 횟수. 칼과 화살의 피해가 달라, 무엇에 맞았는지 알 수 있습니다
 var _views: Array[Vector2] = []
+var _read := -1.0            # 말을 넘기기까지의 시간. 음수면 읽는 만큼 기다립니다
+var _from := 0               # 이 싸움의 앞에서 시작합니다
+var _keep := false           # 통나무를 베지 않습니다
+var _only: PackedStringArray = []
+var _tries := 10
+var _tell := false           # 판마다 어떻게 되었는지 적습니다
+var _pick := -1              # 재는 싸움(0부터). 음수면 모두
+var _rolling := false        # 지금 촘촘히 찍는 중인지
+var _since := 0.0
+var _shot := 0
+var _calls := 0
+var _hidden := {}            # 칼의 셈과 겹친 말풍선
+var _waited := 0.0
 
 
 func _ready() -> void:
+	if lent:
+		return
 	seed(11)
+	if DisplayServer.get_name() == "headless":      # 창이 없으면 화면이 정사각형으로 잡혀, 위쪽 끝에 붙는 말풍선의 자리가 게임과 달라집니다
+		get_window().size = Vector2i(1280, 720)
 	for arg in OS.get_cmdline_user_args():
 		var value := arg.get_slice("=", 1)
 		if arg.begins_with("--shots="):
@@ -59,6 +85,31 @@ func _ready() -> void:
 			seed(int(value))
 		elif arg.begins_with("--sky="):      # 하늘빛을 바꿔 봅니다
 			world.sky.color = Color(value)
+		elif arg.begins_with("--read="):
+			_read = float(value)
+		elif arg.begins_with("--from="):
+			_from = int(value)
+		elif arg.begins_with("--only="):
+			_only = value.split(",")
+		elif arg == "--tell":
+			_tell = true
+		elif arg.begins_with("--hp="):      # 칼 든 졸개의 체력을 바꿔 재기
+			for bout: Dictionary in world._data.fights:
+				for foe: Array in bout.enemies:
+					if foe[0] == "sword":
+						if foe.size() < 4:
+							foe.append({})
+						foe[3].hp = float(value)
+		elif arg.begins_with("--set="):      # 싸움의 값을 바꿔 재기. --set=rush:0.5,pincer:0.6
+			for pair in value.split(","):
+				for bout: Dictionary in world._data.fights:
+					bout[pair.get_slice(":", 0)] = float(pair.get_slice(":", 1))
+		elif arg.begins_with("--pick="):
+			_pick = int(value)
+		elif arg.begins_with("--tries="):
+			_tries = int(value)
+		elif arg == "--keep":
+			_keep = true
 		elif arg == "--near":
 			_near = true
 		elif arg == "--alone":
@@ -72,10 +123,14 @@ func _ready() -> void:
 	if not "--guide" in OS.get_cmdline_user_args():
 		for card: String in Coach.CARDS:      # 처음 보는 예고에서 시간이 느려지는 안내를 끕니다
 			world.coach.done[card] = true
+	if _parts.has("tour") or (not _views.is_empty() and not _parts.has("pocket")):
+		world.kiln._rules = {}
+		world._data.fights = []
+		world.begin(0)
 	await _frames(3)
 	if _film != "":
 		await _make_film()
-	elif not _views.is_empty():
+	elif not _views.is_empty() and not _parts.has("pocket"):
 		await _look_around()
 	else:
 		for part in _parts:
@@ -84,10 +139,29 @@ func _ready() -> void:
 	get_tree().quit(_failed)
 
 
+## 촘촘히 찍습니다(--every). 마디(--only)를 적었으면 그 마디에서만 찍습니다.
+func _process(delta: float) -> void:
+	if not _rolling:
+		return
+	_since += delta
+	var beat := world.kiln.beat if world.kiln.beat != "" else ("fight" if world.fighting else "walk")
+	if _since < _every - 0.001 or not (_only.is_empty() or _only.has(beat)):
+		return
+	_since = 0.0
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png(_shots.path_join("%04d_%s.png" % [_shot, beat]))
+	_shot += 1
+
+
 func think(dt: float) -> Vector2:
 	_tap -= dt
+	var tally := world.kiln.tally.frame()
+	for line: Dictionary in world.speech._said:
+		if line.t >= 0.0 and is_instance_valid(line.who) and tally.intersects(world.speech.place(line)):
+			_hidden[line.text] = true
 	if world.hero.hp < _last_hp:
 		_hits += 1
+		_by[int(_last_hp - world.hero.hp)] = _by.get(int(_last_hp - world.hero.hp), 0) + 1
 	_last_hp = world.hero.hp
 	return _mind.call(dt) if _mind.is_valid() else _move
 
@@ -322,6 +396,291 @@ func _part_call() -> void:
 	world._data.fights[0].mate_strike = true
 
 
+# --- 숯가마의 세 싸움 ---
+
+## 그 자리까지 걸어갑니다. 장면이나 싸움이 시작되면 멈춥니다.
+func _walk_to(to: Vector2, sec := 30.0) -> void:
+	var from := world.clock
+	while world.hero.position.distance_to(to) > 20.0 and world.clock - from < sec and world.kiln.beat in ["", "down"] and not world.fighting and not world.passage.busy:
+		_move = _toward(to)
+		await _frames(1)
+	_move = Vector2.ZERO
+
+
+## 장면이 끝날 때까지, 말마다 읽고 넘깁니다. 지나간 말을 돌려줍니다.
+func _watch_scene(beat: String, sec := 90.0) -> Array[String]:
+	var said: Array[String] = []
+	var from := world.clock
+	var since := 0.0
+	while world.kiln.beat == beat and world.clock - from < sec:
+		await _frames(1)
+		since += get_process_delta_time()
+		var now: String = world.dialog.showing() if world.dialog.open else ""
+		for text: String in world.speech.showing():
+			now = text
+		if now != "" and (said.is_empty() or said[-1] != now):
+			said.append(now)
+			since = 0.0
+		if world.dialog.open and world.dialog.full() and since > (_read if _read >= 0.0 else 1.6):
+			world.dialog.press()
+			since = 0.0
+		elif _read == 0.0 and not world.dialog.open and since > 0.25:
+			world.kiln.press()
+			since = 0.0
+	return said
+
+
+## 봇이 이 싸움을 끝까지 합니다. 이겼으면 true.
+func _win_fight(index: int, sec := 150.0) -> bool:
+	var from := world.clock
+	_mind = _battle
+	while world.fight == index and world.clock - from < sec and world.deaths == _deaths:
+		await _frames(1)
+	_mind = Callable()
+	_move = Vector2.ZERO
+	return world.fight > index
+
+
+var _deaths := 0
+
+
+func _part_whole() -> void:
+	var kiln := world.kiln
+	var hero := world.hero
+	for id: String in ["sword", "great"]:
+		hero.own(id)
+	hero.wield(_arm)
+	_rolling = _every > 0.0 and _shots != "" and Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--every"))
+	if _from > 0:
+		world.begin(_from)
+		hero.position = Fight._point(world._data.fights[_from - 1].retry if _from == 1 else [1640, 1800])
+		world.guest.place(world.settle(hero.position + Vector2(-70, 40)), Vector2.UP)
+		world.guest.following = true
+		world.cut_to(world._hero_view())
+	for i in _from:      # 앞의 싸움에서 이미 나눈 말
+		world.remarks.said[i] = true
+	await go_through()
+
+
+## 지금 있는 싸움의 앞에서부터, 꾸러미를 안고 비탈을 내려가 다음 맵으로 넘어갈 때까지.
+func go_through() -> void:
+	var kiln := world.kiln
+	var hero := world.hero
+	world._bot = self
+	_from = world.fight
+	_deaths = world.deaths
+	if _from > 2:
+		await _go_down()
+		return
+	if _from == 0 and not world._seen.has(0):
+		# 숲길을 걸어 올라 엿듣기
+		await _walk_to(Vector2(1340, 3400))
+		_check("오르며 나눈 말이 나온다", world.remarks.said.has(0))
+		await _walk_to(Vector2(1330, 2940))
+		await _walk_to(Vector2(2110, 2760))
+		_check("졸개들의 말을 엿듣는 장면이 시작된다", kiln.beat == "hear" and world.over)
+		_check("아직 칼의 셈은 보이지 않는다", not kiln.tally.open)
+		var said := await _watch_scene("hear")
+		_check("엿듣는 말 열한 줄 %d" % said.size(), said.size() >= 11)
+		await _frames(2)
+		_check("장면이 끝나면 바로 싸움이 시작된다", world.fighting and world.fight == 0 and not world.over and hero.position.distance_to(world.foes[0].position) < 400.0)
+	if _from <= 0:
+		hero.safe = 99.0
+		_check("첫 싸움을 이긴다", await _win_fight(0))
+		_check("칼 셋을 되찾았다 %d" % world.tandem.swords(), await _until(func() -> bool: return world.tandem.swords() == 3, 5.0) and kiln.tally.count == 3)
+		_check("달아난 두목은 사라졌다", kiln._boss == null)
+		_shoot("won_a")
+		await _until(func() -> bool: return world.remarks.said.has(1), 6.0)
+		_check("왜 칼을 뽑지 않는지 묻는다", world.remarks.said.has(1))
+		await _frames(260)
+		await _walk_to(Vector2(3060, 2500))
+	if _from <= 1:
+		await _walk_to(Vector2(3060, 1880))
+		await _walk_to(Vector2(2700, 1850))
+		_check("가운데 마당의 싸움이 시작된다", world.fighting and world.fight == 1)
+		hero.safe = 99.0
+		_check("둘째 싸움을 이긴다", await _win_fight(1))
+		_check("칼 여섯을 되찾았다 %d" % world.tandem.swords(), await _until(func() -> bool: return world.tandem.swords() == 6, 5.0) and kiln.tally.count == 6)
+		_shoot("won_b")
+		await _frames(200)
+		await _walk_to(Vector2(2060, 1830))
+		_check("가마가 코를 곤다", await _until(func() -> bool: return world.remarks.said.has(2), 16.0) and world.foes.filter(func(f: Bandit) -> bool: return f.away).size() == 3)
+		await _frames(300)
+		_shoot("snore")
+	# 뒤에서 덮치기
+	await _walk_to(Vector2(1565, 1780))
+	await _walk_to(Vector2(1565, 930))
+	_check("윗마당에 닿으면 뒤에서 덮치는 장면이 나온다", kiln.beat == "trap" and world.over)
+	await _watch_scene("trap")
+	await _frames(2)
+	var climbing := world.foes.filter(func(f: Bandit) -> bool: return not f.errand.is_empty())
+	_check("장면이 끝나면 싸움이 시작되고, 셋이 비탈을 오르고 있다 %d" % climbing.size(), world.fighting and world.fight == 2 and climbing.size() == 3)
+	if not _keep:
+		_check("끈이 칼이 닿는 가까운 곳에 있다 %d" % Rules.span(hero.position - kiln.logs.pile.position), Rules.span(hero.position - kiln.logs.pile.position) < 330.0)
+		_mind = func(_dt: float) -> Vector2:
+			var to := kiln.logs.pile.position + Vector2(20, 30) - hero.position
+			if Rules.span(to) < 150.0:
+				hero.press("attack")
+				return Vector2.ZERO if hero.state != "idle" else to.normalized() * 0.01
+			return to.normalized()
+		await _until(func() -> bool: return kiln.logs.cut, 4.0)
+		_check("끈을 베면 통나무가 구른다", kiln.logs.cut and kiln.beat == "watch")
+		_mind = Callable()
+		_move = Vector2.ZERO
+		await _until(func() -> bool: return kiln.beat == "", 6.0)
+		_check("비탈을 오르던 셋이 모두 칼을 놓는다 %d" % kiln.logs.struck_down, kiln.logs.struck_down == 3)
+		_check("주인공은 다치지 않는다", hero.hp > 0.0 and hero.alive())
+	hero.safe = 99.0
+	_check("셋째 싸움을 이긴다", await _win_fight(2))
+	await _until(func() -> bool: return kiln.beat == "after", 3.0)
+	_check("이긴 뒤의 장면이 이어진다", kiln.beat == "after" and world.over)
+	await _watch_scene("after")
+	_check("칼은 열한 자루, 한 자리가 빈다 %d" % kiln.tally.count, kiln.tally.count == 11 and world.tandem.swords() == 11 and kiln.tally.open)
+	_check("모두 앉아 있다", world.foes.size() == 15 and world.foes.all(func(f: Bandit) -> bool: return f.beaten() and not f.away))
+	_check("칼의 셈에 가린 말풍선이 없다 %s" % [_hidden.keys()], _hidden.is_empty())
+	_check("꾸러미를 안고 조작이 돌아온다", hero.burden and not world.over and kiln.beat == "down" and kiln.done())
+	await _go_down()
+
+
+func _go_down() -> void:
+	var kiln := world.kiln
+	var hero := world.hero
+	_shoot("down")
+	await _frames(150)
+	_check("리드가 앞장서 내려간다", world.guest.position.x < hero.position.x - 200.0)
+	await _walk_to(Vector2(1690, 960))
+	_shoot("down_top")
+	await _walk_to(Vector2(1565, 1100))
+	await _walk_to(Vector2(1565, 1500))
+	_shoot("down_mid")
+	await _walk_to(Vector2(1565, 1850))
+	_check("비탈을 내려가면 밤의 마을로 넘어간다", await _until(func() -> bool: return world.passage.busy, 3.0))
+	_check("하늘이 저물었다 %.2f" % kiln._late, kiln._late > 3.5)
+
+
+## 싸움마다 도중에 쓰러져, 그 싸움의 앞에서 다시 합니다.
+func _part_again() -> void:
+	var kiln := world.kiln
+	var hero := world.hero
+	for id: String in ["sword", "great"]:
+		hero.own(id)
+	for i in 3:
+		world.remarks.said = {0: true, 1: true, 2: true}
+		world._heard = {0: true, 1: true}
+		world._seen = {0: true, 1: true, 2: true}
+		var had: int = [0, 3, 6][i]
+		var place := Fight._point(world._data.fights[i].retry)
+		var many: int = world._data.fights[i].enemies.size()
+		world.begin(i)
+		hero.position = place
+		await _frames(20)
+		_check("%d: 싸움 앞의 칼은 %d자루, 화면에 %d" % [i, had, kiln.tally.count], kiln.tally.count == had and world.tandem.swords() == had)
+		_deaths = world.deaths
+		if i == 2:
+			_mind = _cut_rope
+			await _until(func() -> bool: return kiln.logs.cut, 5.0)
+			await _until(func() -> bool: return kiln.beat == "", 6.0)
+		hero.safe = 99.0
+		_mind = _approach
+		await _until(func() -> bool: return world.fighting, 8.0)
+		_mind = _battle
+		_check("%d: 싸우다가 칼을 하나 더 되찾았다" % i, await _until(func() -> bool: return world.tandem.swords() > had and world.fighting, 40.0))
+		_mind = Callable()
+		_move = Vector2.ZERO
+		var wield := hero.drawn
+		hero.safe = 0.0
+		hero.hp = 1.0
+		world.hero_hit(99.0, Vector2.LEFT)
+		_check("%d: 쓰러진다" % i, not hero.alive())
+		await _until(func() -> bool: return hero.alive(), 8.0)
+		await _frames(2)
+		_check("%d: 그 싸움의 앞에서 체력이 가득한 채 다시 한다 %s" % [i, hero.position.round()], world.fight == i and not world.fighting and hero.hp >= 100.0 and hero.position.distance_to(place) < 30.0 and hero.held == wield)
+		_check("%d: 칼의 셈이 싸움 앞으로 돌아간다 %d" % [i, kiln.tally.count], kiln.tally.count == had and world.tandem.swords() == had and kiln.tally.open == (i > 0))
+		var up := world.foes.filter(func(f: Bandit) -> bool: return f.bout == i and f.alive() and not f.beaten())
+		_check("%d: 적이 모두 다시 선다 %d" % [i, up.size()], up.size() == many and world.foes.size() - many == [0, 3, 8][i])
+		_check("%d: 자던 졸개는 다시 가마 안에 있고 통나무는 묶여 있다" % i, world.foes.filter(func(f: Bandit) -> bool: return f.away).size() == (3 if i == 2 else 0) and not kiln.logs.cut)
+		_deaths = world.deaths
+		_mind = _approach
+		await _until(func() -> bool: return world.fighting, 8.0)
+		_check("%d: 장면은 다시 나오지 않고 싸움이 시작된다" % i, world.fighting and not world.cinema.busy and kiln.beat == "")
+		if i == 2:
+			_check("셋이 다시 비탈을 오른다", world.foes.filter(func(f: Bandit) -> bool: return not f.errand.is_empty()).size() == 3)
+		hero.safe = 99.0
+		_check("%d: 다시 이긴다" % i, await _win_fight(i))
+		_check("%d: 칼은 %d자루 %d" % [i, [3, 6, 11][i], world.tandem.swords()], await _until(func() -> bool: return world.tandem.swords() == [3, 6, 11][i], 5.0))
+	await _until(func() -> bool: return kiln.beat == "after", 3.0)
+	_check("이긴 뒤의 장면이 이어진다", kiln.beat == "after")
+
+
+## 싸움마다 처음부터(체력은 가득) 여러 번 해 보고, 이긴 비율과 남은 체력을 잽니다.
+func _part_measure() -> void:
+	var hero := world.hero
+	for id: String in ["sword", "great"]:
+		hero.own(id)
+	for index in (range(world._data.fights.size()) if _pick < 0 else [_pick]):
+		var wins := 0
+		var left := 0.0
+		var hits := 0
+		var secs := 0.0
+		var calls := 0
+		for i in _tries:
+			seed(100 + i)
+			world._seen = {0: true, 1: true, 2: true}
+			world._heard = {0: true, 1: true, 2: true}
+			world.begin(index)
+			hero.position = Fight._point(world._data.fights[index].retry)
+			if world.guest and not world.armed:
+				world.guest.place(world.settle(hero.position + Vector2(-70, 40)), Vector2.UP)
+				world.guest.following = true
+			hero.bag = Bag.new()
+			hero.wield(_arm)
+			hero.hp = 100.0
+			_last_hp = 100.0
+			_hits = 0
+			_calls = 0
+			_fate.clear()
+			_deaths = world.deaths
+			_waited = 0.0
+			var from := world.clock
+			_mind = _approach
+			await _until(func() -> bool: return world.fighting, 8.0)
+			if index == 2 and not _keep and world.kiln.on():
+				_mind = _cut_rope
+				await _until(func() -> bool: return world.kiln.logs.cut or world.deaths > _deaths, 5.0)
+				await _until(func() -> bool: return world.kiln.beat == "", 6.0)
+			var won := await _win_fight(index, 120.0)
+			secs += world.clock - from
+			hits += _hits
+			calls += _calls
+			if _tell:
+				print("TELL %d번 %d판 %s 체력 %.0f 맞음 %d %.0f초 부름 %d%s" % [index, i, "이김" if won else "못 이김", hero.hp, _hits, world.clock - from, _calls,
+					"" if won else " 주인공 %s, 남은 적 %s" % [hero.position.round(), ", ".join(world.foes.filter(func(f: Bandit) -> bool: return f.alive()).map(func(f: Bandit) -> String: return "%s %s %s 체력 %.0f" % [f.kind, f.position.round(), f.state, f.hp]))]])
+			if won:
+				wins += 1
+				left += hero.hp
+			else:
+				_deaths = world.deaths
+				await _until(hero.alive, 4.0)
+		print("MEASURE %d번 싸움 slip %.2f %s %s: %d/%d 이김, 남은 체력 %.0f, 맞은 횟수 %.1f, %.0f초, 부른 횟수 %.1f, 칼 %.1f 화살 %.1f" % [index, _slip, _arm, "혼자" if _alone or world.guest == null else "리드와", wins, _tries, left / maxi(wins, 1), float(hits) / _tries, secs / _tries, float(calls) / _tries, float(_by.get(int(Rules.SWORDSMAN.damage), 0)) / _tries, float(_by.get(int(Rules.ARCHER.damage), 0)) / _tries])
+		_by.clear()
+
+
+## 첫 적에게 곧장 다가갑니다.
+func _approach(_dt: float) -> Vector2:
+	return (world.foes[0].position - world.hero.position).normalized()
+
+
+func _cut_rope(dt: float) -> Vector2:
+	var to := world.kiln.logs.pile.position + Vector2(20, 30) - world.hero.position
+	_waited += dt
+	if _waited < _slip:      # 서툰 봇은 조금 늦게 알아차립니다
+		return Vector2.ZERO
+	if Rules.span(to) < 150.0:
+		world.hero.press("attack")
+		return to.normalized() * 0.01
+	return to.normalized()
+
+
 # --- 봇 ---
 
 ## 예고를 읽어 피하고, 휘청이는 적을 먼저 노리고, 차오르는 대로 동행을 부릅니다.
@@ -342,12 +701,17 @@ func _battle(_dt: float) -> Vector2:
 				if not known:
 					_fate[id] = [world.clock - foe.t, randf() >= _slip]
 			var danger := d < 150.0 if foe.kind == "sword" else absf(foe.facing.cross(hero.position - foe.position)) < 46.0
+			if foe.rushing:
+				danger = Rules.in_lane(foe.position, foe.facing, hero.position, hero.radius + 8.0, 0.0, 420.0, Rules.RUSH.wide)
 			if _fate[id][1] and danger and foe.ripe() > (0.7 if foe.kind == "sword" else 0.88):
 				_tap = 0.3
 				hero.press("roll")
 				var away := (hero.position - foe.position).normalized()
-				return away.rotated(1.2) if foe.kind == "sword" else Vector2(-foe.facing.y, foe.facing.x)
-		var cost := d - (400.0 if foe.dizzy() > 0.25 else 0.0)
+				var side := Vector2(-foe.facing.y, foe.facing.x)
+				if foe.rushing:
+					return side * (1.0 if side.dot(away) >= 0.0 else -1.0)
+				return away.rotated(1.2) if foe.kind == "sword" else side
+		var cost := d - (400.0 if foe.dizzy() > 0.25 and d - 90.0 < Rules.HERO.speed * foe.dizzy() else 0.0)      # 정신을 차리기 전에 닿을 수 있을 때만 쫓아갑니다
 		if cost < best:
 			best = cost
 			target = foe
@@ -355,6 +719,7 @@ func _battle(_dt: float) -> Vector2:
 		return Vector2.ZERO
 	if not _alone and world.tandem.wait <= 0.0:
 		world.tandem.press()
+		_calls += 1 if world.guest.can_strike() and world.tandem.prey() != null else 0
 	var to := target.position - hero.position
 	if _calm and target.dizzy() <= 0.0:
 		return Vector2.ZERO
@@ -365,7 +730,63 @@ func _battle(_dt: float) -> Vector2:
 			_tap = 0.1 if _slip == 0.0 else 0.3
 			hero.press("attack")
 		return to.normalized() * 0.01
-	return to.normalized()
+	return _toward(target.position)
+
+
+var _road: Array[Vector2] = []
+var _road_at := -1.0
+var _stood := Vector2.ZERO
+var _stood_at := 0.0
+
+
+## 그리로 가는 쪽. 가마나 통나무 더미가 막고 있으면 돌아가는 길을 찾습니다.
+func _toward(at: Vector2) -> Vector2:
+	var here := world.hero.position
+	if world.free_line(here, at):
+		_road.clear()
+		return (at - here).normalized()
+	if _road.is_empty() or world.clock - _road_at > 0.3:
+		_road = world.way_to(here, at)
+		_road_at = world.clock
+	while _road.size() > 1 and here.distance_to(_road[0]) < 16.0:
+		_road.remove_at(0)
+	if here.distance_to(_stood) > 60.0:
+		_stood = here
+		_stood_at = world.clock
+	if world.clock - _stood_at > 1.2:      # 물건에 걸려 제자리걸음을 하고 있습니다. 아무 쪽으로나 비켜 섭니다
+		if world.clock - _stood_at > 2.0:
+			_stood = here
+			_stood_at = world.clock
+		return Vector2.from_angle(floorf(world.clock) * 2.4)
+	return (_road[0] - here).normalized() if not _road.is_empty() else (at - here).normalized()
+
+
+## 구석에 들어간 사람이 걸어서 빠져나올 수 있는지. 주인공처럼 조금씩 걸으며(Fight.settle) 갈 수 있는 자리를 넓혀 봅니다.
+func _part_pocket() -> void:
+	world._seen = {0: true, 1: true, 2: true}
+	world.begin(2)
+	await _frames(3)
+	for from in _views:
+		var goal := Vector2(2380, 940) if from.y < 1200.0 else (Vector2(2060, 1830) if from.y < 2100.0 else Vector2(2280, 2800))
+		var seen := {}
+		var edge: Array[Vector2] = [world.settle(from)]
+		var steps := 0
+		var out := false
+		while not edge.is_empty() and steps < 60000 and not out:
+			var at: Vector2 = edge.pop_front()
+			steps += 1
+			for i in 8:
+				var to := at
+				for k in 3:
+					to = world.settle(to + Vector2.from_angle(TAU * i / 8.0) * 5.0)
+				var key := Vector2i(to / 8.0)
+				if seen.has(key):
+					continue
+				seen[key] = true
+				edge.append(to)
+				if to.distance_to(goal) < 40.0:
+					out = true
+		print("POCKET %s → %s, 살핀 자리 %d, 길 %s" % [from, "나올 수 있음" if out else "갇힘", seen.size(), world.way_to(from, goal).slice(0, 4)])
 
 
 func _make_film() -> void:

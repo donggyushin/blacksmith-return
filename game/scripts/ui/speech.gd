@@ -13,6 +13,8 @@ const ARROW := 22.0       # 화면 밖의 사람을 가리키는 화살촉의 �
 
 ## 연출의 검은 띠가 덮은 높이(cinema.gd 가 적습니다). 말풍선은 띠 안쪽에만 놓입니다.
 var bar := 0.0
+## 화면 위에 늘 떠 있는 것(되찾은 칼의 셈. ui/tally.gd)의 자리. 말풍선이 겹치면 그 아래로 내려옵니다.
+var above := Rect2()
 ## 화면 틀. 숨어 있는 동안에는 체력 칸의 자리에도 말풍선을 놓습니다.
 var hud: Hud
 var _face := Control.new()
@@ -111,6 +113,8 @@ func place(line: Dictionary) -> Rect2:
 	at.y = clampf(at.y, bar + EDGE, _face.size.y - bar - size.y - EDGE)
 	if bar <= 0.0 and hud.visible and at.x < HEALTH.x and at.y < HEALTH.y:
 		at.y = HEALTH.y       # 연출 중에는 화면 틀이 숨어 있어 피하지 않아도 됩니다
+	if above.intersects(Rect2(at, size)):
+		at.y = above.end.y + 8.0
 	return Rect2(at, size)
 
 
