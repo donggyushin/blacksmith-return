@@ -9,9 +9,8 @@ const KEYS := {
 	"attack": [KEY_Q, MOUSE_BUTTON_LEFT],
 	"swap": [KEY_A, MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN],      # 지닌 무기를 바꿔 듭니다. 임시 키라, 이 줄만 고치면 화면의 칸과 안내 창의 글자까지 바뀝니다
 	"skill_1": [KEY_W],      # 달아오른 대검의 불을 풉니다(불의 대검을 든 동안)
-	# 나머지 기술은 아직 없습니다. 키의 자리만 잡아 둔 것이고, 게임은 아직 이 행동을 읽지 않습니다.
-	"skill_2": [KEY_E],
-	"skill_3": [KEY_R],
+	"skill_2": [KEY_E],      # 리드를 부릅니다(함께 싸우는 곳에서만. tandem.gd)
+	"skill_3": [KEY_R],      # 아직 없는 기술입니다. 키의 자리만 잡아 두었고, 게임은 이 행동을 읽지 않습니다
 	"roll": [KEY_SPACE, KEY_SHIFT],
 	"slot_1": [KEY_1],
 	"slot_2": [KEY_2],
