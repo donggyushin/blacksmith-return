@@ -226,10 +226,27 @@ def boat_fright():
     return finish(wail * env(s, 0.008, 0.55, curve=1.6) + creak, 0.55)
 
 
+def wind_hush():
+    """숨을 죽인 사이로 지나가는 골짜기의 바람. 되풀이해 틉니다(Sound.loop). 뒤의 1초를 앞에 겹쳐 이음매가 들리지 않습니다."""
+    s, over = 6.0, 1.0
+    t = t_of(s + over)
+    swell = 0.55 + 0.45 * np.sin(2 * np.pi * t / s - 1.2) ** 2      # 여섯 초에 두 번 불었다 잦아듭니다
+    x = noise(s + over)
+    low = (soft(x, 260 + 420 * swell, 2) - soft(x, 120, 2)) * swell
+    whistle = (soft(x, 900 + 500 * swell, 2) - soft(x, 620 + 300 * swell, 2)) * swell ** 3 * 0.8
+    total, n = low + whistle, int(RATE * over)
+    fade = np.linspace(0, 1, n)
+    out = total[: int(RATE * s)].copy()
+    out[:n] = out[:n] * np.sqrt(fade) + total[-n:] * np.sqrt(1 - fade)
+    out -= np.mean(out)
+    return (out / np.max(np.abs(out)) * 0.6).astype(np.float32)      # finish 는 끝을 작게 줄여 되풀이할 때 끊깁니다
+
+
 SOUNDS = {
     "roll": roll, "hurt": hurt, "fall": fall,
     "warn": warn, "bow_draw": bow_draw, "gate": gate, "potion": potion,
     "boing": boing, "lamp": lamp, "pot_clang": pot_clang, "boat_rise": boat_rise, "boat_fright": boat_fright,
+    "wind_hush": wind_hush,
 }
 
 
