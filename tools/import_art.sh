@@ -32,7 +32,7 @@ uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-pyt
 # 나루터까지 가는 길과, 절벽 아래로 멀리 보이는 계곡. 소품은 아래쪽의 journey_props.py 가 props.json 에 더합니다(props.json 을 새로 복사한 뒤여야 합니다)
 journey="$art/round-2026-12-28-journey"
 uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python tools/art/frontier.py "$journey/kit" "$to/map"
-uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python tools/art/valley.py "$journey/kit" "$to/map"
+uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python tools/art/valley.py "$journey/ferry/valley_paint.png" "$to/map"
 # 마을 뒷산의 숯가마. 소품은 아래쪽의 kiln_props.py 가 더합니다. 굴에서 쓰던 물건(모닥불, 깃발)도 놓이므로 재료 폴더의 끝에 게임의 폴더를 적습니다
 village="$art/round-2026-12-29-village"
 uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python tools/art/kiln.py "$village/kit:$journey/kit:$to/props" "$to/map"

@@ -73,7 +73,7 @@
 - 자동 시험: `./game/tests/run.sh` (입력, 능숙한 봇, 서툰 봇. 몇 초면 끝남)
 - 화면 사진: `./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=hideout --bot --lazy --shots=<폴더>`
 - 끝 장면만 보기: `./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=hideout --ending --shots=<폴더>`
-- 그림 넣기: `./tools/import_art.sh` (그림 폴더의 시트를 복사). 효과음: `~/tools/ace-step/.venv/bin/python tools/sound/make_sfx.py`
+- 그림 넣기: `./tools/import_art.sh` (그림 폴더의 시트를 복사. 약 3분 반. 넣은 뒤 `git status` 로 바뀐 것이 뜻한 것뿐인지 봄). 마을의 땅(`village.py`)과 나루터의 땅(`ferry.py`)은 여기에 없어 따로 돌립니다. 효과음: `~/tools/ace-step/.venv/bin/python tools/sound/make_sfx.py`
 - 조작 안내는 화면에 늘 띄우지 않습니다. 처음 하는 사람에게 설명하듯 "회피하시려면 Shift 나 Space 를 누르세요"처럼 적은 안내 창을, 그 조작이 필요한 순간에 한 번만 보입니다(`scripts/ui/coach.gd`). 화면 우하단의 아이콘에 키가 적힌 행동(공격, 회복약, 뒤에 올 기술)은 따로 안내하지 않습니다(`scripts/ui/hud.gd` 의 SLOTS). 불을 푸는 W 만은 길을 막은 나무 더미 앞에서 한 번 알려 줍니다(이미 써 본 사람에게는 나오지 않음).
 - 싸움의 값은 `scripts/combat/rules.gd` 에만, 키는 `scripts/core/controls.gd` 에만, 걸을 자리와 적의 자리는 `assets/map/<맵>.json` 에만 적습니다(`mountain`, `hideout`).
 - 인물 시트: `assets/characters/<이름>/<동작>.png`, 칸 256, 발 (128,200), 줄은 주인공 S·SE·E·NE·N·NW·W·SW(PixelLab 으로 뽑은 것. `tools/art/hero_sheets.py` 의 표에서 방향마다 쓸 장을 고르고, 장 수가 달라도 됨), 졸개 S·E·N(왼쪽은 뒤집음. 칼 든 졸개는 숨쉬기 `idle` 8장과 둘러보기 `look` 16장이 있고, 활 든 졸개는 아직 `idle` 한 장). 칼자국은 주인공의 그림 안에 있어 코드로 그리지 않습니다. 칸이 256 이 아닌 것은 대검을 든 주인공(`hero_great`, 448. `tools/art/hero_great_sheets.py` 가 묶음)과 철퇴를 든 우두머리(`chief_flail`, 192)입니다(`figure.gd` 의 `CELLS`). 든 무기의 공격표는 `hero.gd` 의 `blows` 입니다. 시트가 없으면 임시 그림이 나옵니다.
