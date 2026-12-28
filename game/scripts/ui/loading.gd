@@ -69,6 +69,7 @@ static func files(to: String) -> PackedStringArray:
 		var at := Prop.DIR % (row[0] + ".png")
 		if not out.has(at):
 			out.append(at)
+	out.append_array(Homes.files(data))
 	for id in Ending.needs(data):
 		out.append(Ending.DIR % ("cut_" + id))
 	out.append_array(Town.files(data.get("town", {})))
