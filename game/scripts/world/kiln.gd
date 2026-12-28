@@ -128,6 +128,7 @@ func step(dt: float) -> void:
 	_late = move_toward(_late, _hour(), dt * 0.4)
 	_paint()
 	tally.open = (world.fighting or world.fight > 0) and not world.passage.busy
+	world.speech.above = tally.frame()
 	if beat != "after":
 		tally.set_to(world.tandem.swords())
 	if world.fight > _last() and world.hero.alive():

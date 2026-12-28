@@ -52,6 +52,7 @@ var _rolling := false        # 지금 촘촘히 찍는 중인지
 var _since := 0.0
 var _shot := 0
 var _calls := 0
+var _hidden := {}            # 칼의 셈과 겹친 말풍선
 var _waited := 0.0
 
 
@@ -59,6 +60,8 @@ func _ready() -> void:
 	if lent:
 		return
 	seed(11)
+	if DisplayServer.get_name() == "headless":      # 창이 없으면 화면이 정사각형으로 잡혀, 위쪽 끝에 붙는 말풍선의 자리가 게임과 달라집니다
+		get_window().size = Vector2i(1280, 720)
 	for arg in OS.get_cmdline_user_args():
 		var value := arg.get_slice("=", 1)
 		if arg.begins_with("--shots="):
@@ -152,6 +155,10 @@ func _process(delta: float) -> void:
 
 func think(dt: float) -> Vector2:
 	_tap -= dt
+	var tally := world.kiln.tally.frame()
+	for line: Dictionary in world.speech._said:
+		if line.t >= 0.0 and is_instance_valid(line.who) and tally.intersects(world.speech.place(line)):
+			_hidden[line.text] = true
 	if world.hero.hp < _last_hp:
 		_hits += 1
 		_by[int(_last_hp - world.hero.hp)] = _by.get(int(_last_hp - world.hero.hp), 0) + 1
@@ -530,6 +537,7 @@ func go_through() -> void:
 	await _watch_scene("after")
 	_check("칼은 열한 자루, 한 자리가 빈다 %d" % kiln.tally.count, kiln.tally.count == 11 and world.tandem.swords() == 11 and kiln.tally.open)
 	_check("모두 앉아 있다", world.foes.size() == 15 and world.foes.all(func(f: Bandit) -> bool: return f.beaten() and not f.away))
+	_check("칼의 셈에 가린 말풍선이 없다 %s" % [_hidden.keys()], _hidden.is_empty())
 	_check("꾸러미를 안고 조작이 돌아온다", hero.burden and not world.over and kiln.beat == "down" and kiln.done())
 	await _go_down()
 
