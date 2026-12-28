@@ -36,7 +36,8 @@ func _atlas() -> void:
 	_check("곳이 모두 그림 안에 있다", Atlas.PLACES.values().all(func(place: Dictionary) -> bool: return inside.has_point(place.at)))
 	for road: String in Atlas.ROADS:
 		var points: Array = Atlas.ROADS[road]
-		_check("%s 길은 도적 소굴에서 첫 마을까지 간다" % road, points.all(inside.has_point) and points[0].distance_to(Atlas.PLACES.den.at) < 0.05 and points[-1].distance_to(Atlas.PLACES.village.at) < 0.06)
+		var from: String = "ferry" if road == "village" else "den"      # village 는 협곡을 건넌 뒤의 남은 길입니다
+		_check("%s 길은 %s 에서 첫 마을까지 간다" % [road, from], points.all(inside.has_point) and points[0].distance_to(Atlas.PLACES[from].at) < 0.05 and points[-1].distance_to(Atlas.PLACES.village.at) < 0.06)
 	var line := WorldMap._smooth(Atlas.ROADS.ferry)
 	var near := INF
 	for point in line:

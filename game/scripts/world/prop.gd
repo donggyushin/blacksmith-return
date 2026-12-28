@@ -92,6 +92,11 @@ func nudge(by: Vector2) -> void:
 	_sprite.position = by
 
 
+## 숨 쉬듯 부풀거나(양수) 가라앉습니다(음수). 땅에 닿은 자리는 그대로입니다(코 고는 사람의 천막: camp.gd).
+func swell(much: float) -> void:
+	_sprite.scale = Vector2(1.0 + much * 0.45, 1.0 + much)
+
+
 func fade(clear: bool, dt: float) -> void:
 	_sprite.modulate.a = move_toward(_sprite.modulate.a, CLEAR if clear else 1.0, dt * 4.0)
 

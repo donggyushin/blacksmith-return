@@ -36,6 +36,11 @@ func say(who: Node2D, text: String, after := 0.0, stay := STAY, tag := "", besid
 	_said.append({"who": who, "text": text, "t": -after, "stay": stay, "tag": tag, "beside": beside})
 
 
+## 크게 외치거나(size 는 글자의 크기) 여럿이 한목소리로 말합니다. 곧바로 나오고, 다른 사람의 말풍선을 밀어내지 않습니다.
+func call_out(who: Node2D, text: String, stay: float, size := SIZE) -> void:
+	_said.append({"who": who, "text": text, "t": 0.0, "stay": stay, "tag": "", "beside": null, "size": size})
+
+
 ## 읽는 데 걸리는 만큼 말풍선이 머무는 시간.
 static func reading(text: String) -> float:
 	return clampf(0.8 + 0.085 * text.length(), 1.5, 3.2)
@@ -88,8 +93,9 @@ func _tip(line: Dictionary) -> Vector2:
 
 ## 말풍선이 놓일 자리.
 func place(line: Dictionary) -> Rect2:
-	var wide := _font.get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
-	var size := Vector2(roundf(wide) + 36.0, 46.0)
+	var letter: int = line.get("size", SIZE)
+	var wide := _font.get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, letter).x
+	var size := Vector2(roundf(wide) + 36.0, letter * 2.0)
 	var tip := _tip(line)
 	var at := tip + Vector2(-size.x * 0.5, -size.y - 12.0)
 	if is_instance_valid(line.beside):
@@ -138,7 +144,8 @@ func _bubble(line: Dictionary) -> void:
 			_face.draw_rect(Rect2(roundf(x) - half, at.y + size.y - 3.0 + i * 3.0, half * 2.0, 3.0), ink)
 			if half > 3.0:
 				_face.draw_rect(Rect2(roundf(x) - half + 3.0, at.y + size.y - 3.0 + i * 3.0, half * 2.0 - 6.0, 3.0), paper)
-	_face.draw_string(_font, at + Vector2(18, 31), line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, ink)
+	var letter: int = line.get("size", SIZE)
+	_face.draw_string(_font, at + Vector2(18, roundf(letter * 1.35)), line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, letter, ink)
 	var side := _away(line)
 	if side != 0.0:
 		var from := at + Vector2(size.x + 5.0 if side > 0.0 else -5.0, size.y * 0.5)

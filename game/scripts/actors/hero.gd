@@ -65,9 +65,9 @@ func wield_great() -> void:
 	cool()
 
 
-## 바꿔 들 무기. 지닌 것이 하나뿐이면 "" 입니다.
+## 바꿔 들 무기. 지닌 것이 하나뿐이거나 맨손이면(무기를 내려놓고 쉬는 밤) "" 입니다.
 func other() -> String:
-	return owned[(owned.find(held) + 1) % owned.size()] if owned.size() > 1 else ""
+	return owned[(owned.find(held) + 1) % owned.size()] if owned.size() > 1 and held != "" else ""
 
 
 ## 칼을 빼앗겨 맨손입니다. 맨손 그림에 아직 없는 동작은 칼 든 그림으로 그립니다.

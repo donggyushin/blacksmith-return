@@ -78,27 +78,30 @@ func play(id: String, volume_db := 0.0, vary := 0.06) -> void:
 	voice.play()
 
 
-var _loop: AudioStreamPlayer
+var _loops := {}             # 갈래의 이름 → 되풀이하는 재생기
 
 
-## 이어지는 소리 하나(불타는 소리)를 되풀이합니다. 파일이 끝나면 처음부터 다시 틉니다.
-func loop(id: String, volume_db := 0.0) -> void:
-	stop_loop()
-	_loop = AudioStreamPlayer.new()
-	_loop.bus = "Effects"
+## 이어지는 소리(불타는 소리)를 되풀이합니다. 파일이 끝나면 처음부터 다시 틉니다.
+## 갈래(lane)마다 하나씩 흐릅니다. 모닥불과 풀벌레처럼 함께 들려야 하는 소리에만 갈래의 이름을 따로 적습니다.
+func loop(id: String, volume_db := 0.0, lane := "") -> void:
+	stop_loop(0.0, lane)
+	var player := AudioStreamPlayer.new()
+	player.bus = "Effects"
 	var stream: AudioStreamOggVorbis = load(DIR % id).duplicate()
 	stream.loop = true
-	_loop.stream = stream
-	_loop.volume_db = volume_db
-	add_child(_loop)
-	_loop.play()
+	player.stream = stream
+	player.volume_db = volume_db
+	add_child(player)
+	player.play()
+	_loops[lane] = player
 
 
-func stop_loop(sec := 0.0) -> void:
-	if _loop == null:
+## 갈래에 흐르던 소리를 sec 초에 걸쳐 멈춥니다.
+func stop_loop(sec := 0.0, lane := "") -> void:
+	if not _loops.has(lane):
 		return
-	var old := _loop
-	_loop = null
+	var old: AudioStreamPlayer = _loops[lane]
+	_loops.erase(lane)
 	if sec <= 0.0:
 		old.queue_free()
 		return

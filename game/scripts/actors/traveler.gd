@@ -12,9 +12,10 @@ const LAPS := {"orc_axe": 163.0, "orc_club": 132.0}      # 달리는 그림 한 
 const BOUNCE := 9.0
 const LEAP := 0.42        # 한 번 뛰는 시간
 const REED := 166.0       # 리드의 키. 보폭은 키에 맞춰 늘고 줍니다
-const RATE := {"roar": 10.0, "thump": 10.0, "panic": 10.0, "slam": 9.0}      # 1초에 넘기는 장. 적지 않은 동작은 숨쉬기와 같습니다
-const LOW := {"sit": 0.6}      # 선 키의 이만큼으로 낮아지는 동작
-const LOOP := {"panic": 3, "slam": 8}      # 한 번 다 보인 뒤 되풀이할 첫 장. 적지 않으면 처음부터입니다
+const RATE := {"roar": 10.0, "thump": 10.0, "panic": 10.0, "slam": 9.0, "salute": 9.0, "wave": 11.0, "sit": 5.5}      # 1초에 넘기는 장. 적지 않은 동작은 숨쉬기와 같습니다
+const TOP := {"sit": 0.6, "wave": 1.2}      # 선 키의 이만큼까지 차지하는 동작. 말풍선과 이름표가 그 위에 뜹니다
+const LOOP := {"panic": 3, "slam": 8, "salute": 5, "wave": 2}      # 한 번 다 보인 뒤 되풀이할 첫 장. 적지 않으면 처음부터입니다
+const CALM_ACTS := ["idle", "sit"]      # 숨만 쉬는 동작. 여럿이 한 박자로 숨 쉬지 않게, 시작한 때가 아니라 저마다의 나이로 셉니다
 
 static var _faces := {}
 
@@ -41,6 +42,10 @@ var glee := 0.0
 var rage := 0.0
 ## 서 있는 동안 되풀이할 동작(stir 솥 젓기, sit 앉아 있기, slam 냄비로 내리덮기).
 var motion := ""
+## 연출이 고른 장. 0 이상이면 동작을 흘리지 않고 그 장에 멈춰 둡니다(올린 주먹을 거꾸로 내릴 때).
+var hold := -1
+## 서두르지 않고 걷는 중인지. 그쪽으로 걷는 그림(walk.png)이 있으면 달리는 그림 대신 씁니다.
+var gentle := false
 ## 휘청거리는 정도(0 이면 똑바로 섬).
 var sway := 0.0
 ## 냄비로 덮을 수 있는 거리. 0 보다 크면 발치에 금빛 고리로 보입니다.
@@ -134,9 +139,12 @@ func put(at: Vector2) -> void:
 	glee = 0.0
 	rage = 0.0
 	motion = ""
+	hold = -1
+	gentle = false
 	sway = 0.0
 	net = 0.0
 	visible = true
+	modulate = Color.WHITE
 	halt()
 	_show()
 
@@ -160,15 +168,20 @@ func airborne() -> bool:
 
 ## to 까지 speed 로 달려간 뒤 then 을 부릅니다.
 func walk(to: Vector2, speed := RUN, then := Callable()) -> void:
+	var road: Array[Vector2] = [to]
+	if not world.open_line(position, to):
+		road = world.way_to(position, to)
+	tread(road, speed, then)
+
+
+## 정해 준 점들을 차례로 밟고 갑니다. 물건을 돌아가야 하는 길에 씁니다.
+func tread(points: Array[Vector2], speed := RUN, then := Callable()) -> void:
 	following = false
 	_leap = -1.0
 	_air = 0.0
 	_run_speed = speed * (HEAVY if tall > 180.0 and figure.columns("run") == 0 else 1.0)
 	_after = then
-	if world.open_line(position, to):
-		_road.assign([to])
-	else:
-		_road = world.way_to(position, to)
+	_road.assign(points)
 
 
 ## to 로 폴짝 뛴 뒤 then 을 부릅니다.
@@ -252,6 +265,8 @@ func _done() -> void:
 
 
 func _gait() -> Array:
+	if gentle and figure.row_frames("walk", facing) > 0:
+		return ["walk", TRUDGE, facing]
 	return ["run", LAPS.get(figure.who, LAP), facing] if figure.columns("run") > 0 else ["walk", TRUDGE, facing]
 
 
@@ -281,7 +296,7 @@ func _show() -> void:
 		if figure.row_frames(act, way) == 0:      # 남쪽 한 방향만 있는 동작
 			way = Vector2.DOWN
 		var many := maxi(figure.row_frames(act, way), 1)
-		var beat := int((_age - _since if act != "idle" else _age) * RATE.get(act, BREATH))
+		var beat := hold if hold >= 0 else int((_age if act in CALM_ACTS else _age - _since) * RATE.get(act, BREATH))
 		var from := mini(LOOP.get(act, 0), many - 1)
 		figure.show_frame(act, beat if beat < many else from + (beat - many) % (many - from), way)
 	var hop := absf(sin(_age * 7.0)) * glee + (absf(sin(_age * 10.0)) * 0.8 * rage if act == "idle" else 0.0)
@@ -306,7 +321,7 @@ func _show() -> void:
 
 ## 보이는 키.
 func _seen() -> float:
-	return tall - _legs if aboard else tall * LOW.get(_acting, 1.0)
+	return tall - _legs if aboard else tall * TOP.get(_acting, 1.0)
 
 
 ## 손에 들거나 발치에 내려놓은 그릇과, 앞에 내놓은 가마솥.
