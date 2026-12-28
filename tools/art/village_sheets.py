@@ -43,6 +43,19 @@ SHEETS = {
     # 서쪽을 보는 그림이 가장 좋아 동쪽은 그것을 뒤집고, 모루 옆에 서는 두 방향만 씁니다. 치는 순간의 불티는 몸에서 떨어져 있어 지우고, 불티는 게임이 날립니다
     ("hero_bare", "hammer"): {"from": "hero_hammer", "clip": "hammer", "like": ("hero_bare", "idle"), "alone": True, "swap": {"east": "west"}, "only": ["west", "east"],
         "pick": {"west": [0, 1, 2, 3, 5, 6, 7, 8, 10, 12, 14]}},
+    # 마을 사람들. 서 있기(idle)와 걷기(walk), 막내는 뛰기(run). 모두 여덟 장이 한 바퀴입니다
+    ("smith", "idle"): {"from": "smith", "clip": "idle"},
+    ("smith", "walk"): {"from": "smith", "clip": "walk"},
+    ("innkeeper", "idle"): {"from": "innkeeper", "clip": "idle"},
+    ("innkeeper", "walk"): {"from": "innkeeper", "clip": "walk", "swap": {"north-east": "north-west"}},      # 북동쪽은 없던 지팡이를 짚고 있음
+    ("granny", "idle"): {"from": "granny", "clip": "idle"},
+    ("granny", "walk"): {"from": "granny", "clip": "walk"},
+    ("kid", "idle"): {"from": "kid", "clip": "idle"},
+    ("kid", "run"): {"from": "kid", "clip": "run"},
+    **{(who, motion): {"from": who, "clip": motion} for who in ("baker", "herbalist", "merchant", "villager_a", "villager_b", "smith_apron", "kid_horse") for motion in ("idle", "walk")},
+    # 칼을 걸이에 걸어 둔 동안의 리드
+    ("reed_bare", "idle"): {"from": "reed_bare", "clip": "idle", "like": ("reed", "idle"), "turn": TURNED},
+    ("reed_bare", "walk"): {"from": "reed_bare", "clip": "walk", "like": ("reed", "idle"), "turn": TURNED},
 }
 
 
