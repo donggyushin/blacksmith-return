@@ -52,8 +52,8 @@ cp "$after/codex4/"icon_{gold,order,ledger,sword,great}.png "$to/ui/"
 # 오른쪽의 성은 본디 무너진 옛 수도였습니다. 기획자가 지금의 수도로 정해, 그 자리만 사람 사는 도성으로 다시 그렸습니다(2026-12-28). 그림 폴더의 round-2026-12-28-camp/codex/ 의 두 안 가운데 map_a 이고, 옛 그림은 maps/styles/B_tint.png 입니다
 world="$art/round-2026-12-27-world-map/codex"
 cp "$world/icon_map.png" "$to/ui/"
-# 동행을 부르는 칸(E)의 아이콘
-uv run -q --no-project --with pillow --with numpy python -I tools/art/kit_icons.py "$village/kit" "$to/ui" icon_reed
+# 동행을 부르는 칸(E)의 아이콘과, 첫 마을에서 사고 받는 물건들
+uv run -q --no-project --with pillow --with numpy python -I tools/art/kit_icons.py "$village/kit" "$to/ui" icon_reed icon_bread icon_blanket icon_shoes icon_spoon icon_horse icon_horse_ear
 uv run -q --no-project --with pillow --with numpy python -I tools/art/world_map.py "$art/round-2026-12-28-camp/codex/map_a.png" "$to/ui/world_map.png" "$to/ui/map_smoke.png"
 for part in frame fill mark; do cp "$after/codex4/B1_$part.png" "$to/ui/boss_$part.png"; done
 mkdir -p "$to/props" && cp "$art/round-2026-12-22-forest-props/out/"{pine,spruce,stump,rock,bush}[1-5].png "$to/props/"
