@@ -528,14 +528,14 @@ def glow(image, x, y, rx, ry, color):
 
 
 def prints(image, walk, ways):
-    """오크 가족의 발자국."""
+    """오크 가족의 발자국. 걸을 수 있는 자리에만 찍히고, (x, y, 1) 로 적은 점부터는 길 밖의 풀밭에도 찍힙니다."""
     from PIL import Image
     big, small = (Image.fromarray(piece(n)[0]) for n in ("print_big", "print_small"))
     rng = np.random.default_rng(4)
     for way in ways:
         for image_, stride, side, start, size in ((big, 128, 25, 0, 0.92), (big, 104, 20, 60, 0.66), (small, 58, 11, 30, 1.0)):
             gone, foot, shift = -start, 1, {128: -16, 104: 34, 58: 62}[stride]
-            for (x0, y0), (x1, y1) in zip(way, way[1:]):
+            for (x0, y0, *off), (x1, y1, *_) in zip(way, way[1:]):
                 far = np.hypot(x1 - x0, y1 - y0)
                 dx, dy = (x1 - x0) / far, (y1 - y0) / far
                 while gone < far:
@@ -546,7 +546,7 @@ def prints(image, walk, ways):
                         one_ = image_.resize((round(image_.width * size), round(image_.height * size / 0.62)), Image.NEAREST).rotate(turn, expand=True, resample=Image.NEAREST)
                         one_ = np.array(one_.resize((one_.width, max(1, round(one_.height * 0.62))), Image.NEAREST))
                         px, py = int(np.clip(x, 0, walk.shape[1] - 1)), int(np.clip(y, 0, walk.shape[0] - 1))
-                        if walk[py, px] and rng.random() < 0.93:
+                        if (walk[py, px] or off) and rng.random() < 0.93:
                             stamp(image, one_, int(x - one_.shape[1] / 2), int(y - one_.shape[0] / 2))
                     gone += stride * rng.uniform(0.9, 1.1)
                 gone -= far
