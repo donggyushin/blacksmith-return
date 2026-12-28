@@ -14,6 +14,7 @@ var _leg := 0
 var _time := 0.0
 var _next := 0.0
 var _stuck := 0.0
+var _strayed := false        # 싸우느라 길에서 벗어났을 수 있는지. 다음 자리에 닿으면 풀립니다
 var _last := Vector2.ZERO
 var _since := 0.0
 var _tap := 0.0
@@ -93,6 +94,7 @@ func think(dt: float) -> Vector2:
 		return _pass_by(dt, next)
 	if world.fighting:
 		_since = 0.0
+		_strayed = true
 		return _battle(dt)
 	if _leg >= _route.size():
 		return (Fight._point(world._data.exits[0].at) - hero.position).normalized()
@@ -100,9 +102,15 @@ func think(dt: float) -> Vector2:
 	if hero.position.distance_to(goal) < 16.0:
 		_leg += 1
 		_since = 0.0
+		_strayed = false
 	_stuck = _stuck + dt if hero.position.distance_to(_last) < 0.5 else 0.0
 	_last = hero.position
 	_since += dt
+	if _stuck > 0.5 and _strayed:      # 싸우던 자리와 다음 자리 사이에 물건이 있으면 사람처럼 돌아갑니다. 싸우지 않았는데 걸리면 길이 막힌 것입니다
+		_strayed = false
+		var detour := world.way_to(hero.position, goal)
+		for i in detour.size() - 1:
+			_route.insert(_leg + i, detour[i])
 	if _stuck > 1.5 or _since > 14.0:
 		return _end("FAIL %s 에서 %s 로 가다 막힘" % [hero.position, goal], 1)
 	return (goal - hero.position).normalized()

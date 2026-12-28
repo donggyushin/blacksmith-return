@@ -31,6 +31,7 @@ var _heard: Array[String] = []
 
 
 func _ready() -> void:
+	process_priority = 1000      # 사람마다 이번 장에 그릴 그림을 고른 뒤에 봅니다. 먼저 보면 막 옷을 갈아입은 사람이 사라진 것으로 보입니다
 	if lent.is_valid():
 		return
 	for arg in OS.get_cmdline_user_args():
