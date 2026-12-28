@@ -35,6 +35,11 @@ func press(_id: String) -> bool:
 	return false
 
 
+## 공격("attack")이나 W("skill_1")를 눌렀습니다. 장면 도중에도 옵니다. 여기서 다 맡았으면 true 이고, 말을 걸거나 장면을 빨리 넘기는 일은 하지 않습니다(손으로 하는 놀이).
+func key(_action: String) -> bool:
+	return false
+
+
 ## 장면이나 이야기 id 가 끝났습니다. 다음 줄로 옮길 사람은 이미 걷기 시작했습니다.
 func finished(_id: String) -> void:
 	pass

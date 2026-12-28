@@ -12,7 +12,7 @@ extends Node2D
 
 const PICTURE := "res://assets/props/hang_%s.png"
 ## 걸 수 있는 것 → [걸이에 걸리는 점(그림 안의 자리), 거는 소리의 크기(dB)]
-const THINGS := {"sword": [Vector2(12, 27), 0.0], "pot": [Vector2(13, 2), -4.0], "hoe": [Vector2(12, 2), -5.0], "pan": [Vector2(13, 4), -3.0], "ring": [Vector2(12, 2), -7.0], "chain": [Vector2(11, 3), -5.0], "kettle": [Vector2(16, 2), -5.0]}
+const THINGS := {"sword": [Vector2(12, 27), 0.0], "reed": [Vector2(12, 28), -1.0], "pot": [Vector2(13, 2), -4.0], "hoe": [Vector2(12, 2), -5.0], "pan": [Vector2(13, 4), -3.0], "ring": [Vector2(12, 2), -7.0], "chain": [Vector2(11, 3), -5.0], "kettle": [Vector2(16, 2), -5.0]}
 ## 칼 열한 자루를 녹여 만든 살림살이. 망치질 한 번(다섯 번)마다 한 묶음씩 걸립니다. 저울 접시는 프라이팬의 그림입니다.
 const ROUNDS := [["pot", "hoe"], ["pan", "ring"], ["pot", "chain", "hoe"], ["kettle", "pan"], ["hoe", "pot"]]
 const SWING := 7.0        # 걸 때 끝이 흔들리는 폭(점)
@@ -64,7 +64,7 @@ func setup(world_: Fight) -> void:
 func hang(i: int, what: String, loud := true) -> void:
 	var one := _hung[i]
 	if what != "" and loud:
-		Sound.play("sword_hang", THINGS[what][1], 0.0 if what == "sword" else 0.12)
+		Sound.play("sword_hang", THINGS[what][1], 0.0 if what in ["sword", "reed"] else 0.12)
 	one.what = what
 	one.amp = SWING if loud else 0.0
 	one.t = 0.0
@@ -95,6 +95,11 @@ func empty() -> int:
 
 func spot(i: int) -> Vector2:
 	return _root + _at[i]
+
+
+## 그것의 그림(벽에서 내려 손에 든 모습을 그릴 때).
+func picture(what: String) -> Texture2D:
+	return _pictures[what]
 
 
 func stir(much: float) -> void:

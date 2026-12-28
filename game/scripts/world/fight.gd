@@ -495,6 +495,7 @@ func begin(index: int, going_on := false) -> void:
 	hero.position = _point(_data.gate.at) if index > 0 and _data.has("gate") else _point(_data.start)
 	hero.enter("idle")
 	hero.staged = ""
+	hero.burden = false
 	hero.cool()
 	Sound.soften(0.0)
 	packed = not _data.has("pack")
@@ -620,7 +621,9 @@ func _process(delta: float) -> void:
 		elif town.on():      # 마을에서는 공격 키로 말을 겁니다
 			if Input.is_action_just_pressed("attack"):
 				town.press()
-			elif not over and Input.is_action_just_pressed("roll"):
+			elif Input.is_action_just_pressed("skill_1"):
+				town.stage.key("skill_1")
+			elif not over and not hero.burden and Input.is_action_just_pressed("roll"):
 				hero.press("roll")
 		elif over:
 			if Input.is_action_just_pressed("attack"):

@@ -583,6 +583,8 @@ func press() -> void:
 	if ledger.up:
 		ledger.press()
 		return
+	if stage.key("attack"):
+		return
 	if world.over:
 		_skip = true
 		_rush = RUSH

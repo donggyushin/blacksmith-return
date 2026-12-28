@@ -155,6 +155,8 @@ func _paint() -> void:
 			continue
 		if slot.id == "attack" and (world.ferry.camp.on() or world.town.on()):      # 무기를 내려놓고 쉬는 밤입니다. 말을 거는 키는 그 사람의 머리 위에 적습니다
 			continue
+		if world.hero.burden and slot.id not in ["bag", "map"]:      # 두 팔에 짐을 안고 있습니다
+			continue
 		if world.packed or not (slot.id == "bag" or slot.has("quick")):      # 가방을 빼앗긴 동안에는 가방과 단축 칸이 없습니다
 			_slot(slot)
 	_notes()
