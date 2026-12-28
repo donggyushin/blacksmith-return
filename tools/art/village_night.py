@@ -107,6 +107,7 @@ NIGHT = {"music": ["", 0.0, 0.0], "night": {"beats": BEATS, "wake": WAKE, "tunes
     "chapter": "village", "bare": True, "stage": "village_night",
     "states": [
         {"after": "twelfth", "hour": ["deep"]},
+        {"after": "twelfth", "until": "fire", "music": [*TUNES["hang"], 1.5]},      # 불을 붙이는 장면부터 이어 할 때. 그냥 하면 칼을 걸 때의 곡이 이어지고 있습니다
         {"after": "fire", "music": [*TUNES["fire"], 1.5]},
     ],
     "folk": [

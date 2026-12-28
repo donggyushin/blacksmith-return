@@ -62,6 +62,7 @@ var _run := 0
 var _things: Array[Node] = []
 var _tweens: Array[Tween] = []
 var _black := ColorRect.new()
+var _shade: Tween          # 화면을 어둡게 하거나 밝히는 중(dark)
 var _white := ColorRect.new()
 ## 일러스트 컷들(이름 → 그림이 놓일 자리). 뒤의 것이 위에 그려집니다. 그림은 _bring 이 넣습니다.
 var _cuts := {}
@@ -190,12 +191,28 @@ func drift(size: float, sec: float) -> void:
 	_tween().tween_property(self, "zoom", size, sec).set_trans(Tween.TRANS_SINE)
 
 
-## 화면을 sec 초에 걸쳐 검게 덮거나(1) 걷습니다(0). 0초면 바로 바뀝니다.
+## 화면을 sec 초에 걸쳐 검게 덮거나(1) 걷습니다(0). 0초면 바로 바뀝니다. 이 층을 빌리지 않고(open) 불러도 보입니다.
 func dark(amount: float, sec := 0.0) -> void:
+	if _shade:      # 어두워지던 중이었으면 거기서 그칩니다
+		_shade.kill()
+	visible = true
 	if sec > 0.0:
-		_fade(_black, amount, sec)
+		_shade = _tween()
+		_shade.tween_property(_black, "modulate:a", amount, sec)
+		_shade.tween_callback(_clear)
 	else:
 		_black.modulate.a = amount
+		_clear()
+
+
+## 다 걷혔고 이 층을 빌려 쓰는 연출도 없으면 층을 끕니다.
+func _clear() -> void:
+	visible = beat != "" or _black.modulate.a > 0.0
+
+
+## 화면이 다 덮여 아무것도 보이지 않는지.
+func covered() -> bool:
+	return visible and _black.modulate.a >= 1.0
 
 
 func show_cut(id: String, fade: float, sec: float, from: float, to: float, at: Vector2) -> void:

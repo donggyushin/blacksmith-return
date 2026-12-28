@@ -59,6 +59,8 @@ var _spark_t := -1.0
 var _held := Sprite2D.new()      # 손에 든 리드의 칼
 var _chimney := CPUParticles2D.new()      # 굴뚝으로 솟는 불티
 var _ghosts: Array[Node2D] = []
+var _moves: Array[Tween] = []    # 기다리지 않고 저절로 이어지는 움직임들
+var _parted := false             # 박자를 주고받다가 멈춤 화면에 다녀왔는지
 
 
 func setup() -> void:
@@ -116,6 +118,8 @@ func enter() -> void:
 	_armed = false
 	_lit = false
 	_t = 0.0
+	_halt()
+	_carry(null, Vector2.ZERO)
 	hooks.fill(Hooks.household() + ["reed"] if town.did("hammer") else _swords(11) + ["reed"] if hung else [])
 	forge.burn(1.0 if lit else 0.0)
 	forge.lay(false)
@@ -130,8 +134,21 @@ func enter() -> void:
 	world.hero.burden = not hung
 	Sound.loop("brook", -27.0, "brook")
 	Sound.loop("night_crickets", -20.0, "crickets")
+	if town.did("hammer"):      # 망치 소리에 깨어난 마을
+		world.homes.light("*", 1.0)
+		for wake: Dictionary in _rules.wake:
+			for id: String in wake.get("doors", []):
+				world.homes.door(id, true)
 	if hung:      # 이어지는 장면이 사람들을 제자리에 놓을 때까지 어둡게 둡니다
 		world.ending.dark(1.0)
+	if town.did("home"):      # 다 보고 새벽으로 넘어가는 도중에 껐습니다
+		_to_dawn()
+
+
+## 멈춤 화면에 다녀오면 가락을 놓치므로, 어긋난 것으로 치지 않고 처음부터 다시 짚어 줍니다.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_UNPAUSED:
+		_parted = true
 
 
 func _exit_tree() -> void:
@@ -514,7 +531,7 @@ func _roar() -> void:
 	world.shake(13.0)
 	_chimney.emitting = false
 	forge.burn(2.6, 0.12)
-	create_tween().tween_callback(forge.burn.bind(1.0, 2.6)).set_delay(0.5)
+	_later(self).tween_callback(forge.burn.bind(1.0, 2.6)).set_delay(0.5)
 	world.homes.smoke("smithy", 1.0)
 	for i in 44:
 		world.ember(MOUTH + Vector2(randf_range(-46, 46), randf_range(-26, 20)), Vector2(randf_range(-260, 260), randf_range(-420, -60)))
@@ -546,7 +563,7 @@ func _sledge(run: int) -> bool:
 	town.folk.smith.motion = ""
 	hero.staged = "stagger"
 	hero.staged_frame = 0
-	var bend := hero.create_tween()
+	var bend := _later(hero)
 	bend.tween_method(func(frame: float) -> void: hero.staged_frame = int(frame), 0.0, 7.0, 0.7)
 	bend.tween_callback(func() -> void:
 		Sound.play("hit_heavy", -9.0)
@@ -618,7 +635,7 @@ static func _swords(many: int) -> Array:
 func _play(run: int) -> bool:
 	_line_up()
 	_to_bellows()
-	town.look(Vector2(YARD[0], YARD[1]), 1.0, YARD[2])
+	town.look(Vector2(YARD[0], YARD[1]), 0.0 if world.ending.covered() else 1.0, YARD[2])      # 이어 할 때는 어두운 동안에 옮겨 놓습니다
 	world.ending.dark(0.0, 0.6)
 	if not await town.wait(1.0, run, true):
 		return false
@@ -630,6 +647,7 @@ func _play(run: int) -> bool:
 		bar.lay(beat)
 		var missed := 0
 		while true:
+			_parted = false
 			if not await _listen(run):
 				return false
 			var word := await _wait_answer(turn == 0 and missed == 0, missed, run)
@@ -637,11 +655,12 @@ func _play(run: int) -> bool:
 				return false
 			if word == "":
 				break
-			missed += 1
-			slips += 1
-			town.say("smith", word)
-			if not await town.wait(0.85, run, true):
-				return false
+			if word != "again":
+				missed += 1
+				slips += 1
+				town.say("smith", word)
+				if not await town.wait(0.85, run, true):
+					return false
 			bar.wipe()
 		if not await _finish_turn(turn, run):
 			return false
@@ -652,6 +671,7 @@ func _play(run: int) -> bool:
 func _line_up() -> void:
 	var smith: Traveler = town.folk.smith
 	var hero := world.hero
+	_halt()
 	smith.dress("smith_apron")
 	if smith.position.distance_to(SMITH) > 4.0 or smith.motion != "tap":
 		_fade(smith, 0.35)
@@ -692,14 +712,18 @@ func _listen(run: int) -> bool:
 		while _t < from + beat[i]:
 			if not await town._frame(run):
 				return false
+			if _parted:
+				return true
 		_tap()
 		bar.tap(i)
 		_tap_next = from + beat[i + 1] if i + 1 < beat.size() else INF
 	return await town.wait(0.3, run, true)
 
 
-## 플레이어가 따라 치기를 기다립니다. 맞았으면 "", 어긋났으면 대장장이가 할 말입니다.
+## 플레이어가 따라 치기를 기다립니다. 맞았으면 "", 어긋났으면 대장장이가 할 말, 멈춤 화면에 다녀와 다시 짚어 줄 것이면 "again" 입니다.
 func _wait_answer(first: bool, missed: int, run: int) -> String:
+	if _parted:
+		return "again"
 	mode = "answer"
 	next = 0
 	_word = ""
@@ -709,26 +733,21 @@ func _wait_answer(first: bool, missed: int, run: int) -> String:
 	if first:
 		world.coach.ask("beat")
 		bar.lift = true
-	var idle := 0.0
-	while next < beat.size() and _word == "":
+	var from := _t
+	while next < beat.size() and _word == "" and not _parted:
 		if not await town._frame(run):
 			world.coach.ask("")
 			return "gone"
-		if next > 0:
-			if first:
-				world.coach.ask("")
-				bar.lift = false
-			if next < beat.size() and not _loose and _t - _hit_at > _gap() + _slack(_gap()) + 0.06:      # 오지 않는 망치를 끝없이 기다리지 않습니다
-				_word = _rules.words.late
-		else:
-			idle += town._tick()
-			if idle > LONG:
-				_word = _rules.words.late
+		if next > 0 and first:
+			world.coach.ask("")
+			bar.lift = false
+		if next < beat.size() and _t - maxf(_hit_at, from) > (LONG if next == 0 or _loose else _gap() + _slack(_gap()) + 0.06):      # 오지 않는 망치를 끝없이 기다리지 않습니다
+			_word = _rules.words.late
 	world.coach.ask("")
 	bar.lift = false
 	mode = "listen"
 	_raise = false
-	return _word
+	return "again" if _parted and next < beat.size() else _word
 
 
 var _loose := false              # 이 박자는 수만 맞으면 됩니다
@@ -904,7 +923,7 @@ func _mind_pedal() -> void:
 	_puff(down)
 	if down:
 		forge.burn(1.5, 0.12)
-		create_tween().tween_callback(forge.burn.bind(1.1, 0.6)).set_delay(0.14)
+		_later(self).tween_callback(forge.burn.bind(1.1, 0.6)).set_delay(0.14)
 		if world.eye().distance_to(BELLOWS) < 800.0:
 			Sound.play("bellows", -15.0)
 
@@ -933,8 +952,8 @@ func _back(run: int) -> bool:
 	forge.lay(false)
 	forge.burn(0.9, 1.5)
 	Sound.soften(-5.0)
+	town.look(Vector2(2660, 2520), 0.0 if world.ending.covered() else 1.2, 1.24)
 	world.ending.dark(0.0, 0.8)
-	town.look(Vector2(2660, 2520), 1.2, 1.24)
 	for i in range(0, 11):
 		hooks.glint(i)
 		if not await town.wait(0.07, run, true):
@@ -1050,11 +1069,28 @@ func _leave(run: int) -> bool:
 	if not await town.wait(4.4, run, true):
 		return false
 	town.mark("home")
-	world.passage.carry("inn_morning", Rules.HERO.hp)
+	_to_dawn()
 	return false
 
 
+func _to_dawn() -> void:
+	world.passage.carry("inn_morning", Rules.HERO.hp)
+
+
 # --- 도구 ---
+
+## 기다리지 않고 저절로 이어질 움직임을 만듭니다. 맵을 처음부터 다시 하거나 망치를 들고 서면 거기서 그칩니다.
+func _later(one: Node) -> Tween:
+	_moves = _moves.filter(func(move: Tween) -> bool: return move.is_valid())
+	_moves.append(one.create_tween())
+	return _moves[-1]
+
+
+func _halt() -> void:
+	for move in _moves:
+		move.kill()
+	_moves.clear()
+
 
 ## 그 자리에 바로 세웁니다.
 func _stand(one: Traveler, at: Vector2, way: Vector2) -> void:
@@ -1066,8 +1102,10 @@ func _stand(one: Traveler, at: Vector2, way: Vector2) -> void:
 	town._turned[one.id] = true
 
 
-## 지금 모습을 그 자리에 남겨 sec 초에 걸쳐 흐려지게 합니다. 자리나 옷이 바뀌는 순간이 툭 끊기지 않습니다.
+## 지금 모습을 그 자리에 남겨 sec 초에 걸쳐 흐려지게 합니다. 자리나 옷이 바뀌는 순간이 툭 끊기지 않습니다. 어두운 동안에 바꾸는 것은 보이지 않으므로 그냥 바꿉니다.
 func _fade(one: Node2D, sec: float) -> void:
+	if world.ending.covered():
+		return
 	var ghost := Node2D.new()
 	var figure := Figure.new()
 	ghost.position = one.position
@@ -1084,13 +1122,15 @@ func _fade(one: Node2D, sec: float) -> void:
 
 
 func _appear(one: Node2D, sec: float) -> void:
+	if world.ending.covered():
+		return
 	one.modulate.a = 0.0
 	one.create_tween().tween_property(one, "modulate:a", 1.0, sec)
 
 
 ## 거는 동작의 남은 장을 마저 넘기고 섭니다. 기다리지 않습니다.
 func _ease_down(one: Traveler) -> void:
-	var down := one.create_tween()
+	var down := _later(one)
 	down.tween_property(one, "hold", 16, 0.7)
 	down.tween_callback(func() -> void:
 		if one.motion == "hang":

@@ -31,6 +31,7 @@ var _heard: Array[String] = []
 
 
 func _ready() -> void:
+	process_priority = 1000      # 사람마다 이번 장에 그릴 그림을 고른 뒤에 봅니다. 먼저 보면 막 옷을 갈아입은 사람이 사라진 것으로 보입니다
 	if lent.is_valid():
 		return
 	for arg in OS.get_cmdline_user_args():
@@ -61,9 +62,18 @@ func _process(delta: float) -> void:
 	for text: String in world.speech.showing() + [world.dialog.showing()]:
 		if text != "" and not _heard.has(text):
 			_heard.append(text)
+	for one: Node2D in town.folk.values() + [world.hero] if town else []:
+		if one.visible and _blank(one.figure):
+			end("FAIL %s 이(가) 보이지 않음: %s 동작에 %s 쪽 %d번째 장이 없음(%s)" % [one.get("id") if one != world.hero else "주인공", one.figure.shown[0], one.figure._facing.snappedf(0.01), one.figure.shown[2], where()])
+			return
 	if _every > 0.0 and _clock >= _next and town and _beat in ["", town.playing]:
 		_next = _clock + _every
 		shoot("t%06.2f" % _clock)
+
+
+## 시트에 그림이 없는 칸을 그리고 있는지. 그러면 사람이 통째로 사라져 보입니다.
+func _blank(figure: Figure) -> bool:
+	return figure.visible and figure.shown[0] != "" and figure.shown[2] >= figure.row_frames(figure.shown[0], figure._facing)
 
 
 ## 이 맵을 처음부터 끝까지 지나갑니다.
@@ -270,7 +280,7 @@ func _trade(shop: Shop) -> void:
 	await frames(2)
 
 
-## 밤의 대장간(world/village_night.gd)에서 손으로 하는 일: 화덕 앞에서 불을 풀고, 대장장이가 짚은 박자대로 칩니다.
+## 밤의 대장간(world/village_night.gd)에서 손으로 하는 일: 화덕 앞에서 불을 풀고, 대장장이가 짚은 박자대로 칩니다. 일부러 어긋나 보는 것은 tests/forge.gd 입니다.
 func _work() -> void:
 	var stage := town.stage
 	await frames(int(_read * 60.0) + 4)
@@ -279,24 +289,15 @@ func _work() -> void:
 		await tap(KEY_W)
 		return
 	shoot("beat")
-	var gaps := rhythm(stage.beat)
 	for i in stage.beat.size():
 		if i > 0:
-			await frames(roundi(gaps[i - 1] * 60.0) - 3)
+			await frames(roundi((stage.beat[i] - stage.beat[i - 1]) * 60.0) - 3)
 		if gone() or stage.mode != "answer":      # 어긋나서 다시 짚습니다
 			break
 		_send(KEY_Q, true)
 		await frames(3)
 		_send(KEY_Q, false)
 	await frames(3)
-
-
-## 그 박자를 칠 때의 사이들. 어긋나게도 쳐 보는 시험(village.gd)은 이것만 고쳐 씁니다.
-func rhythm(beat: Array) -> Array:
-	var out := []
-	for i in range(1, beat.size()):
-		out.append(beat[i] - beat[i - 1])
-	return out
 
 
 ## 고를 일들(lines) 가운데 고를 것. 통하는 방법으로 한 번 깎고 삽니다. 달리 사 보는 시험(village.gd)은 이것만 고쳐 씁니다.

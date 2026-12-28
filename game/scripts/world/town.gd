@@ -217,7 +217,9 @@ func reset() -> void:
 	_hush()
 	ledger.close(0.0)
 	glass.clear()
+	world.dialog.close()
 	world.ending.zoom = 1.0
+	world.ending.dark(0.0)
 
 
 func _exit_tree() -> void:
@@ -253,6 +255,9 @@ func _pick_up() -> void:
 	_sent.clear()
 	stage.enter()
 	world.cut_to(world._hero_view())
+	for scene: Dictionary in _rules.get("scenes", []):      # 그 장면을 다 보고 다음 맵으로 넘어가는 도중에 껐습니다. 이어서 넘어갑니다
+		if scene.has("to") and did(scene.id):
+			world.passage._go(scene.to)
 
 
 ## `-- --map=village_day --from=mill` 은 그 장면이나 이야기의 바로 앞부터 해 보는 인자입니다. 그 앞에 끝나 있어야 할 것과, 표에서 그보다 앞에 있고 저절로 나오는 장면을 끝난 것으로 적습니다.
@@ -406,16 +411,20 @@ func arrived() -> bool:
 		return not one.visible or (one.idle() if one is Traveler else (one as Companion).goal == Vector2.INF))
 
 
-## one 을 at 쪽으로 돌려세웁니다. 걷는 중이면 그대로 둡니다.
+## one 을 at 쪽으로 돌려세웁니다. 걷는 중이거나, 지금 하는 동작에 그쪽을 보는 그림이 없으면 그대로 둡니다.
 func _look_at(one: Node2D, at: Vector2) -> void:
 	if one == null or at.distance_to(one.position) < 4.0:
 		return
+	var way := (at - one.position).normalized()
+	var act: String = one.staged if one == world.hero else one.motion if one is Traveler else ""
+	if act != "" and one.figure.row_frames(act, way) == 0 and one.figure.row_frames(act, one.facing) > 0:
+		return
 	if one == world.hero:
 		if _road.is_empty():
-			world.hero.facing = (at - one.position).normalized()
+			world.hero.facing = way
 			_front = Vector2.ZERO
 	elif not one is Traveler or one.idle():
-		one.facing = (at - one.position).normalized()
+		one.facing = way
 
 
 ## 볼 쪽 to 는 사람의 id 이거나 방향 [x, y] 입니다.

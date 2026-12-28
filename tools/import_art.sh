@@ -80,10 +80,14 @@ uv run -q --no-project --with pillow --with numpy python -I tools/art/jail_props
 uv run -q --no-project --with pillow --with numpy python -I tools/art/lair_props.py "$after/codex3" "$to/props" "$world"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/cave_props.py "$after/codex1" "$to/props" exit
 uv run -q --no-project --with pillow --with numpy python -I tools/art/journey_props.py "$journey/kit" "$to/props"
+# 야영지, 마을, 여관, 나루터의 물건. 숯가마가 야영지의 장작을 함께 쓰므로 kiln_props.py 보다 앞입니다
+uv run -q --no-project --with pillow --with numpy python -I tools/art/camp_props.py "$art/round-2026-12-28-camp/kit" "$to/props"
+uv run -q --no-project --with pillow --with numpy --with scipy python tools/art/village_props.py "$village/kit" "$to/props"
+uv run -q --no-project --with pillow --with numpy --with scipy python tools/art/inn.py "$village/kit" "$to"
+uv run -q --no-project --with pillow --with numpy python -I tools/art/ferry_props.py "$journey/ferry" "$to/ferry"
 uv run -q --no-project --with pillow --with numpy python tools/art/kiln_props.py "$village/kit" "$to/props"
 # 그날 밤의 대장간: 벽에 걸리는 리드의 칼, 밟힌 풀무, 박자를 짚는 망치 표시
 uv run -q --no-project --with pillow --with numpy python -I tools/art/night_props.py "$village/kit" "$to"
-uv run -q --no-project --with pillow --with numpy python -I tools/art/camp_props.py "$art/round-2026-12-28-camp/kit" "$to/props"
 cuts="$art/round-2026-12-22-memory-cuts"
 cp "$cuts/fix/5_smile.png" "$to/ending/cut_smile.png"
 # 우두머리의 컷은 새 생김새(C1)로 다시 그린 것입니다. 대검에 아직 불이 붙지 않은 쪽(A)을 씁니다.
