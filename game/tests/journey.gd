@@ -404,7 +404,7 @@ func _arrive(to: String) -> bool:
 	for mate in mates:
 		var gap := mate.position.distance_to(world.hero.position)
 		_check("%s: %s 가 곁의 걸을 수 있는 자리에 서 있다 %.0f" % [to, mate.get_script().get_global_name(), gap], gap > 30.0 and gap < 260.0 and world.settle(mate.position).distance_to(mate.position) < 6.0)
-	_check("%s: 카메라가 튀지 않고 주인공이 화면 안에 있다(가장자리까지 %.0f, 한 장에 %.1f)" % [to, inside, leap], inside > 100.0 and leap < 14.0)
+	_check("%s: 카메라가 튀지 않고 주인공이 화면 안에 있다(가장자리까지 %.0f, 한 장에 %.1f)" % [to, inside, leap], inside > 60.0 and leap < 14.0)      # 여관처럼 좁은 방에서는 카메라가 벽까지만 가서, 문가에 선 주인공이 화면 아래쪽에 있습니다
 	_check("%s: 그 맵의 곡이 흐른다 %s" % [to, Sound.music_id], Sound.music_id in _tunes())
 	print("%s → %s %.1f초, 곡 %s" % [from, to, gone, "이어짐" if tune == Sound.music_id else "%s → %s" % [tune, Sound.music_id]])
 	return true
