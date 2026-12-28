@@ -64,6 +64,7 @@ var _lap := 0.0
 var _still := 0.0
 var _trail: Array[Vector2] = []
 var _lost := INF         # 발자취로 곧장 갈 수 없게 된 때
+var _mired := 0.0        # 달리는데도 나아가지 못한 시간
 ## 발을 걸 채비를 한 정도 0~1. 바닥에 고리가 보입니다(floor_marks.gd).
 var ready_to_trip := 0.0
 ## 이 싸움에서 발을 건 횟수.
@@ -273,8 +274,14 @@ func step(dt: float) -> void:
 			facing = facing.slerp(went.normalized(), 1.0 - exp(-14.0 * dt)).normalized() if facing.dot(went) > -0.9 else went.normalized()
 		_lap = fposmod(_lap + went.length() / (_gait()[1] * stride), 1.0)
 		_still = 0.0
+		# 낮은 물건은 너머가 보여 질러가다가 걸립니다. 제자리에서 달리고 있으면 돌아가는 길을 찾습니다
+		_mired = maxf(0.0, _mired + (dt if went.length() < 0.3 * _speed * dt else -dt))
+		if _mired > LOST and _moving and not _was_fighting and _detour.is_empty():
+			_mired = 0.0
+			_go_round(hero)
 	else:
 		_speed = 0.0
+		_mired = 0.0
 		_still += dt
 		if _leg > 0.0:      # 발을 내민 동안에는 돌아서지 않습니다
 			pass
@@ -752,10 +759,7 @@ func _chase(hero: Hero, gap: float) -> Vector2:
 			_lost = world.clock
 		elif world.clock - _lost > LOST:
 			_lost = world.clock + 1.0
-			var road := world.way_to(position, hero.position)
-			if road.size() > 1 and road[-2].distance_to(hero.position) < 48.0:
-				_detour = road
-				_hurry = Rules.HERO.speed * 1.12
+			_go_round(hero)
 		return Vector2.ZERO
 	_lost = INF
 	_trail = _trail.slice(open)
@@ -763,6 +767,14 @@ func _chase(hero: Hero, gap: float) -> Vector2:
 		_trail.remove_at(0)
 	var to := _trail[0] - position
 	return to.normalized() if to.length() > 2.0 else Vector2.ZERO
+
+
+## 길을 찾아 주인공에게 돌아갑니다. 갈 길이 없으면(잠긴 문) 그대로 기다립니다.
+func _go_round(hero: Hero) -> void:
+	var road := world.way_to(position, hero.position)
+	if road.size() > 1 and road[-2].distance_to(hero.position) < 48.0:
+		_detour = road
+		_hurry = Rules.HERO.speed * 1.12
 
 
 func _drop_crumb(hero: Hero) -> void:

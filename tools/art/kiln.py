@@ -7,6 +7,7 @@
     숲길(start → turn. 리드와 말을 나누며 걷는 길) → 아랫마당(yard_a, 높이 0) → 동쪽 비탈 → 가운데 마당(yard_b, 150) → 서쪽 비탈(통나무가 굴러 내려가는 길) → 윗마당(yard_c, 300)
 서쪽은 절벽이고, 그 너머로 해가 지는 골짜기와 마을의 불빛이 보입니다. 자리나 길을 고치면 --plan 부터 봅니다(몇 초).
 싸움이나 대사만 고쳤으면 --table 로, 그려 둔 땅과 물건은 그대로 두고 kiln.json 만 다시 적습니다(1초).
+물건 사이의 틈이 빠듯한 구석은 걸을 자리에서 저절로 빠집니다(seal). 어디를 뺐는지 적어 주므로, 지나다닐 길이면 물건을 벌려 놓습니다.
 좌표는 (x, 화면 y) 이고, 땅의 모양(TERRACES, SKY, RAMPS)만 (x, v) 입니다: 화면의 y = v - 높이.
 """
 import json
@@ -15,6 +16,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 import journey_ground
@@ -88,8 +90,8 @@ START = {"start": [2600, 3490], "face": [-1, 0], "guest": ["reed", 2690, 3520]}
 # 칼 든 졸개는 모두 열하나입니다(되찾는 칼이 열한 자루. world/kiln.gd 와 ui/tally.gd). 활 든 졸개가 넷이고, 아무도 죽지 않습니다(mate_strike).
 # 층마다 어려운 까닭이 다릅니다: 1 셋이 둘러쌈, 2 양쪽에서 함께 덤비고(pincer) 활은 가마 뒤를 옮겨 다님(cover), 3 앞의 넷과 싸우는데 자던 셋이 뒤에서 올라옴(통나무를 굴려 막음)
 # 그리고 층마다, 덤비는 차례와 상관없이 하나가 이따금 떨어진 자리에서 달려듭니다(rush. 그 사이의 초)
-# 봇으로 잰 값(칼로 40판씩, 2026-12-29. tests/kiln.gd 의 measure): 세 싸움에서 잃는 체력은 예고를 다 읽는 봇이 혼자 5, 리드를 부르면 1, 셋에 하나를 놓치는 봇(--slip=0.35)이 60 과 36,
-# 열에 일곱을 놓치는 봇(0.7)이 102 와 62 입니다. 대검으로는 20 과 18(0.35). 같은 봇이 큰 공터의 첫 싸움에서는 6(0.35)과 16(0.7), 돌아온 공터의 보초 넷에게는 0 을 잃습니다
+# 봇으로 잰 값(칼로 40판씩, 2026-12-29. tests/kiln.gd 의 measure): 세 싸움에서 잃는 체력은 예고를 다 읽는 봇이 0 이나 1, 셋에 하나를 놓치는 봇(--slip=0.35)이 혼자 61, 리드를 부르면 40,
+# 열에 일곱을 놓치는 봇(0.7)이 혼자 105, 리드를 부르면 61 입니다. 대검으로는 24 와 22(0.35). 같은 봇이 큰 공터의 첫 싸움에서는 6(0.35)과 16(0.7), 돌아온 공터의 보초 넷에게는 0 을 잃습니다
 MATE = {"mate_strike": True}
 TOUGH = {"hp": 78}
 SEATS = [(2110, 2711), (2440, 2696), (2208, 2576)]
@@ -203,7 +205,40 @@ def table(folder):
     path.write_text(json.dumps(new, ensure_ascii=False, separators=(",", ":")))
 
 
+def seal(folder):
+    """사람 하나가 넉넉히 지나가지 못하는 틈 너머의 구석을 걸을 자리에서 뺍니다.
+    그런 틈은 억지로 비집고 들어갈 수는 있는데 길 찾기의 칸(fight.gd 의 _make_grid)으로는 막혀 있어, 들어간 동행이나 졸개가 나올 길을 찾지 못합니다. 칸의 크기와 몸의 너비는 게임과 같습니다."""
+    folder, cell, body, flat = Path(folder), 20, 14, 0.6
+    table = json.loads((Path(__file__).parents[2] / "game/assets/props/props.json").read_text())
+    path = folder / f"{NAME}_walk.png"
+    walk = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE) > 0
+    one = W / walk.shape[1]
+    x, y = np.meshgrid(np.arange(W // cell) * cell + cell / 2, np.arange(H // cell) * cell + cell / 2)
+    free = walk[(y / one).astype(int), (x / one).astype(int)]
+    for name, px, py, *_ in json.loads((folder / f"{NAME}.json").read_text())["props"]:
+        need = table[name].get("radius", 0) + body
+        if need > body:
+            free &= need - np.hypot(x - px, (y - py) / flat) <= 1
+    many, label = cv2.connectedComponents(free.astype(np.uint8), connectivity=4)
+    size = np.bincount(label.ravel())
+    size[0] = 0
+    for i in range(1, many):
+        if i != size.argmax():
+            at = np.argwhere(label == i).mean(0) * cell + cell / 2
+            print(f"빠듯한 틈 너머의 구석 {size[i]}칸을 막음: ({at[1]:.0f}, {at[0]:.0f})")
+    # 걸을 자리의 점마다 가장 가까운 빈 칸이 구석의 것이면 뺍니다
+    near = cv2.resize(label.astype(np.float32), (walk.shape[1], walk.shape[0]), interpolation=cv2.INTER_NEAREST).astype(np.int32)
+    _, zone = cv2.distanceTransformWithLabels((near == 0).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+    owner = np.zeros(zone.max() + 1, np.int32)
+    owner[zone[near > 0]] = near[near > 0]
+    walk &= owner[zone] == size.argmax()
+    Image.fromarray(walk.astype(np.uint8) * 255).save(path, optimize=True)
+
+
 if __name__ == "__main__":
+    if "--seal" in sys.argv:
+        seal(sys.argv[2])
+        sys.exit()
     if "--table" in sys.argv:
         table(sys.argv[2])
         sys.exit()
@@ -211,3 +246,5 @@ if __name__ == "__main__":
         journey_ground.KIT = [Path(one) for one in sys.argv[1].split(":")]
         ashen()
     journey_ground.run(sys.modules[__name__])
+    if "--plan" not in sys.argv:
+        seal(sys.argv[2])
