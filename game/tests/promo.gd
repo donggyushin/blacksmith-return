@@ -89,6 +89,11 @@ static var SCENES := {
 	"rush": {"sec": 22.0, "crew": ["reed", "elf", "priest"], "trip": 0, "at": Vector2(1700, 1420), "gaze": Vector2(1570, 1370)},      # gaze 는 몰리는 동안 카메라가 볼 자리
 	"aboard": {"sec": 22.0, "crew": ["axe", "boss", "elf"], "trip": 0, "at": Vector2(1700, 1420), "lift": 100.0},      # 오크 둘 곁에 태연히 앉은 엘프. lift 만큼 배를 화면 위쪽에 담습니다
 	"dock": {"sec": 12.0, "crew": [], "trip": 0, "at": Vector2(1290, 1400), "to": Vector2(1600, 1420), "panel": true},      # 아직 아무도 타지 않은 배 앞으로 걸어갑니다
+	# 14일차부터: 저절로 흘러가는 연출을 봅니다. at 에서 시작해 to 로 걷고, 말은 read 초마다 넘깁니다. 이름표가 있는 대화 창은 보이지 않게 합니다.
+	# 말이 나올 때마다 기록에 say1, say2 ... 를 적습니다(어느 말인지는 그 뒷줄에)
+	"eight": {"sec": 30.0, "play": true, "at": Vector2(760, 1330), "to": Vector2(1240, 1400), "read": 0.9},
+	"two": {"sec": 26.0, "play": true, "at": Vector2(760, 1330), "to": Vector2(1160, 1430), "read": 1.1},
+	"clash": {"sec": 50.0, "play": true, "at": Vector2(1160, 1430), "to": Vector2(1160, 1430), "read": 1.1},
 	"small": {"sec": 6.0, "trek": [Vector2(420, 420), Vector2(700, 350), Vector2(1040, 480)]},      # 좁고 하늘섬 같던 첫 나루터
 }
 ## paint 에서 주인공을 그리는 셰이더. 대검의 여덟 색(hot_blade.gdshader 의 part)만 남기고 몸을 어둡게(alone), 고른 점을 한 가지 색으로(pick) 칠합니다.
@@ -180,6 +185,11 @@ func _begin() -> void:
 		ferry.set("_told", {"full": true})
 		hero.position = _scene.at
 		hero.facing = Vector2.RIGHT
+	elif _scene.has("play"):
+		hero.position = _scene.at
+		hero.facing = (_scene.to - _scene.at).normalized()
+		if world.guest != null:
+			world.guest.position = hero.position + Vector2(-90, 20)
 	elif _scene.has("pack"):
 		_pro = load("res://tests/monsters.gd").new()
 		_pro.set("world", world)
@@ -388,6 +398,8 @@ func think(dt: float) -> Vector2:
 		elif _stage == "full" and ferry.beat == "danger":
 			_mark("danger")
 		return Vector2.ZERO
+	if _scene.has("play"):
+		return _watch(dt)
 	if _scene.has("pack"):
 		_quiet()
 		if _stage != "won" and _time > 0.5 and not world.foes.any(func(foe: Bandit) -> bool: return foe.alive()):
@@ -822,3 +834,27 @@ func _fall_together(dt: float) -> Vector2:
 			if _rest <= 0.0 and not world.over:
 				_to("alone", [Vector2(1300, 1130), Vector2(1200, 1100), Vector2(1380, 1130)], 0.0)
 	return _go(1.0 if _route.size() > 2 else 0.5) if _stage == "alone" else Vector2.ZERO
+
+
+## 연출이 흘러가는 대로 봅니다. 조작이 돌아와 있으면 to 로 걷습니다.
+func _watch(dt: float) -> Vector2:
+	_quiet()
+	world.hud.visible = false
+	world.coach.visible = false
+	if world.get("remarks"):
+		world.remarks.setup([])
+	var talk: Dialog = world.dialog
+	talk._face.modulate.a = 0.0
+	if talk.open and not talk.passed:
+		if _act != talk.showing():
+			_act = talk.showing()
+			_moves += 1
+			_read = 0.0
+			print("PROMO say%d %d" % [_moves, _frame])
+			print("  ", _act)
+		_read += dt
+		if _read > float(_scene.read):
+			talk.press()
+			talk.press()
+	var way: Vector2 = _scene.to - world.hero.position
+	return way.normalized() if way.length() > 14.0 else Vector2.ZERO
