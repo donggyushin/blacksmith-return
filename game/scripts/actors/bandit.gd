@@ -50,6 +50,7 @@ var _breath := 0.0
 var _glance := -1.0       # 둘러보기 시작한 뒤의 시간. 음수면 둘러보지 않습니다
 var _glance_in := 0.0     # 다음에 스스로 둘러보기까지
 var _dizzy: Dizzy         # 휘청이는 동안 머리 위를 도는 별. 처음 휘청일 때 만듭니다
+var pot: Pot              # 두목 노릇을 하는 졸개가 머리에 쓴 냄비. 다른 적은 없습니다
 var _back := 0.0          # 항복하고 뒷걸음으로 더 물러날 거리
 var _sat := -1.0          # 주저앉기 시작한 뒤의 시간. 음수면 아직 서 있습니다
 
@@ -79,6 +80,10 @@ func setup(world_: Fight, kind_: String) -> void:
 	radius = rules.radius
 	add_child(figure)
 	figure.setup(kind, false)
+	if pot:
+		rules = rules.merged(Rules.POT, true)
+		hp = rules.hp
+		pot.wear(self)
 	_wait = randf_range(0.2, 0.7)
 	_breath = fmod(position.x * 0.011, 1.6)
 	_act_t = _breath
@@ -130,9 +135,10 @@ func marks() -> Array[Dictionary]:
 	return []
 
 
-## 맵 json 에 적힌 꾸밈(적의 줄의 넷째 칸이 {} 일 때). 슬라임의 색과 크기입니다.
-func adorn(_look: Dictionary) -> void:
-	pass
+## 맵 json 에 적힌 꾸밈(적의 줄의 넷째 칸이 {} 일 때). 졸개는 {"pot": true} 로 냄비를 쓰고, 슬라임은 색과 크기를 정합니다.
+func adorn(look: Dictionary) -> void:
+	if look.get("pot", false):
+		pot = Pot.new()
 
 
 ## 한 번에 한 명씩 덤비는 차례(Fight.my_turn)를 기다리는 적인지.
@@ -253,6 +259,8 @@ func step(dt: float) -> void:
 				world.remove(self)
 				return
 	_show(before.distance_to(position))
+	if pot:
+		pot.follow(dt)
 	if _dizzy:
 		_dizzy.follow(head, dizzy(), dt)
 
@@ -388,6 +396,9 @@ func can_be_hit() -> bool:
 
 
 func take(damage: float, way: Vector2, push: float, heavy: bool) -> void:
+	if pot and not pot.off:
+		damage *= rules.guard
+		pot.ring(1.5 if heavy else 1.0)
 	hp = maxf(0.0, hp - damage)
 	rested = 0.0
 	awake = true
@@ -475,6 +486,8 @@ func reel(way: Vector2, push: float) -> void:
 	rested = 0.0
 	locked = false
 	flash()
+	if pot:
+		pot.ring(1.3)
 	shove(way, push)
 	facing = (world.hero.position - position).normalized() if world.hero.position != position else facing
 	enter("reel")
