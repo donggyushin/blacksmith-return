@@ -89,7 +89,7 @@ func _exit_tree() -> void:
 func _run() -> void:
 	var tree := get_tree()
 	# 1. 그림부터 읽습니다
-	var place: Dictionary = Places.OF.get(map, {})
+	var place := _place()
 	var art: String = ART % _next("art", place.get("art", [""]))
 	if ResourceLoader.exists(art):
 		_request([art])
@@ -122,6 +122,11 @@ func _run() -> void:
 	beat = "done"
 	_kept.clear()
 	queue_free()
+
+
+## 이어서 할 때는 저장된 이야기를, 맵을 넘어갈 때는 들고 가는 이야기를 봅니다.
+func _place() -> Dictionary:
+	return Places.at(map, Save.opened.get("goods", Passage.brought).get("tale", {}))
 
 
 ## 볼 때마다 다른 것이 나오게, 맵마다 차례를 넘겨 가며 고릅니다. 게임을 켜고 처음 볼 때는 아무 데서나 시작합니다.
@@ -189,7 +194,7 @@ func _build() -> void:
 	low.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(low)
 	low.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	var place: Dictionary = Places.OF.get(map, {})
+	var place := _place()
 	_word(low, place.get("land", ""), 17, 600, GOLD, -146.0)
 	_word(low, place.get("name", ""), 42, 700, CREAM, -122.0)
 	_word(low, _next("line", place.lines) if place.has("lines") else "", 19, 500, CREAM, -62.0)

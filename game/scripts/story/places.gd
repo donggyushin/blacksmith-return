@@ -36,4 +36,14 @@ const OF := {
 		"왔던 길에 뭐가 있었더라? 잘 떠올려 보자."]},
 	"ferry": {"land": "협곡 위", "name": "하늘 나루터", "art": ["ferry_a"], "lines": [
 		"강은 저 아래에 있는데, 배는 하늘에 떠 있다."]},
+	# 같은 맵이라도 이야기가 다른 때(at 이 고릅니다)
+	"ferry_night": {"land": "협곡 위", "name": "야영의 밤", "art": ["ferry_night"], "lines": [
+		"배부르고, 불은 따뜻하고, 별은 많다. 오늘은 여기까지!"]},
 }
+
+
+## to 맵으로 갈 때 보일 것. tale 은 여기까지의 이야기(Passage.tale)입니다. 나루터에서 야영하는 밤에 이어서 하면 그 밤의 그림이 나옵니다.
+static func at(to: String, tale := {}) -> Dictionary:
+	if to == "ferry" and str(tale.get("ferry", {}).get("camp", "")) in ["fire", "watch"]:
+		return OF.ferry_night
+	return OF.get(to, {})
