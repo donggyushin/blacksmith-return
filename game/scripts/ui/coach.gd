@@ -10,6 +10,7 @@ const CARDS := {
 	"roll": ["회피", ["회피하시려면", {"key": "Shift"}, "나", {"key": "Space"}, "를 누르세요"]],
 	"grasp": ["대검", ["대검을 쥐시려면", {"key": "Q"}, "를 누르세요"]],
 	"bag": ["가방", ["주운 물건을 보시려면", {"key": "I"}, "를 누르세요"]],
+	"ledger": ["약탈 장부", ["가방을 열어 약탈 장부를 펼쳐 보세요", {"action": "bag"}]],
 	"swap": ["무기", ["무기를 바꾸시려면", {"action": "swap"}, "를 누르세요"]],
 	"map": ["지도", ["지도를 펼치시려면", {"action": "map"}, "을 누르세요"]],
 	"ferry": ["나룻배", ["태울 사람 곁에서", {"action": "attack"}, "를 누르세요"]],
@@ -100,7 +101,7 @@ func step(dt: float) -> void:
 	_still = 0.0 if done.has("walk") or world.cinema.busy or world.over else _still + dt
 	_age += dt
 	_fought = _fought + dt if world.fighting else 0.0
-	if world.over or world.cinema.busy or not world.hero.alive() or _age > (LONG if now == "mate" else STAY):
+	if world.over or world.cinema.busy or not world.hero.alive() or (_age > (LONG if now == "mate" else STAY) and now != "ledger"):      # 장부는 꺼내야만 이야기가 나아가므로, 가방을 열 때까지 둡니다
 		now = ""
 	if world.fighting and now != "" and not now in ["roll", "mate"]:      # 싸움에 필요 없는 안내는 거둡니다. 읽을 틈이 없었으면 싸움이 끝난 뒤에 다시 보입니다
 		if _age < READ:
@@ -129,6 +130,8 @@ func _need() -> String:
 		return "walk"
 	if not done.has("bag") and _found:
 		return "bag"
+	if not done.has("ledger") and world.town.quiet() and world.town.wants("ledger"):
+		return "ledger"
 	if not done.has("swap") and hero.other() != "" and world.finds.quiet():      # 칼을 되찾고 하던 말이 끝난 뒤입니다
 		return "swap"
 	if not done.has("map") and hero.bag.count("map") > 0 and world.finds.quiet():

@@ -9,26 +9,32 @@ extends CanvasLayer
 ##   stage    이 맵만의 일을 맡는 스크립트의 이름
 ##   bare     true 면 무기를 넣고 맨손으로 다닙니다(맵을 나가면 들고 있던 것을 다시 듭니다)
 ##   folk     사람들   looks  살펴볼 것들   scenes  장면들   bounds  넘지 못하는 자리들   nudges  헤맬 때의 귀띔들
+##   states   그때의 모습들. 맵에 들어서거나 이어 할 때, 때가 맞는 줄의 일을 위에서부터 모두 합니다(아래의 일과 같은 열쇠. 기다리는 일은 적지 않습니다)
 ##
 ## 때: 모든 줄에 after(이것이 다 끝나야)와 until(이것이 다 끝나기 전까지)을 적을 수 있습니다. 값은 끝난 장면이나 이야기의 id 하나 또는 여럿이고, 다른 맵의 것은 "맵/id" 입니다.
 ##
 ## folk 의 한 줄: id 는 Names.WHO 의 열쇠, 또는 그 뒤에 "_" 를 붙인 것("villager_well").
 ##   at [x, y], face [x, y] 보는 쪽, who 시트의 이름(없으면 id), like 시트가 아직 없을 때 대신할 시트, motion 되풀이할 동작
 ##   talk 처음 말을 걸면 나누는 이야기(사람마다 한 번. 때마다 다른 이야기는 scenes 의 with 로), again 그 뒤에 말을 걸면 하는 한마디(글 하나, 돌아가며 할 글 여럿, 또는 [[누가, 말], ...])
-##   still true 면 말을 걸어도 돌아보지 않음, reach 말을 걸 수 있는 거리, noise [동작, 장, 소리, dB] 그 장이 보일 때 나는 소리
+##   still true 면 말을 걸어도 돌아보지 않음, reach 말을 걸 수 있는 거리, noise [동작, 장(여럿이면 [장, ...]), 소리, dB] 그 장이 보일 때 나는 소리
 ##   follow 주인공을 이만큼 뒤에서 따라다님(0 부터), stroll [[x, y, 쉬는 초], ...] 거니는 길
 ##   같은 id 를 여러 줄 적으면 지금의 때에 맞는 마지막 줄이 그 사람의 모습입니다. 맞는 줄이 없으면 보이지 않습니다. 줄이 바뀌면 보는 앞에서 걸어갑니다.
 ## looks 의 한 줄: id, at, do 머리 위에 뜨는 말("우물 살펴보기"), up 그 말이 뜨는 높이, reach, glint true 면 반짝임, talk, again
-## scenes 의 한 줄: id, talk, 그리고 시작하는 때 하나: open(때가 되면 바로) / in [x0, y0, x1, y1](그 안에 들어서면) / with(그 사람이나 살펴볼 것에 말을 걸면) / cue(stage 가 cue(이름)을 부르면)
+## scenes 의 한 줄: id, talk, 그리고 시작하는 때 하나: open(때가 되면 바로) / in [x0, y0, x1, y1](그 안에 들어서면) / with(그 사람이나 살펴볼 것에 말을 걸면) / item(가방에서 그 물건을 골라 쓰면. 그동안 가방의 그 칸이 반짝입니다) / cue(stage 가 cue(이름)을 부르면)
 ##   how "bubble" 이면 걸어 다니는 동안 말풍선으로 흐르고, 적지 않으면 조작을 멈추고 대화 창으로 나눕니다. to 는 끝난 뒤 넘어갈 맵
-## bounds 의 한 줄: in [x0, y0, x1, y1] 밖으로 나가지 못하거나, edge [x, y, 반지름] 안으로 들어가지 못함. say [[누가, 말]]
+##   patient true 면 말풍선으로 하던 말이 다 끝난 뒤에 시작합니다. 적지 않으면 하던 말을 그치고 시작합니다(그 말은 장면이 끝난 뒤에 마저 합니다)
+## bounds 의 한 줄: in [x0, y0, x1, y1] 밖으로 나가지 못하거나, edge [x, y, 반지름] 안으로 들어가지 못함. say [[누가, 말]](없으면 말없이 막기만 함)
 ## nudges 의 한 줄: wait 초 동안 이야기가 나아가지 않으면 say 를 말풍선으로 합니다. 때가 맞는 것끼리 돌아가며 나옵니다
 ##
 ## 대사의 한 줄: [누가, 말, 말하기 전에 일어나는 일, 볼 쪽]. 뒤의 둘은 없어도 됩니다. 볼 쪽은 사람의 id 나 [x, y] 이고, 적지 않으면 앞서 말한 사람을 봅니다.
 ## 일은 글이면 stage.act 가 하고, 사전이면 여기서 합니다(happen). 말 없이 일만 있는 줄은 사전 하나로 적습니다.
-##   show, hide [id, ...]    go {id: [x, y, 볼 쪽 x, y, 빠르기]}    face {id: 볼 id 나 [x, y]}    motion {id: 동작}    leap [id, ...]
-##   view [x, y, 크기, 초] 또는 id 또는 "back"    sound 이름 또는 [이름, dB]    music [곡, dB, 되돌아갈 초], "map" 맵의 곡, "" 뚝 끊기
-##   bubble [누가, 말]    shake 세기    do stage.act 에 넘길 글    wait 초    still true 면 go 로 보낸 사람이 다 설 때까지
+##   show, hide [id, ...]    put {id: [x, y, 볼 쪽 x, y]} 바로 그 자리에 놓기    go {id: [x, y, 볼 쪽 x, y, 빠르기]} 걸어가기    dress {id: 시트}
+##   face {id: 볼 id 나 [x, y]}    motion {id: 동작} 앞에 "-" 를 붙이면 그 동작을 거꾸로 풀고 섭니다    leap [id, ...]
+##   view [x, y, 크기, 초](0초면 장면이 바로 바뀜) 또는 id 또는 "back"    sound 이름 또는 [이름, dB]    loop {갈래: [소리, dB] 또는 ""} 이어지는 소리
+##   music [곡, dB, 되돌아갈 초, 커지는 초], "map" 맵의 곡, "" 뚝 끊기    hour [때, 초] 하늘빛(daylight.gd)
+##   homes [[집, "shut", true, 창 번호(없으면 모두)], [집, "door", true], [집, "light", 0~1, 초], [집, "smoke", 0~1], ...] 창과 문, 불, 굴뚝(homes.gd)
+##   read 장부의 장 을 펼쳐 끝까지 읽기, "" 덮기(ui/ledger.gd)    gain, lose [물건, ...] 가방에 넣기(이미 있으면 그대로), 빼기
+##   bubble [누가, 말]    shake 세기    do stage.act 에 넘길 글    wait 초(firm true 면 눌러도 넘어가지 않는 침묵)    still true 면 go 로 보낸 사람이 다 설 때까지
 ## 기다리는 일이 있으면 그동안 대화 창이 닫히고, 공격 키를 누르면 빨리 지나갑니다.
 
 const REACH := 116.0            # 말을 걸 수 있는 거리
@@ -43,9 +49,11 @@ const PAUSE := 0.18             # 말풍선 사이의 틈
 const BEHIND := 84.0            # 따라다니는 사람을 처음 놓는 거리
 const ASIDE := [100.0, 150.0]   # 이야기하는 동안 따라다니던 사람이 비켜서는, 주인공에게서의 거리
 const BODY := Vector2(64, 96)   # 두 사람의 발이 이보다 가까우면 한 사람이 다른 사람을 가립니다
+const UNDO := 0.75              # 동작을 거꾸로 푸는 시간
 
 var world: Fight
 var stage: Stage
+var ledger := Ledger.new()
 var panel := TownPanel.new()
 ## id → 사람(Traveler). 지금 보이지 않는 사람도 들어 있습니다.
 var folk := {}
@@ -87,12 +95,15 @@ var _asked := 0.0
 var _heard := {}                # 사람 → 마지막으로 소리를 낸 장
 var _pan: Tween
 var _close: Tween
+var _undo := {}                 # 동작을 거꾸로 푸는 중인 사람
+var _lanes := {}                # 표(loop)가 흘려 둔 소리의 갈래
 
 
 func _ready() -> void:
 	layer = 1
 	panel.town = self
 	add_child(panel)
+	add_child(ledger)
 
 
 ## 이 맵이 틀을 쓰고, 싸움도 모두 끝났는지.
@@ -143,13 +154,29 @@ static func sheet(row: Dictionary) -> String:
 
 ## 맵을 열 때 미리 읽을 시트들(ui/loading.gd).
 static func files(rules: Dictionary) -> PackedStringArray:
-	var out: PackedStringArray = []
+	var wanted := {}
+	var worn := {}      # id → 이 맵에서 입는 시트들
 	for row: Dictionary in rules.get("folk", []):
+		var who: String = row.get("who", row.id)
+		worn.get_or_add(row.id, {})[who] = true
 		for motion: String in ["idle", "walk", "run", row.get("motion", "idle")]:
-			var path := Figure.DIR % [row.get("who", row.id), motion]
-			if not out.has(path) and ResourceLoader.exists(path):
-				out.append(path)
-	return out
+			wanted[Figure.DIR % [who, motion]] = true
+	for scene: Dictionary in rules.get("scenes", []):
+		for line: Variant in scene.get("talk", []):
+			var what: Variant = line if line is Dictionary else line[2] if line.size() > 2 else ""
+			if not what is Dictionary:
+				continue
+			for id: String in what.get("dress", {}):
+				worn.get_or_add(id, {})[what.dress[id]] = true
+				for motion: String in ["idle", "walk", "run"]:
+					wanted[Figure.DIR % [what.dress[id], motion]] = true
+			for id: String in what.get("motion", {}):
+				for who: String in worn.get(id, {"hero_bare": true} if id == "hero" else {}):
+					wanted[Figure.DIR % [who, what.motion[id].trim_prefix("-")]] = true
+			if what.get("read", "") != "":
+				for path: String in [Ledger.BOOK, Ledger.SKETCH % what.read, Ledger.ROUGH, Ledger.NEAT]:
+					wanted[path] = true
+	return PackedStringArray(wanted.keys().filter(func(path: String) -> bool: return ResourceLoader.exists(path)))
 
 
 func reset() -> void:
@@ -170,10 +197,24 @@ func reset() -> void:
 	_legs.clear()
 	_sent.clear()
 	_still = 0.0
-	for tween: Tween in [_pan, _close]:
+	for tween: Tween in [_pan, _close] + _undo.values():
 		if tween:
 			tween.kill()
+	_undo.clear()
+	_hush()
+	ledger.close(0.0)
 	world.ending.zoom = 1.0
+
+
+func _exit_tree() -> void:
+	_hush()
+
+
+## 표가 흘려 둔 소리를 모두 그칩니다. 맵을 떠나면 저절로 그칩니다.
+func _hush() -> void:
+	for lane: String in _lanes:
+		Sound.stop_loop(0.6, lane)
+	_lanes.clear()
 
 
 ## 맵에 들어섰거나 이어 하는 자리로 옮긴 뒤의 첫 장. 끝난 것만 보고 모두를 지금의 자리에 놓습니다.
@@ -186,6 +227,12 @@ func _pick_up() -> void:
 		world.hero.sheathe()
 	for id: String in folk:
 		_stand(id, false)
+	var states: Array = _rules.get("states", []).filter(holds)
+	if not states.any(func(state: Dictionary) -> bool: return state.has("music")):      # 멈춤 화면에서 맵의 처음으로 돌아왔으면 곡도 처음의 것입니다
+		world.play_map_music()
+	for state: Dictionary in states:
+		happen(state, _run)
+	_sent.clear()
 	stage.enter()
 	world.cut_to(world._hero_view())
 
@@ -470,7 +517,7 @@ func _noises() -> void:
 			continue
 		var one: Traveler = folk[id]
 		var frame: int = one.figure.shown[2] if one.figure.shown[0] == noise[0] else -1
-		if frame == int(noise[1]) and _heard.get(id, -1) != frame and one.visible:
+		if (frame in noise[1] if noise[1] is Array else frame == int(noise[1])) and _heard.get(id, -1) != frame and one.visible:
 			var far := one.position.distance_to(world.eye())
 			if far < 1100.0:
 				Sound.play(noise[2], noise[3] - 20.0 * smoothstep(250.0, 1100.0, far))
@@ -532,6 +579,9 @@ func _with(id: String) -> Dictionary:
 
 ## 공격 키를 눌렀습니다.
 func press() -> void:
+	if ledger.up:
+		ledger.press()
+		return
 	if world.over:
 		_skip = true
 		_rush = RUSH
@@ -549,6 +599,34 @@ func press() -> void:
 		play({"id": row.id, "talk": row.talk, "with": row.id})
 	elif row.has("again"):
 		chat(_again(row))
+
+
+## 가방에서 그 물건을 고르면 시작할 장면이 있는지. 가방의 칸이 반짝이고, 안내 창(coach.gd)이 가방을 열라고 합니다.
+func wants(item: String) -> bool:
+	return on() and not world.over and not _by_item(item).is_empty() and world.hero.bag.count(item) > 0
+
+
+## 가방에서 그 물건을 골라 썼습니다.
+func use(item: String) -> void:
+	if wants(item):
+		play(_by_item(item))
+
+
+## 가방에 지금 이야기에 필요한 물건이 있는지. 화면의 가방 칸이 일렁입니다.
+func calls() -> bool:
+	return _rules.get("scenes", []).any(func(scene: Dictionary) -> bool: return scene.has("item") and wants(scene.item))
+
+
+func _by_item(item: String) -> Dictionary:
+	for scene: Dictionary in _rules.get("scenes", []):
+		if scene.get("item", "") == item and not did(scene.id) and holds(scene):
+			return scene
+	return {}
+
+
+## 말풍선으로 하던 말이 없는지.
+func quiet() -> bool:
+	return not _chatting and _rest.is_empty()
 
 
 ## 다시 말을 걸었을 때의 말. 글이 여럿이면 돌아가며 하나씩 합니다.
@@ -611,7 +689,7 @@ func _mind_scenes() -> void:
 		if scene.has("in"):
 			var area: Array = scene["in"]
 			due = Rect2(area[0], area[1], area[2] - area[0], area[3] - area[1]).has_point(world.hero.position)
-		if not due:
+		if not due or (scene.get("patient", false) and not quiet()):
 			continue
 		if scene.get("how", "") != "bubble":
 			play(scene)
@@ -727,7 +805,9 @@ func _let_go() -> void:
 	_rush = 1.0
 	look_back()
 	for id: String in folk:
-		if folk[id].visible and not _now[id].is_empty() and (_now[id].has("follow") or _sent.has(id) or _cast.has(id)):
+		if _now[id].is_empty():      # 장면에만 나온 사람입니다
+			folk[id].visible = false
+		elif folk[id].visible and (_now[id].has("follow") or _sent.has(id) or _cast.has(id)):
 			_come_home(id)
 	_sent.clear()
 	_cast.clear()
@@ -749,6 +829,7 @@ func _come_home(id: String) -> void:
 ## 대화 창으로 차례차례 말합니다. 다 했으면 true, 그 사이 맵이 처음으로 돌아갔으면 false 입니다.
 func tell(lines: Array, run: int) -> bool:
 	for line: Variant in lines:
+		_rush = 1.0
 		if line is Dictionary:
 			if not await happen(line, run):
 				return false
@@ -762,7 +843,7 @@ func tell(lines: Array, run: int) -> bool:
 		while not world.dialog.passed:
 			if not await _frame(run):
 				return false
-		_rush = 1.0
+	_rush = 1.0
 	world.dialog.close()
 	return true
 
@@ -775,6 +856,10 @@ func happen(what: Variant, run: int) -> bool:
 		folk[id].visible = true
 	for id: String in what.get("hide", []):
 		folk[id].visible = false
+	for id: String in what.get("put", {}):
+		_put(id, what.put[id])
+	for id: String in what.get("dress", {}):
+		_dress(id, what.dress[id])
 	for id: String in what.get("go", {}):
 		var to: Array = what.go[id]
 		send(id, Fight._point(to), Vector2(to[2], to[3]) if to.size() > 3 else Vector2.ZERO, to[4] if to.size() > 4 else WALK)
@@ -788,11 +873,34 @@ func happen(what: Variant, run: int) -> bool:
 		one.leap(one.position, Callable(), 26.0, 0.28)
 	if what.has("view"):
 		_see(what.view)
+	if what.has("hour"):
+		world.daylight.turn(what.hour[0], what.hour[1] if what.hour.size() > 1 else 0.0)
+	for row: Array in what.get("homes", []):
+		match row[1]:
+			"shut":
+				world.homes.shut(row[0], row[2], row[3] if row.size() > 3 else -1)
+			"door":
+				world.homes.door(row[0], row[2])
+			"light":
+				world.homes.light(row[0], row[2], row[3] if row.size() > 3 else 0.0)
+			"smoke":
+				world.homes.smoke(row[0], row[2])
+	for item: String in what.get("gain", []):
+		if world.hero.bag.count(item) == 0:
+			world.hero.bag.add(item)
+	for item: String in what.get("lose", []):
+		world.hero.bag.take(item)
+	for lane: String in what.get("loop", {}):
+		if what.loop[lane] is Array:
+			Sound.loop(what.loop[lane][0], what.loop[lane][1], lane)
+			_lanes[lane] = true
+		else:
+			Sound.stop_loop(1.2, lane)
 	if what.has("sound"):
 		Sound.play(what.sound if what.sound is String else what.sound[0], 0.0 if what.sound is String else what.sound[1])
 	if what.has("music"):
 		if what.music is Array:
-			world.play_tune(what.music, 0.6)
+			world.play_tune(what.music, what.music[3] if what.music.size() > 3 else 0.6)
 		elif what.music == "map":
 			world.play_map_music()
 		else:
@@ -803,14 +911,21 @@ func happen(what: Variant, run: int) -> bool:
 		say(what.bubble[0], what.bubble[1])
 	if what.has("do") and not await stage.act(what["do"], run):
 		return false
+	if what.has("read") and not await _read(what.read, run):
+		return false
 	if what.get("still", false) and not await until(arrived, 5.0, run):
 		return false
-	return await wait(what.get("wait", 0.0), run)
+	return await wait(what.get("wait", 0.0), run, what.get("firm", false))
 
 
 ## id 에게 동작을 시킵니다. "" 이면 그냥 섭니다. 시트가 없는 동작이면 선 모습 그대로입니다.
 func act_out(id: String, motion: String) -> void:
-	if id == "hero":
+	if _undo.has(id):
+		_undo[id].kill()
+		_undo.erase(id)
+	if motion.begins_with("-") and folk.has(id):
+		_unfold(folk[id], motion.trim_prefix("-"))
+	elif id == "hero":
 		_pose = motion if world.hero.figure.columns(motion) > 0 else ""
 		_posed = 0.0
 		if _pose == "":
@@ -818,6 +933,55 @@ func act_out(id: String, motion: String) -> void:
 	elif folk.has(id):
 		folk[id].motion = motion
 		folk[id].hold = -1
+
+
+## 숙인 고개를 들듯이, 다 한 동작을 거꾸로 풀고 섭니다.
+func _unfold(one: Traveler, act: String) -> void:
+	var many := maxi(one.figure.row_frames(act, one.facing), 1)
+	one.motion = act
+	one.hold = many - 1
+	var back := create_tween()
+	back.tween_property(one, "hold", 0, UNDO)
+	back.tween_callback(func() -> void:
+		one.motion = ""
+		one.hold = -1)
+	_undo[one.id] = back
+
+
+## 걸리지 않고 바로 그 자리에 세웁니다(화면이 바뀌거나 장부가 가린 사이에).
+func _put(id: String, to: Array) -> void:
+	var one := who(id)
+	var at := Fight._point(to)
+	if one == world.hero:
+		_road.clear()
+		one.position = at
+	else:
+		(one as Traveler).put(at)
+		if not _sent.has(id):
+			_sent.append(id)
+	if to.size() > 3:
+		one.facing = Vector2(to[2], to[3]).normalized()
+
+
+## 시트를 갈아입힙니다. 아직 없는 시트면 그대로 둡니다.
+func _dress(id: String, name: String) -> void:
+	var one: Traveler = folk[id]
+	if Figure.sheet(name, "idle") != null or Figure.sheet(name, "walk") != null:
+		one._sizes[name] = one._sizes.get(name, Figure.body(name))
+		one.dress(name)
+
+
+## 장부의 그 장을 펼치고, 다 읽어 넘길 때까지 기다립니다. "" 이면 덮습니다.
+func _read(page: String, run: int) -> bool:
+	world.dialog.close()
+	if page == "":
+		ledger.close()
+		return true
+	ledger.open(page)
+	while not ledger.passed:
+		if not await _frame(run):
+			return false
+	return true
 
 
 ## 말풍선 하나. 대화 창과 함께 띄워도 됩니다.
@@ -836,10 +1000,17 @@ func _see(what: Variant) -> void:
 		look(who(what).position + LOW, 0.8, world.ending.zoom)
 
 
-## 카메라를 sec 초에 걸쳐 at 으로 옮깁니다.
+## 카메라를 sec 초에 걸쳐 at 으로 옮깁니다. 0초면 장면이 바뀌듯 바로 옮깁니다.
 func look(at: Vector2, sec := 0.8, size := 1.0) -> void:
 	if _pan:
 		_pan.kill()
+	if sec <= 0.0:
+		if _close:
+			_close.kill()
+		gaze = at
+		world.ending.zoom = size
+		world.cut_to(at)
+		return
 	if gaze == Vector2.INF:
 		gaze = world.eye()
 	_pan = create_tween()
@@ -926,7 +1097,7 @@ func _mind_bounds(dt: float) -> void:
 		if to.distance_to(at) < 0.5:
 			continue
 		world.hero.position = world.settle(to)
-		if _asked <= 0.0:
+		if _asked <= 0.0 and quiet() and rule.has("say"):      # 장면의 말이 흐르는 동안에는 끊지 않고 막기만 합니다
 			_asked = 3.4
 			chat(rule.say)
 

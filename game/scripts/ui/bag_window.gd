@@ -22,6 +22,7 @@ var _cap: StyleBoxTexture
 var _cell: Texture2D
 var _said := ""
 var _press := 0.0
+var _clock := 0.0
 
 
 func _ready() -> void:
@@ -49,6 +50,7 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_press = maxf(0.0, _press - delta * 5.0)
+	_clock += delta
 	if Input.is_action_just_pressed("pause"):
 		close()
 		return
@@ -78,6 +80,7 @@ func open() -> void:
 	_said = ""
 	get_tree().paused = true
 	world.coach.did("bag")
+	world.coach.did("ledger")
 	Sound.play("roll", -14.0)
 	_face.queue_redraw()
 
@@ -101,11 +104,21 @@ func _usable() -> bool:
 
 
 func _use() -> void:
+	if _wanted(_here()):      # 이야기에 필요한 물건(약탈 장부)은 창을 닫고 꺼내 씁니다
+		var item: String = _here().id
+		await close()
+		world.town.use(item)
+		return
 	if not _usable():
 		return
 	var id: String = _here().id
 	_said = "%s을 마셨습니다." % Items.label(id) if world.hero.use(id) else "체력이 이미 가득합니다."
 	_press = 1.0
+
+
+## 지금 이야기에 필요한 물건인지. 그 칸이 반짝입니다.
+func _wanted(cell: Dictionary) -> bool:
+	return not cell.is_empty() and world.town.wants(cell.id)
 
 
 func _corner() -> Vector2:
@@ -143,6 +156,11 @@ func _paint() -> void:
 		var at := _spot(i)
 		_face.draw_texture_rect(_cell, Rect2(at, Vector2.ONE * CELL), false)
 		var cell := bag.cells[i]
+		if _wanted(cell):
+			var glow := 0.5 + 0.5 * sin(_clock * 4.2)
+			for k in 3:
+				_face.draw_rect(Rect2(at, Vector2.ONE * CELL).grow(1.0 + k * 3.0), Color(GOLD, (0.75 - 0.22 * k) * (0.35 + 0.65 * glow)), false, 3.0)
+			_face.draw_rect(Rect2(at, Vector2.ONE * CELL).grow(-4.0), Color(GOLD, 0.10 + 0.14 * glow))
 		if not cell.is_empty():
 			var icon := Items.icon(cell.id)
 			_face.draw_texture(icon, (at + Vector2.ONE * CELL * 0.5 - icon.get_size() * 0.5).round())
@@ -173,6 +191,8 @@ func _paint() -> void:
 			_write(_body, Vector2(beside, corner.y + 138), "%d개" % here.count, 17, DIM)
 			_hint(Vector2(x + 6, corner.y + 246), ["Enter"], "마시기")
 			_hint(Vector2(x + 6, corner.y + 286), ["1", "2"], "단축 칸에 넣기")
+		elif _wanted(here):
+			_hint(Vector2(x + 6, corner.y + 286), ["Enter"], "펼치기")
 	if _said != "":
 		_write(_body, Vector2(x + 6, corner.y + PANEL.y - 74), _said, 17, GOLD)
 	_hint(Vector2(corner.x + PANEL.x - 128, corner.y + 58), ["I"], "닫기")

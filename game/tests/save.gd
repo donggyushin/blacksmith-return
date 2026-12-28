@@ -3,7 +3,7 @@ extends Node
 ## 시작 화면(기록 없음) → 시작하기 → 깨진 파일들 → 맵마다 저장하고 껐다 켠 것처럼 시작 화면으로 나갔다가 "이어하기"를 눌러, 나가기 전과 같은지 봅니다.
 ## 장면 도중에 나가면 그 장면부터 다시 나오는지, 다 본 장면은 다시 나오지 않는지, 이긴 싸움을 또 하지 않는지도 봅니다. 끝으로 두 "처음부터"를 눌러 봅니다.
 ## 다 맞으면 SAVE OK, 어긋나면 SAVE FAIL.
-## 서로 기대지 않는 네 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=maps(모든 맵).
+## 서로 기대지 않는 다섯 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=village(첫 마을), --part=maps(모든 맵).
 ## 조각만 연 판:  ... -- --map=mountain --save  (이기고 맵을 넘어가도 아무것도 저장하지 않는지)
 ## 적은 한 번에 쓰러뜨리고 주인공은 옮겨 놓습니다. 싸움과 잠입과 장면 자체는 다른 시험이 봅니다.
 
@@ -21,7 +21,7 @@ func _ready() -> void:
 	if lent:
 		return
 	Engine.time_scale = 2.0      # 긴 장면을 기다리는 시간을 줄입니다. 한 프레임이 1/30초로, 게임이 한 번에 나아가는 가장 큰 걸음입니다
-	var parts := ["first", "back", "night", "maps"]
+	var parts := ["first", "back", "night", "village", "maps"]
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			_shots = arg.trim_prefix("--shots=")
@@ -45,6 +45,8 @@ func _ready() -> void:
 			await _ferry()
 		if "night" in parts:
 			await _night()
+		if "village" in parts:
+			await _village()
 		if "maps" in parts:
 			await _every_map()
 		if "first" in parts:
@@ -476,6 +478,46 @@ func _night() -> void:
 	_check("멈춤 화면의 처음부터는 이 맵에 들어올 때로 돌아간다 '%s' %s" % [_part(), world.ferry.beat], _part() == "" and world.ferry.trip == 0 and world.vista.night == 0.0 and world.hero.held != "" and world.ferry.camp._gear.is_empty())
 
 
+## 첫 마을. 장면 도중에 끄면 그 장면의 앞에서 이어지고, 문을 닫은 마을과 불을 켠 저녁의 마을이 이어해도 그 모습 그대로인지 봅니다. 이야기를 지나는 것 자체는 tests/village.gd 가 봅니다.
+func _village() -> void:
+	await _go("village")
+	world.hero.position = Vector2(1500, 1732)
+	for id: String in ["smoke", "roofs", "behind"]:
+		world.town.mark(id)
+	await _frames(5)
+	await _same("다리 위에서 이야기한 뒤")
+	_check("다리 위에서 이어진다 %s" % world.hero.position, world.hero.position.distance_to(Vector2(1500, 1732)) < 30.0)
+	world.hero.position = Vector2(3120, 1720)
+	await _until(func() -> bool: return world.dialog.showing() == "오해 아니야.")
+	await _reopen()
+	_check("알아보는 도중에 껐으면 아직 문이 열려 있고 다리 위다", not world.town.did("meet") and world.homes.looks().inn[1] and world.homes.looks().bakery[2].all(func(shut: bool) -> bool: return not shut) \
+		and world.hero.position.distance_to(Vector2(1500, 1732)) < 30.0 and world.town.folk.granny.visible)
+	world.hero.position = Vector2(3120, 1720)
+	await _settled_town("meet")
+	await _same("마을이 문을 닫은 뒤")
+	_check("문과 덧문이 모두 닫혀 있고, 장부를 꺼낼 수 있다", world.homes.looks().values().all(func(home: Array) -> bool: return not home[1] and home[2].all(func(shut: bool) -> bool: return shut)) \
+		and world.town.calls() and not world.town.folk.innkeeper.visible)
+	world.town.use("ledger")
+	await _until(func() -> bool: return world.dialog.showing() == "알아요. 제가 물었어요.")
+	await _reopen()
+	_check("장부를 읽는 도중에 껐으면 장부를 다시 꺼낼 수 있다", world.town.calls() and not world.town.ledger.up and world.homes.looks().bakery[2].all(func(shut: bool) -> bool: return shut))
+	world.town.use("ledger")
+	await _settled_town("thunder")
+	await _same("마을이 다시 문을 연 뒤")
+	_check("저녁이고 창마다 불이 켜져 있으며, 여관의 문이 열려 있다 (%s, %s)" % [world.daylight.hour, Sound.music_id], world.daylight.hour == "dusk" and world.homes.looks().inn[1] and world.homes.looks().bakery[0] > 1.0 \
+		and world.homes.looks().smithy[0] == 0.0 and Sound.music_id == "amberlight" and world.hero.bag.count("ledger") == 0)
+	world.menu.restart.emit()
+	await _frames(5)
+	_check("멈춤 화면의 처음부터는 해 지기 전의 마을이고, 장부도 다시 들고 있다 (%s, %s, %s, 장부 %d, %s)" % [world.daylight.hour, Sound.music_id, world.homes.looks().inn, world.hero.bag.count("ledger"), world.passage.tale], world.daylight.hour == "gold" and not world.town.did("meet") and world.hero.bag.count("ledger") == 1 \
+		and world.homes.looks().inn[1] and Sound.music_id == "echoes_of_home")
+
+
+## 마을의 장면 id 를 끝까지 보고, 사람들이 제자리로 돌아갈 때까지 기다립니다.
+func _settled_town(id: String) -> void:
+	await _until(func() -> bool: return world.town.did(id) and not world.over and world.town.quiet() and world.town.folk.values().all(func(one: Traveler) -> bool: return one.following or one.idle()), 120.0)
+	await _frames(3)
+
+
 func _part() -> String:
 	return world.ferry.camp.part
 
@@ -574,6 +616,8 @@ func _state() -> Dictionary:
 		"본 장면": world._seen.duplicate(),
 		"장면 중": world.over or world.cinema.busy,
 		"땅의 물건": world._pickups.map(func(pickup: Pickup) -> Vector2: return pickup.position),
+		"때": world.daylight.hour,
+		"집": world.homes.looks() if world.homes else {},
 	}
 
 
@@ -680,6 +724,7 @@ func _until(done: Callable, sec := 60.0) -> void:
 			world.dialog.press()
 			world.cinema.skip()
 			world.grasp.press()
+			world.town.ledger.press()
 	_check("%.0f초를 기다려도 되지 않음 %s" % [sec, done], false)
 
 

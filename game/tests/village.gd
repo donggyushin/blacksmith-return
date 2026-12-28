@@ -37,6 +37,29 @@ func run() -> void:
 		await super.run()
 
 
+## 첫날에는 장부를 꺼내기 전에 여관으로도, 다리 너머로도 갈 수 없습니다.
+func fetch() -> bool:
+	if world.place == "village" and (not await _held_back(Vector2(3480, 1542), "(……장부. 내 가방에 있는데.)") \
+			or not await _held_back(Vector2(4300, 2100), "리드 님은 저쪽으로 가셨어요.") or not await _held_back(Vector2(2300, 1730), "(……장부. 내 가방에 있는데.)")):
+		return false
+	return await super.fetch()
+
+
+## at 으로 가려 하면 line 을 듣고 막히는지.
+func _held_back(at: Vector2, line: String) -> bool:
+	_heard.erase(line)
+	var sec := 12.0
+	while sec > 0.0 and not _heard.has(line):
+		var road := world.way_to(world.hero.position, at)
+		steer(road[0] if not road.is_empty() and world.hero.position.distance_to(road[0]) > STEP else road[1] if road.size() > 1 else at)
+		sec -= get_process_delta_time()
+		await frames(1)
+	let_go()
+	if world.passage.busy or not town.calls():
+		return end("FAIL 장부를 꺼내기 전에 떠남(%s)" % where())
+	return _heard.has(line) or end("FAIL 막히지 않음: %s (%s)" % [line, where()])
+
+
 func _look_around() -> void:
 	var size := 1.0
 	for arg in OS.get_cmdline_user_args():

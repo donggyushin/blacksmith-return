@@ -1,7 +1,7 @@
 extends Node
 ## 마을의 틀(scripts/world/town.gd)로 만든 맵을 사람처럼 방향키와 Q 만 눌러 끝까지 지나가 봅니다.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=village --town [--shots=폴더]
-## 할 이야기가 있는 사람과 살펴볼 것을 가까운 차례로 찾아가 모두 이야기하고, 더 할 것이 없으면 나가는 문으로 갑니다. 다음 맵도 틀을 쓰면 거기서 이어 합니다.
+## 할 이야기가 있는 사람과 살펴볼 것을 가까운 차례로 찾아가 모두 이야기하고, 들어서면 시작되는 장면의 자리를 차례로 지나고, 더 할 것이 없으면 나가는 문으로 갑니다. 다음 맵도 틀을 쓰면 거기서 이어 합니다.
 ## 끝까지 가면 TOWN OK, 막히면 TOWN FAIL. 맵마다 따로 볼 것이 있는 시험(village.gd)은 이것을 이어받아 run 만 고쳐 쓰고 손은 빌려 씁니다.
 ##   --read=0.5   말마다 읽는 시간(초).   --every=0.1   촘촘히 찍음. --beat=welcome 을 더하면 그 장면이 나오는 동안만.   --stop   맵이 바뀌면 멈춤.
 
@@ -68,10 +68,21 @@ func run() -> void:
 	while true:
 		if not await settled():
 			return
+		if town.calls():
+			if not await fetch():
+				return
+			continue
 		var next := errand()
-		if next == "":
+		if next != "":
+			if not await talk(next):
+				return
+			continue
+		var scene := ahead()
+		if scene.is_empty():
 			break
-		if not await talk(next):
+		var area: Array = scene["in"]
+		var middle := world.settle(Vector2(area[0] + area[2], area[1] + area[3]) * 0.5)
+		if not await go(func() -> Vector2: return middle, func() -> bool: return town.did(scene.id)):
 			return
 	if not await leave():
 		return
@@ -90,8 +101,36 @@ func errand() -> String:
 	return best
 
 
+## 들어서면 시작되는 장면 가운데 아직 보지 않은 첫 장면. 없으면 {} 입니다.
+func ahead() -> Dictionary:
+	for scene: Dictionary in world._data.town.get("scenes", []):
+		if scene.has("in") and not town.did(scene.id) and town.holds(scene):
+			return scene
+	return {}
+
+
 func _place(row: Dictionary) -> Vector2:
 	return town.folk[row.id].position if town.folk.has(row.id) else Fight._point(row.at)
+
+
+## 가방(I)을 열어, 이야기에 필요한 물건(반짝이는 칸)을 방향키로 골라 꺼냅니다.
+func fetch() -> bool:
+	await frames(20)
+	await tap(KEY_I)
+	var bag := world.bag_window
+	if not await wait_for("가방 창", func() -> bool: return bag.visible, 2.0):
+		return false
+	var at := bag.world.hero.bag.cells.find_custom(func(cell: Dictionary) -> bool: return bag._wanted(cell))
+	if at < 0:
+		return end("FAIL 가방에 꺼낼 것이 없음(%s)" % where())
+	while bag.chosen != at:
+		await tap(KEY_RIGHT if bag.chosen % BagWindow.COLUMNS != at % BagWindow.COLUMNS else KEY_DOWN)
+	await frames(20)
+	shoot("bag")
+	await tap(KEY_ENTER)
+	if not await wait_for("꺼낸 물건의 장면", func() -> bool: return town.playing != "", 2.0):
+		return false
+	return await settled()
 
 
 ## 표에 적은 사람들의 자리가 모두 서 있을 수 있는 데인지. 물건 속이나 물 위에 적은 자리는 여기서 걸립니다.
@@ -133,6 +172,10 @@ func settled(sec := 120.0) -> bool:
 		if world.dialog.open and world.dialog.full() and not world.dialog.passed:
 			await frames(int(_read * 60.0))
 			shoot("say")
+			await tap(KEY_Q)
+		elif town.ledger.full() and not town.ledger.passed:
+			await frames(int(_read * 60.0))
+			shoot("page")
 			await tap(KEY_Q)
 		elif not world.over and not world.cinema.busy and not world.passage.busy and not world.passage.dark() and world.hud.visible:
 			return true

@@ -157,6 +157,15 @@ func door(id: String, open: bool) -> void:
 				_jolts[one.prop] = JOLT
 
 
+## 집마다 [켤 불의 세기, 문이 열렸는지, 창마다 덧문이 닫혔는지]. 껐다 켜도 마을의 모습이 같은지 시험이 견줍니다.
+func looks() -> Dictionary:
+	var out := {}
+	for id: String in _homes:
+		var one: Dictionary = _homes[id]
+		out[id] = [one.want, one.door != null and one.door.visible, one.panes.map(func(pane: Sprite2D) -> bool: return pane.visible)]
+	return out
+
+
 func smoke(id: String, much: float, now := false) -> void:
 	if world.smoke:
 		for one: String in (_homes.keys() if id == "*" else [id]):

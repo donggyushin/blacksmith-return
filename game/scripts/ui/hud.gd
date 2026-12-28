@@ -282,6 +282,12 @@ func _slot(slot: Dictionary) -> void:
 	if item != "":
 		var icon := Items.icon(item)
 		_face.draw_texture(icon, (at - icon.get_size() * 0.5).round(), tint)
+	elif id == "bag" and world.town.calls():      # 가방에서 꺼낼 것이 있으면 칸 둘레가 일렁입니다
+		var beat := 0.5 + 0.5 * sin(world.clock * 4.2)
+		for i in 3:
+			_face.draw_circle(at, _ring(slot) + 2.0 + i * 5.0 + 3.0 * beat, Color(GOLD, (0.34 - i * 0.09) * (0.4 + 0.6 * beat)), true, -1.0, true)
+		_middle(slot.frame, at, tint)
+		_middle("icon_bag", at, tint)
 	elif id == "skill_1":
 		_heat(at, hole)
 	elif id == "skill_2":
@@ -295,12 +301,17 @@ func _slot(slot: Dictionary) -> void:
 		_middle("icon_" + id, at, tint)
 	if id == "roll":
 		_wait(at, hole, clampf(hero.roll_wait() / Rules.ROLL.every, 0.0, 1.0))
-	var half := (_art[slot.frame] as Texture2D).get_height() * 0.5
+	var half := _ring(slot)
 	if item != "":
 		_text(at + Vector2(half * 0.55, -half * 0.45), str(count), 18, INK if ready else Color("d08a7a"))
 	_cap(at + Vector2(0, half), slot.get("key", Controls.label(id)))
 	if id == "attack":
 		_mouse(at + Vector2(-half * 0.72, -half * 0.72))
+
+
+## 칸의 둥근 테의 반지름.
+func _ring(slot: Dictionary) -> float:
+	return (_art[slot.frame] as Texture2D).get_height() * 0.5
 
 
 ## 불의 대검의 열. 달아오른 만큼 아이콘이 아래에서부터 밝아지고, 다 차면 칸 둘레가 일렁이며 빛납니다. 불타는 동안에는 남은 시간만큼 줄어듭니다.
