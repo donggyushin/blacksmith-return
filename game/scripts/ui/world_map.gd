@@ -7,6 +7,7 @@ extends Control
 ## 그림은 tools/import_art.sh 가 넣습니다(tools/art/world_map.py).
 
 const PICTURE := "res://assets/ui/world_map.png"
+const PUFF := preload("res://assets/ui/map_smoke.png")
 const SIZE := Vector2(1920, 1080)      # 그림의 크기. 길의 점선은 이 점으로 잽니다
 const MIDDLE := Vector2(0.5, 0.5)
 const MARGIN := 12.0                   # 양피지 둘레로 보이는 햇살의 폭
@@ -27,6 +28,8 @@ static var _loaded: Texture2D          # 맵이 바뀌어도 다시 읽지 않�
 
 ## 그릴 그림. 시안을 바꿔 볼 때만 따로 넣습니다.
 var art: Texture2D
+## 첫 마을의 대장간 굴뚝에 연기가 오르는지(Atlas.kindled).
+var smoking := false
 ## 양피지 뒤에 햇살을 그릴지. 밤에 펴는 지도의 뒤에는 어둠만 있습니다.
 var sunny := true
 ## 아래에서 이만큼은 대화 창에 가립니다. 지도를 그만큼 올려, 보는 곳이 늘 창의 위에 옵니다.
@@ -258,6 +261,8 @@ func _draw() -> void:
 	var from := 0.5 - 0.5 * _spread
 	var tex := art.get_size()
 	draw_texture_rect_region(art, Rect2(frame.position + Vector2(from * frame.size.x, 0), frame.size * Vector2(_spread, 1.0)), Rect2(from * tex.x, 0.0, _spread * tex.x, tex.y), Color.WHITE if sunny else BY_FIRE)
+	if smoking and absf(Atlas.SMOKE.x - 0.5) < 0.5 * _spread:
+		draw_texture_rect(PUFF, Rect2(frame.position + Atlas.SMOKE * frame.size, PUFF.get_size() * frame.size.x / SIZE.x), false, Color.WHITE if sunny else BY_FIRE)
 	if _spread < 1.0:
 		for side: float in [-1.0, 1.0]:
 			_roll(Vector2(frame.get_center().x + side * 0.5 * _spread * frame.size.x, frame.position.y), frame.size.y, side)

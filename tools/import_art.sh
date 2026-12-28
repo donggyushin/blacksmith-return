@@ -52,7 +52,7 @@ world="$art/round-2026-12-27-world-map/codex"
 cp "$world/icon_map.png" "$to/ui/"
 # 동행을 부르는 칸(E)의 아이콘
 uv run -q --no-project --with pillow --with numpy python -I tools/art/kit_icons.py "$village/kit" "$to/ui" icon_reed
-uv run -q --no-project --with pillow --with numpy python -I tools/art/world_map.py "$art/round-2026-12-28-camp/codex/map_a.png" "$to/ui/world_map.png"
+uv run -q --no-project --with pillow --with numpy python -I tools/art/world_map.py "$art/round-2026-12-28-camp/codex/map_a.png" "$to/ui/world_map.png" "$to/ui/map_smoke.png"
 for part in frame fill mark; do cp "$after/codex4/B1_$part.png" "$to/ui/boss_$part.png"; done
 mkdir -p "$to/props" && cp "$art/round-2026-12-22-forest-props/out/"{pine,spruce,stump,rock,bush}[1-5].png "$to/props/"
 cp "$art/round-2026-12-22-forest-props/out/props.json" "$to/props/props.json"

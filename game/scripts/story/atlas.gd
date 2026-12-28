@@ -18,6 +18,8 @@ const ROADS := {
 	"detour": [Vector2(0.212, 0.690), Vector2(0.232, 0.775), Vector2(0.290, 0.872), Vector2(0.400, 0.910), Vector2(0.488, 0.862), Vector2(0.508, 0.745), Vector2(0.522, 0.650)],
 	"village": [Vector2(0.424, 0.620), Vector2(0.468, 0.655), Vector2(0.522, 0.650)],
 }
+## 첫 마을의 대장간 굴뚝에 얹는 연기(map_smoke.png)의 왼쪽 위. 대장장이가 다시 망치를 든 뒤에만 보입니다(kindled).
+const SMOKE := Vector2(1066, 614) / Vector2(1920, 1080)
 ## 게임의 맵(assets/map/<이름>.json)이 지도의 어느 곳인지. 새 맵을 더하면 여기에도 적습니다.
 const MAPS := {
 	"mountain": "den", "hideout": "den", "cave": "den", "den": "den", "jail": "den", "burrow": "den", "fork": "den",
@@ -25,3 +27,8 @@ const MAPS := {
 	"frontier": "frontier", "frontier_back": "frontier", "ferry": "ferry",
 	"village": "village", "inn": "village", "village_day": "village", "kiln": "village", "village_night": "village", "inn_morning": "village", "village_morning": "village",
 }
+
+
+## 대장간에 다시 불이 들어왔는지. 그날 새벽의 망치 소리를 들은 뒤부터입니다. tale 은 Passage.tale 입니다.
+static func kindled(tale: Dictionary) -> bool:
+	return "dream" in tale.get("village", {}).get("done", {}).get("inn_morning", [])

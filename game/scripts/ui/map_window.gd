@@ -62,6 +62,7 @@ func open() -> void:
 	get_tree().paused = true
 	world.coach.did("map")
 	map.clear()
+	map.smoking = Atlas.kindled(world.passage.tale)
 	if Atlas.MAPS.has(here):
 		map.mark(Atlas.MAPS[here], true)
 	map.unroll()

@@ -87,6 +87,11 @@ SHEETS = {
     ("innkeeper", "hide"): {"from": "innkeeper_hide", "clip": "hide", "like": ("innkeeper", "idle")},      # 등 뒤에 주전자를 숨김
     ("innkeeper", "offer"): {"from": "innkeeper_offer", "clip": "offer", "like": ("innkeeper", "idle")},      # 주전자를 내밂
     ("innkeeper", "bang"): {"from": "innkeeper_lid", "clip": "bang", "like": ("innkeeper", "idle"), "swap": {"south-west": "south-east"}},      # 냄비 뚜껑을 숟가락으로 두드림
+    # 셋째 날 아침, 고칠 것을 등 뒤에 숨기고 줄 선 이웃들. 빵집 주인은 쇠판, 장수는 저울, 마을 사람(villager_b)은 냄비입니다
+    ("baker", "hide"): {"from": "baker_hide", "clip": "hide", "like": ("baker", "idle")},
+    ("merchant", "hide"): {"from": "merchant_hide", "clip": "hide", "like": ("merchant", "idle")},
+    ("villager_b", "hide"): {"from": "villager_hide", "clip": "hide", "like": ("villager_b", "idle")},
+    ("smith_apron", "big"): {"from": "smith_big", "clip": "big", "like": ("smith_apron", "idle")},      # 큰 망치를 두 손에 들고 내밂
     # 칼을 걸이에 걸어 둔 동안의 리드
     ("reed_bare", "idle"): {"from": "reed_bare", "clip": "idle", "like": ("reed", "idle"), "turn": TURNED},
     ("reed_bare", "walk"): {"from": "reed_bare", "clip": "walk", "like": ("reed", "idle"), "turn": TURNED},

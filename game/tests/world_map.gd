@@ -26,6 +26,7 @@ func _ready() -> void:
 	await _unroll()
 	await _trace()
 	await _focus()
+	await _smoke()
 	print("WORLD_MAP OK" if _failed == 0 else "WORLD_MAP FAIL %d" % _failed)
 	get_tree().quit(_failed)
 
@@ -105,6 +106,19 @@ func _focus() -> void:
 	_map.clear()
 	await _frames(30)
 	_check("지우면 도중에 그리던 것도 멈춘다", _map._marks.is_empty() and _map._roads.is_empty() and _map._spread == 1.0 and _map._zoom == 1.0 and _map.low == 0.0)
+
+
+## 대장장이가 다시 망치를 든 뒤에만 그 굴뚝에 연기가 오릅니다.
+func _smoke() -> void:
+	var morning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/map/inn_morning.json"))
+	_check("연기의 때로 삼은 장면이 여관의 아침에 있다", morning.town.scenes.any(func(row: Dictionary) -> bool: return row.id == "dream"))
+	_check("그 새벽의 앞에는 연기가 없고, 뒤에는 오른다", not Atlas.kindled({}) and not Atlas.kindled({"village": {"done": {"inn": ["night"]}}}) and Atlas.kindled({"village": {"done": {"inn_morning": ["dream"]}}}))
+	_map.mark("village", true)
+	for on: bool in [false, true]:
+		_map.smoking = on
+		_map.focus(Atlas.PLACES.village.at, 0.1, 2.1)
+		await _frames(40)
+		await _shoot("smoke_%s" % on)
 
 
 func _frames(count: int) -> void:
