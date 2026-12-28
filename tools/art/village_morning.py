@@ -54,7 +54,7 @@ GONE = [[*LINE["bandit_line"], 0.4], [1980, 2420], [1990, 1800], [2700, 1700], [
 
 MORNING = {"trade": TRADE, "exits": [{"at": NORTH, "near": 90, "to": "", "after": "last"}], "town": {
     "chapter": "village", "bare": True, "stage": "village_morning",
-    "states": [{"after": "kettle", "hour": ["morning"]}, {"after": "last", "hour": ["noon"], "music": ["echoes_of_home", -6.5, 5.6]}],
+    "states": [{"after": "chimney", "hour": ["morning"]}, {"after": "kettle", "hour": ["morning"]}, {"after": "last", "hour": ["noon"], "music": ["echoes_of_home", -6.5, 5.6]}],
     "folk": [
         {"id": "reed", "follow": 0},
         {"id": "reed", "at": WALL, "face": [0, -1], "after": "kettle", "until": "hook"},

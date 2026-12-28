@@ -3,7 +3,7 @@ extends Node
 ## 시작 화면(기록 없음) → 시작하기 → 깨진 파일들 → 맵마다 저장하고 껐다 켠 것처럼 시작 화면으로 나갔다가 "이어하기"를 눌러, 나가기 전과 같은지 봅니다.
 ## 장면 도중에 나가면 그 장면부터 다시 나오는지, 다 본 장면은 다시 나오지 않는지, 이긴 싸움을 또 하지 않는지도 봅니다. 끝으로 두 "처음부터"를 눌러 봅니다.
 ## 다 맞으면 SAVE OK, 어긋나면 SAVE FAIL.
-## 서로 기대지 않는 다섯 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=village(첫 마을), --part=maps(모든 맵).
+## 서로 기대지 않는 여섯 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=village(첫 마을), --part=kiln(마을 뒷산의 숯가마), --part=maps(모든 맵).
 ## 조각만 연 판:  ... -- --map=mountain --save  (이기고 맵을 넘어가도 아무것도 저장하지 않는지)
 ## 적은 한 번에 쓰러뜨리고 주인공은 옮겨 놓습니다. 싸움과 잠입과 장면 자체는 다른 시험이 봅니다.
 
@@ -21,7 +21,7 @@ func _ready() -> void:
 	if lent:
 		return
 	Engine.time_scale = 2.0      # 긴 장면을 기다리는 시간을 줄입니다. 한 프레임이 1/30초로, 게임이 한 번에 나아가는 가장 큰 걸음입니다
-	var parts := ["first", "back", "night", "village", "maps"]
+	var parts := ["first", "back", "night", "village", "kiln", "maps"]
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			_shots = arg.trim_prefix("--shots=")
@@ -48,6 +48,8 @@ func _ready() -> void:
 		if "village" in parts:
 			await _village()
 			await _third_morning()
+		if "kiln" in parts:
+			await _kiln()
 		if "maps" in parts:
 			await _every_map()
 		if "first" in parts:
@@ -575,6 +577,63 @@ func _third_morning() -> void:
 		await _settled_town(row[1])
 	await _same("대장장이에게 인사한 뒤")
 	_check("한낮이고, 인사한 뒤의 곡이 흐른다 (%s, %s)" % [world.daylight.hour, Sound.music_id], world.daylight.hour == "noon" and Sound.music_id == "echoes_of_home" and world.town.did("last"))
+
+
+## 숯가마. 장면 도중과 싸움 사이마다 껐다 켭니다. 되찾은 칼의 수, 앉아 있는 졸개들, 안고 있는 꾸러미가 그대로여야 합니다.
+func _kiln() -> void:
+	await _go("kiln")
+	world.hero.position = Vector2(2110, 2760)
+	await _until(func() -> bool: return world.kiln.beat == "hear")
+	await _frames(60)
+	await _reopen()
+	_check("엿듣는 도중에 껐으면 엿듣기 전이고, 졸개들은 도로 앉아 있다", world.kiln.beat == "" and not world._seen.has(0) and not world.over and world.foes.all(func(f: Bandit) -> bool: return not f.awake))
+	world.hero.position = Vector2(2110, 2760)
+	await _until(func() -> bool: return world.kiln.beat == "hear")
+	await _until(func() -> bool: return world.fighting and not world.over)
+	for i in 3:
+		if i == 2:
+			world.hero.position = Vector2(1565, 1000)
+			await _until(func() -> bool: return world.kiln.beat == "trap")
+			await _frames(60)
+			await _reopen()
+			_check("덮치는 도중에 껐으면 그 싸움의 앞이고, 셋은 도로 가마 안에 있다", world.kiln.beat == "" and not world._seen.has(2) and _at_retry(2) and _napping() == 3 and not world.kiln.logs.cut)
+			world.hero.position = Vector2(1565, 1000)
+			await _until(func() -> bool: return world.kiln.beat == "trap")
+			await _until(func() -> bool: return world.fighting and not world.over)
+		await _same("숯가마의 %d번째 싸움이 시작된 뒤" % (i + 1))
+		await _frames(2)
+		_check("그 싸움의 앞에 서 있고 싸움은 아직이다 %s" % world.hero.position.round(), _at_retry(i) and not world.fighting and world.tandem.swords() == [0, 3, 6][i] and world.kiln.tally.count == [0, 3, 6][i])
+		world.hero.position = [Vector2(2110, 2760), Vector2(2700, 1850), Vector2(1690, 960)][i]
+		await _until(func() -> bool: return world.fighting)
+		_beat()
+		await _until(func() -> bool: return world.fight == i + 1)
+		if i < 2:
+			await _until(func() -> bool: return world.tandem.swords() == [3, 6][i], 5.0)
+			await _frames(30)
+			await _same("숯가마의 %d번째 싸움을 이긴 뒤" % (i + 1))
+			await _frames(2)
+			_check("진 졸개들은 앉아 있고 되찾은 칼은 %d자루다" % world.tandem.swords(), _beaten() == [3, 8][i] and world.tandem.swords() == [3, 6][i] and world.kiln.tally.count == [3, 6][i] and world.kiln.tally.open)
+	# 이긴 순간과 그 뒤의 장면
+	await _until(func() -> bool: return world.kiln.beat == "after" and world.dialog.open)
+	await _reopen()
+	_check("이긴 뒤의 장면 도중에 껐으면 그 장면을 처음부터 다시 보고, 싸움은 또 하지 않는다", world.fight == 3 and world.kiln.beat == "after" and world.over and world.tandem.swords() == 11)
+	await _until(func() -> bool: return world.kiln.beat == "down" and not world.over)
+	await _frames(30)
+	await _same("꾸러미를 안은 뒤")
+	_check("꾸러미를 안고 칼은 열한 자루이며, 열다섯이 모두 앉아 있다", world.hero.burden and world.kiln.beat == "down" and world.kiln.tally.count == 11 and _beaten() == 15 and not world.over)
+	world.menu.restart.emit()
+	await _frames(5)
+	_check("멈춤 화면의 처음부터는 빈손으로 산에 들어선 때다", world.fight == 0 and not world.hero.burden and world.hero.held != "" and world.tandem.swords() == 0 and world.kiln.tally.count == 0 and not world.kiln.tally.open \
+		and not world.kiln.done() and _beaten() == 0 and world.hero.position.distance_to(Fight._point(world._data.start)) < 5.0)
+
+
+## 항복해 앉아 있는 적의 수와, 아직 가마 안에서 자는 적의 수.
+func _beaten() -> int:
+	return world.foes.filter(func(f: Bandit) -> bool: return f.beaten()).size()
+
+
+func _napping() -> int:
+	return world.foes.filter(func(f: Bandit) -> bool: return f.away).size()
 
 
 ## 마을의 장면 id 를 끝까지 보고, 사람들이 제자리로 돌아갈 때까지 기다립니다.

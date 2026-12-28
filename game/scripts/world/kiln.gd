@@ -37,6 +37,7 @@ var _mumble := 0.0
 var _late := 0.0                # 저문 정도. 정수마다 표의 하늘빛(sky)이 하나씩입니다
 var _beams := ColorRect.new()   # 서쪽에서 드는 저녁 햇살
 var _left := false              # 돌아서 내려가는 두 사람의 등 뒤에서 졸개들이 말을 나눴는지
+var _fresh := true              # 막 열렸거나 다시 시작한 뒤의 첫 걸음인지. 이미 되찾은 칼은 번쩍이지 않고 처음부터 빛나 있습니다
 
 
 func setup(rules: Dictionary) -> void:
@@ -79,6 +80,7 @@ func reset() -> void:
 	_nagged = false
 	_snore = 0.0
 	_left = false
+	_fresh = true
 	_late = _hour()
 	_paint()
 
@@ -129,7 +131,10 @@ func step(dt: float) -> void:
 	_paint()
 	tally.open = (world.fighting or world.fight > 0) and not world.passage.busy
 	world.speech.above = tally.frame()
-	if beat != "after":
+	if _fresh:
+		_fresh = false
+		tally.put(world.tandem.swords())
+	elif beat != "after":
 		tally.set_to(world.tandem.swords())
 	if world.fight > _last() and world.hero.alive():
 		if beat == "" and not done():

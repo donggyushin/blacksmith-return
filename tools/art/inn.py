@@ -100,7 +100,7 @@ MORNING = {
     "town": {
         "chapter": "village", "stage": "inn", "bare": True,
         "folk": [{"id": "reed", "at": [872, 644], "face": [-0.6, 1], "after": "dream", "follow": 0},
-                 {"id": "innkeeper", "at": [HATCH[0], HATCH[1] - 40], "after": "dream/voice"}],      # 문밖의 목소리뿐이라 보이지 않습니다
+                 {"id": "innkeeper", "at": [HATCH[0], HATCH[1] - 40], "reach": 0, "after": "dream/voice"}],      # 문밖의 목소리뿐이라 보이지 않고, 다가갈 수도 없습니다
         "scenes": [
             {"id": "dream", "open": True, "talk": [
                 {"do": "dream"},
