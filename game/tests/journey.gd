@@ -33,6 +33,7 @@ var _times: Array[String] = []
 var _fights := 0
 var _falls := 0
 var _fighting := false
+var _calls := 0            # E 로 리드를 부른 횟수
 var _seen := ""            # 마지막에 보인 로딩 화면의 그림
 var _place := ""           # 지금 있는 맵
 
@@ -222,8 +223,67 @@ func _go_east() -> void:
 	_over = not await _nights.pass_part()
 
 
+## 숯가마. 숲길을 올라 졸개들의 말을 엿듣고, 층마다 하나씩 세 번 싸웁니다. 싸우는 동안 E 로 리드를 부르고(_battle), 뒤에서 덮치는 셋에게는 끈을 베어 통나무를 굴립니다.
+## 첫 싸움을 이긴 뒤와, 칼 꾸러미를 안은 채로 한 번씩 껐다 켭니다. 봇이 빠르게 여러 판을 하는 것은 tests/kiln.gd 입니다.
+func _on_kiln() -> bool:
+	for spot: Vector2 in [Vector2(1340, 3400), Vector2(1330, 2940)]:
+		if not await _walk(spot):
+			return false
+	if not await _walk(Vector2(2110, 2760), func() -> bool: return world.kiln.beat == "hear") or not await _story():
+		return false
+	if not await _walk(Vector2(2600, 2740)) or not await _wait_for("칼 셋을 되찾는다", func() -> bool: return world.fight == 1 and world.tandem.swords() == 3, 5.0):
+		return false
+	await _frames(40)
+	await _resume("숯가마의 첫 싸움을 이긴 뒤")
+	await _tap(KEY_A, false)      # 다음 싸움은 다른 무기로 합니다. 바꿔 든 것은 다음에 저장할 때 함께 적힙니다
+	for spot: Vector2 in [Vector2(3060, 2500), Vector2(3060, 1880), Vector2(2320, 1840)]:
+		if not await _walk(spot):
+			return false
+	_check("리드를 부르면 달려든다 %d번" % _calls, world.fight == 2 and _calls > 0)
+	if not await _walk(Vector2(1565, 1780)) or not await _walk(Vector2(1565, 930), func() -> bool: return world.kiln.beat == "trap") or not await _story():
+		return false
+	var pile := world.kiln.logs.pile.position
+	if not await _go_to(pile + Vector2(20, 30), func() -> bool: return Rules.span(world.hero.position - pile) < 140.0, 4.0):
+		return false
+	while not world.kiln.logs.cut and world.fighting:
+		_steer_to(pile)
+		await _frames(2)
+		await _tap(KEY_Q, false)
+		await _frames(10)
+	_shoot("logs")
+	if not await _wait_for("통나무가 굴러 내려간다", func() -> bool: return world.kiln.logs.cut and world.kiln.beat == "", 6.0):
+		return false
+	if world.fighting:
+		await _battle()
+	if _over or not await _wait_for("이긴 뒤의 장면", func() -> bool: return world.kiln.beat == "after", 4.0) or not await _story():
+		return false
+	_check("칼 열한 자루를 안았다 %d" % world.kiln.tally.count, world.hero.burden and world.kiln.tally.count == 11 and world.kiln.done())
+	await _resume("칼 꾸러미를 안은 뒤")
+	_check("이어해도 꾸러미를 안고 있다", world.hero.burden and world.kiln.tally.count == 11)
+	await _out(40.0)
+	return world.passage.busy
+
+
+## 장면이 끝나 다시 움직일 수 있을 때까지. 대화 창의 말은 읽고 넘기고, 말풍선은 흘러가게 둡니다.
+func _story(sec := 90.0) -> bool:
+	_let_go()
+	while world.over or world.cinema.busy:
+		if world.dialog.open and world.dialog.full() and not world.dialog.passed:
+			await _frames(int(READ * 60.0))
+			_shoot("line")
+			await _tap(KEY_Q, false)
+		sec -= get_process_delta_time()
+		if sec <= 0.0:
+			return _end("FAIL 장면이 끝나지 않음(%s)" % _where())
+		await _frames(1)
+	return true
+
+
 ## 첫 마을의 맵 하나. 할 이야기를 모두 하고 나갑니다. 첫 이야기가 끝난 뒤에 한 번 껐다 켭니다. 셋째 날 아침의 북쪽 끝이 지금 만든 길의 끝입니다.
 func _live_in(map: String) -> void:
+	if map == "kiln":
+		_over = not await _on_kiln()
+		return
 	if _walker == null:
 		_walker = Walkers.new()
 		_walker.lent = func(text: String) -> bool: return text.begins_with("OK") or _end(text)
@@ -332,11 +392,18 @@ func _arrive(to: String) -> bool:
 	return true
 
 
-## 새 맵이 제 이야기를 적을 빈 자리를 더하는 것은 달라진 것이 아니므로 뺍니다.
+## 새 맵이 제 이야기를 적기 시작한 것(그 맵에서 끝난 것, 이어 할 자리, 빈 자리)은 달라진 것이 아니므로 뺍니다.
 func _trim(goods: Dictionary) -> Dictionary:
 	var out := goods.duplicate(true)
 	for id: String in out.get("tale", {}).keys():
-		if out.tale[id] is Dictionary and out.tale[id].is_empty():
+		if not out.tale[id] is Dictionary:
+			continue
+		if out.tale[id].get("done") is Dictionary:
+			out.tale[id].done.erase(world.place)
+			out.tale[id].erase("here")
+			if out.tale[id].done.is_empty():
+				out.tale[id].erase("done")
+		if out.tale[id].is_empty():
 			out.tale.erase(id)
 	return out
 
@@ -433,12 +500,15 @@ func _walk(at: Vector2, there := Callable(), sec := 24.0) -> bool:
 
 
 ## 싸움이 끝날 때까지 가까운 적에게 다가가 벱니다. 예고가 보이면 옆으로 구르지만 가끔 놓칩니다. 체력이 낮으면 회복약을 마십니다.
+## 부를 수 있는 싸움이면 리드를 부르고, 리드가 만든 틈의 적부터 벱니다.
 func _battle() -> void:
 	var hero := world.hero
 	var start := _clock
 	var read := {}         # 적마다 지금의 예고를 읽었는지
 	var rest := 0.0
 	var fell := false
+	var road: Array[Vector2] = []      # 적이 물건 뒤에 있을 때 돌아가는 길
+	var look := 0.0
 	_shoot("fight")
 	while world.fighting or not hero.alive():
 		await _frames(1)
@@ -460,9 +530,12 @@ func _battle() -> void:
 			continue
 		var target: Bandit = null
 		var threat: Bandit = null
+		var least := INF
 		for foe in world.foes:
 			var gap := Rules.span(foe.position - hero.position)
-			if foe.can_be_hit() and (target == null or gap < Rules.span(target.position - hero.position)):
+			var worth := gap - (300.0 if foe.dizzy() > 0.3 else 0.0)
+			if foe.can_be_hit() and worth < least:
+				least = worth
 				target = foe
 			if not foe.warning():
 				read.erase(foe)
@@ -480,8 +553,18 @@ func _battle() -> void:
 			_send(KEY_SPACE, false)
 		elif target == null:
 			_let_go()
+		elif rest <= 0.0 and world.tandem.on() and world.tandem.wait <= 0.0 and world.tandem.prey() != null:
+			rest = 0.3
+			await _tap(KEY_E, false)
+			_calls += int(world.tandem.wait > 0.0)
 		elif Rules.span(target.position - hero.position) > 108.0:
-			_steer_to(target.position)
+			look -= get_process_delta_time()
+			if look <= 0.0:
+				look = 0.3
+				road = [] as Array[Vector2] if world.free_line(hero.position, target.position) else world.way_to(hero.position, target.position)
+			while road.size() > 1 and hero.position.distance_to(road[0]) < STEP:
+				road.pop_front()
+			_steer_to(target.position if road.is_empty() else road[0])
 		elif rest <= 0.0:
 			rest = 0.12
 			_steer_to(target.position)
