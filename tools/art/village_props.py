@@ -63,6 +63,8 @@ PROPS = {
     "hay": {"size": (180, 130), "up": 24, "radius": 70}, "laundry": {"size": (270, 180), "up": 12, "radius": 0, "see": True}, "flowerpot": {"size": (60, 70), "up": 10, "radius": 18}, "scarecrow": {"size": (120, 180), "up": 12, "radius": 14},
     "fence": {"size": (180, 75), "up": 10, "block": box(-90, 90, -14, 6)}, "fence_post": {"size": (34, 75), "up": 10, "radius": 12}, "wheat_a": {"size": (130, 120), "up": 12, "radius": 0}, "wheat_b": {"size": (130, 120), "up": 12, "radius": 0},
 }
+# 자리에 놓는 물건이 아니라, 다른 물건에 붙여 그리는 그림(world/village_day.gd): 모루에 기대 놓은 망치(머리가 바닥에 닿게 위아래를 뒤집음), 여관 앞 화덕의 주전자
+ON_TOP = {"hammer_rest": ("hammer_big", True), "tea_kettle": ("kettle", False)}
 LANTERN = [[(14, 37), (27, 37), (28, 58), (18, 58)], [(32, 38), (51, 38), (49, 58), (35, 58)], [(55, 37), (68, 37), (63, 58), (53, 58)]]      # 길의 등불의 유리 세 칸(잿빛이라 색으로 찾지 못함)
 GLASS = [(24, 24, 50), (62, 78, 128)]       # 불이 꺼진 창 유리의 짙은 남색(빛깔마다 가장 어두운 값과 밝은 값)
 HUNG = ["sword", "pot", "hoe", "pan", "ring", "chain", "kettle"]      # 대장간의 걸이에 거는 것들(hang_<이름>.png). 거는 것은 게임의 world/hooks.gd 입니다
@@ -236,6 +238,9 @@ def main():
     bell = clean(Image.open(find("bell")))      # 여관 처마의 빈 고리에 다시 거는 저녁 종(world/village_morning.gd). 고리와 간판 사이에 들어가게 줄입니다
     clean(bell.resize((round(bell.width * BELL / bell.height), BELL), Image.LANCZOS)).save(to / "bell.png", optimize=True)
     furnish(find, to, table)
+    for name, (art, over) in ON_TOP.items():
+        image = clean(Image.open(find(art)))
+        (image.transpose(Image.Transpose.FLIP_TOP_BOTTOM) if over else image).save(to / f"{name}.png", optimize=True)
     (to / "props.json").write_text(json.dumps(table))
     print("넣음", len(PROPS), "아직 네모인 것", [name for name in PROPS if "part" not in PROPS[name] and find(name) is None])
 

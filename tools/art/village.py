@@ -137,7 +137,7 @@ DATA = {
 # 때마다 다른 것. 낮의 이야기는 village_story.py, 밤의 장면은 village_night.py 의 NIGHT, 셋째 날 아침은 village_morning.py 에 적습니다. 첫날의 이야기(town)는 다른 때에 따라가지 않습니다
 INN = {"start": [3480, 1580], "face": [0, 1], "guest": ["reed", 3390, 1600], "town": None}
 ALSO = {
-    "village_day": INN | {"exits": [], "music": FOLK, "hour": "noon", "homes": lit(0.0)} | DAY,
+    "village_day": INN | {"exits": [], "music": FOLK, "hour": "morning", "homes": lit(0.0)} | DAY,
     "village_night": {"exits": [], "music": FOLK, "hour": "night", "homes": lit(0.0), "start": [2960, 1750], "face": [-1, 0], "guest": ["reed", 3050, 1770], "town": None} | NIGHT,
     "village_morning": INN | {"exits": [], "music": FOLK, "hour": "dawn", "homes": lit(0.0), "cold": []} | MORNING,
 }

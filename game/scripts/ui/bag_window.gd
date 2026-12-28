@@ -113,7 +113,7 @@ func _use() -> void:
 	if not _usable():
 		return
 	var id: String = _here().id
-	_said = "%s을 마셨습니다." % Items.label(id) if world.hero.use(id) else "체력이 이미 가득합니다."
+	_said = Items.used(id) if world.hero.use(id) else "체력이 이미 가득합니다."
 	_press = 1.0
 
 
@@ -165,7 +165,7 @@ func _paint() -> void:
 		if not cell.is_empty():
 			var icon := Items.icon(cell.id)
 			_face.draw_texture(icon, (at + Vector2.ONE * CELL * 0.5 - icon.get_size() * 0.5).round())
-			if Items.usable(cell.id):
+			if Items.usable(cell.id) or cell.count > 1:
 				_number(at + Vector2(CELL - 12, CELL - 11), str(cell.count))
 			var slot := bag.quick.find(cell.id)
 			if slot >= 0:
@@ -190,7 +190,7 @@ func _paint() -> void:
 		_face.draw_multiline_string(_body, Vector2(x + 6, corner.y + 192), Dialog.lay(_body, Items.TABLE[here.id].about, 18, PANEL.x - 404.0 - 44.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, -1, INK)
 		if _usable():
 			_write(_body, Vector2(beside, corner.y + 138), "%d개" % here.count, 17, DIM)
-			_hint(Vector2(x + 6, corner.y + 246), ["Enter"], "마시기")
+			_hint(Vector2(x + 6, corner.y + 246), ["Enter"], Items.verb(here.id))
 			_hint(Vector2(x + 6, corner.y + 286), ["1", "2"], "단축 칸에 넣기")
 		elif _wanted(here):
 			_hint(Vector2(x + 6, corner.y + 286), ["Enter"], "펼치기")

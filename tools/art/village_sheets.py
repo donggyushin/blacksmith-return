@@ -101,6 +101,30 @@ SHEETS = {
 }
 
 
+# 옷빛만 바꾼 다른 사람 {이름: (본디 사람, [(빛깔의 각도 범위, 짙기 범위, 밝기 범위, 칸 안의 높이 범위, 곱할 값), ...])}. 여럿이 함께 나오는 자리에서 같은 사람이 둘로 보이지 않게 합니다
+TINTED = {
+    "villager_c": ("villager_b", [
+        ((0, 360), (0, 0.45), (0.55, 1), (76, 170), (0.60, 0.72, 0.80)),            # 셔츠: 바랜 푸른빛
+        ((22, 56), (0.58, 1), (0.55, 1), (0, 80), (0.66, 0.56, 0.50)),              # 밀짚모자: 짙은 밤빛(살빛은 이보다 옅어 그대로 남음)
+        ((0, 26), (0.45, 1), (0, 0.62), (118, 256), (0.72, 0.98, 0.86))]),          # 바지와 장화: 풀빛
+}
+
+
+def tint(page, rules):
+    out, on = page.copy(), page[..., 3] > 0
+    c = page[..., :3].astype(float) / 255
+    high, low = c.max(-1), c.min(-1)
+    wide = np.where(high > low, high - low, 1)
+    r, g, b = c[..., 0], c[..., 1], c[..., 2]
+    hue = np.where(high == low, 0, np.where(high == r, (g - b) / wide % 6, np.where(high == g, (b - r) / wide + 2, (r - g) / wide + 4)) * 60)
+    deep = np.where(high > 0, (high - low) / np.maximum(high, 1e-6), 0)
+    tall = np.broadcast_to(np.arange(page.shape[0])[:, None] % CELL, on.shape)
+    for hues, deeps, lights, talls, by in rules:
+        spot = on & (hue >= hues[0]) & (hue <= hues[1]) & (deep >= deeps[0]) & (deep < deeps[1]) & (high >= lights[0]) & (high <= lights[1]) & (tall >= talls[0]) & (tall < talls[1])
+        out[spot, :3] = np.clip(page[spot, :3] * np.array(by), 0, 255)
+    return out
+
+
 def clean(image, alone=False):
     """반투명한 테두리를 없애고 몸에서 떨어진 작은 점을 지웁니다. alone 이면 가장 큰 덩어리만 남깁니다."""
     a = np.array(image.convert("RGBA"))
@@ -215,6 +239,13 @@ if __name__ == "__main__":
         if (not given or who in given or f"{who}/{motion}" in given) and (ART / how["from"]).is_dir():
             sheet = pack(who, motion, how)
             if sheet is not None:
+                made.append((who, motion, sheet))
+    for who, (plain, rules) in TINTED.items():
+        if not given or who in given:
+            (OUT / who).mkdir(parents=True, exist_ok=True)
+            for motion in ("idle", "walk"):
+                sheet = tint(np.array(Image.open(OUT / plain / f"{motion}.png").convert("RGBA")), rules)
+                Image.fromarray(sheet).save(OUT / who / f"{motion}.png", optimize=True)
                 made.append((who, motion, sheet))
     if look and made:
         most = max(s.shape[1] for _, _, s in made) // CELL + 1
