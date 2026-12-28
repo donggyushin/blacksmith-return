@@ -227,7 +227,7 @@ func _find(id: String) -> Dictionary:
 
 
 ## 장면이 끝나 다시 움직일 수 있을 때까지. 그 사이의 말은 읽고 넘깁니다.
-func settled(sec := 120.0) -> bool:
+func settled(sec := 400.0) -> bool:
 	while sec > 0.0:
 		if gone():
 			return true
@@ -241,6 +241,8 @@ func settled(sec := 120.0) -> bool:
 			await tap(KEY_Q)
 		elif _shop() and _shop().asking:
 			await _trade(_shop())
+		elif town.stage and town.stage.get("mode") in ["light", "answer"]:
+			await _work()
 		elif not world.over and not world.cinema.busy and not world.passage.dark() and world.hud.visible:
 			return true
 		sec -= get_process_delta_time()
@@ -266,6 +268,35 @@ func _trade(shop: Shop) -> void:
 	shoot("shop")
 	await tap(KEY_Q)
 	await frames(2)
+
+
+## 밤의 대장간(world/village_night.gd)에서 손으로 하는 일: 화덕 앞에서 불을 풀고, 대장장이가 짚은 박자대로 칩니다.
+func _work() -> void:
+	var stage := town.stage
+	await frames(int(_read * 60.0) + 4)
+	if stage.mode == "light":
+		shoot("light")
+		await tap(KEY_W)
+		return
+	shoot("beat")
+	var gaps := rhythm(stage.beat)
+	for i in stage.beat.size():
+		if i > 0:
+			await frames(roundi(gaps[i - 1] * 60.0) - 3)
+		if gone() or stage.mode != "answer":      # 어긋나서 다시 짚습니다
+			break
+		_send(KEY_Q, true)
+		await frames(3)
+		_send(KEY_Q, false)
+	await frames(3)
+
+
+## 그 박자를 칠 때의 사이들. 어긋나게도 쳐 보는 시험(village.gd)은 이것만 고쳐 씁니다.
+func rhythm(beat: Array) -> Array:
+	var out := []
+	for i in range(1, beat.size()):
+		out.append(beat[i] - beat[i - 1])
+	return out
 
 
 ## 고를 일들(lines) 가운데 고를 것. 통하는 방법으로 한 번 깎고 삽니다. 달리 사 보는 시험(village.gd)은 이것만 고쳐 씁니다.

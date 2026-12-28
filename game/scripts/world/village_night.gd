@@ -10,11 +10,11 @@ const LATCH := 8                 # 거는 동작(smith/hang)에서 칼이 걸이
 const HANGS := [1.7, 1.45, 1.2, 0.95, 0.78, 0.66, 0.6, 0.6, 0.66, 0.85, 1.25]      # 한 자루씩 거는 시간. 차츰 빨라지다가 끝에서 다시 느려집니다
 const SMITH := Vector2(2762, 2608)      # 모루의 동쪽. 여기서 서쪽을 보고 짚습니다
 const HERO := Vector2(2646, 2590)       # 모루의 서쪽. 큰 망치의 머리가 모루에 닿습니다
-const PEDAL := Vector2(3090, 2626)      # 풀무의 발판 앞
-const BELLOWS := Vector2(2962, 2602)    # 이 밤에는 물레바퀴에 가리지 않게 풀무를 조금 당겨 놓습니다
+const PEDAL := Vector2(3044, 2630)      # 풀무의 발판 앞
+const BELLOWS := Vector2(2922, 2606)    # 이 밤에는 물레바퀴에 가리지 않게 풀무를 조금 당겨 놓습니다
 const YARD := [2700.0, 2546.0, 1.14]    # 망치질하는 셋과 벽이 함께 보이는 화면
 const MOUTH := Vector2(2830, 2478)      # 화덕의 아가리
-const BLADE := Vector2(26, -70)         # 칼을 든 대장장이(smith/look, 남쪽)의 발에서 잰 칼날
+const BLADE := Vector2(26, -78)         # 칼을 든 대장장이(smith/look, 남쪽)의 발에서 잰 칼날
 
 const HIGH := 10                 # 대검을 머리 위로 치켜든 장(hero_great/overhead, 북쪽)
 const DOWN := [1, 5, 10]         # 내려치는 장(hero_great/slam, 북쪽): 처음, 화덕에 닿는 장, 끝
@@ -57,6 +57,7 @@ var _oil: PointLight2D           # 대장장이가 앉은 자리의 작은 등�
 var _spark := Node2D.new()
 var _spark_t := -1.0
 var _held := Sprite2D.new()      # 손에 든 리드의 칼
+var _chimney := CPUParticles2D.new()      # 굴뚝으로 솟는 불티
 var _ghosts: Array[Node2D] = []
 
 
@@ -75,14 +76,37 @@ func setup() -> void:
 			world._patched = false
 	for name: String in ["bellows", "bellows_down"]:
 		_puffs.append(load("res://assets/props/%s.png" % name))
-	_oil = Flame.light(560.0, 0.0, Color("ffb866"))
-	_oil.position = Vector2(2330, 2560)
+	_oil = Flame.light(940.0, 0.0, Color("ffb866"))
+	_oil.position = Vector2(2436, 2536)
 	world.people_layer().add_child(_oil)
 	_spark.z_index = 6
 	_spark.material = CanvasItemMaterial.new()
 	_spark.material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	_spark.draw.connect(_paint_spark)
 	world.people_layer().add_child(_spark)
+	_chimney.position = Fight._point(world._data.forge.chimney) + Vector2(0, 6)
+	_chimney.z_index = 6
+	_chimney.material = _spark.material
+	_chimney.emitting = false
+	_chimney.one_shot = true
+	_chimney.amount = 170
+	_chimney.lifetime = 2.6
+	_chimney.explosiveness = 0.3
+	_chimney.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	_chimney.emission_rect_extents = Vector2(24, 4)
+	_chimney.direction = Vector2(0.1, -1)
+	_chimney.spread = 16.0
+	_chimney.initial_velocity_min = 110.0
+	_chimney.initial_velocity_max = 430.0
+	_chimney.gravity = Vector2(26, -30)
+	_chimney.damping_min = 30.0
+	_chimney.damping_max = 70.0
+	_chimney.scale_amount_min = 3.0
+	_chimney.scale_amount_max = 7.0
+	_chimney.color_ramp = Gradient.new()
+	_chimney.color_ramp.offsets = [0.0, 0.35, 1.0]
+	_chimney.color_ramp.colors = [Color("ffe9a0"), Color("ff9a3a"), Color(0.8, 0.2, 0.05, 0.0)]
+	world.people_layer().add_child(_chimney)
 
 
 func enter() -> void:
@@ -101,7 +125,7 @@ func enter() -> void:
 	_puff(false)
 	_stool.visible = hung
 	_oil.enabled = not hung
-	_oil.energy = 0.8
+	_oil.energy = 0.58
 	_bundle = _drop(_bundle)
 	world.hero.burden = not hung
 	Sound.loop("brook", -27.0, "brook")
@@ -199,13 +223,13 @@ func _caught(run: int) -> bool:
 ## 쨍그랑.
 func _set_down(run: int) -> bool:
 	var hero := world.hero
-	town.send("hero", Vector2(2486, 2738), Vector2.RIGHT, 150.0)
+	town.send("hero", Vector2(2470, 2716), Vector2.RIGHT, 150.0)
 	if not await town.until(town.arrived, 3.0, run) or not await town.wait(0.25, run, true):
 		return false
 	hero.burden = false
 	_bundle = _drop(_bundle)
 	_bundle = Prop.new()
-	_bundle.setup("swords_bundle", Vector2(2590, 2730), false)
+	_bundle.setup("swords_bundle", Vector2(2566, 2708), false)
 	world.people_layer().add_child(_bundle)
 	world.dust(_bundle.position + Vector2(20, 0), 8)
 	world.shake(5.0)
@@ -232,17 +256,20 @@ func _hang_all(run: int) -> bool:
 	_glint(smith.position + BLADE)
 	if not await town.wait(1.5, run, true):
 		return false
-	town.look(Vector2(2505, 2434), 1.9, 1.42)
+	town.look(Vector2(2505, 2434), 1.5, 1.42)
 	for i in HANGS.size():
 		_fade(smith, 0.4)
 		_stand(smith, Vector2(hooks.spot(i).x, WALL), Vector2.UP)
 		_appear(smith, 0.3)
 		smith.motion = "hang"
-		if i == 0:
+		if i == 0:      # 카메라가 벽에 닿을 때까지 기다립니다
 			_bundle = _drop(_bundle)
 			_fade(reed, 0.4)
 			_stand(reed, Vector2(2812, 2700), Vector2(-1, -0.8))
 			_appear(reed, 0.3)
+			smith.hold = 1
+			if not await town.wait(1.1, run, true):
+				return false
 		if not await _latch(smith, i, "sword", HANGS[i], run):
 			return false
 	return true      # 마지막 것이 걸리는 순간 대사가 이어집니다
@@ -275,7 +302,7 @@ func _give_up_sword(run: int) -> bool:
 		return false
 	_stand(smith, Vector2(2574, 2606), Vector2(1, -0.5))
 	_stand(reed, Vector2(2806, 2652), Vector2.LEFT)
-	town.look(reed.position + Vector2(-20, -74), 1.3, 1.95)
+	town.look(reed.position + Vector2(-20, -90), 1.3, 1.95)
 	if not await town.wait(1.7, run, true):
 		return false
 	reed.facing = Vector2(-1, 1).normalized()      # 제 허리의 칼 쪽
@@ -386,7 +413,7 @@ func _apron(run: int) -> bool:
 	reed.dress("reed_bare")
 	smith.dress("smith_apron")
 	_stand(smith, Vector2(2830, 2556), Vector2.UP)
-	_stand(reed, Vector2(2976, 2690), Vector2(-1, -0.6))
+	_stand(reed, Vector2(2606, 2704), Vector2(1, -0.7))
 	world.hero.position = Vector2(2716, 2676)
 	world.hero.facing = Vector2(1, -0.8).normalized()
 	world.daylight.turn("deep")
@@ -426,11 +453,12 @@ func _light(run: int) -> bool:
 	var smith: Traveler = town.folk.smith
 	var hero := world.hero
 	world.dialog.close()
-	town.send("smith", Vector2(2946, 2610), Vector2(-1, -0.4), 120.0)
-	town.send("reed", Vector2(3010, 2706), Vector2(-1, -0.8), 120.0)
-	town.send("hero", Vector2(2770, 2676), Vector2.UP, 150.0)
+	smith.motion = ""
+	var aside: Array[Vector2] = [Vector2(2816, 2618), Vector2(2940, 2658)]      # 풀무를 돌아 그 앞으로 비켜섭니다
+	smith.tread(aside, 130.0, func() -> void: smith.facing = Vector2(-1, -0.4).normalized())
+	town.send("hero", Vector2(2770, 2676), Vector2.UP, 110.0)
 	town.look(Vector2(2822, 2520), 1.4, 1.5)
-	if not await town.until(town.arrived, 3.0, run):
+	if not await town.until(func() -> bool: return town.arrived() and smith.idle(), 3.0, run):
 		return false
 	_lit = false
 	mode = "light"
@@ -469,11 +497,10 @@ func _light(run: int) -> bool:
 		return false
 	# 굴뚝으로 불티와 연기가 오릅니다
 	world.play_tune(_rules.tunes.fire, 1.2)
-	town.look(Vector2(2870, 2010), 1.5, 1.12)
-	for i in 26:
-		world.ember(Vector2(2925 + randf_range(-26, 26), 1836), Vector2(randf_range(-70, 70), randf_range(-330, -140)))
-		if not await town.wait(0.09, run, true):
-			return false
+	town.look(Vector2(2880, 1900), 1.5, 1.1)
+	_chimney.emitting = true
+	if not await town.wait(2.9, run, true):
+		return false
 	hero.staged = ""
 	hero.pose_fire(0)
 	town.look(Vector2(2852, 2560), 1.5, 1.42)
@@ -485,6 +512,7 @@ func _roar() -> void:
 	Sound.play("fire_burst", 0.0, 0.0)
 	Sound.play("forge_roar", 2.0, 0.0)
 	world.shake(13.0)
+	_chimney.emitting = false
 	forge.burn(2.6, 0.12)
 	create_tween().tween_callback(forge.burn.bind(1.0, 2.6)).set_delay(0.5)
 	world.homes.smoke("smithy", 1.0)
@@ -505,7 +533,7 @@ func _offer(run: int) -> bool:
 	hero.facing = Vector2.RIGHT
 	_appear(hero, 0.3)
 	Sound.play("cloth_wipe", -9.0)
-	town.send("smith", Vector2(2934, 2618), Vector2.LEFT, 90.0)
+	town.send("smith", Vector2(2912, 2666), Vector2.LEFT, 90.0)
 	if not await town.until(town.arrived, 2.0, run):
 		return false
 	smith.motion = "big"
@@ -690,8 +718,7 @@ func _wait_answer(first: bool, missed: int, run: int) -> String:
 			if first:
 				world.coach.ask("")
 				bar.lift = false
-			var gap: float = beat[next] - beat[next - 1]
-			if not _loose and _t - _hit_at > gap + _slack(gap) + 0.06:      # 오지 않는 망치를 끝없이 기다리지 않습니다
+			if next < beat.size() and not _loose and _t - _hit_at > _gap() + _slack(_gap()) + 0.06:      # 오지 않는 망치를 끝없이 기다리지 않습니다
 				_word = _rules.words.late
 		else:
 			idle += town._tick()
@@ -711,15 +738,17 @@ var _loose := false              # 이 박자는 수만 맞으면 됩니다
 func _answer() -> void:
 	if next >= beat.size() or _word != "":
 		return
-	if next > 0 and not _loose:
-		var gap: float = beat[next] - beat[next - 1]
-		var off := _t - _hit_at - gap
-		if off < -_slack(gap):
-			_word = _rules.words.early
+	if next > 0 and not _loose and _t - _hit_at < _gap() - _slack(_gap()):
+		_word = _rules.words.early
 	_strike(next == beat.size() - 1)
 	if _word == "":
 		bar.hit(next)
 		next += 1
+
+
+## 바로 앞에 친 것과 다음에 칠 것의 사이.
+func _gap() -> float:
+	return beat[next] - beat[next - 1]
 
 
 static func _slack(gap: float) -> float:
