@@ -7,7 +7,10 @@ extends Node
 ##   되찾은 칼이 늘 열하나로 끝나는지 봅니다. --read=0 은 말을 바로 넘김(적지 않으면 읽는 만큼 기다림), --from=2 는 그 싸움(0부터)의 앞에서 시작, --keep 은 통나무를 베지 않음
 ##   --shots 와 --every=0.1 을 함께 적으면 촘촘히 찍습니다(--only=trap 은 그 마디만: hear, trap, watch, after, down, fight)
 ## again: 세 싸움에서 저마다 도중에 쓰러져 봅니다. 그 싸움의 앞에서 다시 하는지, 칼의 셈과 적과 통나무가 처음으로 돌아가는지, 장면이 또 나오지 않는지 봅니다.
-## measure: 세 싸움의 난이도를 봇으로 잽니다. --tries=10 --slip=0.35 --alone(부르지 않음) --arm=sword(great) --keep --pick=1(그 싸움만)
+## measure: 세 싸움의 난이도를 봇으로 잽니다. --tries=10 --slip=0.35 --alone(부르지 않음) --arm=sword(great) --keep --pick=1(그 싸움만) --tell(판마다 적음) --first=17(그 판부터)
+## nook: 어느 맵이든(--map=...), 길 찾기의 칸으로는 막혔지만 사람은 비집고 드나드는 물건 사이의 구석을 찾아, 길 찾기(Fight.way_to)가 준 길을 따라 걸어 나오고 들어갈 수 있는지 봅니다. 동행이 있으면 거기서 주인공을 따라 나오는지도 봅니다.
+##   숯가마에는 그런 구석이 없어야 합니다(tools/art/kiln.py 의 seal 이 뺍니다). 부르면 달려드는 동행이 거기 남습니다.
+## follow: 어느 맵이든, 주인공과 동행을 아무 데나 떨어뜨려 놓고(--tries=200 쌍) 동행이 물건에 걸리지 않고 곁으로 오는지 봅니다.
 ## tour: 숯가마(--map=kiln)의 세 층을, 싸움을 비우고 처음부터 끝까지 걸어 봅니다. --at=x,y;x,y 는 걷지 않고 그 자리들의 풍경만 찍습니다.
 ##   --film=sword,sword,bow    그 적들과 봇이 싸우는 것을 찍습니다(--shots 와 함께). --every=0.1 은 찍는 간격, --sec=8 은 길이, --near 는 사람 둘레만 오려 찍음, --alone 은 부르지 않음, --calm 은 휘청이는 적만 벰
 ## 손으로 해 보기: godot --path game -- --map=frontier --foes=sword,sword,bow --spot=2416,2792 --mate --both
@@ -47,6 +50,7 @@ var _keep := false           # 통나무를 베지 않습니다
 var _only: PackedStringArray = []
 var _tries := 10
 var _tell := false           # 판마다 어떻게 되었는지 적습니다
+var _first := 0              # 재기를 시작하는 판. 판마다 운이 정해져 있어, 이상한 판만 다시 볼 수 있습니다
 var _pick := -1              # 재는 싸움(0부터). 음수면 모두
 var _rolling := false        # 지금 촘촘히 찍는 중인지
 var _since := 0.0
@@ -93,6 +97,8 @@ func _ready() -> void:
 			_only = value.split(",")
 		elif arg == "--tell":
 			_tell = true
+		elif arg.begins_with("--first="):
+			_first = int(value)
 		elif arg.begins_with("--hp="):      # 칼 든 졸개의 체력을 바꿔 재기
 			for bout: Dictionary in world._data.fights:
 				for foe: Array in bout.enemies:
@@ -623,7 +629,7 @@ func _part_measure() -> void:
 		var hits := 0
 		var secs := 0.0
 		var calls := 0
-		for i in _tries:
+		for i in range(_first, _first + _tries):
 			seed(100 + i)
 			world._seen = {0: true, 1: true, 2: true}
 			world._heard = {0: true, 1: true, 2: true}
@@ -761,6 +767,110 @@ func _toward(at: Vector2) -> Vector2:
 	return (_road[0] - here).normalized() if not _road.is_empty() else (at - here).normalized()
 
 
+func _part_nook() -> void:
+	world.kiln._rules = {}
+	world._data.fights = []
+	world.begin(0)
+	await _frames(3)
+	world.way_to(world.hero.position, world.hero.position)
+	var lands := _lands()
+	var bad := []
+	var tried := 0
+	for land: Array in lands.slice(1):
+		for cell: Vector2i in [land[0], land[land.size() / 2], land[-1]].slice(0, mini(land.size(), 3)):
+			var at := world._grid.get_point_position(cell)
+			var home := _near_land(at, lands[0])
+			if home == Vector2.INF or not _can_leave(at, home):      # 사람도 드나들 수 없는 데는 보지 않습니다
+				continue
+			tried += 1
+			if not _follow(at, home):
+				bad.append("%s 에서 나오지 못함" % at)
+			if not _follow(home, at):
+				bad.append("%s 로 들어가지 못함" % at)
+			if world.guest:
+				world.hero.position = home
+				world.guest.place(world.settle(at), Vector2.DOWN)
+				world.guest.following = true
+				world.guest._met = true
+				if not await _until(func() -> bool: return world.guest.position.distance_to(home) < 130.0, 12.0):
+					bad.append("%s 에서 동행이 따라오지 못함(%s)" % [at, world.guest.position.round()])
+	_check("구석 %d곳의 %d자리에서 길을 찾아 드나든다 %s" % [lands.size() - 1, tried, bad], bad.is_empty())
+
+
+func _part_follow() -> void:
+	if world.guest == null:
+		return
+	world.kiln._rules = {}
+	world._data.fights = []
+	world._data.exits = []
+	world.begin(0)
+	await _frames(3)
+	world.way_to(world.hero.position, world.hero.position)
+	var land: Array = _lands()[0]
+	var bad := []
+	for i in _tries:
+		var here := world._grid.get_point_position(land[randi() % land.size()])
+		var there := here
+		while there.distance_to(here) < 160.0 or there.distance_to(here) > 420.0:
+			there = world._grid.get_point_position(land[randi() % land.size()])
+		world.hero.position = here
+		world.guest.place(there, Vector2.DOWN)
+		world.guest.following = true
+		world.guest._met = true
+		if not await _until(func() -> bool: return Rules.span(world.guest.position - here) < 134.0, 9.0):
+			bad.append("%s → %s (%s 에 섬)" % [there, here, world.guest.position.round()])
+	_check("동행이 %d번 가운데 %d번 걸림 %s" % [_tries, bad.size(), bad.slice(0, 6)], bad.is_empty())
+
+
+## 길 찾기의 칸을 서로 이어진 것끼리 묶어, 너른 것부터.
+func _lands() -> Array:
+	var grid := world._grid
+	var mark := {}
+	var lands := []
+	for y in grid.region.size.y:
+		for x in grid.region.size.x:
+			var first := Vector2i(x, y)
+			if grid.is_point_solid(first) or mark.has(first):
+				continue
+			var land: Array[Vector2i] = [first]
+			mark[first] = true
+			var k := 0
+			while k < land.size():
+				for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+					var to := land[k] + step
+					if grid.region.has_point(to) and not grid.is_point_solid(to) and not mark.has(to):
+						mark[to] = true
+						land.append(to)
+				k += 1
+			lands.append(land)
+	lands.sort_custom(func(a: Array, b: Array) -> bool: return a.size() > b.size())
+	return lands
+
+
+## 너른 땅에서 at 과 200 넘게 떨어진 가장 가까운 자리.
+func _near_land(at: Vector2, land: Array) -> Vector2:
+	var best := Vector2.INF
+	for cell: Vector2i in land:
+		var spot := world._grid.get_point_position(cell)
+		var d := spot.distance_to(at)
+		if d > 200.0 and d < best.distance_to(at):
+			best = spot
+	return best
+
+
+## 길 찾기가 준 길을 동행처럼 한 자리씩 밟아 가 봅니다.
+func _follow(from: Vector2, to: Vector2) -> bool:
+	var at := world.settle(from)
+	var road := world.way_to(at, to)
+	for i in 3000:
+		while road.size() > 1 and at.distance_to(road[0]) < 12.0:
+			road.remove_at(0)
+		if at.distance_to(to) < 24.0:
+			return true
+		at = world.settle(at.move_toward(road[0], 4.0))
+	return false
+
+
 ## 구석에 들어간 사람이 걸어서 빠져나올 수 있는지. 주인공처럼 조금씩 걸으며(Fight.settle) 갈 수 있는 자리를 넓혀 봅니다.
 func _part_pocket() -> void:
 	world._seen = {0: true, 1: true, 2: true}
@@ -768,25 +878,28 @@ func _part_pocket() -> void:
 	await _frames(3)
 	for from in _views:
 		var goal := Vector2(2380, 940) if from.y < 1200.0 else (Vector2(2060, 1830) if from.y < 2100.0 else Vector2(2280, 2800))
-		var seen := {}
-		var edge: Array[Vector2] = [world.settle(from)]
-		var steps := 0
-		var out := false
-		while not edge.is_empty() and steps < 60000 and not out:
-			var at: Vector2 = edge.pop_front()
-			steps += 1
-			for i in 8:
-				var to := at
-				for k in 3:
-					to = world.settle(to + Vector2.from_angle(TAU * i / 8.0) * 5.0)
-				var key := Vector2i(to / 8.0)
-				if seen.has(key):
-					continue
-				seen[key] = true
-				edge.append(to)
-				if to.distance_to(goal) < 40.0:
-					out = true
-		print("POCKET %s → %s, 살핀 자리 %d, 길 %s" % [from, "나올 수 있음" if out else "갇힘", seen.size(), world.way_to(from, goal).slice(0, 4)])
+		print("POCKET %s → %s, 길 %s" % [from, "나올 수 있음" if _can_leave(from, goal) else "갇힘", world.way_to(from, goal).slice(0, 4)])
+
+
+func _can_leave(from: Vector2, goal: Vector2) -> bool:
+	var seen := {}
+	var edge: Array[Vector2] = [world.settle(from)]
+	var steps := 0
+	while steps < mini(edge.size(), 60000):
+		var at := edge[steps]
+		steps += 1
+		for i in 8:
+			var to := at
+			for k in 3:
+				to = world.settle(to + Vector2.from_angle(TAU * i / 8.0) * 5.0)
+			var key := Vector2i(to / 8.0)
+			if seen.has(key):
+				continue
+			seen[key] = true
+			edge.append(to)
+			if to.distance_to(goal) < 40.0:
+				return true
+	return false
 
 
 func _make_film() -> void:
