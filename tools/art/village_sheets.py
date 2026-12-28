@@ -27,18 +27,27 @@ TURNED = {DIRS[i]: DIRS[i - 1] for i in range(8)}
 #   turn  방향 이름을 바로잡는 표
 #   pick  방향마다 쓸 장(게임의 방향 이름으로 적음). "all" 은 모든 방향에 같은 장
 #   swap  못 쓸 방향을 다른 방향을 뒤집어 대신함 {방향: 가져올 방향}
-#   only  뽑은 방향만 채우고 나머지 줄은 선 모습(그 상태의 회전 그림) 한 장으로 채움
+#   only  이 방향들만 채우고 나머지 줄은 비워 둠
+#   alone 몸에 붙은 것만 남김(PixelLab 이 멋대로 그린 불티와 연기를 지움)
 #   scale 줄이는 배수
 SHEETS = {
     # 칼집째로 손목 치기. 여덟 장: 들어 올리기 셋(0~2), 치기(3), 친 뒤(4, 5), 거두기(6, 7)
     ("reed", "strike"): {"from": "reed_strike", "clip": "strike", "like": ("reed", "idle"), "turn": TURNED, "pick": {
         "south-east": [3, 4, 6, 7, 8, 9, 12, 14], "east": [1, 2, 3, 4, 5, 6, 10, 14], "north-east": [2, 3, 4, 5, 6, 7, 10, 14], "north": [2, 3, 4, 5, 6, 7, 10, 14],
         "north-west": [2, 3, 5, 7, 8, 9, 12, 14], "west": [2, 3, 5, 6, 7, 9, 11, 14], "south-west": [2, 3, 4, 5, 6, 7, 10, 13], "south": [1, 2, 3, 4, 5, 6, 10, 13]}},
+    # 칼 꾸러미를 안고 걷기. 방향마다 두 걸음(한 바퀴)이고, 이음매가 고운 자리는 그림 폴더의 pixellab/loop.py 로 찾았습니다
+    ("hero_bare", "carry"): {"from": "hero_carry", "clip": "walk", "like": ("hero_bare", "idle"), "pick": {
+        "south": range(2, 11), "south-east": range(2, 14), "east": range(4, 15), "north-east": range(7, 16), "north": range(1, 12), "north-west": range(1, 14),
+        "west": range(1, 14), "south-west": range(3, 13)}},
+    # 큰 망치로 모루 치기. 열한 장: 0 준비, 1~3 들어 올리기, 4 머리 위에서 기다리기, 5 내려오기, 6 치는 장, 7~8 튀어 오르기, 9~10 거두기.
+    # 서쪽을 보는 그림이 가장 좋아 동쪽은 그것을 뒤집고, 모루 옆에 서는 두 방향만 씁니다. 치는 순간의 불티는 몸에서 떨어져 있어 지우고, 불티는 게임이 날립니다
+    ("hero_bare", "hammer"): {"from": "hero_hammer", "clip": "hammer", "like": ("hero_bare", "idle"), "alone": True, "swap": {"east": "west"}, "only": ["west", "east"],
+        "pick": {"west": [0, 1, 2, 3, 5, 6, 7, 8, 10, 12, 14]}},
 }
 
 
-def clean(image):
-    """반투명한 테두리를 없애고 몸에서 떨어진 작은 점을 지웁니다."""
+def clean(image, alone=False):
+    """반투명한 테두리를 없애고 몸에서 떨어진 작은 점을 지웁니다. alone 이면 가장 큰 덩어리만 남깁니다."""
     a = np.array(image.convert("RGBA"))
     a[a[..., 3] < 128] = 0
     a[..., 3] = np.where(a[..., 3] > 0, 255, 0)
@@ -46,7 +55,7 @@ def clean(image):
     if count > 1:
         sizes = ndimage.sum_labels(np.ones_like(labels), labels, range(1, count + 1))
         for i, size in enumerate(sizes, 1):
-            if size < 14:
+            if size < (sizes.max() if alone else 14):
                 a[labels == i] = 0
     a[a[..., 3] == 0] = 0
     return a
@@ -78,7 +87,7 @@ def feet(images):
 
 def onto(stand, a):
     """이미 있는 선 그림(칸 하나)에 새 그림을 대어, 빛깔이 가장 잘 겹치는 왼쪽 위의 자리."""
-    best = 0
+    best = np.zeros((CELL + a.shape[0] - 1, CELL + a.shape[1] - 1))
     for k in range(4):
         one, two = stand[..., k].astype(float) / 255 * (stand[..., 3] > 0), a[..., k].astype(float) / 255 * (a[..., 3] > 0)
         best = best + signal.fftconvolve(one, two[::-1, ::-1], mode="full") * (2.0 if k == 3 else 1.0)
@@ -114,13 +123,13 @@ def pack(who, motion, how):
     rows = []
     for d in DIRS:
         source = swap.get(d, d)
-        files = sorted((folder / turn.get(source, source)).glob("*.png")) if folder and (folder / turn.get(source, source)).is_dir() else []
+        files = sorted((folder / turn.get(source, source)).glob("*.png")) if folder and d in how.get("only", DIRS) and (folder / turn.get(source, source)).is_dir() else []
         picks = how.get("pick", {}).get(source, how.get("pick", {}).get("all"))
         rows.append(([files[k] for k in picks] if files and picks else files, source))
     most = max(1, max(len(files) for files, _ in rows))
     sheet, cut = np.zeros((CELL * 8, CELL * most, 4), np.uint8), 0
     for j, (d, (files, source)) in enumerate(zip(DIRS, rows)):
-        pages = [shrink(clean(Image.open(f)), by) for f in files] or [stands[d]] * most
+        pages = [shrink(clean(Image.open(f), how.get("alone", False)), by) for f in files] or ([] if "only" in how else [stands[d]] * most)
         x0, y0 = spots[source]
         for i, a in enumerate(pages):
             h, w = a.shape[:2]
