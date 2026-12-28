@@ -1,16 +1,18 @@
 extends Node
 ## 하늘 나룻배의 시험.  ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=ferry --ferry [--shots=폴더]
 ## 1. 모든 태우는 방법을 게임의 판정(Ferry.danger, refuses)으로 훑습니다: 슬라임 없이는 끝까지 갈 수 없고, 있으면(언제 잡아 왔든) 되는 차례가 하나뿐인지.
-## 2. 사람처럼 방향키와 Q, H 만 눌러 끝까지 풉니다. 잘못 태우는 네 가지(이쪽 1:4, 이쪽 2:3, 배 1:2, 저쪽 2:4)를 먼저 해 보고, 되는 차례로 두 번 건넌 뒤,
+## 2. 사람처럼 방향키와 Q, H 만 눌러, 엘프와 성직자를 만나고 오크들과 손을 잡은 뒤(parley.gd) 끝까지 풉니다. 잘못 태우는 네 가지(이쪽 1:4, 이쪽 2:3, 배 1:2, 저쪽 2:4)를 먼저 해 보고, 되는 차례로 두 번 건넌 뒤,
 ##    둘뿐이라 뜨지 않는 배를 보고, 이전 맵으로 되돌아가 슬라임을 잡아 와 마지막 배로 건넙니다. 맵을 넘어갈 때마다 다시 만들어지므로 어디까지 했는지는 _leg 가 기억합니다.
 ## 끝까지 가면 FERRY OK(누른 횟수와 걸린 시간), 어긋나면 FERRY FAIL.
 ##   --only=solve   잘못 태우는 것 없이 되는 차례로만.
-##   --only=early   첫 배가 뜨기도 전에 슬라임부터 잡아 와서 풀기.
+##   --only=early   첫 배가 뜨기도 전에 슬라임부터 잡아 와서 풀기. 버섯을 받아먹지 않고 기다리기만 하고, 말은 글자가 다 나오기도 전에 마구 넘깁니다.
+##   --only=meet    손을 잡기까지만(--orcs 를 더하면 오크들이 나타나는 장면부터, --read=1.2 는 줄마다 그만큼 읽고 넘깁니다).
 ##   --only=hunt    슬라임 몰기만 되풀이해 걸리는 시간을 잽니다(--map=frontier_back --tries=30). --naive 는 돌아가서 몰 줄 모르고 곧장 쫓아가기만 하는 사람입니다.
 ##   --only=swat    처음 지나는 길의 꽃밭에서 순한 슬라임을 칼, 대검, 불타는 대검으로 베어 봅니다(--map=frontier). 베이지 않고 튕겨 달아나기만 하는지.
 ##   --every=0.5    촘촘히 찍음(--beat=danger 를 더하면 그 마디에서만. 마디는 ferry.gd 의 beat).   --fast  배가 건너는 동안 Q 를 누르고 있음.
 
 const STEP := 12.0         # 가려는 자리에 이만큼 가까우면 다 온 것으로 봅니다
+const HUSH := 12.0         # 손을 잡기까지의 장면에서 말이 없는 시간을 모두 더하면 이보다 짧아야 합니다
 
 # 맵이 바뀌어도 이어지는 것
 static var _leg := "first"          # first 나루터에 처음 옴 → fetch 이전 맵 → again 다시 나루터
@@ -27,9 +29,11 @@ var _every := 0.0
 var _beat := ""
 var _only := ""
 var _tries := 20
+var _read := 0.0
 var _naive := false
 var _fast := false
 var _next := 0.0
+var _quiet := 0.0          # 손을 잡기까지의 장면에서 말이 없던 시간
 var _heard: Array[String] = []
 var _down: Array[Key] = []
 
@@ -46,6 +50,8 @@ func _ready() -> void:
 			_only = arg.trim_prefix("--only=")
 		elif arg.begins_with("--tries="):
 			_tries = int(arg.trim_prefix("--tries="))
+		elif arg.begins_with("--read="):
+			_read = float(arg.trim_prefix("--read="))
 		elif arg == "--naive":
 			_naive = true
 		elif arg == "--fast":
@@ -66,10 +72,12 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	if world.ferry.beat in ["meet", "orcs"] and not world.dialog.open:
+		_quiet += delta
 	for text: String in world.speech.showing():
 		if _heard.is_empty() or _heard[-1] != text:
 			_heard.append(text)
-	if _every > 0.0 and _clock >= _next and _beat in ["", world.ferry.beat]:
+	if _every > 0.0 and _clock >= _next and _beat in ["", "treat" if world.ferry.beat == "wait" and world.ferry.parley.ate else world.ferry.beat]:
 		_next = _clock + _every
 		_shoot("t%06.2f" % _clock)
 
@@ -130,38 +138,119 @@ func _choose(from: Array, many: int) -> Array:
 func _play() -> void:
 	if not await _meet():
 		return
-	if _only == "early":
+	if _only == "meet":
+		_end("OK")
+	elif _only == "early":
 		await _leave()
 	elif (_only == "solve" or await _stumble()) and await _cross(["boss", "axe", "club"]) and await _second():
 		await _leave()
 
 
-## 물가로 걸어가 오크들을 만나고, 두 편의 말을 끝까지 듣습니다.
+## 선착장으로 걸어가 엘프와 성직자를 만나고, 기다리다가, 오크 넷과 손을 잡기까지. 끝나면 모두 퍼즐이 시작되는 자리에 서 있어야 합니다.
 func _meet() -> bool:
 	var ferry := world.ferry
-	var say: Dictionary = world._data.ferry.say
-	if ferry.beat != "arrive":
-		return _end("FAIL 처음 마디가 %s" % ferry.beat)
-	_shoot("arrive")
-	# 만나기 전에는 들어온 문으로 되돌아가지 못합니다
-	await _go_to(Vector2(world._data.ferry.door[0], world._data.ferry.door[1]), func() -> bool: return world.speech.showing().has(say.early[1]))
-	if world.passage.busy:
-		return _end("FAIL 만나기 전에 되돌아감")
-	if not await _go_to(Fight._point(world._data.ferry.meet.stand), func() -> bool: return ferry.beat != "arrive"):
+	var rules: Dictionary = world._data.ferry
+	var hasty := _only == "early"
+	await _frames(3)      # 이어하는 판은 첫 장에 자리를 잡습니다
+	if not ferry.parley.came and not await _company(hasty):
 		return false
-	var lines: Array = []
-	while ferry.beat == "meet":
-		await _frames(1)
-		if world.dialog.open and not world.dialog.passed and world.dialog.full():
-			lines.append(world.dialog.showing())
-			_shoot("meet")
-			await _tap(KEY_Q, false)
-	if lines != world._data.ferry.meet.talk.map(func(line: Array) -> String: return line[1]):
-		return _end("FAIL 만남의 대화가 다름 %s" % [lines])
-	await _frames(60)
+	if not await _wait_for("발소리가 들린다", func() -> bool: return ferry.beat == "orcs", 8.0) or not await _listen("orcs", rules.clash.talk, hasty):
+		return false
+	print("손을 잡기까지 말이 없던 시간 %.1f초" % _quiet)
+	if _quiet > HUSH:
+		return _end("FAIL 말이 없는 연출이 %.1f초" % _quiet)
+	# 여기서부터는 예전의 퍼즐 그대로입니다
+	if not await _wait_for("모두 제자리에 선다", func() -> bool: return ferry.folk.values().all(func(one: Traveler) -> bool: return one.id == "runt" or (one.idle() and one.position.distance_to(one.home) < 2.0)), 4.0):
+		return false
+	if world.over or ferry.beat != "load" or ferry.near().size() != 8 or not ferry.folk.runt.following or ferry.folk.runt.held != "" \
+		or world.hero.position.distance_to(Fight._point(rules.clash.start)) > 12.0 or world.hero.staged != "" or ferry.parley._chalk.region_rect.size != ferry.parley._chalk.texture.get_size() \
+		or ferry.folk.values().any(func(one: Traveler) -> bool: return not one.visible or one.motion != "" or not one.held_still.is_empty() or one.z_index != 0 or one.scared or one.rage > 0.0):
+		return _end("FAIL 퍼즐이 시작되는 모습이 다름 %s %s" % [ferry.beat, world.hero.position])
+	await _frames(50)
+	if Sound.music_id != world._data.music[0] or world.sky.color != world.dusk or not world.hud.visible or world.ending.zoom != 1.0:
+		return _end("FAIL 장면이 끝났는데 곡, 빛, 화면이 돌아오지 않음 %s %s" % [Sound.music_id, world.sky.color])
 	_shoot("ready")
 	_pressed = 0
 	_met_at = _clock
+	return true
+
+
+## 엘프와 성직자를 만나 발소리가 들릴 때까지 기다립니다.
+func _company(hasty: bool) -> bool:
+	var ferry := world.ferry
+	var rules: Dictionary = world._data.ferry
+	if ferry.beat != "arrive":
+		return _end("FAIL 처음 마디가 %s" % ferry.beat)
+	_shoot("arrive")
+	if not await _turned_back() or not await _go_to(Fight._point(rules.meet.stand), func() -> bool: return ferry.beat != "arrive"):      # 만나기 전에는 들어온 문으로 되돌아가지 못합니다
+		return false
+	if ["boss", "axe", "club", "runt"].any(func(id: String) -> bool: return ferry.folk[id].visible) or ferry.parley._chalk.visible:
+		return _end("FAIL 둘이 기다리고 있을 때인데 오크나 금이 보임")
+	if not await _listen("meet", rules.meet.talk, hasty):
+		return false
+	return await _linger() if hasty else await _taste()
+
+
+## 장면(beat)의 말을 끝까지 넘기며 들어, 대본(talk)과 같은지 봅니다. hasty 는 글자가 다 나오기도 전에 마구 누르는 사람입니다.
+func _listen(beat: String, talk: Array, hasty: bool) -> bool:
+	var lines: Array = []
+	while world.ferry.beat == beat:
+		await _frames(1)
+		var text := world.dialog.showing()
+		if text == "":
+			continue
+		if lines.is_empty() or lines[-1] != text:
+			lines.append(text)
+		if not world.dialog.passed and (hasty or world.dialog.full()):
+			if world.dialog.full():
+				await _frames(int(_read * 60.0))
+				_shoot(beat)
+			await _tap(KEY_Q, false)
+	return true if lines == talk.map(func(line: Array) -> String: return line[1]) else _end("FAIL %s 의 대화가 다름 %s" % [beat, lines])
+
+
+## 들어온 문으로 되돌아가려 하면 리드가 막아섭니다.
+func _turned_back() -> bool:
+	var rules: Dictionary = world._data.ferry
+	_heard.clear()
+	await _go_to(Vector2(rules.door[0], rules.door[1]), func() -> bool: return world.speech.showing().has(rules.say.early[1]))
+	return _end("FAIL 손을 잡기 전에 되돌아감") if world.passage.busy or not _heard.has(rules.say.early[1]) else true
+
+
+## 기다리는 동안 문까지 가 보고, 돌아와 구운 버섯을 받아먹습니다. 멀리 있는 동안에는 오크들이 오지 않습니다.
+func _taste() -> bool:
+	var ferry := world.ferry
+	var rules: Dictionary = world._data.ferry
+	if world.over or ferry.beat != "wait":
+		return _end("FAIL 만난 뒤의 마디가 %s" % ferry.beat)
+	if not await _turned_back():
+		return false
+	await _frames(int(rules.wait.sec * 60.0))
+	if ferry.beat != "wait" or ferry.parley.came:
+		return _end("FAIL 멀리 있는데 오크들이 옴")
+	world.hero.hp -= 30.0
+	var hp := world.hero.hp
+	ferry.parley._t = 0.0
+	if not await _go_to(Fight._point(rules.meet.elf) + Vector2(-66, 44), func() -> bool: return ferry.target.get("do", "") == "eat" and world.hero.position.x < rules.meet.elf[0] - 40.0):
+		return false
+	await _frames(10)
+	_shoot("offer")
+	await _tap(KEY_Q)
+	for line: Array in rules.wait.treat:
+		if not await _hears(line[1]):
+			return false
+		await _frames(12)
+		_shoot("treat")
+	if world.hero.hp != hp + rules.wait.heal or not ferry.parley.ate:
+		return _end("FAIL 버섯을 먹었는데 체력이 %.0f → %.0f" % [hp, world.hero.hp])
+	return true
+
+
+## 아무것도 하지 않고 기다립니다.
+func _linger() -> bool:
+	for line: Array in world._data.ferry.wait.chat:
+		if not await _hears(line[2]):
+			return false
 	return true
 
 

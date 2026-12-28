@@ -1,6 +1,7 @@
 class_name FerryPanel
 extends Control
 ## 하늘 나룻배의 퍼즐(ferry.gd)이 화면에 띄우는 것: 위쪽 가운데의 표(이쪽·배·저쪽에 우리와 오크가 몇인지), 머리 위의 이름표, 지금 할 수 있는 일, 힌트와 빨리 감기의 키.
+## 퍼즐이 시작되기 전(parley.gd)에는 할 수 있는 일과, 대장 오크가 센 사람의 머리 위에 뜨는 표뿐입니다.
 
 const US := Color("9fd0ff")
 const ORC := Color("b4e06a")
@@ -12,7 +13,7 @@ const FACE := 40.0           # 얼굴 그림의 크기
 const CELL := Vector2(162, 72)
 const GAP := 6.0
 const TOP := 12.0
-const DOES := {"board": "태우기", "off": "내리기", "ride": "타기", "steer": "타기", "cast": "사슬 풀기", "early": "사슬 풀기", "sign": "읽기"}
+const DOES := {"board": "태우기", "off": "내리기", "ride": "타기", "steer": "타기", "cast": "사슬 풀기", "early": "사슬 풀기", "sign": "읽기", "eat": "버섯 받기"}
 
 var ferry: Ferry
 var _strong: FontVariation
@@ -27,9 +28,15 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	if not ferry.on() or ferry.world.cinema.busy or ferry.world.passage.busy or ferry.beat not in ["load", "sail", "danger"]:
+	if not ferry.on() or ferry.world.cinema.busy or ferry.world.passage.busy or ferry.beat not in ["wait", "orcs", "load", "sail", "danger"]:
 		return
 	var said := ferry.world.speech.talking()
+	if ferry.beat in ["wait", "orcs"]:
+		for id: String in ferry.parley.counted:
+			_count(ferry._who(id), ferry.parley.counted[id])
+		if not ferry.target.is_empty() and not said.has(ferry.mark()):
+			_call()
+		return
 	for one: Traveler in ferry.folk.values():
 		if not said.has(one) and ferry.target.get("who", "") != one.id:
 			_name(one)
@@ -114,6 +121,17 @@ func _name(one: Traveler) -> void:
 	draw_string(_strong, (at + Vector2(-wide * 0.5, -5)).round(), one.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, US if one.side == "us" else ORC)
 
 
+## 대장 오크가 센 사람의 머리 위에 뜨는 금빛 표. "하나", "둘", 그다음부터는 모두 "많이"입니다.
+func _count(who: Node2D, word: String) -> void:
+	var at := _above(who)
+	at.y = maxf(at.y, Cinema.BAR + 38.0)      # 키 큰 오크의 표가 검은 띠에 가리지 않게
+	var wide := _strong.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	var box := Rect2(at + Vector2(-wide * 0.5 - 10.0, -30), Vector2(wide + 20.0, 28))
+	pill(self, box.grow(3.0), Color("2a1c18"))
+	pill(self, box, GOLD)
+	draw_string(_strong, (at + Vector2(-wide * 0.5, -10)).round(), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("33261c"))
+
+
 ## 셋이 다 탔으니 가야 할 곳을 가리키는 화살촉.
 func _point_at(who: Node2D) -> void:
 	var at := (_above(who) + Vector2(0, -6.0 + 5.0 * sin(ferry.age * 6.0))).round()
@@ -126,7 +144,7 @@ func _point_at(who: Node2D) -> void:
 ## 지금 할 수 있는 일. 아직 해 보지 않은 손짓에는 누를 키를 함께 적습니다.
 func _call() -> void:
 	var text: String = DOES[ferry.target.do]
-	if ferry.folk.has(ferry.target.who):
+	if ferry.folk.has(ferry.target.who) and ferry.target.do != "eat":
 		text = "%s %s" % [ferry.folk[ferry.target.who].title, text]
 	var key := "" if ferry.used.has(ferry.target.do) else Controls.label("attack")
 	var wide := _strong.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
