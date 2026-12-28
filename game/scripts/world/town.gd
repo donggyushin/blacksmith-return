@@ -255,11 +255,14 @@ func _pick_up() -> void:
 	world.cut_to(world._hero_view())
 
 
-## `-- --map=village_day --from=mill` 은 그 장면이나 이야기의 바로 앞부터 해 보는 인자입니다. 그 앞에 끝나 있어야 할 것과, 맵에 들어서자마자 나오는 장면을 끝난 것으로 적습니다.
+## `-- --map=village_day --from=mill` 은 그 장면이나 이야기의 바로 앞부터 해 보는 인자입니다. 그 앞에 끝나 있어야 할 것과, 표에서 그보다 앞에 있고 저절로 나오는 장면을 끝난 것으로 적습니다.
 func _skip_to(id: String) -> void:
-	var over: Array = story().get_or_add("done", {}).get_or_add(world.place, [])
 	var rows: Array = _rules.get("scenes", []) + _rules.folk.filter(func(row: Dictionary) -> bool: return row.has("talk"))
-	var need: Array = rows.filter(func(row: Dictionary) -> bool: return row.get("open", false) and not row.has("after") and row.id != id).map(func(row: Dictionary) -> String: return row.id)
+	var to := rows.find_custom(func(row: Dictionary) -> bool: return row.id == id)
+	if to < 0:      # 다음 맵까지 이어 하면 그 맵은 처음부터입니다
+		return
+	var over: Array = story().get_or_add("done", {}).get_or_add(world.place, [])
+	var need: Array = rows.slice(0, to).filter(func(row: Dictionary) -> bool: return (row.has("open") or row.has("in") or row.has("away")) and not row.has("after")).map(func(row: Dictionary) -> String: return row.id)
 	var ask: Array = [id]
 	while not ask.is_empty():
 		var one: String = ask.pop_back()
