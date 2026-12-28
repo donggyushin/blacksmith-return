@@ -52,6 +52,8 @@ one "꽃밭의 순한 슬라임을 베어 보기" "FERRY OK" 12000 -- --map=fron
 one "무리마다 따로 사는 길" "PACKS OK" 6000 -- --map=frontier --packs & pids+=($!)
 one "길에서 만나는 몬스터" "MONSTERS OK" 24000 -- --map=mountain_back --monsters --part=slime,knife,sling & pids+=($!)
 one "싸울 때의 동행" "MONSTERS OK" 24000 -- --map=frontier --monsters --part=mate --spot=2820,1780 & pids+=($!)
+one "리드를 불러 함께 싸우기" "KILN OK" 12000 -- --map=frontier --spot=2416,2792 --kiln --part=call & pids+=($!)
+one "숯가마의 세 층 걷기" "KILN OK" 6000 -- --map=kiln --kiln --part=tour & pids+=($!)
 one "놓인 자리에서 싸우는 봇" "MONSTERS OK" 40000 -- --map=frontier --monsters --part=packs --tries=1 & pids+=($!)
 one "몬스터와 싸우는 봇(칼)" "MONSTERS OK" 40000 -- --map=mountain_back --monsters --part=bot --arm=sword --tries=2 & pids+=($!)
 one "몬스터와 싸우는 봇(대검)" "MONSTERS OK" 40000 -- --map=mountain_back --monsters --part=bot --arm=great --tries=2 & pids+=($!)
@@ -65,6 +67,8 @@ one "저장과 이어하기(돌아온 공터부터)" "SAVE OK" 12000 -- --save -
 one "저장과 이어하기(나루터의 하룻밤)" "SAVE OK" 12000 -- --save --part=night & pids+=($!)
 one "저장과 이어하기(모든 맵)" "SAVE OK" 12000 -- --save --part=maps & pids+=($!)
 one "조각만 연 판은 저장하지 않음" "SAVE OK" 3000 -- --map=mountain --save & pids+=($!)
+one "여관의 저녁과 잠자리" "INN OK" 9000 -- --map=inn --inn --early --stop & pids+=($!)
+one "새벽의 꿈과 여관의 아침" "INN OK" 6000 -- --map=inn_morning --inn --stop & pids+=($!)
 failed=0
 for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
 exit $failed

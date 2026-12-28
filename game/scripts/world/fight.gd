@@ -50,6 +50,8 @@ var town := Town.new()
 var herd := Herd.new()
 ## 고블린이 낚아챈 것과, 바닥에 쏟아진 것.
 var loot := Loot.new()
+## 동행을 불러 함께 싸우기(맵 json 의 싸움의 mate_strike). 튕겨 나간 무기들도 여기에 있습니다.
+var tandem := Tandem.new()
 ## 절벽 너머로 멀리 내려다보이는 계곡(맵 json 의 vista). 없으면 null.
 var vista: Vista
 ## 바람에 실려 떠다니는 꽃잎과 홀씨, 구름 그림자(맵 json 의 breeze). 없으면 null.
@@ -294,6 +296,7 @@ func _ready() -> void:
 	plan.world = self
 	add_child(plan)
 	loot.world = self
+	tandem.world = self
 	finds.world = self
 	add_child(finds)
 	if _data.has("finds"):
@@ -314,7 +317,7 @@ func _ready() -> void:
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--village"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -445,8 +448,8 @@ func _retry() -> void:
 	_come_back()      # 마지막 적과 함께 쓰러져 아직 보지 못했으면 여기서 봅니다
 
 
-## index 번째 싸움의 처음으로 돌아갑니다.
-func begin(index: int) -> void:
+## index 번째 싸움의 처음으로 돌아갑니다. going_on 은 앞의 싸움을 막 이기고 그대로 이어지는 것입니다(항복한 적과 떨어진 무기를 치우지 않습니다).
+func begin(index: int, going_on := false) -> void:
 	stroll.stop()
 	grasp.stop()
 	comeback.stop()
@@ -499,7 +502,7 @@ func begin(index: int) -> void:
 	_caught = -1.0
 	_excused = 0
 	_turn_wait = 0.0
-	if guest:
+	if guest and not (going_on and guest.following):      # 따라다니던 동행은 이긴 자리에 그대로 있습니다
 		guest.place(Vector2(_data.guest[1], _data.guest[2]), Vector2.LEFT)
 		guest.following = not _data.has("wake") and not _data.has("lead")
 		guest.lead(_data.get("lead", []), _data.get("pace", Companion.LEAD))
@@ -529,6 +532,7 @@ func begin(index: int) -> void:
 					(foe as Chief).only = arg.trim_prefix("--only=")
 		foe.sneaky = _data.fights[index].get("sneak", false)
 		foe.number = i
+		foe.bout = index
 		foe.group = look.get("pack", 0)
 		if list[i].size() > 4:
 			foe.group = list[i][3]
@@ -536,12 +540,39 @@ func begin(index: int) -> void:
 		foe.seat = TAU * i / maxf(list.size(), 1.0) + 0.6
 		if not _seen.has(index) and _data.fights[index].get("scene", {}).has("sit"):
 			foe.sit(_point(_data.fights[index].scene.sit[i]))
+	tandem.refund()
+	if not going_on:
+		tandem.reset()
+		_seat_beaten(index)
 	ending.stop()
 	cinema.stop()
 	speech.clear()
 	hud.title("", 0.0)
 	if (excuses() > 0 or foes.any(func(f: Bandit) -> bool: return f.roams())) and _grid == null:      # 들키거나 쫓는 순간에 화면이 멈칫하지 않게 미리 만들어 둡니다
 		_make_grid()
+
+
+## 앞의 싸움들에서 항복한 적을, 처음 섰던 자리에 앉혀 둡니다. 쓰러져 다시 하거나 껐다 켰을 때입니다.
+func _seat_beaten(before: int) -> void:
+	for i in mini(before, _data.fights.size()):
+		if not gives_up(i):
+			continue
+		for row: Array in _data.fights[i].enemies:
+			var foe := join(row[0], Vector2(row[1], row[2]), row[3] if row.size() > 3 and row[3] is Dictionary else {})
+			foe.number = foes.size()
+			foe.bout = i
+			foe.sit_beaten(Vector2.DOWN)
+			tandem.lay(foe)
+
+
+## 동행을 부를 수 있고, 적이 죽지 않고 무기를 놓으며 항복하는 싸움인지(맵 json 의 싸움의 mate_strike).
+func gives_up(index: int) -> bool:
+	return index < _data.fights.size() and _data.fights[index].get("mate_strike", false)
+
+
+## 그 싸움에 나오는 칼 든 적의 수.
+func blades_in(index: int) -> int:
+	return _data.fights[index].enemies.filter(func(row: Array) -> bool: return row[0] == "sword").size() if gives_up(index) else 0
 
 
 ## 맵 json 에 적힌 이름의 적. chief 는 대검을 든 우두머리, chief_flail 은 철퇴를 들고 돌아온 우두머리, slime 과 goblin_knife, goblin_sling 은 길에서 만나는 몬스터입니다.
@@ -571,7 +602,7 @@ func join(kind: String, at: Vector2, look := {}) -> Bandit:
 
 func _process(delta: float) -> void:
 	var real := minf(delta, 1.0 / 30.0)
-	var dt := real * coach.pace()
+	var dt := real * coach.pace() * tandem.pace()
 	clock += dt
 	var move := Controls.move()
 	var aim := Vector2.ZERO
@@ -600,6 +631,8 @@ func _process(delta: float) -> void:
 			pass      # 칼을 빼앗긴 맵에서는 공격하지 못합니다
 		elif Input.is_action_just_pressed("skill_1"):
 			hero.press("skill_1")
+		elif Input.is_action_just_pressed("skill_2"):
+			tandem.press()
 		elif Input.is_action_just_pressed("attack"):
 			hero.press("attack")
 		elif Input.is_action_pressed("attack"):
@@ -628,7 +661,7 @@ func _process(delta: float) -> void:
 		move = stroll.move
 	_effects.step(dt, 0.25 if _stop > 0.0 else 1.0)
 	if _stop > 0.0:
-		_stop -= dt
+		_stop -= real * coach.pace()
 	else:
 		hero.step(dt, move if not over else ending.walk, aim)
 		_turn_wait -= dt
@@ -637,6 +670,7 @@ func _process(delta: float) -> void:
 			foe.step(dt)
 			foe.smolder(dt)
 		_fly(dt)
+		tandem.step(real, dt)
 		loot.step(dt)
 		blaze.step(dt)
 		flames.step(dt)
@@ -974,7 +1008,7 @@ func _check() -> void:
 		var left := _pickups.map(func(p: Pickup) -> Vector2: return p.position)
 		foes.clear()
 		hero.bag = Bag.new()       # 가방은 다음 싸움으로 그대로 들고 갑니다
-		begin(fight + 1)
+		begin(fight + 1, true)
 		_keep_items(left)
 		if chief() != null and _data.fights[fight].get("reveal", false):
 			chief().veil()
@@ -1510,7 +1544,7 @@ func _on_path(at: Vector2) -> Vector2:
 func apart(me: Bandit) -> Vector2:
 	var out := Vector2.ZERO
 	for foe in foes:
-		if foe != me and foe.alive():
+		if foe != me and (foe.alive() or foe.state == "yield"):
 			var gap := me.position - foe.position
 			var d := gap.length()
 			if d > 0.1 and d < 90.0:
@@ -1521,6 +1555,10 @@ func apart(me: Bandit) -> Vector2:
 ## 서 있는 몸끼리 겹치지 않게 밉니다. 구르는 동안에는 적 사이를 빠져나갑니다.
 func _keep_apart() -> void:
 	for foe in foes:
+		if foe.beaten() and hero.state != "roll":      # 주저앉아 떠는 적은 밀리지 않습니다. 주인공이 비켜 갑니다
+			var off := hero.position - foe.position
+			if off.length() < 34.0 and off != Vector2.ZERO:
+				hero.position = settle(hero.position + off.normalized() * (34.0 - off.length()))
 		if not foe.alive() or foe.state in ["flung", "lie"] or foe.overhead():      # 뛰어오른 우두머리는 머리 위를 지나갑니다
 			continue
 		if hero.state != "roll":
@@ -1550,7 +1588,7 @@ func assist(from: Vector2, toward: Vector2, firm: bool, reach: float) -> Vector2
 		var off := absf(Rules.ground(toward).angle_to(Rules.ground(to)))
 		if firm and off > deg_to_rad(Rules.ASSIST.limit):
 			continue
-		var cost: float = d + off * (Rules.ASSIST.firm if firm else Rules.ASSIST.loose)
+		var cost: float = d + off * (Rules.ASSIST.firm if firm else Rules.ASSIST.loose) - (Rules.CALL.draw if foe.dizzy() > 0.0 else 0.0)
 		if cost < least:
 			least = cost
 			best = to.normalized()
@@ -1570,6 +1608,7 @@ func hero_strike(rules: Dictionary) -> void:
 	var heavy: bool = slam or rules.get("fling", false)
 	var hits := 0
 	var ambush := false
+	var clean := false      # 휘청이던 적의 무기를 쳐냈습니다
 	var burning := hero.ablaze > 0.0 and hero.has_fire()      # 불은 대검으로 벤 것에만 붙습니다
 	for foe: Bandit in foes.duplicate():
 		if not foe.can_be_hit() or not Rules.in_arc(hero.position, hero.facing, foe.position, foe.radius, rules.reach, rules.arc):
@@ -1582,6 +1621,9 @@ func hero_strike(rules: Dictionary) -> void:
 		if unaware:
 			ambush = true
 			foe.take(foe.hp, way, maxf(rules.push, Rules.AMBUSH.push), true)
+		elif foe.dizzy() > 0.0:
+			clean = true
+			tandem.knock(foe, way, rules.push, true, heavy)
 		else:
 			foe.take(rules.damage, way, rules.push, heavy)
 		foe.spatter(way, 26 if unaware else (22 if heavy else 9), 1.6 if unaware else (1.5 if heavy else 1.0))
@@ -1594,6 +1636,8 @@ func hero_strike(rules: Dictionary) -> void:
 		_stop = maxf(rules.stop, Rules.AMBUSH.stop if ambush else 0.0)
 		_shake = maxf(_shake, maxf(rules.shake, Rules.AMBUSH.shake if ambush else 0.0))
 		Sound.play("hit_heavy" if slam or ambush else rules.get("sound_hit", "hit"))
+	if clean:
+		tandem.savor()
 	if slam:
 		if rules.has("sound_land"):
 			Sound.play(rules.sound_land)
@@ -1637,7 +1681,11 @@ func hero_release() -> void:
 			continue
 		var way := (foe.position - hero.position).normalized() if foe.position != hero.position else hero.facing
 		foe.wound = "fire"
-		foe.take(heat.damage, way, heat.push, true)
+		if foe.dizzy() > 0.0:
+			tandem.knock(foe, way, heat.push, true, true)
+			tandem.savor()
+		else:
+			foe.take(heat.damage, way, heat.push, true)
 		foe.catch_fire(Rules.HERO_FIRE.cling)
 		_flying_embers(foe.position + Vector2(0, -foe.core), way, 12)
 	flare()
@@ -1815,6 +1863,11 @@ func glare() -> float:
 ## 화면을 sec 초 동안 멈춥니다(크게 맞부딪친 순간).
 func freeze(sec: float) -> void:
 	_stop = maxf(_stop, sec)
+
+
+## 크게 맞부딪쳐 화면이 멈춰 있는지.
+func halted() -> bool:
+	return _stop > 0.0
 
 
 func shake(amount: float) -> void:

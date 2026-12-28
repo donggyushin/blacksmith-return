@@ -59,7 +59,7 @@ static func muster(data: Dictionary, list: String) -> void:
 	data.start = [spot.x, spot.y]
 	if data.has("guest"):
 		data.guest = [data.guest[0], data.start[0] - 70.0, data.start[1] + 24.0]
-	data.fights = [{"enemies": line_up(list, Vector2(data.start[0], data.start[1])), "retry": data.start, "wake_near": 420.0}]
+	data.fights = [{"enemies": line_up(list, Vector2(data.start[0], data.start[1])), "retry": data.start, "wake_near": 420.0, "mate_strike": "--mate" in OS.get_cmdline_user_args()}]
 
 
 ## 싸울 자리(주인공이 서는 곳). --spot=x,y 로 정하고, 적지 않으면 산속은 나무 계단 위의 빈터, 다른 맵은 그 맵의 처음 자리입니다.
