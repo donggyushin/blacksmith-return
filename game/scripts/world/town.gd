@@ -897,8 +897,10 @@ func until(done: Callable, sec: float, run: int) -> bool:
 
 
 func _frame(run: int) -> bool:
+	if not is_inside_tree():
+		return false
 	await get_tree().process_frame
-	return run == _run
+	return run == _run and is_inside_tree()      # 말하는 동안 맵을 떠났을 수 있습니다
 
 
 ## 한 장에 지난 시간. 멈춤 화면에서는 가지 않습니다.

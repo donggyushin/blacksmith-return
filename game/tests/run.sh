@@ -67,6 +67,8 @@ one "저장과 이어하기(돌아온 공터부터)" "SAVE OK" 12000 -- --save -
 one "저장과 이어하기(나루터의 하룻밤)" "SAVE OK" 12000 -- --save --part=night & pids+=($!)
 one "저장과 이어하기(모든 맵)" "SAVE OK" 12000 -- --save --part=maps & pids+=($!)
 one "조각만 연 판은 저장하지 않음" "SAVE OK" 3000 -- --map=mountain --save & pids+=($!)
+one "여관의 저녁과 잠자리" "INN OK" 9000 -- --map=inn --inn --early --stop & pids+=($!)
+one "새벽의 꿈과 여관의 아침" "INN OK" 6000 -- --map=inn_morning --inn --stop & pids+=($!)
 failed=0
 for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
 exit $failed

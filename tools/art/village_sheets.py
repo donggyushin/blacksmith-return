@@ -83,6 +83,7 @@ SHEETS = {
     # 마을 사람들의 연기
     ("granny", "clasp"): {"from": "granny", "clip": "clasp", "like": ("granny", "idle")},      # 두 손으로 상대의 손을 잡음
     ("kid_horse", "play"): {"from": "kid_horse", "clip": "play"},      # 나무 말을 달리게 함
+    ("kid_horse", "run"): {"from": "kid_horse", "clip": "run"},      # 나무 말을 안고 뜀
     ("innkeeper", "hide"): {"from": "innkeeper_hide", "clip": "hide", "like": ("innkeeper", "idle")},      # 등 뒤에 주전자를 숨김
     ("innkeeper", "offer"): {"from": "innkeeper_offer", "clip": "offer", "like": ("innkeeper", "idle")},      # 주전자를 내밂
     ("innkeeper", "bang"): {"from": "innkeeper_lid", "clip": "bang", "like": ("innkeeper", "idle"), "swap": {"south-west": "south-east"}},      # 냄비 뚜껑을 숟가락으로 두드림
