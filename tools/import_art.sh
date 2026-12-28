@@ -57,6 +57,10 @@ world="$art/round-2026-12-27-world-map/codex"
 cp "$world/icon_map.png" "$to/ui/"
 # 동행을 부르는 칸(E)의 아이콘과, 첫 마을에서 사고 받는 물건들
 uv run -q --no-project --with pillow --with numpy python -I tools/art/kit_icons.py "$village/kit" "$to/ui" icon_reed icon_bread icon_blanket icon_shoes icon_spoon icon_horse icon_horse_ear
+# 마을의 창에 쓰는 것: 장부, 가게의 나무판과 동전, 좌판에 내놓은 물건의 큰 그림, 망치 표시를 찾았다는 알림
+cp "$village/kit/"{ledger_open,shop_board,coin}.png "$to/ui/"
+for id in bread blanket shoes; do cp "$village/kit/icon_$id.png" "$to/ui/goods_$id.png"; done
+cp "$village/kit/hammer_small.png" "$to/ui/icon_hammer.png"
 # 리드가 장부에 그려 둔 펜 그림
 uv run -q --no-project --with pillow --with numpy python -I tools/art/ledger_sketches.py "$village/kit" "$to/ui"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/world_map.py "$art/round-2026-12-28-camp/codex/map_a.png" "$to/ui/world_map.png" "$to/ui/map_smoke.png"

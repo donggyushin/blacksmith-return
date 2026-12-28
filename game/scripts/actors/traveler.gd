@@ -14,9 +14,9 @@ const SLOW := 200.0       # 이보다 느리게 가라고 하면, 달리는 그�
 const BOUNCE := 9.0
 const LEAP := 0.42        # 한 번 뛰는 시간
 const REED := 166.0       # 리드의 키. 보폭은 키에 맞춰 늘고 줍니다
-const RATE := {"roar": 10.0, "thump": 10.0, "panic": 10.0, "slam": 9.0, "salute": 9.0, "wave": 11.0, "sit": 5.5, "bang": 10.0, "bow": 9.0, "give": 9.0, "clasp": 9.0}      # 1초에 넘기는 장. 적지 않은 동작은 숨쉬기와 같습니다
+const RATE := {"roar": 10.0, "thump": 10.0, "panic": 10.0, "slam": 9.0, "salute": 9.0, "wave": 11.0, "sit": 5.5, "bang": 10.0, "bow": 9.0, "give": 9.0, "clasp": 9.0, "stop": 7.0, "carve": 8.0, "brush": 9.0}      # 1초에 넘기는 장. 적지 않은 동작은 숨쉬기와 같습니다
 const TOP := {"sit": 0.6, "wave": 1.2}      # 선 키의 이만큼까지 차지하는 동작. 말풍선과 이름표가 그 위에 뜹니다
-const LOOP := {"panic": 3, "slam": 8, "salute": 5, "wave": 2, "bow": 8, "give": 12, "clasp": 8}      # 한 번 다 보인 뒤 되풀이할 첫 장. 적지 않으면 처음부터입니다
+const LOOP := {"panic": 3, "slam": 8, "salute": 5, "wave": 2, "bow": 8, "give": 12, "clasp": 8, "stop": 8, "brush": 16}      # 한 번 다 보인 뒤 되풀이할 첫 장. 적지 않으면 처음부터입니다
 const CALM_ACTS := ["idle", "sit"]      # 숨만 쉬는 동작. 여럿이 한 박자로 숨 쉬지 않게, 시작한 때가 아니라 저마다의 나이로 셉니다
 
 static var _faces := {}
@@ -281,6 +281,13 @@ func _gait() -> Array:
 	return ["walk", PACES.get(figure.who, TRUDGE), facing]
 
 
+## 동작을 시작한 지 sec 초일 때 그릴 장. many 는 그 동작의 장 수이고, 한 번 다 보인 뒤에는 LOOP 부터 되풀이합니다.
+static func beat(act: String, sec: float, many: int) -> int:
+	var count := int(sec * RATE.get(act, BREATH))
+	var from := mini(LOOP.get(act, 0), many - 1)
+	return count if count < many else from + (count - many) % (many - from)
+
+
 ## 멈춰 있는 동안 그릴 동작.
 func _act() -> String:
 	for act: String in ["roar", "thump"] if rage > 0.0 else ["panic"] if scared else [motion]:
@@ -307,9 +314,7 @@ func _show() -> void:
 		if figure.row_frames(act, way) == 0:      # 남쪽 한 방향만 있는 동작
 			way = Vector2.DOWN
 		var many := maxi(figure.row_frames(act, way), 1)
-		var beat := hold if hold >= 0 else int((_age if act in CALM_ACTS else _age - _since) * RATE.get(act, BREATH))
-		var from := mini(LOOP.get(act, 0), many - 1)
-		figure.show_frame(act, beat if beat < many else from + (beat - many) % (many - from), way)
+		figure.show_frame(act, mini(hold, many - 1) if hold >= 0 else beat(act, _age if act in CALM_ACTS else _age - _since, many), way)
 	var hop := absf(sin(_age * 7.0)) * glee + (absf(sin(_age * 10.0)) * 0.8 * rage if act == "idle" else 0.0)
 	var puff := 1.0 - 0.16 * _squash * sin(_squash * PI)
 	var body: Node2D = _seated if aboard else figure

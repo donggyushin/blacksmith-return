@@ -57,7 +57,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS      # 가방에서 쓴 것이 뒤의 체력과 칸에도 바로 보이게
 	_body = Coach.font(500)
 	_strong = Coach.font(700)
-	for id: String in ["plate_hero", "plate_reed", "band_hero", "band_reed", "bar_fill", "bar_lag", "ember", "excuse", "button_big", "button_small", "icon_attack", "icon_roll", "icon_skill_1", "icon_reed", "icon_bag", "icon_map", "icon_gold", "icon_sword", "icon_great", "icon_slash", "boss_frame", "boss_fill", "boss_mark"]:
+	for id: String in ["plate_hero", "plate_reed", "band_hero", "band_reed", "bar_fill", "bar_lag", "ember", "excuse", "button_big", "button_small", "icon_attack", "icon_roll", "icon_skill_1", "icon_reed", "icon_bag", "icon_map", "icon_gold", "icon_sword", "icon_great", "icon_slash", "icon_hammer", "boss_frame", "boss_fill", "boss_mark"]:
 		_art[id] = load(ART % id)
 	_cap_box = key_box("key_small", 8, 7, 11)
 	_shade.color = Color(0.03, 0.02, 0.03, 0.0)

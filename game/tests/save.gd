@@ -510,6 +510,52 @@ func _village() -> void:
 	await _frames(5)
 	_check("멈춤 화면의 처음부터는 해 지기 전의 마을이고, 장부도 다시 들고 있다 (%s, %s, %s, 장부 %d, %s)" % [world.daylight.hour, Sound.music_id, world.homes.looks().inn, world.hero.bag.count("ledger"), world.passage.tale], world.daylight.hour == "gold" and not world.town.did("meet") and world.hero.bag.count("ledger") == 1 \
 		and world.homes.looks().inn[1] and Sound.music_id == "echoes_of_home")
+	world.hero.bag.earn(50)
+	await _go("village_day")
+	await _settled_town("wake")
+	await _same("이튿날 여관 앞")
+	await _trade(["haggle", "praise", "quit"])
+	_check("빵값을 깎아만 두고 나왔다", not world.town.did("bread") and world.town.story().deals.bread == 5 and not world.over)
+	await _same("빵값을 깎아만 두고 나온 뒤")
+	var gold := world.hero.bag.gold
+	await _trade(["buy"])
+	_check("껐다 켜도 깎아 둔 값에 산다 (금화 %d → %d, 빵 %d)" % [gold, world.hero.bag.gold, world.hero.bag.count("bread")], world.town.did("bread") and world.hero.bag.count("bread") == 5 and world.hero.bag.gold == gold - 5)
+	for id: String in ["herbs", "goods", "scale"]:
+		world.town.mark(id)
+	world.hero.position = Vector2(2520, 2720)
+	await _frames(5)
+	world.town.play(world.town._with("smith"))
+	await _until(func() -> bool: return world.dialog.showing() == "……우리 집에도 이런 거 있었는데.")
+	await _reopen()
+	_check("대장간의 장면 도중에 껐으면 그 장면을 처음부터 다시 본다", not world.town.did("smithy") and not world.town._with("smith").is_empty() and world.town.folk.smith.motion == "carve")
+	for id: String in ["smithy", "outside", "villager_well", "kid"]:
+		world.town.mark(id)
+	await _frames(5)
+	await _same("표시 셋 가운데 둘을 본 뒤")
+	_check("남은 하나만 새로 할 이야기가 있다", world.town.news(world.town._now.innkeeper) and not world.town.news(world.town._now.kid) and not world.town.did("creak"))
+	world.town.mark("innkeeper")
+	await _settled_town("creak")
+	world.hero.position = Vector2(4400, 860)
+	await _frames(5)
+	world.town.play(world.town._with("granny"))
+	await _settled_town("mill")
+	await _same("풍차의 이야기가 끝난 뒤")
+	_check("뒷산에서 연기가 오르고, 막내는 풍차 곁에, 토비는 돌계단 밑에 있으며, 뒷산으로 가는 길이 열려 있다", world.town.stage._kiln.burning("") and world.town.folk.kid.position.distance_to(world.town.folk.granny.position) < 120.0 \
+		and world.town.folk.priest.position.distance_to(Vector2(4530, 1446)) < 10.0 and world._data.exits.filter(world.town.holds).size() == 1)
+
+
+## 빵집 주인에게 말을 걸어, 가게 창에서 picks 를 차례로 고릅니다. 고르는 손과 여러 가지로 사 보는 것은 tests/village.gd 가 봅니다.
+func _trade(picks: Array) -> void:
+	world.hero.position = Vector2(3590, 2470)
+	await _frames(5)
+	world.town.play(world.town._with("baker"))
+	var shop: Shop = world.town.stage.shop
+	for one: String in picks:
+		await _until(func() -> bool: return shop.asking)
+		shop.answer = one
+		shop.asking = false
+	await _until(func() -> bool: return not world.over)
+	await _frames(5)
 
 
 ## 마을의 장면 id 를 끝까지 보고, 사람들이 제자리로 돌아갈 때까지 기다립니다.

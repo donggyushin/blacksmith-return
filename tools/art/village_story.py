@@ -120,35 +120,202 @@ ARRIVAL = {"exits": [{"at": [3480, 1542], "near": 46, "to": "inn", "after": "thu
     ],
 }}
 
-# --- 이튿날 -------------------------------------------------------------------
-DAY = {"town": {
-    "chapter": "village", "bare": True,
+# --- 이튿날, 낮 ---------------------------------------------------------------
+# 가게(scripts/world/village_day.gd). 열쇠는 그 가게의 장면의 id. 말을 잘 들으면 상인마다 약한 데가 보입니다
+def turn_away(hero, reed):
+    """둘이 돌아서서 두 걸음 갑니다. 도로 오는 것은 come_back."""
+    return {"go": {"hero": [hero[0], hero[1] + 58, 0, 1, 120], "reed": [reed[0], reed[1] + 58, 0, 1, 120]}, "face": {"hero": [0, 1], "reed": [0, 1]}, "wait": 0.8}
+
+
+def come_back(hero, reed):
+    return {"go": {"hero": [*hero, 0, -1, 170], "reed": [*reed, 0, -1, 170]}, "wait": 0.3}
+
+
+def gather(hero, reed, view, mark):
+    """둘이 살펴볼 물건을 가리지 않는 자리에 서고, 그 표시를 크게 봅니다."""
+    return [{"go": {"hero": [*hero, 190], "reed": [*reed, 190]}, "view": [*view, 0.8], "still": True, "wait": 0.2}, {"mark": mark, "wait": 0.7}]
+
+
+BREAD, HERBS, GOODS = [(3560, 2478), (3652, 2494)], [(4238, 2624), (4142, 2640)], [(4660, 2498), (4752, 2514)]      # 가게마다 후치와 리드가 서는 자리
+SHOPS = {
+    "bread": {"title": "빵집", "label": "빵 다섯 개", "goods": [["bread", 5]], "price": 10, "soft": "praise", "calls": {"반만": 5}, "ways": {
+        "praise": [["hero", "우아, 진짜 맛있어요! 제가 먹어 본 빵 중에 제일요!", "", "baker"], ["baker", "그, 그래요? 하하! 에이, 반만 받지 뭐!", {"leap": ["baker"]}, "hero"]],
+        "plea": [["hero", "저희가 며칠을 굶었거든요…….", "", "baker"], ["baker", "어제 여관에서 네 그릇 먹었다던데요?", "", "hero"],
+                 ["reed", "그건 저 사람이고요.", {"leap": ["priest"], "face": {"priest": "reed"}}, "priest"]],
+        "leave": [turn_away(*BREAD), ["baker", "네, 또 와요!", "", [0, 1]], ["hero", "……안 잡네?", "", "reed"], come_back(*BREAD)]}},
+    "herbs": {"title": "약초 가게", "label": "회복약 세 병", "goods": [["potion", 3]], "price": 18, "soft": "plea", "calls": {"반만": 9}, "ways": {
+        "praise": [["hero", "약병이 참 예쁘네요!", "", "herbalist"], ["herbalist", "응? 병은 빌려주는 거야. 다 먹으면 갖다줘.", "", "hero"]],
+        "plea": [["hero", "그저께는 절벽에서 잤어요.", "", "herbalist"], ["herbalist", "절벽에서! 아이고, 가져가, 가져가. 반만 내.", "", "hero"],
+                 ["reed", "……너 재능 있다.", "", "hero"], ["hero", "진짜로 절벽에서 잤잖아.", "", "reed"]],
+        "leave": [turn_away(*HERBS), ["herbalist", "그래, 안 아프면 안 사는 게 제일이지.", "", "hero"], ["hero", "……맞는 말씀인데?", "", "reed"], come_back(*HERBS)]}},
+    "goods": {"title": "잡화점", "label": "털담요 네 장과 신발", "goods": [["blanket", 4], ["shoes", 1]], "price": 34, "soft": "leave", "calls": {"서른!": 30, "스물!": 20, "열일곱!": 17}, "ways": {
+        "praise": [["hero", "담요가 폭신폭신하네요!", "", "merchant"], ["merchant", "그렇죠? 그래서 비싼 겁니다.", "", "hero"]],
+        "plea": [["hero", "돈이 조금 모자라서요…….", "", "merchant"], ["merchant", "저도요.", "", "hero"]],
+        "leave": [turn_away(*GOODS), ["merchant", "아, 아니, 손님! 서른! 스물! ……열일곱! 양말도 드릴게요!", {"leap": ["merchant"]}, [0, 1]], come_back(*GOODS)]}},
+}
+
+
+def shopping(who, spots, view, hello):
+    """가게 앞에 서서 인사를 듣고 창을 펴기까지."""
+    way = (1, -0.4) if who == "herbalist" else (0, -1)
+    front = {name: [*at, *way, 190] for name, at in zip(("hero", "reed"), spots)}
+    return [{"go": front, "view": [*view, 1, 0.8], "wait": 0.5}, *hello, {"do": "shop"}]
+
+
+WAKE = [
+    # 서쪽 다리로 마을 사람 둘이 빈 수레를 끌고 나갑니다(소굴에 남은 제 물건을 찾으러)
+    {"put": {"villager_b": [1690, 1734, -1, 0], "villager_c": [1950, 1742, -1, 0], "hero": [3480, 1580, 0, 1], "reed": [3586, 1606, -1, 0.3]}, "do": "cart", "view": [1480, 1650, 1, 0],
+     "go": {"villager_b": [1180, 1736, -1, 0, 96], "villager_c": [1440, 1744, -1, 0, 96]}, "wait": 2.6},
+    {"do": "cart_gone", "hide": ["villager_b", "villager_c"], "view": [3490, 1600, 1.3, 0], "motion": {"hero": "stretch"}, "wait": 1.2},
+    ["hero", "잘 잤다! 진짜 조용하네.", "", [0, 1]],
+    ["reed", "장부터 보자. 얼어붙은 호수까지 가려면 빵에, 약에, 담요에…….", {"motion": {"hero": ""}}, [-0.4, 1]],
+    ["reed", "신발도. 발가락 나왔어.", "", "hero"],
+    ["hero", "시원하고 좋은데?", "", [0, 1]],
+    ["reed", "얼음 위에서도 그 소리 하나 보자. 깎는 건 내가 가르쳐 줄게. 상인마다 약한 데가 있거든. 말을 잘 들어 봐."],
+]
+# 셋을 다 산 뒤, 잡화점의 저울에서 망치 표시를 봅니다
+SCALE = [
+    {"go": {"hero": [4714, 2498, 0.3, -1, 150], "reed": [4806, 2520, -0.3, -1, 150]}, "view": [4742, 2370, 1.4, 0.9], "mark": "scale", "wait": 0.5},
+    ["hero", "어? 이 망치 표시, 여관 주전자에도 있었는데.", "", [0.3, -1]],
+    ["merchant", "……아, 그거요. 이 마을 쇠붙이엔 다 있어요. 대장장이 영감님 표시거든요.", "", "hero"],
+    ["hero", "대장간이 있어요?", {"mark": ""}, "merchant"],
+    ["merchant", "있죠. ……있기는 하죠. 다리 곁에, 연기 안 나는 집이요.", {"view": [2640, 2240, 0.85, 0]}, "hero"],
+    ["hero", "잘됐다! 리드, 칼 갈러 가자. 이가 세 군데나 나갔어.", {"view": [4742, 2420, 1.1, 0], "motion": {"hero": "offer"}, "sound": ["sheath_rap", -7]}, "reed"],
+    {"face": {"reed": [0, 1]}, "wait": 0.6},                        # 제 허리를 슬쩍 내려다봅니다
+    ["reed", "……굳이? 큰 거 있잖아.", "", "hero"],
+    ["hero", "대검으로 빵을 썰면 다 타잖아.", {"motion": {"hero": ""}}, "reed"],
+    ["reed", "……그래. 가자, 가."],
+]
+# 식은 대장간. 후치가 모루의 먼지를 쓸자, 숟가락을 깎던 손이 처음으로 멈춥니다
+SMITHY = [
+    {"go": {"hero": [2538, 2712, -1, -0.6, 190], "reed": [2352, 2738, 1, -0.6, 190]}, "view": [2520, 2600, 1.15, 0.9], "soften": -9, "still": True, "wait": 0.2},
+    ["hero", "계세요? 칼 좀 갈 수 있을까요?", "", "smith"],
+    ["smith", "숟가락이면 있다."],
+    ["hero", "아뇨, 칼이요. 여기 대장간 맞죠?", "", "smith"],
+    ["smith", "대장간이었지. 지금은 숟가락 가게다."],
+    {"go": {"reed": [2292, 2748, -1, 0.4, 90]}, "wait": 0.7},      # 옆걸음으로 서서 허리를 가립니다
+    ["reed", "들었지? 아쉽게 됐네. 가자, 후배.", "", [-1, 0.4]],
+    ["hero", "……왜 그렇게 서 있어?", "", "reed"],
+    ["reed", "담이 결려서.", "", [-1, 0.4]],
+    {"go": {"hero": [2602, 2642, 1, 0, 120]}, "face": {"reed": [-1, 0.4]}, "view": [2560, 2600, 1.25, 1.2], "still": True, "wait": 0.25},
+    {"motion": {"hero": "brush"}, "wait": 0.55, "sound": ["cloth_wipe", -6]},
+    {"do": "dust", "wait": 0.9},
+    ["hero", "……우리 집에도 이런 거 있었는데.", "", [1, 0]],                                   # ★
+    {"motion": {"smith": "stop"}, "view": [2520, 2600, 1.5, 1.6], "soften": -40, "wait": 2.9, "firm": True},      # 깎는 소리가 그칩니다
+    {"motion": {"smith": "-stop"}, "wait": 1.0},
+    ["smith", "……손 더러워진다. 가라.", {"motion": {"smith": "carve"}}],
+    {"motion": {"hero": ""}, "wait": 0.2},
+]
+# 언덕 위의 풍차. 마을이 왜 고쳐 달라는 말을 하지 못하는지
+MILL = [
+    {"go": {"hero": [4382, 836, 1, -0.2, 190], "reed": [4286, 822, 1, 0, 190]}, "view": [4410, 640, 0.9, 1.0], "do": "smoke", "soften": -8, "still": True, "wait": 0.2},
+    ["granny", "저 축도 그 사람 솜씨야. 삐걱거려도, 서른 해를 돌았지.", "", [-0.3, -1]],
+    ["hero", "왜 다들 고쳐 달란 말을 못 하세요?", {"view": [4420, 760, 1.25, 1.2]}, "granny"],
+    ["granny", "……칼을 만들어 달라고 조른 게, 우리거든.", {"motion": {"granny": "clasp"}}, "hero"],
+    ["granny", "평생 냄비랑 호미만 만들던 사람이야. 도적이 무섭다고, 온 마을이 찾아가 빌었어.", "", "hero"],
+    ["granny", "열두 자루를 다 만든 날 밤에, 도적들이 먼저 와서 통째로 가져갔지.", "", "hero"],
+    ["granny", "그러고는 그 칼을 들고 다시 왔어. 우리 마을로.", "", "hero"],
+    {"do": "creak", "soften": -40, "view": [4410, 470, 1, 1.5], "wait": 2.8, "firm": True},      # 삐걱. 삐걱. 풍차 도는 소리만
+    {"view": [4420, 760, 1.25, 1.0], "wait": 0.8},
+    ["granny", "그날부터 망치 소리가 끊겼어. ……미안하단 말도, 아직 못 했네.", "", [-1, 0.6]],
+    {"face": {"reed": [0.2, -1]}, "wait": 0.5},
+    ["reed", "……먼지가 많네. 여기.", "", [0.2, -1]],
+    {"motion": {"granny": ""}, "put": {"kid": [4640, 1130, 0, -1]}, "go": {"kid": [4530, 868, -1, -0.1, 330]}, "soften": -4, "still": True},
+    ["kid", "형! 뒷산 숯가마에서 연기가 나요! 숯 굽는 아저씨는 작년에 이사 갔는데!", {"leap": ["kid"]}, "hero"],
+    {"view": [5460, 2600, 1, 0], "put": {"priest": [4530, 1446, 1, -0.3]}, "wait": 0.15},      # 남동쪽 뒷산의 연기. 그 사이 토비가 돌계단 밑까지 옵니다
+    {"view": [5708, 2420, 1.3, 1.5], "wait": 2.2},
+    ["reed", "……소굴에서 달아난 녀석들이네. 갈 데가 없었겠지.", {"view": [4410, 740, 1.15, 0]}, [1, 0.5]],
+    ["hero", "그럼 그 칼들도 거기 있는 거야?", "", "reed"],
+    ["reed", "되찾아서 어쩌게. 그 아저씨, 반가워할 것 같아?", "", "hero"],
+    ["hero", "몰라. 그래도 나쁜 사람들 손에 있는 것보단 낫잖아.", "", "reed"],
+    ["reed", "……그건 그렇지. 가자.", "", "hero"],
+]
+BOUGHT = ["bread", "herbs", "goods"]
+MARKS = ["villager_well", "kid", "innkeeper"]       # 우물, 그네, 주전자의 망치 표시(village_day.gd 의 MARKS 와 같음)
+DAY = {"exits": [{"at": [5980, 2930], "near": 70, "to": "kiln", "after": "mill"}], "town": {
+    "chapter": "village", "stage": "village_day", "bare": True, "shops": SHOPS,
+    "states": [
+        {"props": {"stool": False}, "loop": {"birds": ["morning_birds", -9]}},      # 대장장이의 그림에 걸상이 들어 있습니다
+    ],
     "folk": [
         {"id": "reed", "follow": 0},
-        {"id": "villager_well", "who": "villager_a", "at": [4610, 2090], "face": [-1, 0], "again": "살살 올리면 돼요. 살살.", "talk": [
+        {"id": "villager_b", "at": [1690, 1734], "until": "wake"}, {"id": "villager_c", "at": [1950, 1742], "until": "wake"},
+        # 광장의 좌판. 빵집 주인과 잡화 상인은 좌판 뒤에, 약초 할아버지는 좌판 곁에 섭니다(말린 약초에 얼굴이 가려서)
+        {"id": "baker", "at": [3590, 2386], "face": [0, 1], "reach": 200, "do": "빵 사기", "until": "bread"},
+        {"id": "baker", "at": [3590, 2386], "face": [0, 1], "reach": 200, "after": "bread", "again": "또 와요! 저녁 빵은 더 기가 막힐 거예요!"},
+        {"id": "herbalist", "at": [4336, 2572], "face": [-0.4, 1], "reach": 150, "do": "약 사기", "until": "herbs"},
+        {"id": "herbalist", "at": [4336, 2572], "face": [-0.4, 1], "after": "herbs", "again": "밥은 꼭 챙겨 먹고 다녀."},
+        {"id": "merchant", "at": [4690, 2406], "face": [0, 1], "reach": 200, "do": "담요와 신발 사기", "until": "goods"},
+        {"id": "merchant", "at": [4690, 2406], "face": [0, 1], "reach": 200, "after": "goods", "again": "손님! 또 오세요! 꼭이요!"},
+        {"id": "priest", "at": [3806, 2446], "face": [-1, -0.2], "again": "빵 냄새는 공짜라고 합니다!", "until": "mill"},
+        {"id": "priest", "at": [4530, 1446], "face": [1, -0.3], "again": "걱정 마십시오! 빵은 제가 지킵니다!", "after": "mill"},      # 돌계단 밑까지 배웅을 나옵니다
+        # 망치 표시가 있는 셋. 대장간을 나와 걸으며 하던 말이 끝나면 하나씩 반짝입니다
+        {"id": "villager_well", "who": "villager_a", "at": [4610, 2090], "face": [-1, 0], "again": "물맛이 좋아요. 한 모금 하고 가요.", "until": "outside"},
+        {"id": "villager_well", "who": "villager_a", "at": [4610, 2090], "face": [-1, 0], "glint": [4642, 1950], "after": "outside", "again": "살살 올리면 돼요. 살살.", "talk": [
+            *gather((4526, 2066, 1, -0.3), (4452, 2122, 1, -0.3), (4580, 2040, 1.3), "well"),
             ["hero", "두레박 고리에도 있네. 어, 끈으로 묶어 놨어요?"],
             ["villager_well", "고리가 닳아서요. 살살 올리면 돼요."],
-            ["hero", "고쳐 달라고 하시죠. 대장장이 계시잖아요."],
+            ["hero", "고쳐 달라고 하시죠. 대장장이 계시잖아요.", {"mark": ""}],
             ["villager_well", "그 영감님한테요? ……아유, 못 해요. 미안해서."]]},
-        {"id": "elf", "at": [3830, 2090], "face": [0, 1], "motion": "sit", "again": "가만히 앉아 있으면, 이것도 그네예요."},
-        {"id": "kid", "at": [3930, 2110], "face": [-1, 0], "again": "할아버지 속상하면 안 돼요.", "talk": [
+        {"id": "elf", "at": [3830, 2090], "face": [0, 1], "motion": "sit", "again": "이 나무는 이 마을보다 나이가 많아요.", "until": "kid"},
+        {"id": "elf", "at": [3830, 2090], "face": [0, 1], "motion": "sit", "again": "가만히 앉아 있으면, 이것도 그네예요.", "after": "kid"},
+        {"id": "kid", "who": "kid_horse", "like": "kid", "at": [3930, 2110], "face": [-1, 0], "again": "번개도 그네 타고 싶대요.", "until": "outside"},
+        {"id": "kid", "who": "kid_horse", "like": "kid", "at": [3930, 2110], "face": [-1, 0], "glint": [3904, 1940], "after": "outside", "until": "mill", "again": "할아버지 속상하면 안 돼요.", "talk": [
+            *gather((3998, 2196, -0.8, -0.6), (3742, 2190, 0.9, -0.5), (3872, 2080, 1.3), "swing"),
             ["kid", "이 그네도 대장장이 할아버지가 만들어 줬어요. 근데 사슬이 끊어져서 못 타요."],
-            ["elf", "저는 탈 수 있어요. 가만히 앉아 있으면요."],
+            ["elf", "저는 탈 수 있어요. 가만히 앉아 있으면요.", {"mark": ""}],
             ["hero", "그건 그냥 앉아 있는 거잖아요."],
             ["kid", "고쳐 달라고 하면 안 된대요. 할아버지 속상하다고."]]},
-        {"id": "innkeeper", "at": [3290, 1620], "face": [-1, 0.3], "again": "차 한잔하고 가요.", "talk": [
+        {"id": "kid", "who": "kid_horse", "like": "kid", "at": [4530, 868], "face": [-1, -0.1], "after": "mill", "again": "뒷산은 동쪽 길로 쭉 가면 돼요!"},      # 풍차 곁에 남습니다
+        {"id": "innkeeper", "at": [3290, 1620], "face": [-1, 0.3], "again": "빵은 광장에 나와 있어요. 얼른 가요, 금방 동나요.", "until": "outside"},
+        {"id": "innkeeper", "at": [3290, 1620], "face": [-1, 0.3], "glint": [3204, 1556], "after": "outside", "again": "차 한잔하고 가요.", "talk": [
+            *gather((3114, 1642, 1, -0.3), (3034, 1672, 1, -0.3), (3190, 1600, 1.35), "kettle"),
             ["innkeeper", "이거요? 나 혼인할 때 그 양반이 만들어 준 거예요. 스물두 해 됐나."],
             ["hero", "물이 새도 계속 쓰시네요."],
-            ["innkeeper", "새 걸 사면, 그 양반이 볼 거 아니에요."],
+            ["innkeeper", "새 걸 사면, 그 양반이 볼 거 아니에요.", {"mark": ""}],
             ["innkeeper", "……그래서 숟가락만 사요. 벌써 한 통이에요."]]},
+        {"id": "smith", "at": [2430, 2640], "face": [1, 1], "motion": "carve", "noise": ["carve", [2, 13], "carve", -13], "still": True, "reach": 130, "until": "smithy"},
+        {"id": "smith", "at": [2430, 2640], "face": [1, 1], "motion": "carve", "noise": ["carve", [2, 13], "carve", -13], "still": True, "reach": 130, "after": "smithy", "again": "숟가락이면 있다."},
+        {"id": "granny", "at": [4486, 806], "face": [-1, 0.6], "again": "바람 쐬러 왔나. 천천히 있다 가.", "until": "creak"},
+        {"id": "granny", "at": [4486, 806], "face": [-1, 0.6], "again": "조심해서 다녀와.", "after": "creak"},
     ],
     "scenes": [
-        {"id": "creak", "open": True, "after": ["villager_well", "kid", "innkeeper"], "how": "bubble", "talk": [["reed", "저 풍차, 소리가 왜 저래?", {"sound": "windmill_creak"}]]},
+        {"id": "wake", "open": True, "talk": WAKE},
+        {"id": "bread", "with": "baker", "talk": shopping("baker", BREAD, (3900, 2370), [["baker", "어서 와요! 오늘 빵은 내가 봐도 기가 막혀요. 냄새 좀 맡아 봐요!", "", "hero"]])},
+        {"id": "herbs", "with": "herbalist", "talk": shopping("herbalist", HERBS, (4440, 2520), [["herbalist", "아이고, 젊은 사람들이 어디를 그렇게 다쳐서……. 밥은 먹고 다녀?", "", "hero"]])},
+        {"id": "goods", "with": "merchant", "talk": [*shopping("merchant", GOODS, (5000, 2390), [
+            ["merchant", "손님! 가지 마세요! 아직 아무것도 안 보셨잖아요!", "", "hero"], ["hero", "……지금 왔는데요.", "", "merchant"]]),
+            {"motion": {"hero": "reach"}, "face": {"hero": [0, 1]}, "view": [4700, 2420, 1.2, 0.7], "wait": 1.2},      # 그 자리에서 신발을 갈아 신습니다
+            ["hero", "우아, 발가락이 안 보여!", {"motion": {"hero": ""}}, [0, 1]]]},
+        {"id": "scale", "in": [4440, 2400, 4960, 2640], "after": BOUGHT, "talk": SCALE},      # 잡화점에서 마지막으로 샀으면 바로 이어집니다
+        {"id": "gleam", "open": True, "after": BOUGHT, "until": "scale", "how": "bubble", "talk": [["hero", "(어? 잡화점 저울에서 뭐가 반짝였는데.)"]]},
+        {"id": "smithy", "with": "smith", "after": "scale", "talk": SMITHY},
+        {"id": "outside", "away": [2598, 2640, 210], "after": "smithy", "how": "bubble", "whole": True, "talk": [
+            ["reed", "칼 가는 데가 여기뿐이냐. 다음 마을에서 갈면 돼."], ["hero", "리드. 거기 있던 거, 다 먼지투성이였잖아."], ["hero", "근데 망치만 반짝거렸어."], ["reed", "……그래서?"],
+            ["hero", "우리 아버지도 그랬거든."], ["hero", "쉬는 날에도 망치는 닦으셨어. 그거 하나는 기억나."], ["hero", "그만두고 싶은 사람은, 망치 안 닦아."]]},
+        {"id": "creak", "open": True, "after": MARKS, "talk": [
+            {"view": [4400, 520, 0.9, 0], "do": "creak", "wait": 2.5}, ["reed", "저 풍차, 소리가 왜 저래?", {"view": ["hero", 1.1, 0]}, [0.2, -1]]]},
+        {"id": "mill", "with": "granny", "after": "creak", "talk": MILL},
+        {"id": "guard", "in": [4500, 1090, 4760, 1760], "after": "mill", "how": "bubble", "talk": [["priest", "저는 이 마을의 빵을 지키고 있겠습니다."], ["reed", "……가자. 뒷산은 동쪽 길 끝이야."]]},
+    ],
+    "looks": [{"id": "scale_spot", "at": [4756, 2300], "up": 0, "glint": True, "after": BOUGHT, "until": "scale", "talk": []}],
+    "bounds": [
+        {"edge": [2480, 2690, 540], "until": "scale", "say": [["reed", "그쪽엔 볼 거 없어. 장은 광장에서 봐."]]},
+        {"edge": [5980, 2930, 400], "until": "mill", "say": [["reed", "거긴 뒷산이야. 볼일 없어."]]},
+        {"edge": [5500, 420, 330], "say": [["reed", "거긴 내일 갈 길이야."]]},
+        {"edge": [200, 1760, 330], "say": [["reed", "거긴 우리가 온 길이잖아."]]},
     ],
     "nudges": [
-        {"wait": 30, "say": [["reed", "우물 쪽은 봤어?"]], "until": "villager_well"},
-        {"wait": 30, "say": [["reed", "큰 나무 밑에 그네가 있던데."]], "until": "kid"},
-        {"wait": 30, "say": [["reed", "여관 앞에서 찻물 끓이던데. 그 주전자 말이야."]], "until": "innkeeper"},
+        {"wait": 30, "until": "bread", "say": [["reed", "빵은 저기, 붉은 천막이야."]]},
+        {"wait": 30, "until": "herbs", "say": [["reed", "약도 사야지. 초록 천막."]]},
+        {"wait": 30, "until": "goods", "say": [["reed", "담요랑 네 신발. 파란 천막이 잡화점이야."]]},
+        {"wait": 30, "after": "gleam", "until": "scale", "say": [["hero", "(잡화점 저울에서 뭐가 반짝였는데…….)"]]},
+        {"wait": 30, "after": "scale", "until": "smithy", "say": [["hero", "다리 곁에, 연기 안 나는 집이랬지?"]]},
+        {"wait": 30, "after": "outside", "until": "villager_well", "say": [["reed", "우물 쪽은 봤어?"]]},
+        {"wait": 30, "after": "outside", "until": "kid", "say": [["reed", "큰 나무 밑에 그네가 있던데."]]},
+        {"wait": 30, "after": "outside", "until": "innkeeper", "say": [["reed", "여관 앞에서 찻물 끓이던데. 그 주전자 말이야."]]},
+        {"wait": 30, "after": "creak", "until": "mill", "say": [["hero", "언덕 위 풍차 말이야. 가까이 가 보자."]]},
+        {"wait": 25, "after": "mill", "say": [["reed", "뒷산은 동쪽 길 끝이야. 연기 보이지?"]]},
     ],
 }}
 

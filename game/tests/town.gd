@@ -4,6 +4,7 @@ extends Node
 ## 할 이야기가 있는 사람과 살펴볼 것을 가까운 차례로 찾아가 모두 이야기하고, 들어서면 시작되는 장면의 자리를 차례로 지나고, 더 할 것이 없으면 나가는 문으로 갑니다. 다음 맵도 틀을 쓰면 거기서 이어 합니다.
 ## 끝까지 가면 TOWN OK, 막히면 TOWN FAIL. 맵마다 따로 볼 것이 있는 시험(village.gd)은 이것을 이어받아 run 만 고쳐 쓰고 손은 빌려 씁니다.
 ##   --read=0.5   말마다 읽는 시간(초).   --every=0.1   촘촘히 찍음. --beat=welcome 을 더하면 그 장면이 나오는 동안만.   --stop   맵이 바뀌면 멈춤.
+##   --until=scale   그 장면이나 이야기가 끝나면 멈춤. 게임의 --from=smithy(그 앞부터 시작함. town.gd 의 _skip_to)와 함께 쓰면 한 대목만 봅니다.
 
 const STEP := 12.0      # 가려는 자리에 이만큼 가까우면 다 온 것으로 봅니다
 
@@ -22,6 +23,7 @@ var _every := 0.0
 var _beat := ""
 var _read := 0.5
 var _stop := false
+var _until := ""
 var _next := 0.0
 var _down: Array[Key] = []
 ## 말풍선과 대화 창에 나온 말들.
@@ -40,6 +42,8 @@ func _ready() -> void:
 			_beat = arg.trim_prefix("--beat=")
 		elif arg.begins_with("--read="):
 			_read = float(arg.trim_prefix("--read="))
+		elif arg.begins_with("--until="):
+			_until = arg.trim_prefix("--until=")
 		elif arg == "--stop":
 			_stop = true
 	await frames(1)
@@ -77,6 +81,8 @@ func finish(between := Callable()) -> bool:
 	while await settled():
 		if gone():
 			return true
+		if _until != "" and town.did(_until):
+			return end("OK %s 까지, %.0f초" % [_until, _clock])
 		if many > 0 and between.is_valid() and not await between.call(many):
 			return false
 		many += 1
@@ -91,10 +97,13 @@ func finish(between := Callable()) -> bool:
 			continue
 		var scene := ahead()
 		if scene.is_empty():
-			return true
-		var area: Array = scene["in"]
-		var middle := world.settle(Vector2(area[0] + area[2], area[1] + area[3]) * 0.5)
-		if not await go(func() -> Vector2: return middle, func() -> bool: return gone() or town.did(scene.id)):
+			if town._whole == "":
+				return true
+			if not await wait_for("걸으며 하는 말이 끝나기", func() -> bool: return gone() or town._whole == "", 60.0):      # 다 들어야 끝나는 말풍선(whole)
+				return false
+			continue
+		var spot := _into(scene)
+		if not await go(func() -> Vector2: return spot, func() -> bool: return gone() or town.did(scene.id) or town._whole == scene.id):
 			return false
 	return false
 
@@ -117,12 +126,25 @@ func errand() -> String:
 	return best
 
 
-## 들어서면 시작되는 장면 가운데 아직 보지 않은 첫 장면. 없으면 {} 입니다.
+## 들어서거나 멀어지면 시작되는 장면 가운데 아직 보지 않은 첫 장면. 없으면 {} 입니다.
 func ahead() -> Dictionary:
 	for scene: Dictionary in world._data.town.get("scenes", []):
-		if scene.has("in") and not town.did(scene.id) and town.holds(scene):
+		if (scene.has("in") or scene.has("away")) and not town.did(scene.id) and town.holds(scene) and town._whole != scene.id:
 			return scene
 	return {}
+
+
+## 그 장면이 시작되는 자리. 멀어지면 시작되는 것은 주인공에게서 가장 가까운 바깥입니다.
+func _into(scene: Dictionary) -> Vector2:
+	if scene.has("in"):
+		var area: Array = scene["in"]
+		return world.settle(Vector2(area[0] + area[2], area[1] + area[3]) * 0.5)
+	var best := Vector2.INF
+	for i in 24:
+		var at: Vector2 = Fight._point(scene.away) + Vector2.from_angle(i * TAU / 24.0) * (scene.away[2] + 60.0)
+		if world.settle(at).distance_to(at) < 2.0 and at.distance_to(world.hero.position) < best.distance_to(world.hero.position):
+			best = at
+	return best
 
 
 func _place(row: Dictionary) -> Vector2:
@@ -152,15 +174,34 @@ func fetch() -> bool:
 	return await settled()
 
 
-## 표에 적은 사람들의 자리가 모두 서 있을 수 있는 데인지. 물건 속이나 물 위에 적은 자리는 여기서 걸립니다.
+## 표에 적은 사람들의 자리와, 장면에서 주인공이 걸어갈 자리가 모두 서 있을 수 있는 데인지. 물건 속이나 물 위에 적은 자리는 여기서 걸립니다.
+## 주인공이 아닌 사람은 장면에서 문밖이나 계산대 뒤로도 가므로 보지 않습니다.
 func stands() -> bool:
 	var bad := []
+	for spot in _steps(world._data.town):
+		_stood("hero", spot, bad)
 	for row: Dictionary in world._data.town.get("folk", []):
+		if row.has("reach"):      # 좌판이나 식탁 너머에 있는 사람입니다
+			continue
 		for spot: Array in ([row.at] if row.has("at") else []) + row.get("stroll", []):
-			var at := Fight._point(spot)
-			if world.settle(at).distance_to(at) > 2.0:
-				bad.append("%s %s → %s" % [row.id, at, world.settle(at).round()])
+			_stood(row.id, spot, bad)
 	return true if bad.is_empty() else end("FAIL 설 수 없는 자리: %s" % [bad])
+
+
+func _stood(id: String, spot: Array, bad: Array) -> void:
+	var at := Fight._point(spot)
+	if world.settle(at).distance_to(at) > 2.0:
+		bad.append("%s %s → %s" % [id, at, world.settle(at).round()])
+
+
+## 표의 일(town.gd 의 happen) 가운데 주인공이 걸어갈 자리를 모두 모읍니다.
+func _steps(what: Variant) -> Array:
+	var out := []
+	if what is Dictionary and what.get("go") is Dictionary and what.go.has("hero"):
+		out.append(what.go.hero)
+	for one: Variant in what.values() if what is Dictionary else what if what is Array else []:
+		out.append_array(_steps(one))
+	return out
 
 
 ## 그 사람이나 물건에 다가가 말을 걸고, 나오는 말을 끝까지 읽습니다.
@@ -198,6 +239,8 @@ func settled(sec := 120.0) -> bool:
 			await frames(int(_read * 60.0))
 			shoot("page")
 			await tap(KEY_Q)
+		elif _shop() and _shop().asking:
+			await _trade(_shop())
 		elif not world.over and not world.cinema.busy and not world.passage.dark() and world.hud.visible:
 			return true
 		sec -= get_process_delta_time()
@@ -205,11 +248,38 @@ func settled(sec := 120.0) -> bool:
 	return end("FAIL 장면이 끝나지 않음(%s)" % where())
 
 
+## 이 맵의 가게 창. 없으면 null 입니다.
+func _shop() -> Shop:
+	return town.stage.get("shop") if town.stage else null
+
+
+## 가게 창에서 하나를 고릅니다.
+func _trade(shop: Shop) -> void:
+	await frames(24 + int(_read * 60.0))
+	var one := want(shop.lines.map(func(row: Array) -> String: return row[0]))
+	var to := shop.lines.find_custom(func(line: Array) -> bool: return line[0] == one)
+	if to < 0:
+		end("FAIL 가게 창에 '%s' 가 없음: %s (%s)" % [one, shop.lines, where()])
+		return
+	while shop.pick != to:
+		await tap(KEY_DOWN)
+	shoot("shop")
+	await tap(KEY_Q)
+	await frames(2)
+
+
+## 고를 일들(lines) 가운데 고를 것. 통하는 방법으로 한 번 깎고 삽니다. 달리 사 보는 시험(village.gd)은 이것만 고쳐 씁니다.
+func want(lines: Array) -> String:
+	return "haggle" if lines.has("haggle") else "buy" if lines.has("buy") else world._data.town.shops[town.playing].soft
+
+
 ## 나가는 문으로 갑니다. "만드는 중"이라는 한 줄이 나와도 끝까지 온 것입니다.
 func leave() -> bool:
 	if gone():
 		return true
 	var doors: Array = world._data.get("exits", []).filter(town.holds)
+	if doors.is_empty() and not world._data.get("exits", []).is_empty():
+		return end("FAIL 할 것이 더 없는데 나가는 문이 열리지 않음(%s)" % where())
 	if doors.is_empty():
 		return end("OK 지나온 맵 %s, %.0f초(나가는 문이 아직 없음)" % [_maps, _clock])
 	if not await go(func() -> Vector2: return Fight._point(doors[0].at), func() -> bool: return world.passage.busy, 60.0):

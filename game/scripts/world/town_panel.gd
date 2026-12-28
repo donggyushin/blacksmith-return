@@ -36,6 +36,8 @@ func _draw() -> void:
 			_name(one)
 		if town.news(row):
 			_waiting(one, 32.0 if called else 22.0)
+			if row.has("glint"):
+				_glint(town.world.get_viewport_transform() * Fight._point(row.glint), row.glint[0])
 	for row: Dictionary in town._rules.get("looks", []):
 		if row.get("glint", false) and town.holds(row) and town.news(row):
 			_glint(_at(row) + Vector2(0, 14), row.at[0])
