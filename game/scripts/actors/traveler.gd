@@ -9,14 +9,14 @@ const RUN := 380.0
 const HEAVY := 0.76       # 걷는 그림뿐인 거구는 이만큼 느리게 갑니다
 const TRUDGE := 150.0     # 걷는 그림 한 바퀴에 가는 거리(리드의 키일 때)
 const LAPS := {"orc_axe": 163.0, "orc_club": 132.0}      # 달리는 그림 한 바퀴에 가는 거리(리드의 키일 때). 디딘 발이 미끄러지지 않게 그림에서 잰 값이고, 적지 않으면 LAP 입니다
-const PACES := {"orc_axe": 106.0, "orc_club": 95.0, "orc_boss": 106.0, "priest": 108.0, "elf": 100.0}      # 걷는 그림도 같은 방법으로 잰 값입니다. 적지 않으면 TRUDGE 입니다
+const PACES := {"orc_axe": 106.0, "orc_club": 95.0, "orc_boss": 106.0, "priest": 108.0, "elf": 100.0, "porter": 96.0, "porter_pot": 96.0}      # 걷는 그림도 같은 방법으로 잰 값입니다. 적지 않으면 TRUDGE 입니다
 const SLOW := 200.0       # 이보다 느리게 가라고 하면, 달리는 그림이 있어도 걷는 그림으로 갑니다
 const BOUNCE := 9.0
 const LEAP := 0.42        # 한 번 뛰는 시간
 const REED := 166.0       # 리드의 키. 보폭은 키에 맞춰 늘고 줍니다
-const RATE := {"roar": 10.0, "thump": 10.0, "panic": 10.0, "slam": 9.0, "salute": 9.0, "wave": 11.0, "sit": 5.5, "bang": 10.0, "bow": 9.0, "give": 9.0, "clasp": 9.0, "stop": 7.0, "carve": 8.0, "brush": 9.0}      # 1초에 넘기는 장. 적지 않은 동작은 숨쉬기와 같습니다
+const RATE := {"roar": 10.0, "thump": 10.0, "panic": 10.0, "slam": 9.0, "salute": 9.0, "wave": 11.0, "sit": 5.5, "bang": 10.0, "bow": 9.0, "give": 9.0, "clasp": 9.0, "stop": 7.0, "carve": 8.0, "brush": 9.0, "work": 10.0, "swing": 6.0, "offer": 9.0, "play": 9.0, "stretch": 9.0}      # 1초에 넘기는 장. 적지 않은 동작은 숨쉬기와 같습니다
 const TOP := {"sit": 0.6, "wave": 1.2}      # 선 키의 이만큼까지 차지하는 동작. 말풍선과 이름표가 그 위에 뜹니다
-const LOOP := {"panic": 3, "slam": 8, "salute": 5, "wave": 2, "bow": 8, "give": 12, "clasp": 8, "stop": 8, "brush": 16}      # 한 번 다 보인 뒤 되풀이할 첫 장. 적지 않으면 처음부터입니다
+const LOOP := {"panic": 3, "slam": 8, "salute": 5, "wave": 2, "bow": 8, "give": 12, "clasp": 8, "stop": 8, "brush": 16, "offer": 7, "stretch": 16}      # 한 번 다 보인 뒤 되풀이할 첫 장. 적지 않으면 처음부터입니다
 const CALM_ACTS := ["idle", "sit"]      # 숨만 쉬는 동작. 여럿이 한 박자로 숨 쉬지 않게, 시작한 때가 아니라 저마다의 나이로 셉니다
 
 static var _faces := {}

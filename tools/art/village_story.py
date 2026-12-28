@@ -1,6 +1,6 @@
 """첫 마을에서 벌어지는 낮의 이야기(기획서 4.7.4, 대본은 그림 폴더의 round-2026-12-29-village/SCRIPT.md). 쓰는 방법은 game/scripts/world/town.gd 의 맨 위에 있습니다.
 
-첫날 늦은 오후 ARRIVAL, 이튿날 낮 DAY, 셋째 날 아침 MORNING. 고친 뒤에는 땅을 다시 그리지 않고 표만 다시 씁니다: village.py 의 --tell
+첫날 늦은 오후 ARRIVAL, 이튿날 낮 DAY 입니다. 셋째 날 아침은 village_morning.py 에 있습니다. 고친 뒤에는 땅을 다시 그리지 않고 표만 다시 씁니다: village.py 의 --tell
 대본의 ★ 는 글자 그대로 둡니다.
 """
 
@@ -159,14 +159,14 @@ def shopping(who, spots, view, hello):
     """가게 앞에 서서 인사를 듣고 창을 펴기까지."""
     way = (1, -0.4) if who == "herbalist" else (0, -1)
     front = {name: [*at, *way, 190] for name, at in zip(("hero", "reed"), spots)}
-    return [{"go": front, "view": [*view, 1, 0.8], "wait": 0.5}, *hello, {"do": "shop"}]
+    return [{"go": front, "view": [*view, 1, 0.8], "wait": 0.5}, *hello, {"do": "shop"}, {"hour": ["noon", 16]}]      # 하나를 사고 나면 해가 천천히 높아집니다
 
 
 WAKE = [
     # 서쪽 다리로 마을 사람 둘이 빈 수레를 끌고 나갑니다(소굴에 남은 제 물건을 찾으러)
     {"put": {"villager_b": [1690, 1734, -1, 0], "villager_c": [1950, 1742, -1, 0], "hero": [3480, 1580, 0, 1], "reed": [3586, 1606, -1, 0.3]}, "do": "cart", "view": [1480, 1650, 1, 0],
-     "go": {"villager_b": [1180, 1736, -1, 0, 96], "villager_c": [1440, 1744, -1, 0, 96]}, "wait": 2.6},
-    {"do": "cart_gone", "hide": ["villager_b", "villager_c"], "view": [3490, 1600, 1.3, 0], "motion": {"hero": "stretch"}, "wait": 1.2},
+     "go": {"villager_b": [1180, 1736, -1, 0, 96], "villager_c": [1440, 1744, -1, 0, 96]}, "wait": 2.3},
+    {"do": "cart_gone", "hide": ["villager_b", "villager_c"], "view": [3490, 1600, 1.3, 0], "motion": {"hero": "stretch"}, "wait": 1.5},
     ["hero", "잘 잤다! 진짜 조용하네.", "", [0, 1]],
     ["reed", "장부터 보자. 얼어붙은 호수까지 가려면 빵에, 약에, 담요에…….", {"motion": {"hero": ""}}, [-0.4, 1]],
     ["reed", "신발도. 발가락 나왔어.", "", "hero"],
@@ -236,6 +236,7 @@ DAY = {"exits": [{"at": [5980, 2930], "near": 70, "to": "kiln", "after": "mill"}
     "chapter": "village", "stage": "village_day", "bare": True, "shops": SHOPS,
     "states": [
         {"props": {"stool": False}, "loop": {"birds": ["morning_birds", -9]}},      # 대장장이의 그림에 걸상이 들어 있습니다
+        *[{"after": one, "hour": ["noon"]} for one in BOUGHT],
     ],
     "folk": [
         {"id": "reed", "follow": 0},
@@ -318,6 +319,3 @@ DAY = {"exits": [{"at": [5980, 2930], "near": 70, "to": "kiln", "after": "mill"}
         {"wait": 25, "after": "mill", "say": [["reed", "뒷산은 동쪽 길 끝이야. 연기 보이지?"]]},
     ],
 }}
-
-# --- 셋째 날 아침 ---------------------------------------------------------------
-MORNING = {}

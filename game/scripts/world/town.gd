@@ -41,6 +41,7 @@ extends CanvasLayer
 ##   bubble [누가, 말]    shake 세기    do stage.act 에 넘길 글    wait 초(firm true 면 눌러도 넘어가지 않는 침묵)    still true 면 go 로 보낸 사람이 다 설 때까지
 ## 기다리는 일이 있으면 그동안 대화 창이 닫히고, 공격 키를 누르면 빨리 지나갑니다.
 
+const NEWS := 45.0       # 할 이야기가 남은 사람은 이만큼 더 가까운 것으로 칩니다
 const REACH := 116.0            # 말을 걸 수 있는 거리
 const WALK := 150.0             # 장면에서 걷는 빠르기
 const STROLL := 76.0            # 거니는 빠르기
@@ -566,7 +567,7 @@ func _make_room() -> void:
 
 # --- 말 걸기 ---
 
-## 가장 가까운, 말을 걸거나 살펴볼 수 있는 것. 주인공이 보고 있는 쪽을 조금 먼저 칩니다.
+## 가장 가까운, 말을 걸거나 살펴볼 수 있는 것. 주인공이 보고 있는 쪽과, 할 이야기가 남은 사람을 조금 먼저 칩니다(줄을 선 사람들 틈에서도 그 사람이 잡힙니다).
 func _nearest() -> Dictionary:
 	var hero := world.hero
 	var best := {}
@@ -578,7 +579,7 @@ func _nearest() -> Dictionary:
 		var gap := Rules.span(at - hero.position)
 		if gap > row.get("reach", REACH):
 			continue
-		gap -= 30.0 * hero.facing.dot((at - hero.position).normalized())
+		gap -= 30.0 * hero.facing.dot((at - hero.position).normalized()) + (NEWS if news(row) else 0.0)
 		if gap < least:
 			least = gap
 			best = row
@@ -883,6 +884,8 @@ func _come_home(id: String) -> void:
 		one.gentle = true
 		one.motion = ""
 		one.walk(Fight._point(row.at), WALK, _settle.bind(id))
+	elif _stays(id):
+		_settle(id)
 	elif not row.has("stroll"):
 		_glance[id] = TURN      # 잠깐 더 보고 제 일로 돌아갑니다
 

@@ -62,6 +62,7 @@ one "첫 마을의 첫날" "VILLAGE OK" 20000 -- --map=village --village --stop 
 one "첫 마을의 이튿날" "VILLAGE OK" 20000 -- --map=village_day --village --stop --read=0.05 & pids+=($!)
 one "가게에서 네 가지로 사 보기" "VILLAGE OK" 20000 -- --map=village_day --village --from=bread --shops --read=0.02 & pids+=($!)
 one "망치 표시를 찾는 여섯 차례" "VILLAGE OK" 20000 -- --map=village_day --village --from=villager_well --orders --read=0.02 & pids+=($!)
+one "첫 마을의 셋째 날 아침" "VILLAGE OK" 20000 -- --map=village_morning --village --stop --read=0.05 & pids+=($!)
 one "세계의 지도" "WORLD_MAP OK" 2000 res://tests/world_map.tscn & pids+=($!)
 one "시작 화면" "TITLE OK" 1200 -- --title & pids+=($!)
 one "로딩 화면" "LOADING OK" 20000 -- --loading & pids+=($!)
