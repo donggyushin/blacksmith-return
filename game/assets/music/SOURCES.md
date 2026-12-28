@@ -13,11 +13,12 @@
 | `world_op2_box.ogg` | [World_OP2 (Music Box)](https://peritune.com/blog/2020/10/09/world_op2/) | PeriTune | 우두머리를 가두는 감옥, 우두머리의 방 | CC BY 4.0 | 고치지 않음(만든 사람이 주는 반복판 그대로) |
 | `overworld_folk.ogg` | [OverWorld_Folk](https://peritune.com/blog/2021/02/22/overworld_folk/) | PeriTune | 나루터까지 가는 길 | CC BY 4.0 | 같은 가락이 두 번 나오는 곡이라, 되돌아갈 자리에서 꼭 한 바퀴 뒤에서 자름(`tools/sound/loop_repeat.py`, 한 바퀴 75 되돌아갈 자리 22) |
 | `whistling_winds.ogg` | [Whistling_Winds](https://peritune.com/blog/2024/07/11/whistling_winds/) | PeriTune | 하늘 나루터 | CC BY 4.0 | 고치지 않음(만든 사람이 주는 반복판 그대로) |
+| `night_lullaby.ogg` | [A Dragon's Lullaby](https://www.scottbuckley.com.au/library/a-dragons-lullaby-2023/) (2023) | Scott Buckley | 하늘 나루터의 건너편에서 자는 밤 | CC BY 4.0 | 앞의 157.5초를 써서 처음 9초와 겹쳐 되풀이되게 자름(`tools/sound/loop_bgm.py`, 되돌아갈 자리 9). **제안, 듣지 않음** |
 
 ## 크레딧 문구
 
 ```
-'Juggernaut', 'Goliath', 'The Summoning' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (edited to loop)
+'Juggernaut', 'Goliath', 'The Summoning', 'A Dragon's Lullaby' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (edited to loop)
 ```
 
 ```

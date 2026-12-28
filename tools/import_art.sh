@@ -31,6 +31,8 @@ uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-pyt
 uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python tools/art/valley.py "$journey/kit" "$to/map"
 # 동행 리드는 아직 서 있는 그림 한 장입니다(기획자가 고른 시안 R4 의 칼집을 곧게 고친 것. 그 폴더의 straighten.py)
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/reed_sheets.py
+# 불가에 앉은 주인공·리드·성직자와, 두 팔을 벌려 막아선 리드
+uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/camp_sheets.py
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/sit_sheets.py "$art/round-2026-12-23-den" "$to/characters"
 cp "$art/round-2026-12-22-brazier/codex/brazier.png" "$to/map/brazier.png"
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/hud_art.py "$art/round-2026-12-22-hud-frames" "$to/ui"
@@ -38,9 +40,10 @@ uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/a
 after="$art/round-2026-12-27-after-boss"
 cp "$after/codex4/"icon_{gold,order,ledger,sword,great}.png "$to/ui/"
 # 세계의 지도. 양피지에 잉크로 그리고 옅게 색을 입힌 것입니다(기획자가 고름, 2026-12-28). 색을 입히지 않은 A_ink.png 도 같은 폴더에 있고, 둘은 그 위의 mapmix.py 로 만들었습니다
+# 오른쪽의 성은 본디 무너진 옛 수도였습니다. 기획자가 지금의 수도로 정해, 그 자리만 사람 사는 도성으로 다시 그렸습니다(2026-12-28). 그림 폴더의 round-2026-12-28-camp/codex/ 의 두 안 가운데 map_a 이고, 옛 그림은 maps/styles/B_tint.png 입니다
 world="$art/round-2026-12-27-world-map/codex"
 cp "$world/icon_map.png" "$to/ui/"
-uv run -q --no-project --with pillow --with numpy python -I tools/art/world_map.py "$art/round-2026-12-28-journey/codex/maps/styles/B_tint.png" "$to/ui/world_map.png"
+uv run -q --no-project --with pillow --with numpy python -I tools/art/world_map.py "$art/round-2026-12-28-camp/codex/map_a.png" "$to/ui/world_map.png"
 for part in frame fill mark; do cp "$after/codex4/B1_$part.png" "$to/ui/boss_$part.png"; done
 mkdir -p "$to/props" && cp "$art/round-2026-12-22-forest-props/out/"{pine,spruce,stump,rock,bush}[1-5].png "$to/props/"
 cp "$art/round-2026-12-22-forest-props/out/props.json" "$to/props/props.json"
