@@ -146,7 +146,7 @@ func _shop_around() -> void:
 		for i in bag.cells.size():
 			bag.cells[i] = {}
 		bag.gold = 50
-		_heard.clear()
+		var helped := false
 		for id: String in row[1]:
 			var seller: String = world._data.town.scenes.filter(func(scene: Dictionary) -> bool: return scene.id == id)[0].with
 			_picks = row[2].duplicate()
@@ -154,11 +154,17 @@ func _shop_around() -> void:
 				if _picks.is_empty():
 					end("FAIL %s: 고를 것을 다 골랐는데 %s 에서 사지 못함" % [row[0], id])
 					return
+				var back: bool = town._left.has(id)
+				_heard.clear()
 				if not await talk(seller):
 					return
+				if back and _heard.any(func(line: String) -> bool: return line == "……지금 왔는데요." or line.begins_with("어서 와요!") or line.begins_with("아이고, 젊은")):
+					end("FAIL %s: 다시 온 손님에게 또 인사함 %s" % [row[0], _heard])
+					return
+				helped = helped or _heard.has(purse)
 		var got := ["bread", "potion", "blanket", "shoes"].map(bag.count)
-		if got != [5, 3, 4, 1] or bag.gold != row[3] or _heard.has(purse) != row[4]:
-			end("FAIL %s: 산 것 %s, 남은 금화 %d, 리드가 보탬 %s" % [row[0], got, bag.gold, _heard.has(purse)])
+		if got != [5, 3, 4, 1] or bag.gold != row[3] or helped != row[4]:
+			end("FAIL %s: 산 것 %s, 남은 금화 %d, 리드가 보탬 %s" % [row[0], got, bag.gold, helped])
 			return
 		print("VILLAGE %s: 남은 금화 %d" % [row[0], bag.gold])
 	end("OK 가게 셋을 %d가지로, %.0f초" % [SPREES.size(), _clock])
