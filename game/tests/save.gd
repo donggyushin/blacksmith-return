@@ -341,10 +341,8 @@ func _road() -> void:
 ## 하늘 나룻배. 어디까지 건넜는지가 배가 한 번 건널 때마다 저장되고, 건너는 도중에 끄면 그 배부터 다시 태웁니다.
 func _ferry() -> void:
 	await _go("ferry")
-	world.hero.position = world.settle(Fight._point(world._data.ferry.meet.stand))
-	await _until(func() -> bool: return world.ferry.beat == "load")
-	await _frames(3)
-	await _same("나루터에서 만난 뒤")
+	await _parley()
+	await _same("오크들과 손을 잡은 뒤")
 	_check("만남은 다시 나오지 않는다 (%s)" % world.ferry.beat, world.ferry.beat == "load" and world.ferry.trip == 0)
 	await _ride(["boss", "axe", "club"])
 	await _until(func() -> bool: return world.ferry.beat == "load" and world.ferry.trip == 1)
@@ -373,6 +371,46 @@ func _ferry() -> void:
 	world.menu.restart.emit()
 	await _frames(5)
 	_check("멈춤 화면의 처음부터는 이 맵에 들어올 때의 자리로 돌아간다 (배 %d)" % world.ferry.trip, _state() == came and world.ferry.trip == 1 and world.ferry.near().size() == 5)
+
+
+## 엘프와 성직자를 만나 기다리다가 오크들과 손을 잡기까지. 장면 도중에 끄면 그 장면의 앞부터 다시 나옵니다.
+func _parley() -> void:
+	var rules: Dictionary = world._data.ferry
+	var alone := func() -> bool: return not world.over and not world.ferry.folk.boss.visible and not world.ferry.parley._chalk.visible and world.ferry.folk.elf.motion == "sit"
+	var stop: String = rules.clash.talk.filter(func(line: Array) -> bool: return line.size() > 2 and line[2] == "burst")[0][1]
+	_come_near()
+	await _until(func() -> bool: return world.dialog.showing() == rules.meet.talk[5][1])
+	await _reopen()
+	_check("만나는 도중에 껐으면 선착장으로 걸어가는 데부터다 (%s)" % world.ferry.beat, world.ferry.beat == "arrive" and alone.call())
+	_come_near()
+	await _until(func() -> bool: return world.ferry.beat == "wait")
+	await _frames(3)
+	await _same("엘프와 성직자를 만난 뒤")
+	_check("둘 곁에서 다시 기다린다 (%s)" % world.ferry.beat, world.ferry.beat == "wait" and alone.call() and not world.ferry.parley.came)
+	world.hero.position = world.settle(Fight._point(rules.meet.elf) + Vector2(-70, 40))
+	await _frames(2)
+	_check("버섯을 받을 수 있다", world.ferry.parley.offer().get("do", "") == "eat")
+	world.ferry.press()
+	await _frames(50)
+	await _same("버섯을 받아먹은 뒤")
+	world.hero.position = world.settle(Fight._point(rules.meet.elf) + Vector2(-70, 40))
+	_check("또 받지는 못한다", world.ferry.parley.ate and world.ferry.parley.offer().is_empty())
+	await _until(func() -> bool: return world.dialog.showing() == stop)
+	await _reopen()
+	_check("오크들과 마주 선 도중에 껐으면 발소리를 들은 데부터다 (%s)" % world.ferry.beat, world.ferry.beat == "wait" and alone.call() and world.ferry.parley.came)
+	await _until(func() -> bool: return world.dialog.showing() == stop)
+	world.menu.restart.emit()
+	await _frames(5)
+	_check("도중에 처음부터 다시 하면 아직 만나지 않은 나루터다 (%s, %s)" % [world.ferry.beat, Sound.music_id], world.ferry.beat == "arrive" and alone.call() \
+		and Sound.music_id == world._data.music[0] and world.hero.staged == "" and world.sky.color == world.dusk)
+	_come_near()
+	await _until(func() -> bool: return world.ferry.beat == "load")
+	await _frames(3)
+	_check("손을 잡은 뒤의 기록은 예전과 같은 모양이다", not world.passage.tale.ferry.has("wait"))
+
+
+func _come_near() -> void:
+	world.hero.position = world.settle(Fight._point(world._data.ferry.meet.stand))
 
 
 ## 나루터의 하룻밤. 대목마다 도중에 꺼도 그 대목부터 이어지고, 이 밤이 생기기 전에 다 건넌 판은 오크들과 작별하는 데서 이어집니다. 밤을 지나는 것 자체는 tests/camp.gd 가 봅니다.

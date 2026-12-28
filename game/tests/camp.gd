@@ -17,7 +17,10 @@ var lent := false
 var _order: Array[String] = ["elf", "priest", "reed"]
 var _orders := false
 var _stop := false
-var _read := 0.5
+
+
+func _init() -> void:
+	_read = 0.5      # 말마다 읽는 시간. ferry.gd 의 것을 함께 씁니다
 
 
 func _ready() -> void:

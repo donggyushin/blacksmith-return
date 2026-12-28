@@ -90,6 +90,25 @@ static func sheet(who_: String, motion: String) -> Texture2D:
 	return _sheets[path]
 
 
+## 시트를 뒤에서 미리 읽고, 줄마다의 장 수도 세어 둡니다. 다 됐으면 true 이고, 그때까지 매 프레임 부릅니다.
+## 큰 시트는 처음 쓰는 순간에 읽으면 화면이 멈칫하므로, 장면의 중요한 순간에 처음 쓰는 것은 그 앞의 한가한 때에 읽어 둡니다.
+static func warm(who_: String, motion: String) -> bool:
+	var path := DIR % [who_, motion]
+	if _counts.has(path) or not ResourceLoader.exists(path):
+		return true
+	match ResourceLoader.load_threaded_get_status(path):
+		ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:      # 아직 맡기지 않았습니다
+			ResourceLoader.load_threaded_request(path)
+			return false
+		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return false
+		ResourceLoader.THREAD_LOAD_FAILED:                # 쓰는 순간에 예전처럼 읽습니다
+			return true
+	_sheets[path] = ResourceLoader.load_threaded_get(path)
+	_counts[path] = _count(_sheets[path], cell(who_))
+	return true
+
+
 static func frames(who_: String, motion: String) -> int:
 	var texture := sheet(who_, motion)
 	return int(texture.get_width() / float(cell(who_))) if texture else 0

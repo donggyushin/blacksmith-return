@@ -101,6 +101,11 @@ func showing() -> String:
 	return _text if open else ""
 
 
+## 지금까지 나온 글자의 수. 말에 맞춰 무엇을 하나씩 보일 때 읽습니다.
+func said() -> int:
+	return int(_shown) if open else 0
+
+
 ## 창이 놓이는 자리.
 func place() -> Rect2:
 	return Rect2(Vector2((_face.size.x - SIZE.x) * 0.5, _face.size.y - SIZE.y - FLOOR), SIZE)
