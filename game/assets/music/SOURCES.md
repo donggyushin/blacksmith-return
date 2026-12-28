@@ -27,8 +27,6 @@
 'Juggernaut', 'Goliath', 'The Summoning', 'A Dragon's Lullaby', 'Echoes of Home', 'Amberlight', 'With These Hands', 'The Long Way Home' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (edited to loop)
 ```
 
-아직 쓰지 않은 두 곡은 게임에 쓰게 되면 위의 줄에 이름을 더합니다: 'With These Hands', 'The Long Way Home'.
-
 ```
 "Skye Cuillin" Kevin MacLeod (incompetech.com), edited to loop
 "Drums of the Deep" Kevin MacLeod (incompetech.com), edited to loop
