@@ -67,17 +67,22 @@ SEAT = [(AFTER / "pixellab/clips/breathe/0.png", ("sprite", 7, "앉힌다"))] * 
 LOADING = ART / "round-2026-12-27-loading/codex2"
 DOORS = [LOADING / f"{n}.png" for n in ("mountain_a", "cave", "den", "jail", "burrow", "fork", "den_back", "jail_back", "lair", "cave_back", "mountain_back", "mountain_b")]
 JOURNEY = ART / "round-2026-12-28-journey"          # 10일차부터의 여정
+# 14일차: 리드의 막아서는 자세 여덟 방향(시트의 줄 S·SE·E·NE·N·NW·W·SW). 저마다 보는 쪽에 서서 둥글게 둘러섭니다. 앞사람이 위에 오게 먼 사람부터 그립니다
+AROUND = ((0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1), (-1, 0), (-1, 1))
+GUARDS = sorted([((GAME / "assets/characters/reed/stop.png", 256 * k), 2, 540 + 345 * x, 1270 + 315 * y, 0.75 * k - 0.7, 99) for k, (x, y) in enumerate(AROUND)], key=lambda one: one[3])
+FOLK, DRUMS = ART / "round-2026-12-22-bgm/mountain/original/2_OverWorld_Folk.mp3", ART / "round-2026-12-22-bgm/original/Drums_of_the_Deep.mp3"
 # 10일차: 같은 땅을 그린 지도 셋. 도트, 양피지의 잉크, 옅게 색을 입힌 것
 MAPS = [ART / "round-2026-12-27-world-map/codex/C_pixel.png", ART / "round-2026-12-28-journey/codex/maps/styles/A_ink.png", ART / "round-2026-12-28-journey/codex/maps/styles/B_tint.png"]
 # music: 곡에서 쓸 자리(초)와 길이. gain: 곡의 크기. back: 마지막 컷의 그림과, 세로로 자를 때 가운데에 둘 가로 자리(0~1)
-# cuts: (장면, 길이(박), 시작할 장, 작은 글, 큰 글[, 글의 세로 자리]). 박을 모두 더하면 네 박자의 마디로 떨어져야 합니다
+# cuts: (장면, 길이(박), 시작할 장, 작은 글, 큰 글[, 큰 글의 크기]). 박을 모두 더하면 네 박자의 마디로 떨어져야 합니다
 # 시작할 장에는 "whirl+20" 처럼 장면이 적어 둔 표시(기록의 PROMO <이름> <장>)에서 몇 장 뒤인지를 적어도 됩니다. 싸움이 조금 달라져도 같은 자리에서 자릅니다
-# parts 는 곡을 갈아 끼우는 자리 [곡, 그 곡의 시각이 music 의 시각보다 얼마나 앞서는지(초), 첫 박, 크기]입니다. 빠르기와 선율이 같은 두 판을 이어, 바꾸는 자리에서도 가락이 끊기지 않습니다
+# parts 는 곡을 갈아 끼우는 자리 [곡, 그 곡의 시각이 music 의 시각보다 얼마나 앞서는지(초), 첫 박, 크기[, 빠르기, 높은 소리]]입니다. 빠르기와 선율이 같은 두 판을 이어, 바꾸는 자리에서도 가락이 끊기지 않습니다.
+# 크기가 0 이면 곡이 끊기고 게임의 소리만 남습니다. 빠르기(1 이 그대로)는 박이 다른 곡을 이 편의 박에 맞출 때, 높은 소리(키울 dB)는 낮은 북이 휴대폰에서도 들리게 할 때 적습니다
 # pans 는 일러스트 위를 천천히 옆으로 지나가는 컷 {장면: (그림, 처음의 가운데 자리, 마지막 자리)}입니다
 # pairs 는 가로로 긴 그림을 위아래로 둘씩 놓고 한 박에 하나씩 갈아 끼우는 컷 {장면: 그림들}, strip 은 찍은 장 셋을 나란히 놓고 가운데가 바뀌는 컷입니다
 # wipes 는 같은 자리를 그린 그림들을, 빛나는 금이 쓸고 지나가며 차례로 바꾸는 컷 {장면: (그림들, 바뀌는 때 [(시작, 끝)...], 처음의 가운데 자리, 마지막 자리)}입니다.
-# 그림 대신 찍은 장면의 이름을 적으면 그 장면들을 같은 장끼리 겹칩니다. 마지막 두 값 대신 몇 번째 장부터인지를 적습니다
-# casts 는 시안을 풀밭에 세우는 컷 {장면: [(그림, 몇 배, 발의 x, y, 나오는 박, 들어가는 박)...]}입니다
+# 그림 대신 찍은 장면의 이름을 적으면 그 장면들을 같은 장끼리 겹칩니다. 마지막 두 값 대신 몇 번째 장부터인지를 적습니다. (이름, 장)으로 적은 장면은 그 장부터입니다
+# casts 는 시안을 풀밭에 세우는 컷 {장면: [(그림, 몇 배, 발의 x, y, 나오는 박, 들어가는 박)...]}입니다. 그림 대신 (시트, 위 px)를 적으면 거기서 한 칸(256)을 오립니다
 # dark 는 까만 장이 있어도 되는 장면(맵을 넘어가는 장면)입니다
 # "title" 은 그림 위에 제목을 얹고, "plan" 은 굴의 지도 위로 숨어 갈 길을 그립니다. pages 에 적은 장면은 그림을 한 박에 하나씩 넘깁니다
 DAYS = {
@@ -334,6 +339,26 @@ DAYS = {
             (10, "마지막 문제", "모두 여덟. 셋씩 타면\n하나가 모자란다.\n누구를 태우지?", HIGH),
         ],
     },
+    # 한 박은 0.536초이고 모두 64박(16마디)입니다. 오크가 나오면 북으로 바뀌고(북 두 박이 이 편의 세 박이 되게 2.4% 늦춤), 맞붙기 직전에 곡이 끊겼다가, 리드가 막아서고 나서 돌아옵니다.
+    # flip 은 같은 자리에서 찍은 옛 판과 새 판입니다. halt 는 막아서고 반 박 뒤에 두 컷으로 나눠, 그때 글이 뜹니다
+    "14": {
+        "song": FOLK, "music": (4.585, 34.286), "gain": 0.40,
+        "parts": [(FOLK, 0.0, 0, 0.40), (DRUMS, 13.156, 16, 1.5, 0.97604, 9), (FOLK, 0.0, 40, 0.0), (FOLK, -10.73, 48, 0.40)],
+        "credit": "음악  OverWorld_Folk  PeriTune (peritune.com)  CC BY 4.0\nDrums of the Deep  Kevin MacLeod (incompetech.com)  CC BY 4.0", "back": (ART / "shorts/day14/back.png", 0.70),
+        "wipes": {"flip": (("eight", ("two", 40)), [(0.05, 0.22)], 267)}, "casts": {"guards": GUARDS},
+        "cuts": [("eight", 8, 10), ("flip", 8, 0), ("clash", 7.5, "boom-1"), ("face", 9, "say1+0"), ("guards", 7.5, 0), ("halt", 6, "halt-177"), ("halt", 2, "halt+16", "", "잠깐만!", 190), ("pact", 8, "say2+20"),
+                 ("title", 8, 0, "15일차에 계속", "Blacksmith Return")],
+        "head": (5, "AI로 게임 만들기", "14일차"),
+        "cards": [
+            (8, "오늘의 고민", "나루터에 갔더니\n여덟이 벌써 다 와 있다.\n왜 아직 안 떠났지?", LOW),
+            (8, "12월 28일  밤 8:54", "이야기를 뒤집었다.\n이제 둘뿐이고, 배는\n꼭 셋이 타야 뜬다.", LOW),
+            (7.5, "둘만 더 오면 되는데", "왔다. 그것도 넷이나.\n하필이면 오크가.", LOW),
+            (9, "싸우면 어떻게 될까", "이겨도 문제다.\n수가 줄면 아무도\n배를 못 탄다.", HIGH),
+            (7.5, "밤 9:22", "그럼 막아설 사람은\n리드. 두 팔 벌린 자세를\n여덟 방향으로 그렸다.", HIGH),
+            (8, "", "", HIGH),
+            (8, "그래서", "적과 한배를 탄다.\n이제 까닭이 생겼다.", HIGH),
+        ],
+    },
 }
 SONG, MUSIC, GAIN, CREDIT, CUTS = (DAYS[DAY][k] for k in ("song", "music", "gain", "credit", "cuts"))
 CARDS, PAGES, DROP = DAYS[DAY].get("cards", []), DAYS[DAY].get("pages", {}), DAYS[DAY].get("drop", {})
@@ -448,7 +473,7 @@ def lay_card(image, frame):
         layer = HEAD
         image.paste(layer, (0, 0), layer)
     for number, (long, date, text, y) in enumerate(CARDS):
-        if at * beat <= frame < (at + long) * beat:
+        if text and at * beat <= frame < (at + long) * beat:      # 글이 비어 있으면 종이를 놓지 않습니다
             age = frame - at * beat
             count = len(text) if number == 0 else int(age / FPS * 26)      # 한 글자씩 적힙니다. 첫 장은 표지라 처음부터 다 보입니다
             sheet = paper(date, text, min(count, len(text)))
@@ -566,10 +591,13 @@ def wipe_frame(scene, i, n):
 
     def seen(one):
         if isinstance(one, str):
-            return cover(Image.open(shots(one)[way[0] + i]).convert("RGB"))
+            one = (one, way[0])
+        if isinstance(one, tuple):
+            return cover(Image.open(shots(one[0])[one[1] + i]).convert("RGB"))
         return crop_art(one, way[0] + (way[1] - way[0]) * at)
-    out = seen(arts[0])
-    for art, (start, end) in zip(arts[1:], turns):
+    done = sum(at >= end for _, end in turns)              # 다 바뀐 뒤에는 앞의 그림을 읽지 않습니다. 장면도 거기까지만 찍으면 됩니다
+    out = seen(arts[done])
+    for art, (start, end) in list(zip(arts[1:], turns))[done:]:
         part = min(max((at - start) / (end - start), 0), 1)
         x = round((W + 60) * part * part * (3 - 2 * part)) - 30
         if x <= -30:
@@ -717,8 +745,14 @@ def cast_frame(scene, i, n):
 
 @lru_cache(maxsize=16)
 def standee(path, scale):
-    im = Image.open(path).convert("RGBA")
-    im = im.crop(im.getbbox())
+    if isinstance(path, tuple):                            # 시트의 한 칸. 두 팔의 길이가 달라도 발이 가운데에 오게 좌우를 같은 너비로 오립니다
+        im = Image.open(path[0]).convert("RGBA").crop((0, path[1], 256, path[1] + 256))
+        left, top, right, bottom = im.getbbox()
+        half = max(128 - left, right - 128)
+        im = im.crop((128 - half, top, 128 + half, bottom))
+    else:
+        im = Image.open(path).convert("RGBA")
+        im = im.crop(im.getbbox())
     return im.resize((im.width * scale, im.height * scale), Image.NEAREST)
 
 
@@ -900,8 +934,10 @@ if any(c[0] == "plan" for c in CUTS):
 edges = [round(total * sum(c[1] for c in CUTS[:i]) / beats) for i in range(len(CUTS) + 1)]
 
 
-def audio(path, start, seconds):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(start), "-t", str(seconds), "-i", str(path), "-f", "f32le", "-ac", "2", "-ar", str(RATE), "-"], capture_output=True, check=True).stdout
+def audio(path, start, seconds, speed=1.0, bright=0):
+    change = [f"atempo={speed}"] * (speed != 1.0) + [f"highshelf=f=250:g={bright}"] * (bright != 0)
+    change = ["-af", ",".join(change)] if change else []
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(start), "-t", str(seconds * speed), "-i", str(path), *change, "-f", "f32le", "-ac", "2", "-ar", str(RATE), "-"], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
 
 
@@ -918,7 +954,8 @@ def start_of(scene, first):
 
 def draw(index):
     """컷 하나를 그려 소리 없는 영상 조각으로 만듭니다."""
-    scene, beat, first, small, big = (*CUTS[index], "", "")[:5]
+    scene, beat, first, *text = CUTS[index]
+    small, big, size = [*text, *("", "", 116)[len(text):]]
     first = start_of(scene, first)
     n = edges[index + 1] - edges[index]
     if scene == "title":
@@ -926,7 +963,7 @@ def draw(index):
     elif index == 0:
         text = words([(small, 104, 700, INK, TEXT_Y), (big, 190, 800, GOLD, TEXT_Y + 170)])
     else:
-        text = words([(small, 74, 700, INK, TEXT_Y - 14), (big, 116, 800, GOLD, TEXT_Y + 96)])
+        text = words([(small, 74, 700, INK, TEXT_Y - 14), (big, size, 800, GOLD, TEXT_Y + 96)])
     frames = sorted((SHOTS / scene).glob("*.png"))
     if scene in PAGES:
         pages = {p: page(*p) for p in dict.fromkeys(PAGES[scene])}
@@ -976,11 +1013,13 @@ def mix():
     """배경음악 위에 장면마다 녹음된 게임 소리를 얹습니다."""
     sound = np.zeros((round(total / FPS * RATE), 2), np.float32)
     parts = DAYS[DAY].get("parts", [(SONG, 0.0, 0, GAIN)])
-    for k, (path, ahead, first, gain) in enumerate(parts):
+    for k, (path, ahead, first, gain, *change) in enumerate(parts):
+        if not gain:
+            continue
         a = first * MUSIC[1] / beats
         b = parts[k + 1][2] * MUSIC[1] / beats if k + 1 < len(parts) else MUSIC[1]
         ring = 0.5 if k + 1 < len(parts) else 0.0      # 다음 곡이 들어와도 앞 곡의 울림은 잠깐 남습니다
-        song = audio(path, MUSIC[0] + a - ahead, b - a + ring) * gain
+        song = audio(path, MUSIC[0] + a - ahead, b - a + ring, *change) * gain
         if k:
             song[:RATE // 100] *= np.linspace(0, 1, RATE // 100)[:, None]
         if ring:
@@ -1006,8 +1045,10 @@ def mix():
 
 
 if __name__ == "__main__":
+    order = sorted(range(len(CUTS)), key=lambda k: edges[k] - edges[k + 1])      # 긴 컷부터 나눠 맡아야 넷이 비슷하게 끝납니다
     with ProcessPoolExecutor(4) as pool:
-        parts = list(pool.map(draw, range(len(CUTS))))
+        made = dict(zip(order, pool.map(draw, order)))
+    parts = [made[k] for k in range(len(CUTS))]
     listing = Path(OUT + ".txt")
     listing.write_text("".join(f"file '{Path(p).resolve()}'\n" for p in parts))
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-f", "f32le", "-ac", "2", "-ar", str(RATE), "-i", "-", "-map", "0:v", "-map", "1:a",

@@ -36,6 +36,7 @@ case "$day" in
   11) ;;
   12) ;;
   13) ;;
+  14) ;;
   *) echo "모르는 일차: $day"; exit 1 ;;
 esac
 if [ "$day" = 5 ]; then
@@ -221,6 +222,25 @@ if [ "$day" = 13 ]; then
   FRAMES=640 film aboard wide --map=ferry --promo --scene=aboard &
   FRAMES=640 film rush wide --map=ferry --promo --scene=rush &
   FRAMES=320 film dock wide --map=ferry --promo --scene=dock &
+  wait
+  uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
+  exit
+fi
+if [ "$day" = 14 ]; then
+  view wide 720 1280
+  mkdir "$work/old"                                    # 처음부터 여덟이 다 모여 있던 나루터
+  git archive -o "$work/old.tar" 1dffa40 game
+  tar -xf "$work/old.tar" --strip-components 1 -C "$work/old"
+  cp -Rc game/.godot "$work/old/"                      # 바뀌지 않은 그림은 다시 읽어 들이지 않습니다
+  size "$work/old" 720 1280
+  cp game/tests/promo.gd "$work/old/tests/promo.gd"
+  { godot --headless --path "$work/old" --import > /dev/null 2>&1 || true
+    FRAMES=326 film eight old --map=ferry --promo --scene=eight; } &
+  FRAMES=338 film face wide --map=ferry --orcs --promo --scene=face &
+  { FRAMES=299 film two wide --map=ferry --promo --scene=two
+    FRAMES=265 film halt wide --map=ferry --orcs --promo --scene=halt; } &
+  { FRAMES=312 film pact wide --map=ferry --orcs --promo --scene=pact
+    FRAMES=245 film clash wide --map=ferry --orcs --promo --scene=clash; } &
   wait
   uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
   exit
