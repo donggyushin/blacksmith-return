@@ -68,7 +68,7 @@ one "세계의 지도" "WORLD_MAP OK" 2000 res://tests/world_map.tscn & pids+=($
 one "시작 화면" "TITLE OK" 1200 -- --title & pids+=($!)
 one "로딩 화면" "LOADING OK" 20000 -- --loading & pids+=($!)
 one "굴 어귀부터 첫 마을에 닿기까지 한 판으로" "JOURNEY OK" 60000 -- --journey --to=village & pids+=($!)
-one "첫 마을에서 숯가마를 지나 밤의 마을까지 한 판으로" "JOURNEY OK" 120000 -- --journey --part=village --to=village_night & pids+=($!)
+one "첫 마을의 첫날부터 북쪽 길의 끝까지 한 판으로" "JOURNEY OK" 200000 -- --journey --part=village & pids+=($!)
 one "저장과 이어하기(감옥까지)" "SAVE OK" 12000 -- --save --part=first & pids+=($!)
 one "저장과 이어하기(돌아온 공터부터)" "SAVE OK" 12000 -- --save --part=back & pids+=($!)
 one "저장과 이어하기(나루터의 하룻밤)" "SAVE OK" 12000 -- --save --part=night & pids+=($!)

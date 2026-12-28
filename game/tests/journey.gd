@@ -9,6 +9,7 @@ extends "res://tests/ferry.gd"
 ##   --part=frontier   그 맵부터 시작합니다. ferry_again 은 슬라임을 잡아 온 나루터입니다.
 ##   --to=village      그 맵에 들어서는 것까지만 봅니다. 자동 시험은 --to=village 와 --part=village 의 둘로 나눠 함께 돌립니다.
 ##   --every=0.15      맵이 바뀌는 앞뒤를 그 간격(초)으로 촘촘히 찍습니다.
+##   --again           마을에서 이야기 하나를 마칠 때마다 껐다 켭니다(적지 않으면 맵마다 한 번). 장면이 바꾼 모습을 이어 할 때의 표(town 의 states)에 빠뜨리면 여기서 걸립니다.
 
 const Saves := preload("res://tests/save.gd")
 const Nights := preload("res://tests/camp.gd")
@@ -28,6 +29,7 @@ var _failed := 0
 var _over := false
 var _hp := 97.0            # 맵을 넘을 때마다 다른 체력으로 넘어갑니다
 var _film := false
+var _often := false        # 이야기 하나마다 껐다 켭니다
 var _entered := 0.0        # 이 맵에 들어선 때
 var _times: Array[String] = []
 var _fights := 0
@@ -53,6 +55,8 @@ func _ready() -> void:
 			from = maxi(STEPS.find(arg.trim_prefix("--part=")), 0)
 		elif arg.begins_with("--to="):
 			to = STEPS.find(arg.trim_prefix("--to=")) - 1
+		elif arg == "--again":
+			_often = true
 	_saves.lent = true
 	add_child(_saves)
 	await _frames(90)
@@ -279,7 +283,7 @@ func _story(sec := 90.0) -> bool:
 	return true
 
 
-## 첫 마을의 맵 하나. 할 이야기를 모두 하고 나갑니다. 첫 이야기가 끝난 뒤에 한 번 껐다 켭니다. 셋째 날 아침의 북쪽 끝이 지금 만든 길의 끝입니다.
+## 첫 마을의 맵 하나. 할 이야기를 모두 하고 나갑니다. 첫 이야기가 끝난 뒤에(이야기가 하나뿐이면 나가기 전에) 한 번 껐다 켭니다. 셋째 날 아침의 북쪽 끝이 지금 만든 길의 끝입니다.
 func _live_in(map: String) -> void:
 	if map == "kiln":
 		_over = not await _on_kiln()
@@ -290,11 +294,25 @@ func _live_in(map: String) -> void:
 		_walker._shots = _shots
 		add_child(_walker)
 	_take_over()
+	var quits := [0]
 	var again := func(many: int) -> bool:
-		if many == 1:
-			await _resume("%s 의 첫 이야기 뒤" % map, 9.0)
+		if quits[0] > 0 and not _often:
+			return true
+		var town := world.town
+		if town._whole != "":      # 끝까지 들어야 끝나는 말풍선은 도중에 끄면 처음부터 다시 합니다. 다 들은 뒤에 끕니다
+			return true
+		if town.calls():      # 가방을 열라는 안내가 뜬 뒤에 끕니다
+			if not await _wait_for("가방을 열라는 안내가 뜬다", func() -> bool: return world.coach.done.has("ledger"), 12.0):
+				return false
+		quits[0] += 1
+		await _resume("%s 의 %d번째 이야기 뒤" % [map, many], 9.0)
 		return not _over
-	if not await _walker.stands() or not await _walker.finish(again) or not await _walker.leave():
+	if not await _walker.stands() or not await _walker.finish(again):
+		_over = true
+		return
+	if quits[0] == 0 and not _walker.gone():
+		await _resume("%s 를 떠나기 전" % map, 9.0)
+	if _over or not await _walker.leave():
 		_over = true
 	elif map == STEPS[-1]:
 		_shoot("unmade")

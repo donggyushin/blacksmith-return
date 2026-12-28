@@ -337,6 +337,8 @@ func go(to: Callable, there := Callable(), sec := 40.0) -> bool:
 			let_go()
 			if not await settled():
 				return false
+			if gone():      # 그 장면이 다음 맵으로 이어졌습니다
+				return true
 			again = 0.0
 		again -= get_process_delta_time()
 		if again <= 0.0:      # 걸어 다니는 사람을 쫓아갑니다
