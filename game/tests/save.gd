@@ -432,6 +432,7 @@ func _night() -> void:
 	_check("작별하는 도중에 꺼도 작별부터 다시 본다 '%s'" % _part(), _part() == "farewell" and world.over and world.ferry.folk.boss.visible)
 	await _open_night("fire")
 	await _same("모닥불에 둘러앉은 뒤", 9.0)
+	_check("서로 이름을 나눈 밤이면 이름표도 이름이다 %s %s" % [Names.tag("elf"), Names.tag("priest")], Names.known("elf") and Names.known("priest"))
 	_check("밤에는 불과 풀벌레 소리가 함께 들린다 %s" % [Sound._loops.keys()], Sound._loops.has("fire") and Sound._loops.has("night"))
 	get_tree().change_scene_to_file(TITLE)
 	await _until(func() -> bool: return get_tree().current_scene is Title)

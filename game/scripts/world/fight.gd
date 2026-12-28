@@ -9,6 +9,7 @@ const FIRST_MAP := "mountain"
 const MAP := "res://assets/map/%s.json"
 const GATE := "res://assets/map/gate.png"
 
+var place := ""      # 맵의 이름(json 의 이름)
 var map_size := Vector2.ZERO
 var zones := {}
 var hero: Hero
@@ -139,7 +140,9 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--map=") and given == "":
 			map = arg.trim_prefix("--map=")
+	place = map
 	_data = JSON.parse_string(FileAccess.get_file_as_string(MAP % map))
+	passage.world = self
 	passage.tale = Save.opened.get("goods", Passage.brought).get("tale", {}).duplicate(true)      # 장면들이 setup 에서 읽을 수 있게 먼저 채웁니다
 	map_size = _point(_data.size)
 	for id: String in _data.zones:
@@ -256,7 +259,6 @@ func _ready() -> void:
 	add_child(dialog)
 	cinema.world = self
 	add_child(cinema)
-	passage.world = self
 	add_child(passage)
 	ending.world = self
 	add_child(ending)
@@ -372,6 +374,7 @@ func restart() -> void:
 	if _first > 0:
 		hero.position = _point(_data.fights[_first].retry)
 		_camera.position = hero.position
+	passage.tale = {}
 	passage.unpack(hero, Save.opened.get("goods", Passage.brought))      # 이어하기로 막 열었으면 저장한 때의 짐입니다
 	if _data.has("wake"):
 		ending.wake(_data.wake)

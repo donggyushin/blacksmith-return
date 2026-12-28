@@ -15,7 +15,10 @@ var world: Fight
 var busy := false
 ## 여정에서 벌어진 일. 맵이 바뀌어도 들고 다니고 저장에도 들어갑니다(예: 나룻배를 어디까지 풀었는지). 열쇠는 일의 이름이고 뜻은 그 장면의 스크립트가 정합니다.
 ## 저장되는 값이라 객체는 담지 못합니다.
-var tale := {}
+var tale := {}:
+	set(value):
+		tale = value
+		Names.open(tale, world.place)      # 이름을 들은 사람도 이 안에 적습니다
 var _black := ColorRect.new()
 var _dawning := false      # 새 맵이 어둠에서 밝아지는 중
 var _dusk: Tween           # 이 맵이 어두워지는 중
@@ -118,7 +121,8 @@ func unpack(hero: Hero, goods := brought) -> void:
 	hero.bag.cells.assign(goods.get("cells", hero.bag.cells).duplicate(true))
 	hero.bag.quick.assign(goods.get("quick", hero.bag.quick))
 	hero.bag.gold = goods.get("gold", hero.bag.gold)
-	tale = goods.get("tale", {}).duplicate(true)
+	if goods.has("tale"):      # 쓰러져 다시 할 때의 짐에는 무기만 적혀 있습니다. 그때 벌어진 일을 지우면 안 됩니다
+		tale = goods.tale.duplicate(true)
 	if not world.unarmed():      # 무기를 빼앗긴 맵에서는 들고 온 것도 없습니다
 		hero.owned.assign(goods.get("owned", hero.owned))
 		if hero.owned.has(goods.get("held", "")):      # 옛 기록에는 든 무기가 적혀 있지 않습니다. 그때는 이 맵이 들려 준 것을 그대로 듭니다

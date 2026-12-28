@@ -12,6 +12,7 @@ var _time := 0.0
 var _next := 0.0
 var _tap := 0.0
 var _said: Array[String] = []
+var _tags: Array[String] = []      # 리드의 말에 붙은 이름표
 var _shut_at_first := false
 var _opened_on := ""
 var _blocked := false
@@ -43,6 +44,9 @@ func think(dt: float) -> Vector2:
 		_next = 0.0 if world.dialog.full() else _next
 		if _said.size() == 1:
 			_shut_at_first = not world.door_open() and hero.staged == "down"
+	var tag := world.dialog.tag()
+	if tag not in ["", Names.WHO.hero.name] and not _tags.has(tag):
+		_tags.append(tag)
 	if world.door_open() and _opened_on == "":
 		_opened_on = _said[-1] if _said.size() > 0 else "(말 없음)"
 	if _shots != "" and _next <= 0.0 and world.ending._black.modulate.a < 0.95:
@@ -74,6 +78,8 @@ func think(dt: float) -> Vector2:
 		"bars":
 			if _said.size() != world._data.wake.talk.size():
 				return _end("FAIL 말이 %d줄만 나옴" % _said.size(), 1)
+			if _tags != [Names.WHO.reed.role, Names.WHO.reed.name]:      # 이름을 말하기 전에는 하는 일로, 말한 뒤에는 이름으로 나옵니다
+				return _end("FAIL 리드의 이름표가 %s" % [_tags], 1)
 			if not _shut_at_first:
 				return _end("FAIL 처음에 누워 있지 않았거나 문이 열려 있었음", 1)
 			if not _opened_on.begins_with("입도"):

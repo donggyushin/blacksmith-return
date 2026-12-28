@@ -125,6 +125,7 @@ func _see_off() -> bool:
 	var cliff: Dictionary = rules.farewell.cliff
 	var from := _clock
 	var seen := ""
+	var tags := [Names.tag("elf"), Names.tag("priest")]      # 이름을 나누기 전
 	var gone := {}      # 떠난 오크 → 그때 나오던 말
 	while ferry.camp.part == "farewell" and _clock - from < 100.0:
 		await _frames(1)
@@ -150,6 +151,8 @@ func _see_off() -> bool:
 	for id: String in FOUR:
 		if not gone.has(id):
 			return _end("FAIL %s 이 걸어서 떠나지 않고 어둠 속에서 사라짐" % id)
+	if tags != [Names.WHO.elf.role, Names.WHO.priest.role] or not Names.known("elf") or not Names.known("priest"):
+		return _end("FAIL 이름을 나누기 전후의 이름표가 다름 %s → %s, %s" % [tags, Names.tag("elf"), Names.tag("priest")])
 	print("작별과 천막 치기 %.0f초" % (_clock - from))
 	return true
 

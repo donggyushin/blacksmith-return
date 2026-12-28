@@ -23,7 +23,10 @@ static var _faces := {}
 
 var id := ""
 var side := "us"
-var title := ""
+## 이름표에 적을 말. 이름을 들은 뒤에는 이름입니다(names.gd).
+var title: String:
+	get:
+		return Names.tag(id)
 var home := Vector2.ZERO      # 이쪽에서 설 자리
 var away := Vector2.ZERO      # 저쪽에서 설 자리
 ## 앉은(또는 앉으러 가는) 자리. -1 이면 땅에 있습니다.
@@ -82,7 +85,6 @@ var _squash := 0.0
 func outfit(row: Dictionary) -> void:
 	id = row.id
 	side = row.side
-	title = row.name
 	home = Vector2(row.near[0], row.near[1])
 	away = Vector2(row.far[0], row.far[1])
 	_legs = row.legs

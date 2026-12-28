@@ -200,11 +200,11 @@ func _portrait(plate: Texture2D, at: Vector2) -> void:
 func _mate() -> void:
 	_face.draw_texture(_art.band_reed, MATE_AT)
 	_portrait(_art.plate_reed, MATE_AT + Vector2(4, 0))
-	var who: Dictionary = Names.WHO[world.guest.figure.who]
+	var called := Names.tag(world.guest.figure.who)
 	var where := Vector2(HEALTH_AT.x + TEXT_X, MATE_AT.y + 26.0)
-	_text(where, who.name, 15, INK)
+	_text(where, called, 15, INK)
 	# 둘러대 줄 수 있는 횟수만큼의 작은 말풍선. 쓴 것은 어둡습니다
-	var x := roundf(where.x + _strong.get_string_size(who.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 12.0)
+	var x := roundf(where.x + _strong.get_string_size(called, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 12.0)
 	for i in world.excuses():
 		_face.draw_texture(_art.excuse, Vector2(x + i * 18.0, MATE_AT.y + 15.0), Color.WHITE if i < world.excuses_left() else Color(0.45, 0.42, 0.5, 0.6))
 
@@ -220,10 +220,11 @@ func _boss() -> void:
 	var tall: float = _art.boss_fill.get_height()
 	var at := Vector2(roundf((_face.size.x - wide) * 0.5), 48.0 - roundf(10.0 * (1.0 - _boss_in)))
 	var part: float = clampf(chief.hp / float(chief.rules.hp), 0.0, 1.0)
-	var name_wide := _strong.get_string_size(Chief.NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	var called := Names.banner("chief")
+	var name_wide := _strong.get_string_size(called, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 	var name_at := Vector2(roundf(_face.size.x * 0.5 - name_wide * 0.5), at.y - 11.0)
-	_face.draw_string_outline(_strong, name_at, Chief.NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(0.05, 0.03, 0.04, 0.85 * _boss_in))
-	_face.draw_string(_strong, name_at, Chief.NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(INK, _boss_in))
+	_face.draw_string_outline(_strong, name_at, called, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(0.05, 0.03, 0.04, 0.85 * _boss_in))
+	_face.draw_string(_strong, name_at, called, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(INK, _boss_in))
 	_face.draw_rect(Rect2(at, Vector2(wide, tall)), Color(Color("1c121c"), 0.92 * _boss_in))
 	var afire := chief.afire > 0.0 or _boss_hold > 0.0
 	var beat := 0.5 + 0.5 * sin(world.clock * 19.0)
