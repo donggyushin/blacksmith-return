@@ -17,6 +17,8 @@ done
 cp "$art/round-2026-12-22-guard-idle/out/"{idle,look}.png "$to/characters/sword/"
 # 손목을 맞아 휘청이고, 무기를 놓치고 두 손을 들고 물러나 앉는 졸개와, 튕겨 나간 무기
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/bandit_yield_sheets.py
+# 숯가마의 졸개가 두목 노릇을 하느라 뒤집어쓴 냄비. 머리의 자리를 위의 시트에서 찾으므로 그 뒤에 만듭니다
+uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/pot_sheets.py "$art/round-2026-12-29-village/bandits" "$to/characters"
 [ -f "$bandits/arrow.png" ] && cp "$bandits/arrow.png" "$to/characters/bow/arrow.png"
 [ -f "$bandits/map.png" ] && cp "$bandits/map.png" "$bandits/gate.png" "$to/map/"
 cp "$art/round-2026-12-22-bandit-chief/codex/A3.png" "$to/characters/chief/stand.png"

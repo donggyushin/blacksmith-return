@@ -79,7 +79,9 @@ static func line_up(list: String, from: Vector2) -> Array:
 		var angle := lerpf(-0.42, 0.42, i / float(names.size() - 1)) if names.size() > 1 else 0.0
 		var at := from + Rules.screen(Vector2.from_angle(angle) * (395.0 if word[0] != "goblin_sling" else 470.0))
 		var look := {}
-		if word.size() > 1 and word[1] != "":
+		if word.size() > 1 and word[1] == "pot":      # 냄비를 쓴 졸개: sword:pot
+			look.pot = true
+		elif word.size() > 1 and word[1] != "":
 			look.color = word[1]
 		if word.size() > 2:
 			look.size = word[2]
