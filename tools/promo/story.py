@@ -6,7 +6,7 @@
 
 한 편의 표는 tools/promo/stories/<이름>.py 의 STORY 하나입니다. 때는 모두 초입니다.
     films   찍을 장면 {이름: {...}}. 게임을 열고 연기시키는 것은 game/tests/story.gd 이고, 그 파일의 첫머리에 적은 것(eye, track, acts, press, walk, bot, skip, sec, ...)을 그대로 씁니다.
-            args 는 게임의 인자, size 는 찍는 넓이(맵의 px. 한 번에 넓게 찍어 두고 cuts 에서 오려 씁니다)
+            args 는 게임의 인자, size 는 찍는 넓이(맵의 px. 한 번에 넓게 찍어 두고 cuts 에서 오려 씁니다. 맵보다 넓으면 카메라가 맵의 가운데에 서므로 eye 도 그 가운데로 적습니다)
     cuts    컷 [{...}, ...]. at 영상에서 시작하는 때, film 과 from(그 장면의 몇 초부터) 또는 art(일러스트의 파일), cam 카메라 [(컷의 몇 초, x, y, 배율[, 잇는 법]), ...].
             film 의 x, y 는 맵의 자리이고(follow 를 적거나 track 으로 찍었으면 찍을 때의 카메라에서 잰 자리) 배율은 맵의 1px 이 화면에서 몇 px 인지입니다. art 의 x, y 는 그림 안의 0~1 자리이고 배율 1 이 화면을 꽉 채우는 크기입니다.
             mix 는 앞 컷에서 서서히 넘어오는 시간, mood 는 MOODS 의 이름, speed 는 빠르기, sound 는 그 장면의 소리 크기(0 이면 없음), dim 은 어둡게 하는 정도 [(초, 0~1), ...]
@@ -43,12 +43,13 @@ INK, GOLD = (255, 249, 238), (243, 217, 176)
 WHO = {"hero": ("소년", (255, 190, 130)), "reed": ("리드", (160, 216, 232)), "elf": ("엘프", (190, 232, 198)), "priest": ("성직자", (244, 222, 160)), "chief": ("하겐", (240, 130, 116)),
        "boss": ("대장 오크", (190, 226, 130)), "orcs": ("오크들", (190, 226, 130)), "runt": ("졸개 오크", (190, 226, 130)), "axe": ("도끼 오크", (190, 226, 130)), "guard": ("보초", (214, 190, 170)), "": ("", INK)}
 SUB_Y, SUB_WIDE = 1395, 800         # 자막의 가운데. 쇼츠 화면의 아래쪽 설명과 오른쪽 단추에 가리지 않는 자리입니다
-# 빛깔: glow 밝은 곳이 번지는 정도, edge 가장자리가 어두워지는 정도, warm 따뜻하게(+) 차갑게(-), fade 옅게 바래는 정도, blur 흐림
+# 빛깔: glow 밝은 곳이 번지는 정도, edge 가장자리가 어두워지는 정도, warm 따뜻하게(+) 차갑게(-), fade 옅게 바래는 정도, blur 흐림, lift 어두운 곳을 밝히는 정도(0.2 면 감옥처럼 어두운 데도 휴대폰에서 보임)
 MOODS = {
     "night": {"glow": 0.42, "edge": 0.34, "warm": 0.0, "fade": 0.0},
     "day": {"glow": 0.24, "edge": 0.20, "warm": 0.02, "fade": 0.02},
     "dusk": {"glow": 0.36, "edge": 0.28, "warm": 0.03, "fade": 0.0},
     "cave": {"glow": 0.40, "edge": 0.36, "warm": 0.0, "fade": 0.0},
+    "jail": {"glow": 0.40, "edge": 0.26, "warm": 0.0, "fade": 0.0, "lift": 0.2},
     "memory": {"glow": 0.50, "edge": 0.46, "warm": 0.06, "fade": 0.10, "blur": 0.6},
     "art": {"glow": 0.16, "edge": 0.30, "warm": 0.0, "fade": 0.0},
     "plain": {"glow": 0.0, "edge": 0.0, "warm": 0.0, "fade": 0.0},
@@ -211,11 +212,11 @@ def scrim(power):
 
 
 @lru_cache(maxsize=16)
-def tone(warm, fade):
-    """빛깔마다의 표. warm 은 붉은 쪽을 올리고 푸른 쪽을 내리며, fade 는 검은 곳을 옅게 띄웁니다."""
+def tone(warm, fade, lift):
+    """빛깔마다의 표. warm 은 붉은 쪽을 올리고 푸른 쪽을 내리며, fade 는 검은 곳을 옅게 띄우고, lift 는 검은색과 흰색은 그대로 둔 채 그 사이를 밝힙니다."""
     table = []
-    for lift in (1 + warm, 1.0, 1 - warm):
-        table += [min(255, int((v * lift) * (1 - fade) + 255 * fade * 0.42)) for v in range(256)]
+    for gain in (1 + warm, 1.0, 1 - warm):
+        table += [min(255, int(255 * (v / 255) ** (1 - lift) * gain * (1 - fade) + 255 * fade * 0.42 + 0.001)) for v in range(256)]
     return table
 
 
@@ -232,8 +233,8 @@ def dressed(image, mood):
         light = small.convert("L").point(GLOW)
         haze = ImageChops.multiply(small, Image.merge("RGB", (light,) * 3)).filter(ImageFilter.GaussianBlur(9)).point([int(v * look["glow"] * 1.5) if v * look["glow"] * 1.5 < 255 else 255 for v in range(256)] * 3)
         image = ImageChops.screen(image, haze.resize((W, H), Image.BICUBIC))
-    if look["warm"] or look["fade"]:
-        image = image.point(tone(look["warm"], look["fade"]))
+    if look["warm"] or look["fade"] or look.get("lift"):
+        image = image.point(tone(look["warm"], look["fade"], look.get("lift", 0.0)))
     if look["edge"]:
         image = ImageChops.multiply(image, edge_mask(look["edge"]))
     return image
@@ -448,6 +449,14 @@ def mix(story):
     return sound
 
 
+def jutting(story, sound):
+    """효과음이 음악 위로 6dB 넘게 솟는 때 [(초, dB), ...]. 귀로 듣지 못하는 동안의 눈금입니다. 뜻한 소리(칼이 떨어짐, 불이 터짐)가 아니면 그 컷의 sound 를 줄입니다."""
+    step = RATE // 2
+    level = lambda clip: np.array([10 * np.log10((clip[k:k + step] ** 2).mean() + 1e-9) for k in range(0, len(clip) - step + 1, step)])
+    whole, music = level(sound), level(mix({**story, "cuts": [], "sounds": []}))
+    return [(k / 2, round(float(whole[k] - music[k]))) for k in range(len(whole)) if whole[k] - music[k] > 6 and whole[k] > np.median(whole)]
+
+
 def load(name):
     path = Path(__file__).parent / "stories" / f"{name}.py"
     spec = importlib.util.spec_from_file_location(name, path)
@@ -516,14 +525,16 @@ def main():
     listing = Path(f"{out}.txt")
     listing.write_text("".join(f"file '{Path(p).resolve()}'\n" for p in parts))
     # 유튜브가 맞추는 크기(-14 LUFS)에 가깝게 올리고, 넘치는 순간만 누릅니다
-    loud = subprocess.run(["ffmpeg", "-hide_banner", "-f", "f32le", "-ac", "2", "-ar", str(RATE), "-i", "-", "-af", "ebur128", "-f", "null", "-"], input=mix(story).tobytes(), capture_output=True).stderr.decode()
+    sound = mix(story)
+    loud = subprocess.run(["ffmpeg", "-hide_banner", "-f", "f32le", "-ac", "2", "-ar", str(RATE), "-i", "-", "-af", "ebur128", "-f", "null", "-"], input=sound.tobytes(), capture_output=True).stderr.decode()
     level = float(loud.rsplit("I:", 1)[1].split("LUFS")[0])
     gain = min(max(story.get("loud", -15.0) - level, -20), 20)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-f", "f32le", "-ac", "2", "-ar", str(RATE), "-i", "-", "-map", "0:v", "-map", "1:a", "-c:v", "copy",
-                    "-af", f"volume={gain:.2f}dB,alimiter=limit=0.89:level=false", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(out)], input=mix(story).tobytes(), check=True)
+                    "-af", f"volume={gain:.2f}dB,alimiter=limit=0.89:level=false", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(out)], input=sound.tobytes(), check=True)
     for p in [*parts, listing]:
         Path(p).unlink()
     print(f"{out}  {total / FPS:.2f}초  소리 {level:.1f} → {level + gain:.1f} LUFS")
+    print("음악 위로 솟는 효과음:", ", ".join(f"{at:.1f}초(+{over}dB)" for at, over in jutting(story, sound)) or "없음")
 
 
 if __name__ == "__main__":
