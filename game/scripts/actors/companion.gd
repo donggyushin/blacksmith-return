@@ -37,6 +37,8 @@ var head := 176.0       # 발에서 말풍선 꼬리 끝까지
 var stride := 1.0       # 보폭. 리드를 1 로 보고, 키가 작을수록 종종걸음이 됩니다
 ## 따라다니는 중인지. 연출이 끝나면 켭니다.
 var following := false
+## 여럿이 함께 따라다닐 때, 이만큼 더 뒤에서 걷습니다.
+var behind := 0.0
 ## 연출이 보낸 자리. INF 가 아니면 그리로 걸어갑니다.
 var goal := Vector2.INF
 ## 연출이 프레임마다 정하는 속도(stroll.gd). INF 가 아니면 다른 일은 모두 미루고 이대로 걷습니다.
@@ -225,7 +227,7 @@ func step(dt: float) -> void:
 		if way != Vector2.ZERO:
 			wish = Rules.MATE.hurry if _thief() != null else Rules.MATE.speed
 	elif following and hero.alive():
-		var gap := Rules.span(hero.position - position)
+		var gap := Rules.span(hero.position - position) - behind
 		_met = _met or gap < MEET
 		if gap > JUMP:
 			position = world.settle(hero.position - hero.facing * NEAR)

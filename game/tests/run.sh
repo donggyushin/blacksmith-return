@@ -55,6 +55,7 @@ one "싸울 때의 동행" "MONSTERS OK" 24000 -- --map=frontier --monsters --pa
 one "놓인 자리에서 싸우는 봇" "MONSTERS OK" 40000 -- --map=frontier --monsters --part=packs --tries=1 & pids+=($!)
 one "몬스터와 싸우는 봇(칼)" "MONSTERS OK" 40000 -- --map=mountain_back --monsters --part=bot --arm=sword --tries=2 & pids+=($!)
 one "몬스터와 싸우는 봇(대검)" "MONSTERS OK" 40000 -- --map=mountain_back --monsters --part=bot --arm=great --tries=2 & pids+=($!)
+one "첫 마을의 갈 만한 데" "VILLAGE OK" 20000 -- --map=village --village --tour & pids+=($!)
 one "세계의 지도" "WORLD_MAP OK" 2000 res://tests/world_map.tscn & pids+=($!)
 one "시작 화면" "TITLE OK" 1200 -- --title & pids+=($!)
 one "로딩 화면" "LOADING OK" 20000 -- --loading & pids+=($!)

@@ -742,15 +742,27 @@ def make(m, kit, out):
     image[hidden & (alpha == 255)] = (52, 86, 44)
     alpha[hidden & (alpha < 255)] = 0
     image[alpha == 0] = 0
-    data = {"picture": f"{m.NAME}.webp", "walk": f"{m.NAME}_walk.png", "water": f"{m.NAME}_water.png", "sky": "ffffff", "size": [W, H], "zones": {}} | m.DATA
-    data["props"] = [[n, x, y, f, 1.0] for n, x, y, f in live] + data.get("props", [])
-    check(data, walk)
-    for name, change in ({m.NAME: {}} | getattr(m, "ALSO", {})).items():
-        json.dump({k: v for k, v in (data | change).items() if v is not None}, open(out / f"{name}.json", "w"), ensure_ascii=False, separators=(",", ":"))
+    write(m, [[n, x, y, f, 1.0] for n, x, y, f in live], walk, out)
     Image.fromarray(np.dstack([image, alpha])).save(out / f"{m.NAME}.webp", quality=93, method=4, alpha_quality=100)
     Image.fromarray((wet * 255).astype(np.uint8)).save(out / f"{m.NAME}_water.png", optimize=True)
     Image.fromarray((cv2.resize(walk, (W // 4, H // 4), interpolation=cv2.INTER_AREA) > 0).astype(np.uint8) * 255).save(out / f"{m.NAME}_walk.png", optimize=True)
     print("걸을 자리", {k: int(walk[min(y, H - 1), x]) for k, (x, y, *_r) in m.SPOTS.items()}, f"{walk.mean():.3f}", f"{time.time() - begun:.0f}초")
+
+
+def write(m, live, walk, out):
+    """맵 json 을 씁니다. live 는 땅과 함께 자란 물건들이고, 그 수를 grown 에 적어 두어 표만 다시 쓸 때(tell) 골라냅니다."""
+    data = {"picture": f"{m.NAME}.webp", "walk": f"{m.NAME}_walk.png", "water": f"{m.NAME}_water.png", "sky": "ffffff", "size": [m.W, m.H], "zones": {}, "grown": len(live)} | m.DATA
+    data["props"] = live + data.get("props", [])
+    check(data, walk)
+    for name, change in ({m.NAME: {}} | getattr(m, "ALSO", {})).items():
+        json.dump({k: v for k, v in (data | change).items() if v is not None}, open(Path(out) / f"{name}.json", "w"), ensure_ascii=False, separators=(",", ":"))
+
+
+def tell(m, out):
+    """땅과 물건은 그대로 두고 표에 적은 것(DATA, ALSO)만 다시 씁니다. 대사나 사람의 자리를 고칠 때 씁니다(1초). 땅, 길, 물건의 자리를 고쳤으면 make 로 다시 그려야 합니다."""
+    old = json.load(open(Path(out) / f"{m.NAME}.json"))
+    walk = cv2.resize(cv2.imread(str(Path(out) / old["walk"]), 0), (m.W, m.H), interpolation=cv2.INTER_NEAREST) > 0
+    write(m, old["props"][:old.get("grown", len(old["props"]))], walk, out)
 
 
 def check(data, walk):
@@ -776,5 +788,7 @@ def run(m):
     """표를 적은 파일의 끝에서 부릅니다."""
     if "--plan" in sys.argv:
         plan(m, sys.argv[sys.argv.index("--plan") + 1])
+    elif "--tell" in sys.argv:
+        tell(m, sys.argv[sys.argv.index("--tell") + 1])
     else:
         make(m, sys.argv[1], sys.argv[2])

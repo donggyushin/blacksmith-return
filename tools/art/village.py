@@ -3,6 +3,10 @@
     uv run --no-project --with pillow --with numpy --with scipy --with opencv-python-headless \\
         python tools/art/village.py <재료 폴더:여정의 재료 폴더> game/assets/map [--plan <그림>]
 
+이야기의 표(village_story.py)나 밤의 표(village_night.py)만 고쳤으면 땅을 다시 그리지 않고 1초 만에 끝냅니다:
+
+    uv run --no-project --with numpy --with opencv-python-headless --with scipy --with pillow python tools/art/village.py --tell game/assets/map
+
 땅은 하나이고 맵 json 은 때마다 하나씩 넷입니다(ALSO): 첫날 늦은 오후 village, 이튿날 낮 village_day, 그날 밤 village_night, 셋째 날 아침 village_morning.
 서쪽 길(나루터에서 옴) → 밀밭 → 둥근 돌다리 → 큰 나무 광장. 다리를 건너 남쪽으로 내려가면 개울이 감싸고 도는 자리에 대장간이 있습니다. 북쪽 언덕에 풍차, 남동쪽 끝이 뒷산, 북동쪽 끝이 얼어붙은 호수로 가는 길입니다.
 자리나 길을 고치면 --plan 부터 봅니다(몇 초). 좌표는 (x, 화면 y) 입니다.
@@ -17,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import journey_ground
 import village_props
 from journey_ground import smooth
+from village_story import ARRIVAL, DAY, MORNING
 try:
     from village_night import NIGHT
 except ImportError:
@@ -38,7 +43,7 @@ def oval(x, y, rx, ry, lift=0, n=48):
 SPOTS = {
     "start": (260, 1760, 0, 320, 150), "bridge_w": (1090, 1770, 0, 280, 250), "bridge_e": (2070, 1720, 0, 330, 230), "lane": (1960, 2230, 0, 210, 460), "yard": (2480, 2700, 0, 570, 250),
     "farm": (930, 2660, 0, 480, 200), "falls": (1640, 1120, 0, 370, 190), "north_green": (2060, 1400, 0, 330, 300), "street": (2700, 1700, 0, 620, 210), "inn": (3480, 1650, 0, 520, 200),
-    "plaza": (4150, 2080, 0, 1000, 520), "green": (4350, 2580, 0, 820, 240), "south": (3850, 2620, 0, 230, 330), "east": (5350, 2190, 0, 460, 210),
+    "plaza": (4150, 2100, 0, 1020, 560), "green": (4350, 2620, 0, 820, 240), "south": (3850, 2620, 0, 230, 330), "east": (5350, 2190, 0, 460, 210),
     "stairs": (4630, 1440, 0, 330, 210), "mill": (4400, 790, 170, 610, 160), "brow": (3790, 760, 170, 270, 130), "ne": (5300, 1440, 0, 300, 330), "north": (5420, 860, 0, 250, 260),
     "se": (5450, 2700, 0, 460, 240), "kiln": (5980, 2930, 0, 300, 170),
 }
@@ -77,8 +82,8 @@ LANDMARKS = [
     ("bellows", *FORGE["bellows"], False), ("workbench", *FORGE["workbench"], False), ("quench", *FORGE["quench"], False),
     ("bakery", 2540, 1490, False), ("inn_house", 3480, 1500, False),      # 다리에서 광장까지의 큰길 북쪽
     ("house_a", 1000, 1450, False), ("house_c", 900, 2430, False), ("house_b", 5390, 2060, False), ("house_a", 4180, 3200, True), ("house_b", 4960, 3140, True), ("house_c", 5880, 1520, True), ("windmill_tower", 4400, 740, False),
-    ("oak_big", *OAK, False), ("swing_broken", 3850, 2060, False), ("well", 4520, 2060, False), ("stall_bread", 3650, 2290, False), ("stall_herb", 4100, 2440, False), ("stall_goods", 4590, 2360, False),
-    ("hearth_out", 3200, 1600, False), ("lamp_post", 3560, 1900, False), ("lamp_post", 4830, 1960, False), ("lamp_post", 3850, 2510, False), ("lamp_post", 2240, 1610, False), ("lamp_post", 3000, 1590, False), ("bench", 3950, 1790, False), ("bench", 4400, 1800, True),
+    ("oak_big", *OAK, False), ("swing_broken", 3850, 2060, False), ("well", 4640, 2000, False), ("stall_bread", 3590, 2410, False), ("stall_herb", 4130, 2560, False), ("stall_goods", 4690, 2430, False),
+    ("hearth_out", 3200, 1600, False), ("lamp_post", 3560, 1900, False), ("lamp_post", 4850, 1900, False), ("lamp_post", 3870, 2600, False), ("lamp_post", 2240, 1610, False), ("lamp_post", 3000, 1590, False), ("bench", 3950, 1790, False), ("bench", 4400, 1800, True),
     ("laundry", 1990, 1230, False), ("cart", 640, 2560, False), ("hay", 1010, 2490, False), ("scarecrow", 420, 1500, False), ("barrel", 2870, 1500, False), ("crates", 2190, 1500, False),
 ]
 # 울타리: (왼쪽 끝 x, 화면 y, 칸 수)
@@ -86,7 +91,7 @@ for x, y, n in ((40, 1610, 4), (40, 1925, 4), (3640, 2830, 2), (5190, 2380, 2)):
     LANDMARKS += [("fence", x + 90 + 180 * k, y, False) for k in range(n)]
 
 PATCHES = {
-    "t_cobble": [[(2244, 2480), (3000, 2480), (3006, 2560), (2960, 2592), (2290, 2592), (2240, 2560)], oval(4150, 2110, 780, 410), [(3060, 1510), (3900, 1510), (3960, 1800), (3700, 1960), (3420, 1790), (3080, 1760)]],
+    "t_cobble": [[(2244, 2480), (3000, 2480), (3006, 2560), (2960, 2592), (2290, 2592), (2240, 2560)], oval(4150, 2140, 820, 500), [(3060, 1510), (3900, 1510), (3960, 1800), (3700, 1960), (3420, 1790), (3080, 1760)]],
     "t_wheat": [[(-100, 1230), (700, 1210), (740, 1400), (720, 1590), (-100, 1590)], [(-100, 1950), (600, 1950), (620, 2150), (580, 2440), (-100, 2460)], [(3610, 380, 170), (4050, 360, 170), (4070, 560, 170), (3630, 580, 170)], [(4750, 380, 170), (5010, 400, 170), (5010, 640, 170), (4750, 620, 170)]],
     "t_garden": [[(480, 2700), (690, 2690), (700, 2860), (480, 2870)], [(5700, 1580), (5830, 1580), (5830, 1700), (5700, 1700)]],
 }
@@ -101,13 +106,13 @@ GROWTH = [
 DATA = {
     "start": [260, 1760], "face": [1, 0], "great": True, "guest": ["reed", 170, 1780], "fights": [], "items": [], "exits": [],
     "music": ["overworld_folk", -13.5, 23.0975], "breeze": [{"kind": "pollen", "in": [0, 0, W, H]}], "forge": FORGE,
-}
-# 때마다 다른 것. 밤의 장면은 village_night.py 의 NIGHT 에 적으면 village_night 에 들어갑니다
-INN = {"start": [3480, 1580], "face": [0, 1], "guest": ["reed", 3390, 1600]}
+} | ARRIVAL
+# 때마다 다른 것. 낮의 이야기는 village_story.py, 밤의 장면은 village_night.py 의 NIGHT 에 적습니다. 첫날의 이야기(town)는 다른 때에 따라가지 않습니다
+INN = {"start": [3480, 1580], "face": [0, 1], "guest": ["reed", 3390, 1600], "town": None}
 ALSO = {
-    "village_day": INN,
-    "village_night": {"start": [2960, 1750], "face": [-1, 0], "guest": ["reed", 3050, 1770]} | NIGHT,
-    "village_morning": INN,
+    "village_day": INN | DAY,
+    "village_night": {"start": [2960, 1750], "face": [-1, 0], "guest": ["reed", 3050, 1770], "town": None} | NIGHT,
+    "village_morning": INN | MORNING,
 }
 BAKED = [("stairs_cliff", 4630, 1306)]
 
