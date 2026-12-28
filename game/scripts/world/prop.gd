@@ -20,12 +20,15 @@ var flip := false
 var cover := false
 ## 창살처럼 틈으로 뒤가 보이는 것이나 바닥에 누운 납작한 것. 사람이 뒤에 있어도 비치게 하지 않고, 둥근 그림자도 깔지 않습니다(props.json 의 see).
 var see := false
+## 집처럼 밑자리가 네모난 것. 그늘은 땅의 그림에 구워 두었으므로 둥근 그림자를 깔지 않습니다(props.json 의 house).
+var house := false
 ## 우두머리의 철퇴에 맞으면 부서지는 나무 짐(props.json 의 breaks). 부수는 것은 Fight.smash 입니다.
 var breaks := false
 ## 부서졌는지. 부서진 동안은 보이지 않고, 몸도 시야도 막지 않습니다.
 var broken := false
 
 var _sprite := Sprite2D.new()
+var _lit: Sprite2D        # 창과 등에 불이 켜진 자리만 그린 그림(props.json 의 lit). shine 이 켜고 끕니다
 var _foot := Vector2.ZERO
 var _image: Image
 var _wide := 0.0
@@ -42,6 +45,7 @@ func setup(kind_: String, at: Vector2, flip_: bool, bright := 1.0) -> void:
 	radius = row.radius
 	cover = row.get("cover", false)
 	see = row.get("see", false)
+	house = row.get("house", false)
 	breaks = row.get("breaks", false)
 	_foot = Vector2(row.foot[0], row.foot[1])
 	_sprite.texture = load(DIR % (kind + ".png"))
@@ -56,6 +60,17 @@ func setup(kind_: String, at: Vector2, flip_: bool, bright := 1.0) -> void:
 	_sprite.modulate = Color(bright, bright, bright * 1.03)
 	_wide = maxf(radius * 1.5, _image.get_width() * 0.26)
 	add_child(_sprite)
+	if row.get("lit", false):
+		_lit = Sprite2D.new()
+		_lit.texture = load(DIR % (kind + "_lit.png"))
+		_lit.centered = false
+		_lit.flip_h = flip
+		_lit.offset = -_foot
+		_lit.modulate.a = 0.0
+		_lit.visible = false
+		_lit.material = CanvasItemMaterial.new()
+		_lit.material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		_sprite.add_child(_lit)
 
 
 ## 이 물건이 그 자리에 선 사람을 가리는지.
@@ -97,6 +112,13 @@ func swell(much: float) -> void:
 	_sprite.scale = Vector2(1.0 + much * 0.45, 1.0 + much)
 
 
+## 창과 등의 불을 much(0 꺼짐 ~ 1 환함)만큼 켭니다. 밤에도 하늘빛에 물들지 않고 제 빛깔로 보입니다.
+func shine(much: float) -> void:
+	if _lit:
+		_lit.modulate.a = much
+		_lit.visible = much > 0.0
+
+
 func fade(clear: bool, dt: float) -> void:
 	_sprite.modulate.a = move_toward(_sprite.modulate.a, CLEAR if clear else 1.0, dt * 4.0)
 
@@ -136,7 +158,7 @@ func foot() -> Vector2:
 
 
 func _draw() -> void:
-	if see:
+	if see or house:
 		return
 	var wide := _wide
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.4))
