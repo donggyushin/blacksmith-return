@@ -30,6 +30,9 @@ TURNED = {DIRS[i]: DIRS[i - 1] for i in range(8)}
 #   only  이 방향들만 채우고 나머지 줄은 비워 둠
 #   alone 몸에 붙은 것만 남김(PixelLab 이 멋대로 그린 불티와 연기를 지움)
 #   scale 줄이는 배수
+#   at    앉은 사람: 방향마다 걸상의 다리 한가운데가 놓인 자리(뽑은 그림 안의 점). 이 점이 발의 자리에 와서, 돌아앉아도 걸상이 움직이지 않습니다
+STOOL = {"south": (128, 205), "south-east": (111, 205), "east": (102, 205), "north-east": (110, 207), "north": (129, 205), "north-west": (144, 207), "west": (154, 205), "south-west": (145, 205)}
+SEATED = ["south", "south-east", "south-west"]
 SHEETS = {
     # 칼집째로 손목 치기. 여덟 장: 들어 올리기 셋(0~2), 치기(3), 친 뒤(4, 5), 거두기(6, 7)
     ("reed", "strike"): {"from": "reed_strike", "clip": "strike", "like": ("reed", "idle"), "turn": TURNED, "pick": {
@@ -53,6 +56,36 @@ SHEETS = {
     ("kid", "idle"): {"from": "kid", "clip": "idle"},
     ("kid", "run"): {"from": "kid", "clip": "run"},
     **{(who, motion): {"from": who, "clip": motion} for who in ("baker", "herbalist", "merchant", "villager_a", "villager_b", "smith_apron", "kid_horse") for motion in ("idle", "walk")},
+    # 대장장이의 연기. 걸상은 그림 안에 있습니다. 깎기(carve)와 닦기(wipe)는 되풀이하고, 나머지는 마지막 장에서 멈춰 둡니다
+    ("smith", "carve"): {"from": "smith_sit", "clip": "carve", "at": STOOL, "swap": {"south-west": "south-east"}, "only": SEATED},
+    ("smith", "stop"): {"from": "smith_sit", "clip": "stop", "at": STOOL, "swap": {"south-west": "south-east"}, "only": SEATED},      # 깎던 손을 멈추고 고개를 듦
+    ("smith", "wipe"): {"from": "smith_wipe", "clip": "wipe", "at": STOOL, "swap": {"south-west": "south-east"}, "only": SEATED},      # 망치를 닦음
+    ("smith", "sit"): {"from": "smith_wipe", "at": STOOL},      # 앉은 모습 한 장. 뒤로 돌면 망치가 가려집니다
+    ("smith", "hang"): {"from": "smith_sword", "clip": "hang", "like": ("smith", "idle"), "only": ["north"]},      # 벽에 걸기. 칼은 6~8장에 걸리고 9장부터 빈손
+    ("smith", "look"): {"from": "smith_sword", "clip": "look", "like": ("smith", "idle")},      # 칼을 두 손에 들고 들여다봄
+    ("smith", "hands"): {"from": "smith_hands", "clip": "hands", "like": ("smith", "idle")},      # 제 두 손을 내려다봄
+    ("smith_apron", "tap"): {"from": "smith_tap", "clip": "tap", "like": ("smith_apron", "idle"), "only": ["east", "west"]},      # 작은 망치로 한 번 짚기
+    ("smith_apron", "forge"): {"from": "smith_tap", "clip": "forge", "like": ("smith_apron", "idle"), "only": ["north"]},      # 집게를 화덕에 넣음
+    ("smith_apron", "give"): {"from": "smith_give", "clip": "give", "like": ("smith_apron", "idle")},      # 칼을 두 손으로 건넴
+    # 리드의 연기
+    ("reed", "give"): {"from": "reed_idle", "clip": "give", "like": ("reed", "idle"), "turn": TURNED},      # 외투에서 나무 말을 꺼내 내밂
+    ("reed", "unbelt"): {"from": "reed_idle", "clip": "unbelt", "like": ("reed", "idle"), "turn": TURNED, "only": ["north"]},      # 허리의 칼을 풀어 벽에 거는 높이까지 듦
+    ("reed", "write"): {"from": "reed_write", "clip": "write", "like": ("reed", "idle"), "turn": TURNED},      # 장부에 줄을 그음
+    ("reed_bare", "pedal"): {"from": "reed_bare", "clip": "pedal", "like": ("reed", "idle"), "turn": TURNED},      # 풀무 밟기
+    # 후치의 연기
+    ("hero_bare", "brush"): {"from": "hero_bare_state", "clip": "brush", "like": ("hero_bare", "idle"), "alone": True, "only": ["west", "east"]},      # 모루의 먼지를 쓸어 봄
+    ("hero_bare", "offer"): {"from": "hero_offer", "clip": "offer", "like": ("hero_bare", "idle")},      # 칼을 두 손으로 내밂
+    ("hero_bare", "stagger"): {"from": "hero_hammer", "clip": "stagger", "like": ("hero_bare", "idle"), "only": ["west", "east"]},      # 큰 망치를 받다가 휘청
+    ("reed", "bow"): {"from": "reed_idle", "clip": "bow", "like": ("reed", "idle"), "turn": TURNED},      # 고개를 깊이 숙임
+    # 꿈속의 그림자(scripts/world/inn.gd). 북동쪽을 보는 줄만 씁니다
+    ("smith_apron", "dream"): {"from": "smith_tap", "clip": "strike", "like": ("smith_apron", "idle"), "only": ["north-east"]},      # 큰 망치질. 여섯째 장에서 닿음
+    ("kid_sit", "swing"): {"from": "kid_sit", "clip": "swing", "at": {"north": (80, 144), "north-east": (80, 144), "north-west": (88, 144)}, "only": ["north-east"]},      # 걸상에 앉아 다리를 흔듦
+    # 마을 사람들의 연기
+    ("granny", "clasp"): {"from": "granny", "clip": "clasp", "like": ("granny", "idle")},      # 두 손으로 상대의 손을 잡음
+    ("kid_horse", "play"): {"from": "kid_horse", "clip": "play"},      # 나무 말을 달리게 함
+    ("innkeeper", "hide"): {"from": "innkeeper_hide", "clip": "hide", "like": ("innkeeper", "idle")},      # 등 뒤에 주전자를 숨김
+    ("innkeeper", "offer"): {"from": "innkeeper_offer", "clip": "offer", "like": ("innkeeper", "idle")},      # 주전자를 내밂
+    ("innkeeper", "bang"): {"from": "innkeeper_lid", "clip": "bang", "like": ("innkeeper", "idle"), "swap": {"south-west": "south-east"}},      # 냄비 뚜껑을 숟가락으로 두드림
     # 칼을 걸이에 걸어 둔 동안의 리드
     ("reed_bare", "idle"): {"from": "reed_bare", "clip": "idle", "like": ("reed", "idle"), "turn": TURNED},
     ("reed_bare", "walk"): {"from": "reed_bare", "clip": "walk", "like": ("reed", "idle"), "turn": TURNED},
@@ -112,23 +145,28 @@ def root_of(name):
     return next((ART / name).glob("*/rotations")).parent
 
 
-def folder_of(root, clip):
-    """뽑은 동작의 폴더. PixelLab 이 이름 뒤에 번호를 붙이므로 첫 낱말로 찾습니다."""
+def folders_of(root, clip):
+    """뽑은 동작의 {방향: 폴더}. PixelLab 이 이름 뒤에 번호를 붙이므로 첫 낱말로 찾습니다. 끝 그림을 정해 방향마다 따로 뽑은 것은 폴더도 따로입니다."""
+    out = {}
     for folder in sorted((root / "animations").glob("*")) if (root / "animations").is_dir() else []:
         if re.split(r"[-_ ]", folder.name.lower())[0] == clip:
-            return folder
-    return None
+            for one in folder.iterdir():
+                if one.is_dir() and one.name in DIRS:
+                    out[one.name] = one
+    return out
 
 
 def pack(who, motion, how):
     root = root_of(how["from"])
-    folder = folder_of(root, how["clip"]) if how.get("clip") else None
-    if how.get("clip") and folder is None:
+    clips = folders_of(root, how["clip"]) if how.get("clip") else {}
+    if how.get("clip") and not clips:
         print(f"{who}/{motion} 아직 뽑지 않음")
         return None
     by, turn, swap = how.get("scale", 1.0), how.get("turn", {}), how.get("swap", {})
     stands = {d: shrink(clean(Image.open(root / "rotations" / f"{turn.get(d, d)}.png")), by) for d in DIRS}
-    if "like" in how:
+    if "at" in how:
+        spots = {d: (FOOT[0] - round(x * by), FOOT[1] - round(y * by)) for d, (x, y) in how["at"].items()}
+    elif "like" in how:
         page = np.array(Image.open(OUT / how["like"][0] / f"{how['like'][1]}.png").convert("RGBA"))
         spots = {d: onto(page[j * CELL:(j + 1) * CELL, :CELL], stands[d]) for j, d in enumerate(DIRS)}
     else:
@@ -136,19 +174,21 @@ def pack(who, motion, how):
     rows = []
     for d in DIRS:
         source = swap.get(d, d)
-        files = sorted((folder / turn.get(source, source)).glob("*.png")) if folder and d in how.get("only", DIRS) and (folder / turn.get(source, source)).is_dir() else []
+        folder = clips.get(turn.get(source, source))
+        files = sorted(folder.glob("*.png")) if folder and d in how.get("only", DIRS) else []
         picks = how.get("pick", {}).get(source, how.get("pick", {}).get("all"))
         rows.append(([files[k] for k in picks] if files and picks else files, source))
     most = max(1, max(len(files) for files, _ in rows))
     sheet, cut = np.zeros((CELL * 8, CELL * most, 4), np.uint8), 0
     for j, (d, (files, source)) in enumerate(zip(DIRS, rows)):
         pages = [shrink(clean(Image.open(f), how.get("alone", False)), by) for f in files] or ([] if "only" in how else [stands[d]] * most)
-        x0, y0 = spots[source]
+        x0, y0 = spots.get(source, (0, 0))
+        high, wide = stands[source].shape[:2]
         for i, a in enumerate(pages):
             h, w = a.shape[:2]
-            x, y = x0, y0
+            x, y = x0 - (w - wide) // 2, y0 - (h - high) // 2      # 동작의 장은 선 그림보다 여백이 넓을 때가 있고, 가운데가 같습니다
             if files and source != d:      # 맞은편을 뒤집음: 발의 자리를 가운데에 두고 뒤집습니다
-                a, x = a[:, ::-1], 2 * FOOT[0] - x0 - w
+                a, x = a[:, ::-1], 2 * FOOT[0] - x - w
             l, u, r, b = max(x, 0), max(y, 0), min(x + w, CELL), min(y + h, CELL)
             cut += int((a[..., 3] > 0).sum() - (a[u - y:b - y, l - x:r - x, 3] > 0).sum())
             sheet[j * CELL + u:j * CELL + b, i * CELL + l:i * CELL + r] = a[u - y:b - y, l - x:r - x]

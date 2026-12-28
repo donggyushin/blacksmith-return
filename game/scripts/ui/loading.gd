@@ -71,6 +71,7 @@ static func files(to: String) -> PackedStringArray:
 			out.append(at)
 	for id in Ending.needs(data):
 		out.append(Ending.DIR % ("cut_" + id))
+	out.append_array(Town.files(data.get("town", {})))
 	return out
 
 
