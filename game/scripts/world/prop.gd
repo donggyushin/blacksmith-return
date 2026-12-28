@@ -136,6 +136,39 @@ func push_out(at: Vector2, body: float) -> Vector2:
 	return position + Vector2(way.x, way.y * FLAT) * need
 
 
+## props.json 의 이 물건의 줄.
+func row() -> Dictionary:
+	return _table[kind]
+
+
+## 그림 안의 점 at 이 맵에서 어디인지.
+func spot(at: Vector2) -> Vector2:
+	return position - _foot + Vector2(_image.get_width() - at.x if flip else at.x, at.y)
+
+
+## 그림의 rect 자리에 texture 의 같은 자리를 덧댑니다. 덧문이나 열린 문처럼 한 군데만 바뀌는 것에 씁니다(homes.gd).
+func patch(texture: Texture2D, rect: Rect2) -> Sprite2D:
+	var out := Sprite2D.new()
+	out.texture = texture
+	out.centered = false
+	out.region_enabled = true
+	out.region_rect = rect
+	out.flip_h = flip
+	out.position = Vector2(_image.get_width() - rect.end.x if flip else rect.position.x, rect.position.y) - _foot
+	_sprite.add_child(out)
+	return out
+
+
+## 그림에 다른 것을 매답니다(풍차의 날개). 자리는 땅에 닿은 점에서부터입니다.
+func hang(what: Node2D) -> void:
+	_sprite.add_child(what)
+
+
+## 그림만 갈아입힙니다(도는 물레방아). 막는 자리와 가리는 자리는 처음 그림의 것입니다.
+func wear_picture(texture: Texture2D) -> void:
+	_sprite.texture = texture
+
+
 ## 부수거나(on) 되돌립니다. 조각은 Shards 가 날립니다.
 func set_broken(on: bool) -> void:
 	broken = on

@@ -2,7 +2,8 @@ extends "res://tests/town.gd"
 ## 첫 마을의 시험. 방향키와 Q, I 만 눌러 첫날(village), 이튿날(village_day), 셋째 날(village_morning)을 지나갑니다. 다 지나가면 VILLAGE OK, 어긋나면 VILLAGE FAIL.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=village --village [--shots=폴더]
 ##   --tour          이야기 대신 마을의 갈 만한 데를 모두 차례로 걸어 가 봅니다(TOUR).
-##   --at=x,y;x,y    걷지 않고 그 자리들에 서서 한 장씩 찍습니다.
+##   --at=x,y;x,y    걷지 않고 그 자리들에 서서 한 장씩 찍습니다. 함께 쓸 수 있는 것: --zoom=0.6(카메라의 크기),
+##                   --set=turn:dusk;light:*:1;shut:inn:1;door:inn:1;smoke:smithy:1 (때와 집의 모습을 바꿔 놓고 찍음. homes.gd 와 daylight.gd 의 함수 이름)
 ## --read, --every, --beat, --stop 은 town.gd 와 같습니다.
 
 const TOUR := {"다리": [1560, 1732], "대장간 처마 밑": [2480, 2545], "앞마당": [2420, 2740], "화덕 앞": [2830, 2560], "길": [2700, 1700], "여관 문": [3480, 1540], "빵집 문": [2540, 1530], "광장": [4150, 2270],
@@ -37,9 +38,23 @@ func run() -> void:
 
 
 func _look_around() -> void:
+	var size := 1.0
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--set="):
+			for row in arg.trim_prefix("--set=").split(";"):
+				var part := row.split(":")
+				match part[0]:
+					"turn": world.daylight.turn(part[1])
+					"light": world.homes.light(part[1], float(part[2]))
+					"smoke": world.homes.smoke(part[1], float(part[2]), true)
+					_: world.homes.call(part[0], part[1], part[2] == "1")
+		elif arg.begins_with("--zoom="):
+			size = float(arg.trim_prefix("--zoom="))
 	for at in _views:
 		world.hero.position = at
 		world.cut_to(world._hero_view())
+		if size != 1.0:
+			world.town.look(at, 0.01, size)
 		await frames(36)
 		shoot("%d_%d" % [int(at.x), int(at.y)])
 		await frames(2)

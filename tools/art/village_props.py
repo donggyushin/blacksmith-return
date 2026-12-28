@@ -1,6 +1,6 @@
 """첫 마을의 물건(집, 대장간, 다리, 큰 나무, 좌판)을 게임에 넣고 assets/props/props.json 에 더합니다. codex 가 그린 크기 그대로입니다.
 
-    uv run --no-project --with pillow --with numpy python tools/art/village_props.py <재료 폴더(round-2026-12-29-village/kit)> game/assets/props
+    uv run --no-project --with pillow --with numpy --with scipy python tools/art/village_props.py <재료 폴더(round-2026-12-29-village/kit)> game/assets/props
 
 놓는 자리는 village.py 의 LANDMARKS 입니다. 아직 그려지지 않은 물건은 적어 둔 크기의 네모로 대신하고, 그림이 오면 다시 돌리기만 하면 됩니다.
 
@@ -23,6 +23,7 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).parent))
 import journey_props
+import village_homes
 
 
 def box(left, right, back, front=0):
@@ -62,6 +63,7 @@ PROPS = {
     "hay": {"size": (180, 130), "up": 24, "radius": 70}, "laundry": {"size": (270, 180), "up": 12, "radius": 0, "see": True}, "flowerpot": {"size": (60, 70), "up": 10, "radius": 18}, "scarecrow": {"size": (120, 180), "up": 12, "radius": 14},
     "fence": {"size": (180, 75), "up": 10, "block": box(-90, 90, -14, 6)}, "fence_post": {"size": (34, 75), "up": 10, "radius": 12}, "wheat_a": {"size": (130, 120), "up": 12, "radius": 0}, "wheat_b": {"size": (130, 120), "up": 12, "radius": 0},
 }
+LANTERN = [[(14, 37), (27, 37), (28, 58), (18, 58)], [(32, 38), (51, 38), (49, 58), (35, 58)], [(55, 37), (68, 37), (63, 58), (53, 58)]]      # 길의 등불의 유리 세 칸(잿빛이라 색으로 찾지 못함)
 GLASS = [(24, 24, 50), (62, 78, 128)]       # 불이 꺼진 창 유리의 짙은 남색(빛깔마다 가장 어두운 값과 밝은 값)
 
 
@@ -137,8 +139,22 @@ def shining(name, image):
         lamp = np.zeros(a.shape[:2], bool)
         lamp[466:536, 18:66] = True
         return lamp & (a[..., 0] > 150) & (a[..., 0] - a[..., 2] > 60) & (a[..., 3] > 0)
+    if name == "lamp_post":
+        keep = Image.new("1", image.size)
+        for shape in LANTERN:
+            ImageDraw.Draw(keep).polygon(shape, fill=1)
+        return np.array(keep) & (a[..., :3].max(2) < 100)
     low, high = GLASS
     glass = np.all([(a[..., k] >= low[k]) & (a[..., k] <= high[k]) for k in range(3)], 0) & (a[..., 3] > 0) & (a[..., 2] - a[..., 0] > 18)
+    if name not in village_homes.DOORS:
+        return glass
+    # 집에는 라벤더의 그늘과 통의 쇠테도 이런 빛깔이라, 유리처럼 네모를 채운 것만 남깁니다
+    from scipy import ndimage
+    marked, _ = ndimage.label(glass)
+    for i, spot in enumerate(ndimage.find_objects(marked)):
+        one = marked[spot] == i + 1
+        if one.sum() < 90 or one.mean() < 0.5:
+            glass[spot][one] = False
     return glass
 
 
@@ -153,6 +169,10 @@ def lights(name, image):
     rows = np.where(glass.any(1))[0]
     shade = np.array(image).astype(float)[..., :3].mean(2)
     warm = np.array([255, 206, 104]) + (shade[..., None] - 46) * np.array([0.5, 1.1, 1.5])
+    if name == "lamp_post":      # 가운데의 심지가 가장 밝습니다
+        Y, X = np.mgrid[0:image.height, 0:image.width]
+        far = np.clip(np.hypot((X - 41) / 27, (Y - 49) / 13), 0, 1)[..., None]
+        warm = (np.array([255, 246, 200]) * (1 - far) + np.array([255, 176, 74]) * far) // 14 * 14
     on[glass, :3] = np.clip(warm[glass], 0, 255).astype(np.uint8)
     on[glass, 3] = 255
     return image, Image.fromarray(on) if len(rows) else None
@@ -177,6 +197,22 @@ def row(name, image):
     return out
 
 
+def furnish(find, to, table):
+    """집마다 닫힌 덧문과 열린 문의 그림을 만들고, 그 자리를 props.json 의 home 에 적습니다. 풍차와 물레방아는 도는 그림을 굽습니다."""
+    borrow = [np.array(picture(name, find)) for name in (village_homes.INNER[0], village_homes.WALL)]
+    for name, (door, _, _) in village_homes.DOORS.items():
+        image = picture(name, find)
+        assert image.size == Image.open(find(name)).size, f"{name}: 잰 자리가 어긋납니다"      # village_homes.py 의 자리는 재료 그림에서 잰 것입니다
+        shutters, panes = village_homes.shut(name, image, shining(name, image), borrow)
+        shutters.save(to / f"{name}_shut.png", optimize=True)
+        village_homes.ajar(name, image).save(to / f"{name}_open.png", optimize=True)
+        table[name]["home"] = {"panes": panes, "door": [door[0], door[1], door[2] - door[0] + 1, door[3] - door[1] + 1], "vents": village_homes.VENTS.get(name, [])}
+    table["windmill_tower"]["home"]["sails"] = village_homes.HUB
+    village_homes.sails(clean(Image.open(find("windmill_sails"))))[0].save(to / "sails.png", optimize=True)
+    village_homes.wheel(picture("waterwheel_clean", find)).save(to / "wheel.png", optimize=True)
+    village_homes.puffs().save(to.parent / "map/puff.png", optimize=True)
+
+
 def main():
     kit, to = [Path(one) for one in sys.argv[1].split(":")], Path(sys.argv[2])
     table = json.loads((to / "props.json").read_text())
@@ -192,6 +228,7 @@ def main():
                 on.save(to / f"{name}_lit.png", optimize=True)
         image.save(to / f"{name}.png", optimize=True)
         table[name] = line
+    furnish(find, to, table)
     (to / "props.json").write_text(json.dumps(table))
     print("넣음", len(PROPS), "아직 네모인 것", [name for name in PROPS if "part" not in PROPS[name] and find(name) is None])
 
