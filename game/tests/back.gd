@@ -163,7 +163,7 @@ func _act(hero: Hero, guest: Companion) -> Vector2:
 			print("우두머리까지 이김 %.1f초, 남은 체력 %.0f" % [_time, hero.hp])
 			_start("won")
 		"won":
-			if _time < 3.0 or (guest.dashing() and _time < 4.5):
+			if _time < 3.0 or ((guest.dashing() or world.lockup.beat == "kneel") and _time < 4.5):      # 두 사람이 자리에 설 때까지 많아야 3.4초입니다
 				return Vector2.ZERO
 			if world.fight != 3 or world.fighting or world.lockup.beat != "mercy" or guest.position.distance_to(hero.position) > 150.0:
 				return _end("FAIL 이긴 뒤에도 싸움이 남거나, 가두는 장면이 시작되지 않거나, 리드가 곁에 오지 않음 %s" % world.lockup.beat, 1)

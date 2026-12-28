@@ -23,4 +23,5 @@ const MAPS := {
 	"mountain": "den", "hideout": "den", "cave": "den", "den": "den", "jail": "den", "burrow": "den", "fork": "den",
 	"den_back": "den", "jail_back": "den", "lair": "den", "cave_back": "den", "mountain_back": "den",
 	"frontier": "frontier", "frontier_back": "frontier", "ferry": "ferry",
+	"village": "village", "inn": "village", "village_day": "village", "kiln": "village", "village_night": "village", "inn_morning": "village", "village_morning": "village",
 }

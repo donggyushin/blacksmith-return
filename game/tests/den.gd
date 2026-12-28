@@ -115,6 +115,8 @@ func think(dt: float) -> Vector2:
 			var talk: Array = world._data.fights[1].get("talk", [])
 			if world.ending.beat == "chief":
 				_seen = true
+				if not Names.known("chief"):
+					return _end("FAIL 졸개가 떠드는 말에서 우두머리의 이름을 듣지 못함", 1)
 			var saying := world.dialog.showing()
 			if saying != "" and not _told.has(saying):
 				_told.append(saying)

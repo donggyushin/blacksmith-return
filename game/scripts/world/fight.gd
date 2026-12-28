@@ -9,6 +9,7 @@ const FIRST_MAP := "mountain"
 const MAP := "res://assets/map/%s.json"
 const GATE := "res://assets/map/gate.png"
 
+var place := ""      # 맵의 이름(json 의 이름)
 var map_size := Vector2.ZERO
 var zones := {}
 var hero: Hero
@@ -141,7 +142,9 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--map=") and given == "":
 			map = arg.trim_prefix("--map=")
+	place = map
 	_data = JSON.parse_string(FileAccess.get_file_as_string(MAP % map))
+	passage.world = self
 	passage.tale = Save.opened.get("goods", Passage.brought).get("tale", {}).duplicate(true)      # 장면들이 setup 에서 읽을 수 있게 먼저 채웁니다
 	map_size = _point(_data.size)
 	for id: String in _data.zones:
@@ -258,7 +261,6 @@ func _ready() -> void:
 	add_child(dialog)
 	cinema.world = self
 	add_child(cinema)
-	passage.world = self
 	add_child(passage)
 	ending.world = self
 	add_child(ending)
@@ -290,7 +292,7 @@ func _ready() -> void:
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--kiln"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--village", "--kiln", "--forge"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -375,6 +377,7 @@ func restart() -> void:
 	if _first > 0:
 		hero.position = _point(_data.fights[_first].retry)
 		_camera.position = hero.position
+	passage.tale = {}
 	passage.unpack(hero, Save.opened.get("goods", Passage.brought))      # 이어하기로 막 열었으면 저장한 때의 짐입니다
 	if _data.has("wake"):
 		ending.wake(_data.wake)

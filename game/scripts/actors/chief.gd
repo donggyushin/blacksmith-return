@@ -6,7 +6,6 @@ extends Bandit
 ## 그림은 시트가 있는 동작만 진짜 그림(assets/characters/chief/<동작>.png, tools/art/chief_sheets.py)이고,
 ## 아직 시트가 없는 공격을 하는 동안은 임시 그림입니다: 몸은 주인공의 서 있는 그림에 색을 입혀 키운 것이고, 대검은 여기서 코드로 그립니다.
 
-const NAME: String = Names.WHO.chief.title + " " + Names.WHO.chief.name
 const BLADE := 130.0             # 대검의 길이(화면 px)
 ## 진짜 그림은 절반 크기로 그려 두 배로 키워 씁니다(큰 대검을 크게 휘두를 자리가 256 칸에 없어서, 2026-12-23).
 const ZOOM := 2.0

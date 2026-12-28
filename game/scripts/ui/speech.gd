@@ -65,6 +65,9 @@ func step(dt: float) -> void:
 		var before: float = line.t
 		line.t += dt
 		# 뒷말이 나오면 앞말은 바로 물러나, 가까이 선 두 사람의 말이 겹치지 않습니다. 같은 사람의 앞말은 그 자리에서 지웁니다
+		if line.t >= 0.0 and not line.has("heard"):      # 말풍선에서 들은 이름도 그때부터 압니다(names.gd)
+			line.heard = true
+			Names.hear(line.text)
 		if before < 0.0 and line.t >= 0.0:
 			for other: Dictionary in _said.duplicate():
 				if is_same(other, line) or other.t < 0.0:

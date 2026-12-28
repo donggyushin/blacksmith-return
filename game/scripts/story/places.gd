@@ -36,6 +36,21 @@ const OF := {
 		"왔던 길에 뭐가 있었더라? 잘 떠올려 보자."]},
 	"ferry": {"land": "협곡 위", "name": "하늘 나루터", "art": ["ferry_a"], "lines": [
 		"강은 저 아래에 있는데, 배는 하늘에 떠 있다."]},
+	# 첫 마을. 마을의 이름은 아직 정하지 않아 생김새로 적습니다
+	"village": {"land": "골짜기 건너", "name": "개울가 마을", "art": ["village"], "lines": [
+		"굴뚝마다 연기가 오른다. 오늘은 지붕 밑에서 잘 수 있을까?"]},
+	"inn": {"land": "개울가 마을", "name": "여관의 저녁", "art": ["inn"], "lines": [
+		"수프에 고기가 들어 있다. 게다가 오늘은 공짜라고 한다!"]},
+	"village_day": {"land": "개울가 마을", "name": "이튿날의 장터", "art": ["village_day"], "lines": [
+		"금화는 쉰 닢. 상인마다 약한 데가 있다는데, 어디일까?"]},
+	"kiln": {"land": "마을의 뒷산", "name": "숯가마", "art": ["kiln"], "lines": [
+		"숯 굽는 아저씨는 작년에 이사 갔다는데, 가마에서 연기가 난다."]},
+	"village_night": {"land": "개울가 마을", "name": "대장간의 밤", "art": ["village_night"], "lines": [
+		"모두 잠든 밤. 대장간에 작은 등불 하나가 켜져 있다."]},
+	"inn_morning": {"land": "개울가 마을", "name": "여관의 아침", "art": ["inn_morning"], "lines": [
+		"깡. 깡. 깡. 어디선가 망치 소리가 들린다."]},
+	"village_morning": {"land": "개울가 마을", "name": "시끄러운 아침", "art": ["village_morning"], "lines": [
+		"연기가 오른다. 제일 굵은 굴뚝에서도!"]},
 	# 같은 맵이라도 이야기가 다른 때(at 이 고릅니다)
 	"ferry_night": {"land": "협곡 위", "name": "야영의 밤", "art": ["ferry_night"], "lines": [
 		"배부르고, 불은 따뜻하고, 별은 많다. 오늘은 여기까지!"]},
