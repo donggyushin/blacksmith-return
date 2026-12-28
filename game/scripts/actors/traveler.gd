@@ -9,6 +9,8 @@ const RUN := 380.0
 const HEAVY := 0.76       # 걷는 그림뿐인 거구는 이만큼 느리게 갑니다
 const TRUDGE := 150.0     # 걷는 그림 한 바퀴에 가는 거리(리드의 키일 때)
 const LAPS := {"orc_axe": 163.0, "orc_club": 132.0}      # 달리는 그림 한 바퀴에 가는 거리(리드의 키일 때). 디딘 발이 미끄러지지 않게 그림에서 잰 값이고, 적지 않으면 LAP 입니다
+const PACES := {"orc_axe": 106.0, "orc_club": 95.0, "orc_boss": 106.0, "priest": 108.0, "elf": 100.0}      # 걷는 그림도 같은 방법으로 잰 값입니다. 적지 않으면 TRUDGE 입니다
+const SLOW := 200.0       # 이보다 느리게 가라고 하면, 달리는 그림이 있어도 걷는 그림으로 갑니다
 const BOUNCE := 9.0
 const LEAP := 0.42        # 한 번 뛰는 시간
 const REED := 166.0       # 리드의 키. 보폭은 키에 맞춰 늘고 줍니다
@@ -29,7 +31,7 @@ var seat := -1
 var aboard := false
 ## 겁에 질려 떠는지.
 var scared := false
-## 손에 든 것: "" 없음, bowl 그릇, pot 앞에 내놓은 가마솥, lid 작은 냄비를 머리 위로, catch 슬라임을 담은 작은 냄비.
+## 손에 든 것: "" 없음, bowl 그릇, pot 앞에 내놓은 가마솥, lid 작은 냄비를 머리 위로, catch 슬라임을 담은 작은 냄비, open 뚜껑을 떨어뜨린 작은 냄비.
 ## 그것을 든 모습의 시트가 따로 있으면(ferry.py 의 looks) 그 시트로 갈아입습니다.
 var held := "":
 	set(value):
@@ -41,6 +43,8 @@ var glee := 0.0
 var rage := 0.0
 ## 서 있는 동안 되풀이할 동작(stir 솥 젓기, sit 앉아 있기, slam 냄비로 내리덮기).
 var motion := ""
+## 연출이 붙잡아 둔 [동작, 장]. 비어 있지 않으면 걷던 것도 멈추고 그 장만 그립니다(모두 딱 멈춘 순간).
+var held_still: Array = []
 ## 휘청거리는 정도(0 이면 똑바로 섬).
 var sway := 0.0
 ## 냄비로 덮을 수 있는 거리. 0 보다 크면 발치에 금빛 고리로 보입니다.
@@ -134,6 +138,7 @@ func put(at: Vector2) -> void:
 	glee = 0.0
 	rage = 0.0
 	motion = ""
+	held_still = []
 	sway = 0.0
 	net = 0.0
 	visible = true
@@ -160,15 +165,20 @@ func airborne() -> bool:
 
 ## to 까지 speed 로 달려간 뒤 then 을 부릅니다.
 func walk(to: Vector2, speed := RUN, then := Callable()) -> void:
+	var road: Array[Vector2] = [to]
+	if not world.open_line(position, to):
+		road = world.way_to(position, to)
+	tread(road, speed, then)
+
+
+## 정해 준 점들을 차례로 밟고 갑니다. 물건을 돌아가야 하는 길에 씁니다.
+func tread(points: Array[Vector2], speed := RUN, then := Callable()) -> void:
 	following = false
 	_leap = -1.0
 	_air = 0.0
 	_run_speed = speed * (HEAVY if tall > 180.0 and figure.columns("run") == 0 else 1.0)
 	_after = then
-	if world.open_line(position, to):
-		_road.assign([to])
-	else:
-		_road = world.way_to(position, to)
+	_road.assign(points)
 
 
 ## to 로 폴짝 뛴 뒤 then 을 부릅니다.
@@ -205,6 +215,9 @@ func look_at_spot(at: Vector2) -> void:
 
 
 func step(dt: float) -> void:
+	if not held_still.is_empty():
+		figure.show_frame(held_still[0], held_still[1], facing)
+		return
 	_age += dt
 	_squash = maxf(0.0, _squash - dt * 5.0)
 	if _leap >= 0.0:
@@ -252,7 +265,9 @@ func _done() -> void:
 
 
 func _gait() -> Array:
-	return ["run", LAPS.get(figure.who, LAP), facing] if figure.columns("run") > 0 else ["walk", TRUDGE, facing]
+	if figure.columns("run") > 0 and (following or airborne() or _run_speed >= SLOW or figure.row_frames("walk", facing) == 0):
+		return ["run", LAPS.get(figure.who, LAP), facing]
+	return ["walk", PACES.get(figure.who, TRUDGE), facing]
 
 
 ## 멈춰 있는 동안 그릴 동작.

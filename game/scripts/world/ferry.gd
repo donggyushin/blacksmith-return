@@ -2,7 +2,7 @@ class_name Ferry
 extends CanvasLayer
 ## 하늘 나룻배의 퍼즐(기획서 4.7.3). 맵 json 의 ferry(tools/art/ferry.py 의 FERRY)를 읽습니다.
 ## 규칙은 둘뿐입니다: 배는 딱 seats 명이 타야 뜨고, 우리가 있는 데서 오크가 더 많아지면 밀립니다(danger). 시험도 같은 판정을 부릅니다.
-## 마디(beat): arrive 선착장으로 걸어감 → meet 만남 → load 태우기 ⇄ sail 건너는 중(밀리면 danger 를 지나 되돌아옴) → over 저쪽에서의 이야기 → free 다 끝나 돌아다님.
+## 마디(beat): arrive 선착장으로 걸어감 → meet 만남 → wait 기다림 → orcs 오크들이 와서 손을 잡음(여기까지는 parley.gd) → load 태우기 ⇄ sail 건너는 중(밀리면 danger 를 지나 되돌아옴) → over 저쪽에서의 이야기 → free 다 끝나 돌아다님.
 ## 셋째 배는 하나가 모자랍니다. 서쪽 문으로 되돌아가 이전 맵의 슬라임을 잡아 오면(herd.gd) 이어집니다. 건너던 자리는 passage.tale["ferry"] 에 적어 둡니다(_write_down).
 ## 싸움이 없는 맵이라 공격 키로 태우고, 내리고, 사슬을 풉니다(press). 화면에 띄우는 표와 이름표는 ferry_panel.gd 가 그립니다.
 
@@ -17,6 +17,7 @@ const BRISK := 3.0           # 건너는 동안 공격 키를 누르고 있으�
 const WHEN := {"near": 0.16, "boat": 0.45, "far": 0.86}      # 밀린 것을 알아채는 때(건너가는 시간의 몫). 이쪽이면 막 떠났을 때, 저쪽이면 다 와 갈 때입니다
 
 var world: Fight
+var parley := Parley.new()
 var panel := FerryPanel.new()
 ## 지금의 마디. 이 맵이 아니면 "". 시험이 읽습니다.
 var beat := ""
@@ -70,6 +71,7 @@ func _ready() -> void:
 	layer = 1
 	panel.ferry = self
 	add_child(panel)
+	add_child(parley)
 
 
 # --- 규칙 ---
@@ -156,11 +158,11 @@ func setup(rules: Dictionary) -> void:
 	pet.setup(world, "pink", Vector2.ZERO)
 	pet.tame = true
 	pet.visible = false
-	for row: Array in [["deck", rules.deck[0]], ["deck", rules.deck[1]], ["chalk", rules.chalk]]:
+	for at: Array in rules.deck:
 		var laid := Sprite2D.new()
-		laid.texture = load(SkyBoat.ART % row[0])
+		laid.texture = load(SkyBoat.ART % "deck")
 		laid.centered = false
-		laid.position = Fight._point(row[1])
+		laid.position = Fight._point(at)
 		world.floor_layer().add_child(laid)
 	_post.texture = load(SkyBoat.ART % "post_chain")
 	_post.offset = Vector2(0, -_post.texture.get_height() * 0.5 + 4.0)
@@ -184,6 +186,7 @@ func setup(rules: Dictionary) -> void:
 	_camp.add_child(_pot)
 	_steam.draw.connect(_paint_steam)
 	_camp.add_child(_steam)
+	parley.setup(self, rules)
 	world.way_to(folk.boss.home, _ledge(0))      # 길 찾기의 칸을 미리 만들어, 처음 태울 때 멈칫하지 않습니다
 
 
@@ -221,8 +224,7 @@ func reset() -> void:
 	for one: Traveler in folk.values():
 		one.put(one.home)
 	folk.boss.dress("orc_boss")
-	folk.elf.motion = "sit"      # 엘프는 성직자가 그은 금 위에 앉아 볕을 쬐고 있습니다
-	folk.elf.facing = Vector2(-0.7, 0.7)
+	parley.reset()
 	_moor()
 
 
@@ -230,6 +232,7 @@ func reset() -> void:
 func _write_down() -> void:
 	world.passage.tale["ferry"] = {"trip": trip, "far": far.duplicate(), "seats": seats.duplicate(), "fails": fails, "slime": slime,
 		"told": _told.duplicate(), "asked": _asked.duplicate(), "used": used.duplicate(), "done": beat in ["over", "free"]}
+	world.passage.tale["ferry"].merge(parley.notes())
 
 
 ## 배가 many 번 건너간 뒤의 적어 둔 것. 되는 차례(오크 셋, 그다음 우리 셋)로 건넌 것으로 봅니다. 도중부터 해 볼 때 씁니다.
@@ -246,6 +249,8 @@ func _pick_up() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--trip=") and was.is_empty():
 			was = after(int(arg.trim_prefix("--trip=")), _rules)
+	if was.is_empty() and "--orcs" in OS.get_cmdline_user_args():      # 오크들이 나타나는 장면부터 해 보는 인자입니다
+		was = after(0, _rules).merged({"wait": true, "ate": true, "came": true})
 	if was.is_empty():
 		world.cut_to(view())
 		return
@@ -257,7 +262,11 @@ func _pick_up() -> void:
 	_told = was.told.duplicate()
 	_asked.assign(was.asked)
 	used = was.used.duplicate()
+	if was.get("wait", false):      # 아직 오크들을 만나기 전입니다
+		parley.resume(was)
+		return
 	beat = "free" if was.done else "load"
+	parley.settled()
 	for id: String in folk:
 		var one: Traveler = folk[id]
 		one.put(one.away if far.has(id) else one.home)
@@ -293,14 +302,14 @@ func on() -> bool:
 	return beat != ""
 
 
-## 문이 닫혀 있는지. 만나기 전과 배가 건너는 동안에는 맵을 떠나지 못합니다.
+## 문이 닫혀 있는지. 오크들과 손을 잡기 전과 배가 건너는 동안에는 맵을 떠나지 못합니다.
 func shut() -> bool:
-	return on() and (world.over or _fresh or beat == "arrive")
+	return on() and (world.over or _fresh or beat in ["arrive", "wait"])
 
 
-## 만나기 전에 들어온 문으로 되돌아가려 하면 막아서는 자리와 말. 없으면 비어 있습니다.
+## 손을 잡기 전에 들어온 문으로 되돌아가려 하면 막아서는 자리와 말. 없으면 비어 있습니다.
 func hold() -> Dictionary:
-	return {"edge": _rules.door, "ask": _rules.say.early[1]} if beat == "arrive" else {}
+	return {"edge": _rules.door, "ask": _rules.say.early[1]} if beat in ["arrive", "wait"] else {}
 
 
 # --- 매 프레임 ---
@@ -328,7 +337,8 @@ func step(dt: float) -> void:
 	_heal = maxf(0.0, _heal - dt)
 	_lead_hero()
 	if beat == "arrive" and world.hero.position.x > _rules.meet.from:
-		_meet()
+		parley.meet()
+	parley.step(dt)
 	if beat == "load" and not world.over:
 		_mind_west()
 		_mind_dock()
@@ -346,9 +356,9 @@ func view() -> Vector2:
 	if beat in ["sail", "danger"] or _double.visible:
 		return boat.position + Vector2(0, -90)
 	var here := world.hero.position + Vector2(0, -50) + world.hero.facing * 26.0
-	if beat == "arrive":      # 처음에는 눈을 들어 높은 돌문을 다 보이고, 걸어가는 동안 제 높이로 내려옵니다. 남쪽의 오크들은 그동안 화면 아래에 숨습니다
+	if beat == "arrive":      # 처음에는 눈을 들어 높은 돌문을 다 보이고, 걸어가는 동안 제 높이로 내려옵니다
 		return here + Vector2(0, -RISE) * smoothstep(_rules.meet.from, _rules.door[0] + 100.0, world.hero.position.x)
-	if beat != "load":
+	if beat not in ["load", "wait"]:
 		return here
 	return here.lerp(Fight._point(_rules.dock), 0.7 * smoothstep(DOCK * 2.4, DOCK * 0.6, _post.position.x - world.hero.position.x))
 
@@ -401,8 +411,10 @@ func _mind_dock() -> void:
 
 # --- 손짓 ---
 
-## 가장 가까운 할 일. do: board 태우기, off 내리기, ride 주인공이 타기, steer 아직 탈 차례가 아님, cast 사슬 풀기, early 아직 풀 때가 아님, sign 비석 읽기.
+## 가장 가까운 할 일. do: eat 버섯 받기(기다리는 동안에만), board 태우기, off 내리기, ride 주인공이 타기, steer 아직 탈 차례가 아님, cast 사슬 풀기, early 아직 풀 때가 아님, sign 비석 읽기.
 func _find() -> Dictionary:
+	if beat == "wait" and not world.over:
+		return parley.offer()
 	if world.over or not _docked or beat != "load" or world.hero.position.x < _rules.west:
 		return {}
 	var hero := world.hero
@@ -465,6 +477,8 @@ func press() -> void:
 	world.hud.pressed("attack")
 	used[target.do] = true
 	match target.do:
+		"eat":
+			parley.treat()
 		"board":
 			var one: Traveler = folk[target.who]
 			world.coach.did("ferry")
@@ -643,53 +657,6 @@ func _speak(id: String, text: String, run: int) -> bool:
 
 
 # --- 장면 ---
-
-func _meet() -> void:
-	_run += 1
-	var run := _run
-	var hero := world.hero
-	var stage := world.ending
-	var runt: Traveler = folk[_rules.shy]
-	beat = "meet"
-	world.over = true
-	hero.enter("idle")
-	stage.open()
-	_gaze = Fight._point(_rules.meet.look)
-	_road = world.way_to(hero.position, Fight._point(_rules.meet.stand))
-	folk.reed.walk(Fight._point(_rules.meet.side), 260.0)
-	if not await _until(func() -> bool: return _road.is_empty() and folk.reed.idle(), 4.0, run):
-		return
-	for line: Array in _rules.meet.talk:
-		if line.size() > 2 and line[2] == "grab":
-			world.dialog.close()
-			runt.walk(hero.position + Vector2(-40, 24), Traveler.RUN)
-			if not await _until(runt.idle, 2.5, run):
-				return
-			runt.glee = 1.0
-			hero.facing = Vector2(-0.8, 0.6)
-			if not await _wait(0.5, run):
-				return
-		if line[0] != "hero":
-			hero.facing = (folk[line[0]].position - hero.position).normalized()
-		for one: Traveler in [folk.reed, folk.priest]:
-			one.look_at_spot(_who(line[0]).position if one.id != line[0] else hero.position)
-		world.speech.clear()
-		world.dialog.say(line[0], line[1])
-		while not world.dialog.passed:
-			await get_tree().process_frame
-			if run != _run:
-				return
-	world.dialog.close()
-	runt.glee = 0.0
-	runt.tag_along()
-	folk.elf.motion = ""
-	folk.reed.walk(folk.reed.home)
-	_gaze = Vector2.INF
-	stage.finish()
-	world.over = false
-	beat = "load"
-	_write_down()
-
 
 ## 사슬을 풀어 배를 띄웁니다. 카메라는 배를 따라 협곡을 건너고, 수가 밀리면 도중에 놀라 되돌아옵니다.
 func _sail() -> void:
