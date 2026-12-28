@@ -1,7 +1,7 @@
 extends "res://tests/town.gd"
 ## 첫 마을의 시험. 방향키와 Q, I 만 눌러 첫날(village), 이튿날(village_day), 셋째 날(village_morning)을 지나갑니다. 다 지나가면 VILLAGE OK, 어긋나면 VILLAGE FAIL.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=village --village [--shots=폴더]
-##   --tour          이야기 대신 마을의 갈 만한 데를 모두 차례로 걸어 가 봅니다(TOUR).
+##   --tour          이야기와 막힌 자리를 치워 놓고, 마을의 갈 만한 데를 모두 차례로 걸어 가 봅니다(TOUR).
 ##   --at=x,y;x,y    걷지 않고 그 자리들에 서서 한 장씩 찍습니다. 함께 쓸 수 있는 것: --zoom=0.6(카메라의 크기),
 ##                   --set=turn:dusk;light:*:1;shut:inn:1;door:inn:1;smoke:smithy:1 (때와 집의 모습을 바꿔 놓고 찍음. homes.gd 와 daylight.gd 의 함수 이름)
 ## --read, --every, --beat, --stop 은 town.gd 와 같습니다.
@@ -85,6 +85,7 @@ func _look_around() -> void:
 
 
 func _walk_all() -> void:
+	town._rules = town._rules.merged({"scenes": [], "bounds": [], "nudges": []}, true)
 	for id: String in TOUR:
 		var from := _clock
 		if not await go(func() -> Vector2: return Fight._point(TOUR[id])):
