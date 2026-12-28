@@ -102,6 +102,15 @@ static var SCENES := {
 	"halt": {"sec": 20.0, "play": true, "from": 4, "spot": ["line"], "read": 9.0, "stand": Vector2(1190, 1430), "peer": 3.0, "punch": 1.5},
 	"pact": {"sec": 20.0, "play": true, "from": 14, "spot": ["line", "rush"], "read": 0.5, "stay": 3, "gaze": [Vector2(1430, 1442)]},      # stay 번째 말은 넘기지 않아, 퍼즐의 표가 뜨지 않습니다
 	"small": {"sec": 6.0, "trek": [Vector2(420, 420), Vector2(700, 350), Vector2(1040, 480)]},      # 좁고 하늘섬 같던 첫 나루터
+	# 15일차. 낮밖에 없던 나루터에 밤을 만듭니다. 카메라는 gaze 에 세워 둡니다. 퍼즐의 답이 되는 녀석은 화면에 나오지 않게 감춥니다.
+	# parted 는 스튜를 먹고 바로 떠나던 옛 판입니다(옛 판에서 찍습니다). night 는 대낮에 천막을 치고 앉은 넷에게서 해가 지고, 모닥불과 골짜기의 불빛과 반딧불이가 하나씩 켜지는 것입니다.
+	# acts 는 [몇 초에, 무엇]이고 곡의 울림에 맞춘 때입니다. oath 는 절벽 위에서 돌아선 오크들의 인사, ring 은 불가에 둘러앉은 넷에게서 카메라가 물러나는 것(size)입니다
+	"parted": {"sec": 9.0, "camp": "parted", "gaze": Vector2(5215, 1410)},
+	"night": {"sec": 16.0, "camp": "night", "gaze": Vector2(5215, 1410), "to": Vector2(5190, 1490), "size": [1.0, 1.0, 8.7, 10.9], "valley": Vector2(-400, 180),
+		"acts": [[0.0, "noon"], [0.4545, "tent_c"], [0.909, "tent_a"], [1.3636, "tent_b"], [1.818, "sit"], [4.083, "dusk"], [7.1, "hearth"], [9.683, "valley"], [10.65, "glow"]]},
+	"oath": {"sec": 14.0, "camp": "oath", "gaze": Vector2(5505, 890), "to": Vector2(5505, 860), "size": [1.0, 1.1, 0.0, 4.2]},
+	"ring": {"sec": 9.0, "camp": "ring", "gaze": Vector2(5285, 1345), "to": Vector2(5060, 1640), "size": [1.5, 0.9, 2.75, 5.1], "valley": Vector2(-665, 130),
+		"acts": [[-9.0, "dusk"], [-9.0, "hearth"], [-9.0, "valley"], [-9.0, "glow"], [0.0, "sit"], [1.4, "say"]]},
 }
 ## paint 에서 주인공을 그리는 셰이더. 대검의 여덟 색(hot_blade.gdshader 의 part)만 남기고 몸을 어둡게(alone), 고른 점을 한 가지 색으로(pick) 칠합니다.
 const PICK := "shader_type canvas_item;
@@ -130,6 +139,11 @@ var _frame := 0
 var _moves := 0
 var _act := ""            # 주인공이 하고 있는 동작(_flail 이 적어 둠)
 var _acts := {}
+var _when := {}           # 밤을 만드는 장면에서 그 일이 일어난 때(_camp_out)
+var _folder := ""         # 장을 저장할 폴더(--frames)와, 저장하지 않고 건너뛸 앞의 장 수(--skip), 지금까지의 장 수, 저장하고 있는 일들
+var _skip := 0
+var _shot := 0
+var _saving: Array[int] = []
 var _sheet: Control       # 화면 가득 펼친 세계의 지도. 지도가 없던 옛 판에서도 이 파일을 읽을 수 있게 형을 적지 않습니다
 
 
@@ -141,9 +155,33 @@ func _ready() -> void:
 			_id = arg.trim_prefix("--scene=")
 		elif arg.begins_with("--seed="):
 			seed(int(arg.trim_prefix("--seed=")))
+		elif arg.begins_with("--skip="):
+			_skip = int(arg.trim_prefix("--skip="))
+		elif arg.begins_with("--frames="):
+			_folder = arg.trim_prefix("--frames=")
+			RenderingServer.frame_post_draw.connect(_save)
+			ProjectSettings.set_setting("rendering/textures/webp_compression/compression_method", 0)
+			ProjectSettings.set_setting("rendering/textures/webp_compression/lossless_compression_factor", 0.0)
 	_scene = SCENES[_id]
 	if _scene.has("gate") and ResourceLoader.exists("res://scripts/ui/loading.gd"):
 		load("res://scripts/ui/loading.gd").set("quick", false)      # 이 장면만은 시험에서도 로딩 화면을 보입니다
+
+
+## --frames=<폴더> 이면 찍은 장을 여기서 저장합니다. --write-movie 의 PNG 는 한 장에 0.13초쯤 걸려 찍는 시간의 거의 모두가 저장하는 시간이었습니다.
+## 가장 가볍게 누른 무손실 WebP 는 점 하나 다르지 않으면서 몇 배 빠르고, 저장은 노는 CPU 에 맡깁니다.
+## 장의 번호는 --write-movie 의 것과 같습니다. 건너뛰는 앞부분은 번호만 맞게 빈 점 하나를 둡니다.
+func _save() -> void:
+	var shot := get_viewport().get_texture().get_image() if _shot >= _skip else Image.create(1, 1, false, Image.FORMAT_RGB8)
+	var path := "%s/f%08d.webp" % [_folder, _shot]
+	_saving.append(WorkerThreadPool.add_task(func() -> void: shot.save_webp(path), true))      # 이름 없는 함수가 그림을 붙잡고 있어야 저장하기 전에 지워지지 않습니다
+	_shot += 1
+	if _saving.size() > 24:      # 너무 많이 밀리면 메모리가 모자라므로 앞의 것을 기다립니다
+		WorkerThreadPool.wait_for_task_completion(_saving.pop_front())
+
+
+func _exit_tree() -> void:
+	for task in _saving:
+		WorkerThreadPool.wait_for_task_completion(task)
 
 
 func _begin() -> void:
@@ -192,6 +230,13 @@ func _begin() -> void:
 		ferry.set("_told", {"full": true})
 		hero.position = _scene.at
 		hero.facing = Vector2.RIGHT
+	elif _scene.has("camp"):
+		if _scene.camp == "parted":      # 다 건너간 판을 이어 하는 것으로 엽니다
+			var was: Dictionary = Ferry.after(2, world._data.ferry)
+			was.far.append_array(["runt", "hero"])
+			was.merge({"trip": 3, "done": true, "slime": "yellow"}, true)
+			world.passage.tale["ferry"] = was
+			world.ferry.reset()
 	elif _scene.has("play"):
 		if _scene.has("at"):      # 적지 않은 장면은 나루터가 자리를 잡은 뒤에 _jump_to 가 세웁니다
 			hero.position = _scene.at
@@ -408,6 +453,8 @@ func think(dt: float) -> Vector2:
 		return Vector2.ZERO
 	if _scene.has("play"):
 		return _watch(dt)
+	if _scene.has("camp"):
+		return _camp_out()
 	if _scene.has("pack"):
 		_quiet()
 		if _stage != "won" and _time > 0.5 and not world.foes.any(func(foe: Bandit) -> bool: return foe.alive()):
@@ -976,3 +1023,183 @@ func _jump_to(parley: Node, clash: Dictionary) -> void:
 		folk.reed.put(Fight._point(clash.stop))
 		parley._free = true
 		parley._sun_to(Color.WHITE, 0.01)
+
+
+## 나루터의 건너편. 카메라를 한자리에 세워 두고, 화면 틀과 답이 되는 녀석을 감춥니다.
+func _camp_out() -> Vector2:
+	var ferry = world.ferry
+	_quiet()
+	world.hud.visible = false
+	world.coach.visible = false
+	ferry.panel.visible = false
+	ferry.pet.visible = false
+	if ferry.folk.runt.held == "catch":
+		ferry.folk.runt.held = ""
+	ferry.set("_gaze", _scene.gaze)
+	if _frame < 4:
+		world.cut_to(_scene.gaze)
+	match _scene.camp:
+		"parted":
+			return _part_ways(ferry)
+		"oath":
+			_swear(ferry)
+		_:
+			_make_night(ferry)
+	return Vector2.ZERO
+
+
+## 옛 판: 스튜를 한 입 먹자마자 리드가 앞서 달려가고, 주인공도 따라갑니다.
+func _part_ways(ferry: Object) -> Vector2:
+	var hero := world.hero
+	match _stage:
+		"":
+			if ferry.beat != "free":
+				return Vector2.ZERO
+			for one: Object in ferry.folk.values():
+				one.put(one.away)
+			var stand := Fight._point(world._data.ferry.steer_far)
+			var double: Object = ferry.get("_double")
+			double.figure.who = hero.figure.who
+			double.put(stand)
+			double.visible = true
+			hero.visible = false
+			hero.position = stand
+			world.over = true
+			ferry.beat = "over"
+			ferry.set("_run", ferry.get("_run") + 1)
+			ferry.call("_feast", ferry.get("_run"))
+			_mark("stew")
+		"stew":
+			ferry.set("_skip", true)      # 마지막 말까지는 빨리 넘깁니다
+			if world.speech.showing().any(func(said: String) -> bool: return said.contains("한 그릇만 더")):
+				ferry.set("_skip", false)
+				_mark("more")
+		"more":
+			_rest += get_process_delta_time()
+			if _rest > 1.3:
+				ferry.set("_run", ferry.get("_run") + 1)      # 여기서부터는 짧게 줄입니다. 말은 게임의 것 그대로입니다
+				var reed: Object = ferry.folk.reed
+				reed.held = ""
+				reed.walk(Fight._point(world._data.ferry.onward.stand))
+				world.speech.clear()
+				world.speech.say(reed, world._data.ferry.say.onward[1], 0.01, 1.7)
+				_to("off", [], 0.42)
+		"off":
+			_rest -= get_process_delta_time()
+			if _rest <= 0.0:
+				ferry.call("_dismount", ferry.get("_double").position)
+				world.over = false
+				_to("follow", [Vector2(5470, 1590), Vector2(5760, 1420), Vector2(5910, 1330)], 0.55)
+		"follow":
+			_rest -= get_process_delta_time()
+			if _rest <= 0.0:
+				_mark("gaze")
+				_route.assign([Vector2(5910, 1330)])
+				for id: String in ["boss", "axe", "club", "runt", "elf", "priest"]:      # 남은 이들이 떠나는 둘을 바라봅니다
+					ferry.folk[id].glee = 0.0
+					ferry.folk[id].facing = Vector2.RIGHT
+	return _go()
+
+
+## 절벽 끝에서 돌아선 오크들의 인사. 거기까지 가는 말은 빨리 넘깁니다.
+func _swear(ferry: Object) -> void:
+	var said: Array = world.speech.showing()
+	match _stage:
+		"":
+			ferry.set("_skip", true)
+			if ferry.folk.boss.motion == "salute":
+				_read = _time
+				_mark("fist")
+		"fist":
+			if said.any(func(line: String) -> bool: return line.contains("그라쿰의 어금니")):
+				_mark("oath")
+				_rest = _time + 1.35
+		"oath":
+			if _time > _rest:      # 다음 외침이 조금 일찍 나오게 합니다
+				ferry.set("_skip", true)
+			if said.has("등을 지키기를!"):
+				_mark("chorus")
+	var close = ferry.camp.get("_close")      # 게임의 카메라 대신 여기서 움직입니다
+	if close != null and close.is_valid():
+		close.kill()
+	world.ending.zoom = _scene.size[0]
+	if _stage != "":
+		_drift(ferry)
+
+
+## 밤을 이루는 것을 하나씩 켭니다. 값은 게임의 것(camp.gd)이고, 켜는 때만 여기서 정합니다.
+func _make_night(ferry: Object) -> void:
+	var camp = ferry.camp
+	if _stage == "":
+		if camp.part != "fire":
+			return
+		ferry.set("_run", ferry.get("_run") + 1)      # 조작을 돌려주는 데까지 흘러가지 않게 멈춥니다
+		camp.get("_veil").kill()
+		camp.get("_black").color.a = 0.0
+		for lane: String in ["fire", "night"]:
+			Sound.callv("stop_loop", [0.0, lane])      # 갈래가 없던 옛 판에서도 이 파일을 읽을 수 있게 이름으로 부릅니다
+		for id: String in camp.get("_gear"):
+			camp.get("_gear")[id].visible = not id.begins_with("tent") or _scene.camp == "ring"
+		for id: String in ["reed", "priest", "elf"]:
+			ferry.folk[id].motion = ""
+			ferry.folk[id].look_at_spot(ferry.get("_camp").position)
+		world.hero.position = Vector2(5290, 1590)
+		world.vista.aside = _scene.valley.x      # 화면에 드는 골짜기에 마을이 있게 그 그림만 옮깁니다
+		world.vista.set("_look", world.vista.get("_look") + Vector2(0, _scene.valley.y))
+		world.hero.facing = Vector2.UP
+		_mark("set")
+		_read = _time + 0.5                        # 여기서부터 잽니다
+	while not _scene.acts.is_empty() and _scene.acts[0][0] <= _time - _read:
+		var act: String = _scene.acts.pop_front()[1]
+		_when[act] = _time if _scene.camp == "night" or act == "sit" else -99.0
+		print("PROMO %s %d" % [act, _frame])
+		_happen(ferry, camp, act)
+	for id: String in ["tent_a", "tent_b", "tent_c"]:      # 땅에서 솟아 한 번 출렁입니다
+		if _when.has(id):
+			var k := _past(id, 0.32)
+			camp.get("_gear")[id].scale = Vector2(1.0 + 0.22 * sin(PI * k) * (1.0 - k), k + 0.30 * sin(PI * k))
+	var fall := _past("dusk", 1.5)
+	var lit := _past("hearth", 0.5)
+	world.sky.color = world.dusk.lerp(camp.get("_evening").sample(fall * 1.2), minf(fall * 4.0, 1.0)).lerp(camp.NIGHT, smoothstep(0.72, 1.0, fall))
+	camp.get("_lamp").visible = lit > 0.0
+	ferry.get("_fire").lamp_power = 1.05 * (lit + 0.5 * sin(PI * lit))      # 확 붙었다가 가라앉습니다
+	camp.call("_burn", 0.9 * minf(lit * 1.6, 1.0) + 0.25 * sin(PI * lit))
+	world.vista.night = _past("valley", 1.2)
+	camp.get("_moon").visible = _when.has("valley")
+	world.breeze.night = _past("glow", 0.9)
+	if _scene.has("size"):
+		_drift(ferry)
+
+
+## 카메라가 gaze 에서 to 로 천천히 옮겨 갑니다. size 는 [처음 크기, 마지막 크기, 몇 초부터, 몇 초까지]입니다.
+func _drift(ferry: Object) -> void:
+	var size: Array = _scene.size
+	var k := smoothstep(size[2], size[3], _time - _read)
+	world.ending.zoom = lerpf(size[0], size[1], k)
+	ferry.set("_gaze", _scene.gaze.lerp(_scene.to, k))
+
+
+## 그 일이 일어난 뒤 sec 초에 걸쳐 0 에서 1 로.
+func _past(what: String, sec: float) -> float:
+	return clampf((_time - _when[what]) / sec, 0.0, 1.0) if _when.has(what) else 0.0
+
+
+func _happen(ferry: Object, camp: Object, act: String) -> void:
+	match act:
+		"tent_a", "tent_b", "tent_c":
+			camp.get("_gear")[act].visible = true
+			Sound.play("sack_drop", -4.0)
+		"sit":
+			for id: String in ["reed", "priest", "elf"]:
+				camp.call("_sit", id)
+			world.hero.staged = "sit"
+			Sound.play("roll", -8.0)
+		"say":
+			world.speech.say(ferry.folk.reed, world._data.ferry.camp.sits.reed.again, 0.01, 1.8)
+		"hearth":
+			Sound.play("fire_rush", -6.0)
+			Sound.callv("loop", ["fire_loop", -8.0, "fire"])
+		"valley":
+			Sound.play("lamp", -8.0)
+		"glow":
+			Sound.callv("loop", ["night_crickets", 0.0, "night"])

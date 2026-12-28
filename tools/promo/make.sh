@@ -37,6 +37,7 @@ case "$day" in
   12) ;;
   13) ;;
   14) ;;
+  15) ;;
   *) echo "모르는 일차: $day"; exit 1 ;;
 esac
 if [ "$day" = 5 ]; then
@@ -241,6 +242,30 @@ if [ "$day" = 14 ]; then
     FRAMES=265 film halt wide --map=ferry --orcs --promo --scene=halt; } &
   { FRAMES=312 film pact wide --map=ferry --orcs --promo --scene=pact
     FRAMES=245 film clash wide --map=ferry --orcs --promo --scene=clash; } &
+  wait
+  uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
+  exit
+fi
+if [ "$day" = 15 ]; then
+  view mid 810 1440                                    # 불가와 골짜기가 한 화면에 들게 조금 넓게 찍습니다
+  quick() { # film 과 같지만 장은 게임이 여러 갈래로 나눠 저장하고(promo.gd 의 --frames), 엔진이 쓰는 영상에서는 소리만 꺼냅니다. 두 배쯤 빠릅니다
+    local shots="$work/shots/$1" log="$work/$1.log" from="$2"; shift 2
+    mkdir -p "$shots"
+    ./game/tests/godot.sh --behind --path "$work/$from" --fixed-fps 60 --quit-after "$FRAMES" --write-movie "$shots/f.avi" -- "$@" --frames="$shots" > "$log" 2>&1 || { cat "$log"; return 1; }
+    ffmpeg -v error -i "$shots/f.avi" -vn "$shots/f.wav"
+  }
+  mkdir "$work/old"                                    # 스튜를 먹고 바로 헤어지던 나루터
+  git archive -o "$work/old.tar" 1dffa40 game
+  tar -xf "$work/old.tar" --strip-components 1 -C "$work/old"
+  cp -Rc game/.godot "$work/old/"                      # 바뀌지 않은 그림은 다시 읽어 들이지 않습니다
+  size "$work/old" 810 1440
+  cp game/tests/promo.gd "$work/old/tests/promo.gd"
+  FRAMES=800 quick night mid --map=ferry --camp=fire --promo --scene=night --skip=268 &      # 해가 지는 데부터
+  FRAMES=570 quick oath mid --map=ferry --camp=stew --promo --scene=oath --skip=330 &
+  { godot --headless --path "$work/old" --import > /dev/null 2>&1 || true
+    FRAMES=412 quick parted old --map=ferry --great --promo --scene=parted --skip=150; } &
+  { FRAMES=364 quick ring mid --map=ferry --camp=fire --promo --scene=ring --skip=24
+    FRAMES=284 quick noon mid --map=ferry --camp=fire --promo --scene=night --skip=24; } &      # 대낮에 천막을 치는 데까지
   wait
   uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
   exit

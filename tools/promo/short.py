@@ -71,6 +71,11 @@ JOURNEY = ART / "round-2026-12-28-journey"          # 10일차부터의 여정
 AROUND = ((0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1), (-1, 0), (-1, 1))
 GUARDS = sorted([((GAME / "assets/characters/reed/stop.png", 256 * k), 2, 540 + 345 * x, 1270 + 315 * y, 0.75 * k - 0.7, 99) for k, (x, y) in enumerate(AROUND)], key=lambda one: one[3])
 FOLK, DRUMS = ART / "round-2026-12-22-bgm/mountain/original/2_OverWorld_Folk.mp3", ART / "round-2026-12-22-bgm/original/Drums_of_the_Deep.mp3"
+# 15일차: 앉은 리드 여덟 (보는 쪽, 앉을 자리 x, y). 보는 쪽의 맞은편에 앉혀 가운데를 둘러앉습니다. 처음 그림에는 저마다 모닥불이 딸려 왔고, 다시 그린 것은 사람만 있습니다
+CAMP = ART / "round-2026-12-28-camp"
+SEATED = (("south", 540, 912), ("south-west", 868, 945), ("west", 905, 1250), ("north-west", 868, 1550), ("north", 540, 1590), ("north-east", 212, 1550), ("east", 175, 1250), ("south-east", 212, 945))
+FLAMES = ((127, 198), (62, 190), (48, 157), (61, 105), (124, 62), (191, 105), (208, 157), (194, 190))      # 처음 그림에서 저마다의 모닥불이 있는 자리
+SUNNY, LULLABY = ART / "round-2026-12-22-bgm/original/PerituneMaterial_World_OP2.ogg", ART / "round-2026-12-22-bgm/original/A_Dragons_Lullaby_2023.mp3"
 # 10일차: 같은 땅을 그린 지도 셋. 도트, 양피지의 잉크, 옅게 색을 입힌 것
 MAPS = [ART / "round-2026-12-27-world-map/codex/C_pixel.png", ART / "round-2026-12-28-journey/codex/maps/styles/A_ink.png", ART / "round-2026-12-28-journey/codex/maps/styles/B_tint.png"]
 # music: 곡에서 쓸 자리(초)와 길이. gain: 곡의 크기. back: 마지막 컷의 그림과, 세로로 자를 때 가운데에 둘 가로 자리(0~1)
@@ -357,6 +362,28 @@ DAYS = {
             (7.5, "밤 9:22", "그럼 막아설 사람은\n리드. 두 팔 벌린 자세를\n여덟 방향으로 그렸다.", HIGH),
             (8, "", "", HIGH),
             (8, "그래서", "적과 한배를 탄다.\n이제 까닭이 생겼다.", HIGH),
+        ],
+    },
+    # 밤의 곡은 박이 고르지 않아, 길이를 모두 장(1/60초)으로 적습니다. 컷은 그 곡의 악구가 시작하는 자리입니다: 해가 짐 101.85초, 모닥불 104.87, 골짜기 107.45, 앉은 그림 110.4(다시 그린 것 113.1),
+    # 오크 114.88(외침 115.98), 불가의 넷 118.5(물러남 121.4), 제목 123.9. 크기가 0 인 자리는 앞의 곡이 잦아드는 데입니다
+    # noon 과 night 는 이어지는 한 장면입니다. 빨리 찍으려고 둘로 나눴고, 같은 장은 늘 똑같이 찍혀 이음매가 보이지 않습니다
+    "15": {
+        "song": SUNNY, "music": (0.17, 2018 / 60), "gain": 0.56,
+        "parts": [(SUNNY, 0.0, 0, 0.56), (SUNNY, 0.0, 464, 0.0), (LULLABY, -93.513, 490, 0.65), (LULLABY, -93.513, 1988, 0.0)],
+        "credit": "음악  World_OP2  PeriTune (peritune.com)  CC BY 4.0\nA Dragon's Lullaby  Scott Buckley (scottbuckley.com.au)  CC BY 4.0", "back": (CAMP / "loading/ferry_night.png", 0.42),
+        "cuts": [("parted", 245, "more+2"), ("noon", 245, "noon+0"), ("night", 181, "noon+245"), ("night", 332, "noon+426"), ("sits", 269, 0), ("oath", 218, "oath-66"), ("ring", 325, "sit+0"), ("title", 203, 0, "16일차에 계속", "Blacksmith Return")],
+        "head": (136, "AI로 게임 만들기", "15일차"), "tags": {"oath": "오크는 먼저 떠난다"}, "tag_y": 215,
+        "cards": [
+            (245, "오늘의 고민", "같이 스튜까지 먹었는데\n바로 헤어진다.\n뭔가 아쉽다.", LOW),
+            (245, "12월 28일  밤 8:54", "하룻밤 자고 가자.\n그런데 이 게임에는\n밤이 없다.", HIGH),
+            (181, "밤을 만든다", "하늘빛만 낮췄더니\n그냥 어둡기만 하다.", HIGH),
+            (155, "밤을 만든다", "불을 하나 켜자\n밤이 됐다.", HIGH),
+            (177, "밤을 만든다", "골짜기 마을에도 불을 켜고\n반딧불이도 날린다.", HIGH),
+            (162, "밤 9:20", "앉은 자세를 부탁했더니\n모닥불을 여덟 개나\n같이 그려 왔다.", HIGH),
+            (107, "밤 9:24", "사람만 다시.", HIGH),
+            (218, "", "", HIGH),
+            (174, "그래서", "적이던 오크와 인사하고,\n처음 만난 넷이\n한 불가에 앉았다.", HIGH),
+            (151, "", "", HIGH),
         ],
     },
 }
@@ -743,6 +770,68 @@ def cast_frame(scene, i, n):
     return out
 
 
+@lru_cache(maxsize=1)
+def seated():
+    """앉은 리드 여덟의 (처음 그림, 다시 그린 그림)과, 처음 그림에서 오려 낸 모닥불 하나."""
+    out = [[Image.open(CAMP / f"pixellab/raw/{take}/rotations/{way}.png").convert("RGBA").resize((512, 512), Image.NEAREST) for take in ("reed_sit_a/Sitting", "reed_sit/Sitting_B")] for way, _, _ in SEATED]
+    fire = Image.open(CAMP / "pixellab/raw/reed_sit_a/Sitting/rotations/west.png").convert("RGBA").crop((14, 118, 78, 192))
+    fire.paste((0, 0, 0, 0), (56, 0, 64, 32))              # 함께 오려진 칼자루 끝을 지웁니다
+    return out, fire.resize((fire.width * 3, fire.height * 3), Image.NEAREST)
+
+
+@lru_cache(maxsize=1)
+def soil():
+    """모닥불 둘레의 흙바닥. 나루터까지 가는 길의 흙 그림을 두 배로 깝니다."""
+    tile = Image.open(JOURNEY / "kit/t_path.png").convert("RGB")
+    return tile.resize((tile.width * 2, tile.height * 2), Image.NEAREST).crop((200, 60, 200 + W, 60 + H))
+
+
+def fire_light(image, fires, dark, wide):
+    """그림에 밤의 빛을 입힙니다: 푸른 어둠(dark)에 모닥불 [(x, y, 퍼지는 거리, 세기)]의 빛을 더해 곱합니다. wide 는 그 거리를 늘리는 몫입니다."""
+    yy, xx = np.mgrid[4:H:8, 4:W:8].astype(np.float32)
+    light = np.empty((*yy.shape, 3), np.float32)
+    light[:] = dark
+    for x, y, far, power in fires:
+        light += (power * np.exp(-((xx - x) ** 2 + ((yy - y) / 0.85) ** 2) / (far * wide) ** 2))[..., None] * np.array((1.0, 0.68, 0.36), np.float32)
+    small = Image.fromarray(np.uint8(np.minimum(light, 1.45) * 170)).resize((W, H), Image.BILINEAR)
+    return Image.fromarray(np.uint8(np.clip(np.asarray(image, np.float32) * (np.asarray(small, np.float32) / 170), 0, 255)))
+
+
+def sits_frame(i, n):
+    """밤의 흙바닥에 앉은 리드가 하나씩 나타납니다. 처음 그림에는 저마다 모닥불이 딸려 있습니다. 금빛 줄이 지나가면 사람만 남고, 불은 가운데에 하나뿐입니다."""
+    (people, fire), out = seated(), None
+    part = min(max((i - 160) / 26, 0), 1)
+    edge = round((W + 60) * part * part * (3 - 2 * part)) - 30
+    for take in ((0,) if part <= 0 else (1,) if part >= 1 else (0, 1)):
+        ground, crowd, fires = soil().copy(), Image.new("RGBA", (W, H), (0, 0, 0, 0)), []
+        pen = ImageDraw.Draw(ground, "RGBA")
+        if take:
+            fires.append((540, 1190, 520, 1.15 + 0.06 * math.sin(i * 0.9) + 0.05 * math.sin(i * 0.37)))
+        for k in sorted(range(8), key=lambda one: SEATED[one][2]):
+            _, x, y = SEATED[k]
+            age = (i - 4 - 13 * k) / 9
+            if not take and age <= 0:
+                continue
+            drop = 0 if take or age >= 1 else round(90 * (1 - age) ** 2)
+            pen.ellipse((x - 118, y - 34, x + 118, y + 22), fill=(20, 12, 24, 130))
+            if not take:
+                fires.append((x - 252 + FLAMES[k][0] * 2, y - 398 + FLAMES[k][1] * 2, 190, min(age, 1) * (0.8 + 0.6 * max(0, 1 - abs(age - 1.2)) + 0.07 * math.sin(i * 0.8 + k * 2))))
+            crowd.alpha_composite(people[k][take], (x - 252, y - 398 - drop))
+        if take:
+            pen.ellipse((540 - 116, 1262 - 40, 540 + 116, 1262 + 18), fill=(20, 12, 24, 130))
+            crowd.alpha_composite(fire, (540 - fire.width // 2, 1270 - fire.height))
+        lit = fire_light(ground, fires, (0.27, 0.32, 0.62), 1.0)
+        lit.paste(fire_light(crowd.convert("RGB"), fires, (0.46, 0.48, 0.74), 1.5), (0, 0), crowd)
+        out = out or lit
+        if out is not lit:
+            out.paste(lit.crop((0, 0, max(edge, 0), H)), (0, 0))
+    if 0 < part < 1:
+        pen = ImageDraw.Draw(out, "RGBA")
+        for wide, alpha in ((44, 34), (24, 70), (10, 190), (4, 255)):
+            pen.rectangle((edge - wide // 2, 0, edge + wide // 2, H), fill=(255, 236, 178, alpha))
+    return out
+
+
 @lru_cache(maxsize=16)
 def standee(path, scale):
     if isinstance(path, tuple):                            # 시트의 한 칸. 두 팔의 길이가 달라도 발이 가운데에 오게 좌우를 같은 너비로 오립니다
@@ -965,11 +1054,14 @@ def draw(index):
     else:
         text = words([(small, 74, 700, INK, TEXT_Y - 14), (big, size, 800, GOLD, TEXT_Y + 96)])
     frames = sorted((SHOTS / scene).glob("*.png"))
+    frames = frames or sorted((SHOTS / scene).glob("*.webp"))      # 게임이 나눠 저장한 장(make.sh 의 quick)
     if scene in PAGES:
         pages = {p: page(*p) for p in dict.fromkeys(PAGES[scene])}
         turn = max(beat, len(PAGES[scene]))      # 그림이 박보다 많으면 고르게 나눠 넘깁니다(움직이는 그림)
         frames = [pages[PAGES[scene][min(i * turn // n, len(PAGES[scene]) - 1)]] for i in range(n)]
     made = {"title": title_frame, "plan": plan_frame, "grip": grip_frame, "wall": wall_frame, "bots": bots_frame, "crew": crew_frame, "waves": wave_frame, "strip": strip_frame, "hues": hues_frame, "count": count_frame, "duel": duel_frame}.get(scene)
+    if scene == "sits":
+        made = sits_frame
     if scene in DAYS[DAY].get("pans", {}):
         made = partial(pan_frame, scene)
     if scene in DAYS[DAY].get("pairs", {}):
@@ -1000,7 +1092,8 @@ def draw(index):
             y = (TEXT_Y + 60 if scene != "title" else 1380) * (1 - 1 / s)
             layer = text.transform((W, H), Image.AFFINE, (1 / s, 0, (W - W / s) / 2, 0, 1 / s, y), Image.BILINEAR)
             layer.putalpha(layer.getchannel("A").point(lambda v: int(v * t)))
-        image.paste(layer, (0, 0), layer)
+        if small or big:
+            image.paste(layer, (0, 0), layer)
         if CARDS:
             lay_card(image, edges[index] + i)
         video.stdin.write(image.tobytes())
