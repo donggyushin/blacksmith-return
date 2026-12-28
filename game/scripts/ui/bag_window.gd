@@ -80,7 +80,8 @@ func open() -> void:
 	_said = ""
 	get_tree().paused = true
 	world.coach.did("bag")
-	world.coach.did("ledger")
+	if world.town.calls():      # 이 이야기에서 꺼낼 때만입니다. 그 전에 가방을 열어 본 사람에게도 알려 줍니다
+		world.coach.did("ledger")
 	Sound.play("roll", -14.0)
 	_face.queue_redraw()
 

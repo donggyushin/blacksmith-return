@@ -131,7 +131,10 @@ func _place(row: Dictionary) -> Vector2:
 
 ## 가방(I)을 열어, 이야기에 필요한 물건(반짝이는 칸)을 방향키로 골라 꺼냅니다.
 func fetch() -> bool:
-	await frames(20)
+	if not await wait_for("가방을 열라는 안내", func() -> bool: return world.coach.done.has("ledger"), 12.0):
+		return false
+	await frames(40)
+	shoot("coach")
 	await tap(KEY_I)
 	var bag := world.bag_window
 	if not await wait_for("가방 창", func() -> bool: return bag.visible, 2.0):

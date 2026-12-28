@@ -77,6 +77,9 @@ func did(what: String) -> void:
 	done[what] = true
 	if now == what:
 		now = ""
+		if get_tree().paused:      # 가방이나 지도를 펴며 게임이 멈췄습니다. 사라지다 만 모습으로 창 뒤에 남지 않게 바로 거둡니다
+			_open = 0.0
+			_card.queue_redraw()
 
 
 ## what 의 안내를 띄우고 그대로 둡니다. "" 이면 거둡니다.
