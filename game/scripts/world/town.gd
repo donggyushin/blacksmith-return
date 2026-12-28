@@ -23,6 +23,7 @@ extends CanvasLayer
 ## looks 의 한 줄: id, at, do 머리 위에 뜨는 말("우물 살펴보기"), up 그 말이 뜨는 높이, reach, glint true 면 반짝임, talk, again
 ## scenes 의 한 줄: id, talk, 그리고 시작하는 때 하나: open(때가 되면 바로) / in [x0, y0, x1, y1](그 안에 들어서면) / away [x, y, 거리](그 자리에서 이만큼 멀어지면) / with(그 사람이나 살펴볼 것에 말을 걸면) / item(가방에서 그 물건을 골라 쓰면. 그동안 가방의 그 칸이 반짝입니다) / cue(stage 가 cue(이름)을 부르면)
 ##   how "bubble" 이면 걸어 다니는 동안 말풍선으로 흐르고, 적지 않으면 조작을 멈추고 대화 창으로 나눕니다. to 는 끝난 뒤 넘어갈 맵
+##   back 끝나기 전에 그만둔 장면(drop)을 다시 시작하면 talk 대신 나오는 대사(다시 온 손님에게는 인사하지 않음)
 ##   whole true 면 말풍선의 말을 끝까지 다 해야 끝난 것입니다. 적지 않으면 말을 시작할 때 끝난 것으로 칩니다
 ##   patient true 면 말풍선으로 하던 말이 다 끝난 뒤에 시작합니다. 적지 않으면 하던 말을 그치고 시작합니다(그 말은 장면이 끝난 뒤에 마저 합니다)
 ## bounds 의 한 줄: in [x0, y0, x1, y1] 밖으로 나가지 못하거나, edge [x, y, 반지름] 안으로 들어가지 못함. say [[누가, 말]](없으면 말없이 막기만 함)
@@ -94,6 +95,7 @@ var _pose := ""                 # 주인공이 되풀이할 동작
 var _posed := 0.0
 var _skip := false
 var _dropped := false           # 지금 장면을 끝난 것으로 적지 않고 그만두는 중(drop)
+var _left: Array[String] = []   # 그렇게 그만둔 장면들
 var _rush := 1.0
 var _glance := {}               # 주인공을 돌아본 사람 → 남은 시간
 var _legs := {}                 # 거니는 사람 → [지금 자리의 차례, 더 쉴 시간]
@@ -196,6 +198,7 @@ func reset() -> void:
 	_fresh = true
 	_rest = []
 	_whole = ""
+	_left.clear()
 	playing = ""
 	target = {}
 	gaze = Vector2.INF
@@ -765,6 +768,7 @@ func cue(what: String) -> void:
 ## 지금 장면을 끝난 것으로 적지 않고 여기서 그만둡니다(가게에서 사지 않고 나올 때). 다시 말을 걸면 처음부터 나옵니다.
 func drop() -> void:
 	_dropped = true
+	_left.append(playing)
 
 
 ## 조작을 멈추고 장면을 틉니다. 끝난 자리에서 저절로 시작할 장면이 있으면 바로 잇습니다.
@@ -786,7 +790,8 @@ func play(scene: Dictionary) -> void:
 		_before = ""
 		_turned.clear()
 		_cast.assign([])
-		for line: Variant in scene.get("talk", []):
+		var lines: Array = scene.back if scene.has("back") and _left.has(scene.id) else scene.get("talk", [])
+		for line: Variant in lines:
 			if line is Array and not _cast.has(line[0]):
 				_cast.append(line[0])
 		if _partner != "":
@@ -794,7 +799,7 @@ func play(scene: Dictionary) -> void:
 			look((world.hero.position + at) * 0.5 + LOW, 0.6)
 			_look_at(world.hero, at)
 			_step_aside(at)
-		if not await tell(scene.get("talk", []), run):
+		if not await tell(lines, run):
 			return
 		if _dropped:
 			break

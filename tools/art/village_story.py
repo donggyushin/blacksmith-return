@@ -155,11 +155,12 @@ SHOPS = {
 }
 
 
-def shopping(who, spots, view, hello):
-    """가게 앞에 서서 인사를 듣고 창을 펴기까지."""
+def shopping(id, who, spots, view, hello, bye=()):
+    """가게의 장면. 앞에 서서 인사(hello)를 듣고 창을 펴고, 사고 나면 bye 를 합니다. 그냥 나갔다가 다시 온 손님에게는 인사 없이 창을 폅니다."""
     way = (1, -0.4) if who == "herbalist" else (0, -1)
     front = {name: [*at, *way, 190] for name, at in zip(("hero", "reed"), spots)}
-    return [{"go": front, "view": [*view, 1, 0.8], "wait": 0.5}, *hello, {"do": "shop"}, {"hour": ["noon", 16]}]      # 하나를 사고 나면 해가 천천히 높아집니다
+    come, trade = {"go": front, "view": [*view, 1, 0.8], "wait": 0.5}, [{"do": "shop"}, {"hour": ["noon", 16]}, *bye]      # 하나를 사고 나면 해가 천천히 높아집니다
+    return {"id": id, "with": who, "talk": [come, *hello, *trade], "back": [come, *trade]}
 
 
 WAKE = [
@@ -282,12 +283,12 @@ DAY = {"exits": [{"at": [5980, 2930], "near": 70, "to": "kiln", "after": "mill"}
     ],
     "scenes": [
         {"id": "wake", "open": True, "talk": WAKE},
-        {"id": "bread", "with": "baker", "talk": shopping("baker", BREAD, (3900, 2370), [["baker", "어서 와요! 오늘 빵은 내가 봐도 기가 막혀요. 냄새 좀 맡아 봐요!", "", "hero"]])},
-        {"id": "herbs", "with": "herbalist", "talk": shopping("herbalist", HERBS, (4440, 2520), [["herbalist", "아이고, 젊은 사람들이 어디를 그렇게 다쳐서……. 밥은 먹고 다녀?", "", "hero"]])},
-        {"id": "goods", "with": "merchant", "talk": [*shopping("merchant", GOODS, (5000, 2390), [
-            ["merchant", "손님! 가지 마세요! 아직 아무것도 안 보셨잖아요!", "", "hero"], ["hero", "……지금 왔는데요.", "", "merchant"]]),
+        shopping("bread", "baker", BREAD, (3900, 2370), [["baker", "어서 와요! 오늘 빵은 내가 봐도 기가 막혀요. 냄새 좀 맡아 봐요!", "", "hero"]]),
+        shopping("herbs", "herbalist", HERBS, (4440, 2520), [["herbalist", "아이고, 젊은 사람들이 어디를 그렇게 다쳐서……. 밥은 먹고 다녀?", "", "hero"]]),
+        shopping("goods", "merchant", GOODS, (5000, 2390), [
+            ["merchant", "손님! 가지 마세요! 아직 아무것도 안 보셨잖아요!", "", "hero"], ["hero", "……지금 왔는데요.", "", "merchant"]], [
             {"motion": {"hero": "reach"}, "face": {"hero": [0, 1]}, "view": [4700, 2420, 1.2, 0.7], "wait": 1.2},      # 그 자리에서 신발을 갈아 신습니다
-            ["hero", "우아, 발가락이 안 보여!", {"motion": {"hero": ""}}, [0, 1]]]},
+            ["hero", "우아, 발가락이 안 보여!", {"motion": {"hero": ""}}, [0, 1]]]),
         {"id": "scale", "in": [4440, 2400, 4960, 2640], "after": BOUGHT, "talk": SCALE},      # 잡화점에서 마지막으로 샀으면 바로 이어집니다
         {"id": "gleam", "open": True, "after": BOUGHT, "until": "scale", "how": "bubble", "talk": [["hero", "(어? 잡화점 저울에서 뭐가 반짝였는데.)"]]},
         {"id": "smithy", "with": "smith", "after": "scale", "talk": SMITHY},
