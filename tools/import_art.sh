@@ -33,6 +33,8 @@ uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-pyt
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/reed_sheets.py
 # 불가에 앉은 주인공·리드·성직자와, 두 팔을 벌려 막아선 리드
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/camp_sheets.py
+# 떠나는 오크들에게 등을 보이고 손을 흔드는 성직자
+uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/wave_sheet.py
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/sit_sheets.py "$art/round-2026-12-23-den" "$to/characters"
 cp "$art/round-2026-12-22-brazier/codex/brazier.png" "$to/map/brazier.png"
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/hud_art.py "$art/round-2026-12-22-hud-frames" "$to/ui"
@@ -54,6 +56,7 @@ uv run -q --no-project --with pillow --with numpy python -I tools/art/jail_props
 uv run -q --no-project --with pillow --with numpy python -I tools/art/lair_props.py "$after/codex3" "$to/props" "$world"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/cave_props.py "$after/codex1" "$to/props" exit
 uv run -q --no-project --with pillow --with numpy python -I tools/art/journey_props.py "$journey/kit" "$to/props"
+uv run -q --no-project --with pillow --with numpy python -I tools/art/camp_props.py "$art/round-2026-12-28-camp/kit" "$to/props"
 cuts="$art/round-2026-12-22-memory-cuts"
 cp "$cuts/fix/5_smile.png" "$to/ending/cut_smile.png"
 # 우두머리의 컷은 새 생김새(C1)로 다시 그린 것입니다. 대검에 아직 불이 붙지 않은 쪽(A)을 씁니다.
