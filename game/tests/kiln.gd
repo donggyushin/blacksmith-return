@@ -800,6 +800,7 @@ func _part_nook() -> void:
 func _part_follow() -> void:
 	if world.guest == null:
 		return
+	seed(100 + _first)      # 늘 같은 자리들을 봅니다. 걸리면 그 자리를 다시 볼 수 있습니다. 다른 자리들은 --first=1
 	world.kiln._rules = {}
 	world._data.fights = []
 	world._data.exits = []
