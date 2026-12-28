@@ -15,19 +15,19 @@
 | `whistling_winds.ogg` | [Whistling_Winds](https://peritune.com/blog/2024/07/11/whistling_winds/) | PeriTune | 하늘 나루터 | CC BY 4.0 | 고치지 않음(만든 사람이 주는 반복판 그대로) |
 | `night_lullaby.ogg` | [A Dragon's Lullaby](https://www.scottbuckley.com.au/library/a-dragons-lullaby-2023/) (2023) | Scott Buckley | 하늘 나루터의 건너편에서 자는 밤 | CC BY 4.0 | 앞의 157.5초를 써서 처음 9초와 겹쳐 되풀이되게 자름(`tools/sound/loop_bgm.py`, 되돌아갈 자리 9). **제안, 듣지 않음** |
 | `with_these_hands.ogg` | [With These Hands](https://www.scottbuckley.com.au/library/with-these-hands/) | Scott Buckley | **아직 쓰지 않음.** 제안: 첫 마을의 대장장이가 다시 망치를 드는 장면 | CC BY 4.0 | 끊기지 않게 되풀이되도록 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0 끝 301 겹침 4.6) |
-| `echoes_of_home.ogg` | [Echoes of Home](https://www.scottbuckley.com.au/library/echoes-of-home/) | Scott Buckley | **아직 쓰지 않음.** 제안: 첫 마을이 보이는 순간 | CC BY 4.0 | 크게 들어오는 자리부터 쓰고 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 54.5 끝 286 겹침 5.6) |
-| `amberlight.ogg` | [Amberlight](https://www.scottbuckley.com.au/library/amberlight/) | Scott Buckley | **아직 쓰지 않음.** 제안: 해 질 녘의 마을 | CC BY 4.0 | 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0 끝 278 겹침 4.8) |
+| `echoes_of_home.ogg` | [Echoes of Home](https://www.scottbuckley.com.au/library/echoes-of-home/) | Scott Buckley | 첫 마을의 첫날, 마을이 처음 보일 때부터. **제안, 듣지 않음** | CC BY 4.0 | 크게 들어오는 자리부터 쓰고 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 54.5 끝 286 겹침 5.6) |
+| `amberlight.ogg` | [Amberlight](https://www.scottbuckley.com.au/library/amberlight/) | Scott Buckley | 첫 마을의 첫날 저녁, 장부로 오해가 풀린 뒤. **제안, 듣지 않음** | CC BY 4.0 | 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0 끝 278 겹침 4.8) |
 | `the_long_way_home.ogg` | [The Long Way Home](https://www.scottbuckley.com.au/library/the-long-way-home/) | Scott Buckley | **아직 쓰지 않음.** 제안: 깊은 밤의 대화 | CC BY 4.0 | 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0 끝 161.5 겹침 8) |
 
-"겹침"의 초가 맵 json 의 `music` 에 적을 되돌아갈 자리입니다. "아직 쓰지 않음"인 네 곡은 2026-12-29 에 이야기 쇼츠를 만들며 받은 것이고, 기획자가 아직 듣지 않았습니다. 들어 보기: `./tools/listen.sh with_these_hands`. 같은 날 함께 받은 나머지 여덟 곡은 그림 폴더의 `round-2026-12-29-story-bgm/SOURCES.md` 에 있습니다.
+"겹침"의 초가 맵 json 의 `music` 에 적을 되돌아갈 자리입니다. 표의 아래쪽 네 곡(`with_these_hands` 부터)은 2026-12-29 에 이야기 쇼츠를 만들며 받은 것이고, 기획자가 아직 듣지 않았습니다. 들어 보기: `./tools/listen.sh with_these_hands`. 같은 날 함께 받은 나머지 여덟 곡은 그림 폴더의 `round-2026-12-29-story-bgm/SOURCES.md` 에 있습니다.
 
 ## 크레딧 문구
 
 ```
-'Juggernaut', 'Goliath', 'The Summoning', 'A Dragon's Lullaby' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (edited to loop)
+'Juggernaut', 'Goliath', 'The Summoning', 'A Dragon's Lullaby', 'Echoes of Home', 'Amberlight' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (edited to loop)
 ```
 
-아직 쓰지 않은 네 곡은 게임에 쓰게 되면 위의 줄에 이름을 더합니다: 'With These Hands', 'Echoes of Home', 'Amberlight', 'The Long Way Home'.
+아직 쓰지 않은 두 곡은 게임에 쓰게 되면 위의 줄에 이름을 더합니다: 'With These Hands', 'The Long Way Home'.
 
 ```
 "Skye Cuillin" Kevin MacLeod (incompetech.com), edited to loop

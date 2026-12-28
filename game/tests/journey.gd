@@ -1,17 +1,21 @@
 extends "res://tests/ferry.gd"
-## 막힌 굴 입구에서 하늘 나룻배의 건너편까지를 사람처럼 한 판으로 이어 해 봅니다.
+## 막힌 굴 입구에서 나루터를 지나 첫 마을의 셋째 날 아침까지를 사람처럼 한 판으로 이어 해 봅니다.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --journey [--shots=폴더]
 ## 시작 화면의 "이어하기" → cave_back(더미를 태움) → mountain_back(지도를 펴고 길을 고름) → frontier(싸우며 걸음) → ferry(한 번 밀리고, 두 번 건넌 뒤 막힘)
-## → frontier_back(슬라임을 잡음) → ferry(끝까지 건너고, 오크들을 보내고, 하룻밤 자고, 아침에 동쪽 끝까지). 방향키와 Q, W, A, M, H, 1, Space 만 누릅니다.
+## → frontier_back(슬라임을 잡음) → ferry(끝까지 건너고, 오크들을 보내고, 하룻밤 자고, 아침에 동쪽 끝까지) → 첫 마을의 일곱 맵(할 이야기를 모두 하고, 숯가마에서 싸움). 방향키와 Q, W, E, A, M, H, I, 1, Space 만 누릅니다.
 ## 맵마다 따로 하는 시험은 보지 못하는, 맵을 넘어갈 때의 일을 봅니다(_arrive): 짐·무기·체력·본 안내가 그대로인지, 바로 저장됐는지, 로딩 화면에 그 맵의 그림이 나오는지,
 ## 카메라가 주인공에게 있고 튀지 않는지, 그 맵의 곡이 흐르는지, 동행이 곁의 걸을 수 있는 자리에 서 있는지.
 ## 맵마다 한 번씩 도중에 껐다 켜, 시작 화면의 "이어하기"로 이어 갑니다. 끝까지 가면 JOURNEY OK, 어긋나면 JOURNEY FAIL.
 ##   --part=frontier   그 맵부터 시작합니다. ferry_again 은 슬라임을 잡아 온 나루터입니다.
+##   --to=village      그 맵에 들어서는 것까지만 봅니다. 자동 시험은 --to=village 와 --part=village 의 둘로 나눠 함께 돌립니다.
 ##   --every=0.15      맵이 바뀌는 앞뒤를 그 간격(초)으로 촘촘히 찍습니다.
 
 const Saves := preload("res://tests/save.gd")
 const Nights := preload("res://tests/camp.gd")
-const STEPS := ["cave_back", "mountain_back", "frontier", "ferry", "frontier_back", "ferry_again"]
+const Walkers := preload("res://tests/town.gd")
+const TOWNS := ["village", "inn", "village_day", "kiln", "village_night", "inn_morning", "village_morning"]
+const STEPS := ["cave_back", "mountain_back", "frontier", "ferry", "frontier_back", "ferry_again"] + TOWNS
+const UNLIT := ["inn_morning"]      # 이야기가 어둠에서 이어져, 로딩 그림 없이 열리는 맵
 const WATCH := 2.2         # 새 맵이 열린 뒤 이만큼(초) 지켜봅니다
 const READ := 0.7          # 말이 다 나온 뒤 읽고 넘기기까지
 const MISS := 0.3          # 적의 예고를 놓치는 비율. 사람처럼 가끔 맞습니다
@@ -19,6 +23,7 @@ const MISS := 0.3          # 적의 예고를 놓치는 비율. 사람처럼 가
 var title: Title
 var _saves := Saves.new()
 var _nights: Nights      # 나루터의 하룻밤을 지나가는 손(tests/camp.gd)
+var _walker: Walkers     # 마을의 맵을 지나가는 손(tests/town.gd)
 var _failed := 0
 var _over := false
 var _hp := 97.0            # 맵을 넘을 때마다 다른 체력으로 넘어갑니다
@@ -29,6 +34,7 @@ var _fights := 0
 var _falls := 0
 var _fighting := false
 var _seen := ""            # 마지막에 보인 로딩 화면의 그림
+var _place := ""           # 지금 있는 맵
 
 
 func _ready() -> void:
@@ -36,6 +42,7 @@ func _ready() -> void:
 	Loading.quick = false
 	_only = "solve"
 	var from := 0
+	var to := STEPS.size() - 1
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			_shots = arg.trim_prefix("--shots=")
@@ -43,6 +50,8 @@ func _ready() -> void:
 			_every = float(arg.trim_prefix("--every="))
 		elif arg.begins_with("--part="):
 			from = maxi(STEPS.find(arg.trim_prefix("--part=")), 0)
+		elif arg.begins_with("--to="):
+			to = STEPS.find(arg.trim_prefix("--to=")) - 1
 	_saves.lent = true
 	add_child(_saves)
 	await _frames(90)
@@ -52,16 +61,19 @@ func _ready() -> void:
 	await _saves._reopen()
 	_take_over()
 	_check("시작 화면의 이어하기로 %s 에서 시작한다" % STEPS[from], _saves._map() == _map_of(from))
-	for i in range(from, STEPS.size()):
+	for i in range(from, to + 1):
 		_entered = _clock
-		await call("_on_" + STEPS[i])
+		if TOWNS.has(STEPS[i]):
+			await _live_in(STEPS[i])
+		else:
+			await call("_on_" + STEPS[i])
 		_times.append("%s %.0f초" % [STEPS[i], _clock - _entered])
 		if _over or i + 1 == STEPS.size():
 			break
 		if not await _arrive(_map_of(i + 1)):
 			break
 	var wrong := _failed + _saves._failed
-	_end("OK" if wrong == 0 and _times.size() == STEPS.size() - from else "FAIL %d가지" % wrong)
+	_end("OK" if wrong == 0 and _times.size() == to + 1 - from else "FAIL %d가지" % wrong)
 
 
 func _process(delta: float) -> void:
@@ -207,11 +219,26 @@ func _go_east() -> void:
 		var now := world.ferry.camp.part
 		await _resume("하룻밤의 %s" % now, 9.0)
 		_check("%s 에 이어서 하면 로딩 그림은 %s" % [now, _seen], (_seen == "ferry_night") == (now in ["fire", "watch"]))
-	if not await _nights.pass_part():
+	_over = not await _nights.pass_part()
+
+
+## 첫 마을의 맵 하나. 할 이야기를 모두 하고 나갑니다. 첫 이야기가 끝난 뒤에 한 번 껐다 켭니다. 셋째 날 아침의 북쪽 끝이 지금 만든 길의 끝입니다.
+func _live_in(map: String) -> void:
+	if _walker == null:
+		_walker = Walkers.new()
+		_walker.lent = func(text: String) -> bool: return text.begins_with("OK") or _end(text)
+		_walker._shots = _shots
+		add_child(_walker)
+	_take_over()
+	var again := func(many: int) -> bool:
+		if many == 1:
+			await _resume("%s 의 첫 이야기 뒤" % map, 9.0)
+		return not _over
+	if not await _walker.stands() or not await _walker.finish(again) or not await _walker.leave():
 		_over = true
-		return
-	_shoot("unmade")
-	_over = not await _over_again()
+	elif map == STEPS[-1]:
+		_shoot("unmade")
+		_over = not await _over_again()
 
 
 ## 맨 끝의 까만 화면에서 Esc 를 눌러 이 맵을 처음부터 다시 합니다. 화면이 다시 밝아지고 걸을 수 있어야 합니다.
@@ -241,14 +268,82 @@ func _out(sec: float) -> void:
 ## 어두워지기 시작한 때부터 새 맵이 다 밝아질 때까지 지켜보고, 넘어가기 전과 견줍니다.
 func _arrive(to: String) -> bool:
 	_let_go()
-	var from := _saves._map()
-	_hp -= 7.0
-	world.hero.hp = _hp
-	var goods := world.passage.belongings().duplicate(true)
-	var alone: bool = goods.tale.get("ferry", {}).get("far", []).has("reed")
+	var from := _place
 	var tune := Sound.music_id
 	var start := _clock
+	var goods := {}
 	_film = true
+	if to in UNLIT:      # 떠나온 맵은 이미 사라졌을 수 있어, 짐은 넘어오며 챙긴 것(Passage.brought)으로 견줍니다
+		while not (get_tree().current_scene is Fight and (get_tree().current_scene as Fight).place == to):
+			await _frames(1)
+			if _clock - start > 30.0:
+				return _end("FAIL 어둠에서 %s 로 이어지지 않음" % to)
+		_check("%s 로는 로딩 그림 없이 이어진다" % to, Loading.now == null)
+		goods = Passage.brought.duplicate(true)
+		goods.erase("map")
+	else:
+		_hp -= 7.0
+		world.hero.hp = _hp
+		goods = world.passage.belongings().duplicate(true)
+		if not await _see_loading(to):
+			return false
+	var alone: bool = not to in TOWNS and goods.tale.get("ferry", {}).get("far", []).has("reed")
+	var gone := _clock - start
+	_take_over()
+	_entered = _clock
+	goods = _trim(goods)
+	var now := _trim(world.passage.belongings())
+	var off := goods.keys().filter(func(id: String) -> bool: return now[id] != goods[id])
+	_check("%s → %s: 짐과 무기와 체력이 그대로다" % [from, to], off.is_empty())
+	for id: String in off:
+		print("     %s: %s → %s" % [id, goods[id], now[id]])
+	var kept := Save.read()
+	_check("%s 에 들어서자마자 저장됐다" % to, kept.get("map", "") == to and _trim(kept.get("goods", {})) == goods)
+	# 카메라와 사람들
+	var half := world.get_viewport_rect().size * 0.5
+	var inside := INF      # 주인공의 발에서 가장 가까운 화면 가장자리까지
+	var leap := 0.0
+	var last := world.eye()
+	while _clock - _entered < WATCH and not world.passage.busy:
+		await _frames(1)
+		var away := (world.eye() - world.hero.position).abs()
+		inside = minf(inside, minf(half.x - away.x, half.y - away.y) if not world.over else INF)
+		leap = maxf(leap, world.eye().distance_to(last) if not world.over else 0.0)
+		last = world.eye()
+	_film = false
+	_shoot("in")
+	var mates: Array[Node2D] = []
+	if world.town.on():      # 마을에서는 지금 따라다니는 사람들입니다
+		mates.assign(world.town.folk.values().filter(func(one: Traveler) -> bool: return one.visible and one.following))
+	elif world.guest and not alone:      # 건너편에 있으면 곁에 없습니다
+		mates.append(world.guest)
+	if world.herd.runt:
+		mates.append(world.herd.runt)
+	elif world.ferry.folk.has("runt") and world.ferry.folk.runt.following:
+		mates.append(world.ferry.folk.runt)
+	if not to in TOWNS:
+		_check("%s 에 동행이 있다(건너편에 있으면 없다)" % to, not mates.is_empty() and ((world.guest != null) != alone or to == "ferry"))
+	for mate in mates:
+		var gap := mate.position.distance_to(world.hero.position)
+		_check("%s: %s 가 곁의 걸을 수 있는 자리에 서 있다 %.0f" % [to, mate.get_script().get_global_name(), gap], gap > 30.0 and gap < 260.0 and world.settle(mate.position).distance_to(mate.position) < 6.0)
+	_check("%s: 카메라가 튀지 않고 주인공이 화면 안에 있다(가장자리까지 %.0f, 한 장에 %.1f)" % [to, inside, leap], inside > 100.0 and leap < 14.0)
+	_check("%s: 그 맵의 곡이 흐른다 %s" % [to, Sound.music_id], Sound.music_id in _tunes())
+	print("%s → %s %.1f초, 곡 %s" % [from, to, gone, "이어짐" if tune == Sound.music_id else "%s → %s" % [tune, Sound.music_id]])
+	return true
+
+
+## 새 맵이 제 이야기를 적을 빈 자리를 더하는 것은 달라진 것이 아니므로 뺍니다.
+func _trim(goods: Dictionary) -> Dictionary:
+	var out := goods.duplicate(true)
+	for id: String in out.get("tale", {}).keys():
+		if out.tale[id] is Dictionary and out.tale[id].is_empty():
+			out.tale.erase(id)
+	return out
+
+
+## 로딩 화면이 떴다가 걷힐 때까지.
+func _see_loading(to: String) -> bool:
+	var start := _clock
 	while Loading.now == null:
 		await _frames(1)
 		if _clock - start > 3.0:
@@ -263,44 +358,18 @@ func _arrive(to: String) -> bool:
 		await _frames(1)
 		if _clock - start > 60.0:
 			return _end("FAIL %s 의 로딩 화면이 끝나지 않음" % to)
-	var gone := _clock - start
-	_take_over()
-	_entered = _clock
-	var now := world.passage.belongings()
-	var off := goods.keys().filter(func(id: String) -> bool: return now[id] != goods[id])
-	_check("%s → %s: 짐과 무기와 체력이 그대로다" % [from, to], off.is_empty())
-	for id: String in off:
-		print("     %s: %s → %s" % [id, goods[id], now[id]])
-	var kept := Save.read()
-	_check("%s 에 들어서자마자 저장됐다" % to, kept.get("map", "") == to and kept.get("goods", {}) == goods)
-	# 카메라와 사람들
-	var half := world.get_viewport_rect().size * 0.5
-	var inside := INF      # 주인공의 발에서 가장 가까운 화면 가장자리까지
-	var leap := 0.0
-	var last := world.eye()
-	while _clock - _entered < WATCH and not world.passage.busy:
-		await _frames(1)
-		var away := (world.eye() - world.hero.position).abs()
-		inside = minf(inside, minf(half.x - away.x, half.y - away.y) if not world.over else INF)
-		leap = maxf(leap, world.eye().distance_to(last))
-		last = world.eye()
-	_film = false
-	_shoot("in")
-	var mates: Array[Node2D] = []
-	if world.guest and not alone:      # 건너편에 있으면 곁에 없습니다
-		mates.append(world.guest)
-	if world.herd.runt:
-		mates.append(world.herd.runt)
-	elif world.ferry.folk.has("runt") and world.ferry.folk.runt.following:
-		mates.append(world.ferry.folk.runt)
-	_check("%s 에 동행이 있다(건너편에 있으면 없다)" % to, not mates.is_empty() and ((world.guest != null) != alone or to == "ferry"))
-	for mate in mates:
-		var gap := mate.position.distance_to(world.hero.position)
-		_check("%s: %s 가 곁의 걸을 수 있는 자리에 서 있다 %.0f" % [to, mate.get_script().get_global_name(), gap], gap > 30.0 and gap < 260.0 and world.settle(mate.position).distance_to(mate.position) < 6.0)
-	_check("%s: 카메라가 튀지 않고 주인공이 화면 안에 있다(가장자리까지 %.0f, 한 장에 %.1f)" % [to, inside, leap], inside > 100.0 and leap < 14.0)
-	_check("%s: 그 맵의 곡이 흐른다 %s" % [to, Sound.music_id], Sound.music_id == world._data.music[0])
-	print("%s → %s %.1f초, 곡 %s" % [from, to, gone, "이어짐" if tune == Sound.music_id else "%s → %s" % [tune, Sound.music_id]])
 	return true
+
+
+## 이 맵에서 나올 수 있는 곡. 마을에서는 장면이 곡을 바꾸기도 합니다(town 의 scenes 의 music).
+func _tunes() -> Array:
+	var out := [world._data.music[0]]
+	for scene: Dictionary in world._data.get("town", {}).get("scenes", []):
+		for line: Variant in scene.get("talk", []):
+			var what: Variant = line if line is Dictionary else line[2] if line.size() > 2 else ""
+			if what is Dictionary and what.get("music", "") is Array:
+				out.append(what.music[0])
+	return out
 
 
 ## 지금 자리에서 껐다 켜고 "이어하기"를 누릅니다. 앞뒤가 같은지는 tests/save.gd 의 _same 이 견줍니다(opens 는 그 자리를 여는 짧은 장면을 기다리는 시간). 걷다가 이미 나눈 말도 되풀이하지 않아야 합니다.
@@ -317,9 +386,14 @@ func _resume(when: String, opens := 0.0) -> void:
 
 func _take_over() -> void:
 	world = get_tree().current_scene as Fight
+	_place = world.place
 	_saves.world = world
 	if _nights:
 		_nights.world = world
+	if _walker:
+		_walker.world = world
+		_walker.town = world.town
+		_walker._down.clear()
 	_down.clear()
 
 
@@ -440,6 +514,9 @@ func _goods(from: int) -> Dictionary:
 		tale.ferry = Ferry.after(2, rules)
 		if STEPS[from] == "ferry_again":
 			tale.ferry.slime = "yellow"
+	elif STEPS[from] in TOWNS:      # 나루터에서 하룻밤 자고 나온 사람입니다
+		var rules: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(Fight.MAP % "ferry")) as Dictionary).ferry
+		tale.ferry = Camp.from("gone", rules)
 	return {"hp": 100.0, "cells": bag.cells, "quick": bag.quick, "gold": bag.gold, "owned": owned, "held": "great", "tale": tale,
 		"done": {"walk": true, "roll": true, "bag": true, "swap": true, "map": true}}
 

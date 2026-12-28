@@ -43,6 +43,8 @@ uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/a
 # 첫 마을의 사람들과, 은빗을 꽂은 방앗간 할머니
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/village_sheets.py
 uv run -q --no-project --with pillow --with numpy python -I tools/art/granny_comb.py "$to/characters"
+# 게임의 칸을 그대로 잘라 뽑은 동작들: 모루를 치는 대장장이, 그네에 앉은 엘프, 숯 자루를 멘 졸개, 기지개 켜는 주인공(냄비 그림을 넣은 뒤여야 합니다)
+uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/loose_sheets.py
 # 떠나는 오크들에게 등을 보이고 손을 흔드는 성직자
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/wave_sheet.py
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/sit_sheets.py "$art/round-2026-12-23-den" "$to/characters"
@@ -59,8 +61,14 @@ cp "$world/icon_map.png" "$to/ui/"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/kit_icons.py "$village/kit" "$to/ui" icon_reed icon_bread icon_blanket icon_shoes icon_spoon icon_horse icon_horse_ear
 # 숯가마에서 되찾은 칼을 세는 작은 칼
 uv run -q --no-project --with pillow --with numpy python -I tools/art/kit_icons.py "$village/kit" "$to/ui" sword_mark:38
+# 마을의 창에 쓰는 것: 장부, 가게의 나무판과 동전, 좌판에 내놓은 물건의 큰 그림, 망치 표시를 찾았다는 알림
+cp "$village/kit/"{ledger_open,shop_board,coin}.png "$to/ui/"
+for id in bread blanket shoes; do cp "$village/kit/icon_$id.png" "$to/ui/goods_$id.png"; done
+cp "$village/kit/hammer_small.png" "$to/ui/icon_hammer.png"
 # 리드가 장부에 그려 둔 펜 그림
 uv run -q --no-project --with pillow --with numpy python -I tools/art/ledger_sketches.py "$village/kit" "$to/ui"
+# 마을의 쇠붙이에 찍힌 망치 표시를 들여다보는 둥근 그림 넷
+uv run -q --no-project --with pillow --with numpy python -I tools/art/metal_marks.py "$village/kit" "$to/ui"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/world_map.py "$art/round-2026-12-28-camp/codex/map_a.png" "$to/ui/world_map.png" "$to/ui/map_smoke.png"
 for part in frame fill mark; do cp "$after/codex4/B1_$part.png" "$to/ui/boss_$part.png"; done
 mkdir -p "$to/props" && cp "$art/round-2026-12-22-forest-props/out/"{pine,spruce,stump,rock,bush}[1-5].png "$to/props/"

@@ -3,7 +3,7 @@
     uv run --no-project --with pillow --with numpy --with scipy --with opencv-python-headless \\
         python tools/art/village.py <재료 폴더:여정의 재료 폴더> game/assets/map [--plan <그림>]
 
-이야기의 표(village_story.py)나 밤의 표(village_night.py)만 고쳤으면 땅을 다시 그리지 않고 1초 만에 끝냅니다:
+이야기의 표(village_story.py, village_night.py, village_morning.py)만 고쳤으면 땅을 다시 그리지 않고 1초 만에 끝냅니다:
 
     uv run --no-project --with numpy --with opencv-python-headless --with scipy --with pillow python tools/art/village.py --tell game/assets/map
 
@@ -23,7 +23,8 @@ import journey_ground
 import village_homes
 import village_props
 from journey_ground import smooth
-from village_story import ARRIVAL, DAY, MORNING
+from village_morning import MORNING
+from village_story import ARRIVAL, DAY
 try:
     from village_night import NIGHT
 except ImportError:
@@ -127,17 +128,18 @@ GROWTH = [
     (["pine_a", "pine_b", "oak_a"], 230, 0.95, 200, 0.03, "forest"), (["pine_b", "pine_c", "oak_b"], 170, 0.7, 170, 0.03, "forest"), (["cherry", "oak_b", "oak_a"], 460, 0.5, 190, 0.05, "meadow"),
     (["rock_a", "rock_b", "rock_d"], 380, 0.45, 60, 0.3, "forest meadow"), (["bush_a", "bush_b"], 260, 0.5, 60, 0.35, "forest meadow"),
 ]
+FOLK = ["overworld_folk", -13.5, 23.0975]
 DATA = {
     "start": [260, 1760], "face": [1, 0], "great": True, "guest": ["reed", 170, 1780], "fights": [], "items": [], "exits": [],
-    "music": ["overworld_folk", -13.5, 23.0975], "breeze": [{"kind": "pollen", "in": [0, 0, W, H]}], "forge": FORGE,
+    "music": ["echoes_of_home", -6.5, 5.6], "breeze": [{"kind": "pollen", "in": [0, 0, W, H]}], "forge": FORGE,
     "hour": "gold", "homes": lit(0.6), "smoke": chimneys(), "cold": ["smithy"],      # 대장간의 굴뚝에서만 연기가 나지 않습니다(셋째 날 아침까지)
 } | ARRIVAL
-# 때마다 다른 것. 낮의 이야기는 village_story.py, 밤의 장면은 village_night.py 의 NIGHT 에 적습니다. 첫날의 이야기(town)는 다른 때에 따라가지 않습니다
+# 때마다 다른 것. 낮의 이야기는 village_story.py, 밤의 장면은 village_night.py 의 NIGHT, 셋째 날 아침은 village_morning.py 에 적습니다. 첫날의 이야기(town)는 다른 때에 따라가지 않습니다
 INN = {"start": [3480, 1580], "face": [0, 1], "guest": ["reed", 3390, 1600], "town": None}
 ALSO = {
-    "village_day": INN | {"hour": "noon", "homes": lit(0.0)} | DAY,
-    "village_night": {"hour": "night", "homes": lit(0.0), "start": [2960, 1750], "face": [-1, 0], "guest": ["reed", 3050, 1770], "town": None} | NIGHT,
-    "village_morning": INN | {"hour": "dawn", "homes": lit(0.0), "cold": []} | MORNING,
+    "village_day": INN | {"exits": [], "music": FOLK, "hour": "morning", "homes": lit(0.0)} | DAY,
+    "village_night": {"exits": [], "music": FOLK, "hour": "night", "homes": lit(0.0), "start": [2960, 1750], "face": [-1, 0], "guest": ["reed", 3050, 1770], "town": None} | NIGHT,
+    "village_morning": INN | {"exits": [], "music": FOLK, "hour": "dawn", "homes": lit(0.0), "cold": []} | MORNING,
 }
 BAKED = [("stairs_cliff", 4630, 1306)]
 

@@ -6,7 +6,7 @@
 
 표에 적는 것: NAME, W, H(화면의 크기), VH(땅의 앞뒤. H 에 가장 높은 땅의 높이와 100 을 더한 값 이상), SPOTS, REACH(걸어서 닿는지 볼 자리의 이름들), TERRACES, SKY, RAMPS, TRAILS,
 CREEKS, LAKES, FORDS, FALLS, LANDMARKS, sunny(land), place(x, y, 햇살), DATA(맵 json 에 그대로 들어갈 것). 없어도 되는 것: STONES, BAKED, PRINTS, GROWTH, SEEN, ALWAYS,
-ALSO(같은 땅을 쓰는 다른 맵: {이름: DATA 에서 바꿀 것}. 값이 None 인 칸은 뺍니다),
+ALSO(같은 땅을 쓰는 다른 맵: {이름: DATA 에서 바꿀 것}. 값이 None 인 칸은 뺍니다. trade 는 그 맵에서만 다른 물건으로 바꿀 것 {이름: 바꿀 이름, 치우려면 None}),
 PROPS(journey_props.py 에 없는 물건의 표. village_props.py 를 보기로 씁니다), PATCHES(풀과 흙길 말고 다른 무늬를 깔 자리: {재료의 이름: [[(x, 화면 y), ...], ...]}. 높은 땅이면 점의 셋째 값에 높이를 적습니다),
 BLOCKS(걷지 못하는 자리의 다각형. 화면의 자리), DECKS(물 위에서도 걷는 자리 [왼쪽, 위, 오른쪽, 아래]. 화면의 자리), BANK(물가에 놓을 것: [(이름들, 놓는 간격 px, 나올 확률), ...]),
 HEDGE(걸을 자리의 가장자리를 따라 놓을 것: [(이름들, 간격, 확률, 가려도 되는 정도), ...]. 풀밭 한가운데에 보이지 않는 벽이 생기지 않게 합니다).
@@ -755,7 +755,11 @@ def write(m, live, walk, out):
     data["props"] = live + data.get("props", [])
     check(data, walk)
     for name, change in ({m.NAME: {}} | getattr(m, "ALSO", {})).items():
-        json.dump({k: v for k, v in (data | change).items() if v is not None}, open(Path(out) / f"{name}.json", "w"), ensure_ascii=False, separators=(",", ":"))
+        one = data | change
+        swap = one.pop("trade", None) or {}      # 같은 자리에서 그림만 바꿀 물건들 {이름: 바꿀 이름, 치우려면 None}
+        assert set(swap) <= {row[0] for row in one["props"]}, f"{name}: 바꿀 물건이 없습니다 {set(swap)}"
+        one["props"] = [[swap.get(row[0], row[0]), *row[1:]] for row in one["props"] if swap.get(row[0], row[0]) is not None]
+        json.dump({k: v for k, v in one.items() if v is not None}, open(Path(out) / f"{name}.json", "w"), ensure_ascii=False, separators=(",", ":"))
 
 
 def tell(m, out):

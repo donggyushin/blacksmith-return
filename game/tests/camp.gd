@@ -292,9 +292,9 @@ func _walk_out() -> bool:
 		return false
 	if ferry.folk.elf.visible and ferry.folk.elf.idle():
 		return _end("FAIL 앞서 간 엘프가 동쪽 끝에 멈춰 서 있음 %s" % ferry.folk.elf.position)
-	await _frames(70)
-	_shoot("unmade")
-	return true if not world.passage._lines.is_empty() else _end("FAIL 동쪽 끝에서 만드는 중이라는 말이 나오지 않음")
+	_shoot("leave")
+	var to_town := func(exit: Dictionary) -> bool: return exit.to == "village" and Rules.span(hero.position - Fight._point(exit.at)) < exit.near
+	return world._data.exits.any(to_town) or _end("FAIL 동쪽 끝의 길이 마을로 이어지지 않음")
 
 
 # --- 거들기 ---

@@ -3,7 +3,7 @@ extends Node
 ## 시작 화면(기록 없음) → 시작하기 → 깨진 파일들 → 맵마다 저장하고 껐다 켠 것처럼 시작 화면으로 나갔다가 "이어하기"를 눌러, 나가기 전과 같은지 봅니다.
 ## 장면 도중에 나가면 그 장면부터 다시 나오는지, 다 본 장면은 다시 나오지 않는지, 이긴 싸움을 또 하지 않는지도 봅니다. 끝으로 두 "처음부터"를 눌러 봅니다.
 ## 다 맞으면 SAVE OK, 어긋나면 SAVE FAIL.
-## 서로 기대지 않는 네 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=maps(모든 맵).
+## 서로 기대지 않는 다섯 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=village(첫 마을), --part=maps(모든 맵).
 ## 조각만 연 판:  ... -- --map=mountain --save  (이기고 맵을 넘어가도 아무것도 저장하지 않는지)
 ## 적은 한 번에 쓰러뜨리고 주인공은 옮겨 놓습니다. 싸움과 잠입과 장면 자체는 다른 시험이 봅니다.
 
@@ -21,7 +21,7 @@ func _ready() -> void:
 	if lent:
 		return
 	Engine.time_scale = 2.0      # 긴 장면을 기다리는 시간을 줄입니다. 한 프레임이 1/30초로, 게임이 한 번에 나아가는 가장 큰 걸음입니다
-	var parts := ["first", "back", "night", "maps"]
+	var parts := ["first", "back", "night", "village", "maps"]
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			_shots = arg.trim_prefix("--shots=")
@@ -45,6 +45,9 @@ func _ready() -> void:
 			await _ferry()
 		if "night" in parts:
 			await _night()
+		if "village" in parts:
+			await _village()
+			await _third_morning()
 		if "maps" in parts:
 			await _every_map()
 		if "first" in parts:
@@ -476,6 +479,110 @@ func _night() -> void:
 	_check("멈춤 화면의 처음부터는 이 맵에 들어올 때로 돌아간다 '%s' %s" % [_part(), world.ferry.beat], _part() == "" and world.ferry.trip == 0 and world.vista.night == 0.0 and world.hero.held != "" and world.ferry.camp._gear.is_empty())
 
 
+## 첫 마을. 장면 도중에 끄면 그 장면의 앞에서 이어지고, 문을 닫은 마을과 불을 켠 저녁의 마을이 이어해도 그 모습 그대로인지 봅니다. 이야기를 지나는 것 자체는 tests/village.gd 가 봅니다.
+func _village() -> void:
+	await _go("village")
+	world.hero.position = Vector2(1500, 1732)
+	for id: String in ["smoke", "roofs", "behind"]:
+		world.town.mark(id)
+	await _frames(5)
+	await _same("다리 위에서 이야기한 뒤")
+	_check("다리 위에서 이어진다 %s" % world.hero.position, world.hero.position.distance_to(Vector2(1500, 1732)) < 30.0)
+	world.hero.position = Vector2(3120, 1720)
+	await _until(func() -> bool: return world.dialog.showing() == "오해 아니야.")
+	await _reopen()
+	_check("알아보는 도중에 껐으면 아직 문이 열려 있고 다리 위다", not world.town.did("meet") and world.homes.looks().inn[1] and world.homes.looks().bakery[2].all(func(shut: bool) -> bool: return not shut) \
+		and world.hero.position.distance_to(Vector2(1500, 1732)) < 30.0 and world.town.folk.granny.visible)
+	world.hero.position = Vector2(3120, 1720)
+	await _settled_town("meet")
+	await _same("마을이 문을 닫은 뒤")
+	_check("문과 덧문이 모두 닫혀 있고, 장부를 꺼낼 수 있다", world.homes.looks().values().all(func(home: Array) -> bool: return not home[1] and home[2].all(func(shut: bool) -> bool: return shut)) \
+		and world.town.calls() and not world.town.folk.innkeeper.visible)
+	world.town.use("ledger")
+	await _until(func() -> bool: return world.dialog.showing() == "알아요. 제가 물었어요.")
+	await _reopen()
+	_check("장부를 읽는 도중에 껐으면 장부를 다시 꺼낼 수 있다", world.town.calls() and not world.town.ledger.up and world.homes.looks().bakery[2].all(func(shut: bool) -> bool: return shut))
+	world.town.use("ledger")
+	await _settled_town("thunder")
+	await _same("마을이 다시 문을 연 뒤")
+	_check("저녁이고 창마다 불이 켜져 있으며, 여관의 문이 열려 있다 (%s, %s)" % [world.daylight.hour, Sound.music_id], world.daylight.hour == "dusk" and world.homes.looks().inn[1] and world.homes.looks().bakery[0] > 1.0 \
+		and world.homes.looks().smithy[0] == 0.0 and Sound.music_id == "amberlight" and world.hero.bag.count("ledger") == 0)
+	world.menu.restart.emit()
+	await _frames(5)
+	_check("멈춤 화면의 처음부터는 해 지기 전의 마을이고, 장부도 다시 들고 있다 (%s, %s, %s, 장부 %d, %s)" % [world.daylight.hour, Sound.music_id, world.homes.looks().inn, world.hero.bag.count("ledger"), world.passage.tale], world.daylight.hour == "gold" and not world.town.did("meet") and world.hero.bag.count("ledger") == 1 \
+		and world.homes.looks().inn[1] and Sound.music_id == "echoes_of_home")
+	world.hero.bag.earn(50)
+	await _go("village_day")
+	await _settled_town("wake")
+	await _same("이튿날 여관 앞")
+	await _trade(["haggle", "praise", "quit"])
+	_check("빵값을 깎아만 두고 나왔다", not world.town.did("bread") and world.town.story().deals.bread == 5 and not world.over)
+	await _same("빵값을 깎아만 두고 나온 뒤")
+	var gold := world.hero.bag.gold
+	await _trade(["buy"])
+	_check("껐다 켜도 깎아 둔 값에 산다 (금화 %d → %d, 빵 %d)" % [gold, world.hero.bag.gold, world.hero.bag.count("bread")], world.town.did("bread") and world.hero.bag.count("bread") == 5 and world.hero.bag.gold == gold - 5)
+	for id: String in ["herbs", "goods", "scale"]:
+		world.town.mark(id)
+	world.hero.position = Vector2(2520, 2720)
+	await _frames(5)
+	world.town.play(world.town._with("smith"))
+	await _until(func() -> bool: return world.dialog.showing() == "……우리 집에도 이런 거 있었는데.")
+	await _reopen()
+	_check("대장간의 장면 도중에 껐으면 그 장면을 처음부터 다시 본다", not world.town.did("smithy") and not world.town._with("smith").is_empty() and world.town.folk.smith.motion == "carve")
+	for id: String in ["smithy", "outside", "villager_well", "kid"]:
+		world.town.mark(id)
+	await _frames(5)
+	await _same("표시 셋 가운데 둘을 본 뒤")
+	_check("남은 하나만 새로 할 이야기가 있다", world.town.news(world.town._now.innkeeper) and not world.town.news(world.town._now.kid) and not world.town.did("creak"))
+	world.town.mark("innkeeper")
+	await _settled_town("creak")
+	world.hero.position = Vector2(4400, 860)
+	await _frames(5)
+	world.town.play(world.town._with("granny"))
+	await _settled_town("mill")
+	await _same("풍차의 이야기가 끝난 뒤")
+	_check("뒷산에서 연기가 오르고, 막내는 풍차 곁에, 토비는 돌계단 밑에 있으며, 뒷산으로 가는 길이 열려 있다", world.town.stage._kiln.burning("") and world.town.folk.kid.position.distance_to(world.town.folk.granny.position) < 120.0 \
+		and world.town.folk.priest.position.distance_to(Vector2(4530, 1446)) < 10.0 and world._data.exits.filter(world.town.holds).size() == 1)
+
+
+## 빵집 주인에게 말을 걸어, 가게 창에서 picks 를 차례로 고릅니다. 고르는 손과 여러 가지로 사 보는 것은 tests/village.gd 가 봅니다.
+func _trade(picks: Array) -> void:
+	world.hero.position = Vector2(3590, 2470)
+	await _frames(5)
+	world.town.play(world.town._with("baker"))
+	var shop: Shop = world.town.stage.shop
+	for one: String in picks:
+		await _until(func() -> bool: return shop.asking)
+		shop.answer = one
+		shop.asking = false
+	await _until(func() -> bool: return not world.over)
+	await _frames(5)
+
+
+## 망치 소리가 돌아온 셋째 날 아침. 주전자를 맡긴 뒤와, 대장장이에게 인사한 뒤에 껐다 켭니다.
+func _third_morning() -> void:
+	await _go("village_morning")
+	_check("안개 낀 아침에 열린다 (%s, %s)" % [world.daylight.hour, Sound.music_id], world.daylight.hour == "dawn" and Sound.music_id == "overworld_folk")
+	world.hero.position = Vector2(2600, 2770)
+	await _settled_town("kettle")
+	await _same("주전자를 맡긴 뒤")
+	_check("안개가 걷혔고, 대장장이는 망치질을 하고, 벽에는 살림살이가 걸려 있다", world.daylight.hour == "morning" and world.town.folk.smith.motion == "work" and world.town.stage.hooks.things().count("") == 1)
+	for row: Array in [["kid", "ear"], ["smith", "last"]]:
+		world.hero.position = world.settle(world.town.folk[row[0]].position + Vector2(-20, 90))
+		world.hero.facing = Vector2.UP
+		await _frames(4)
+		world.town.press()
+		await _settled_town(row[1])
+	await _same("대장장이에게 인사한 뒤")
+	_check("한낮이고, 인사한 뒤의 곡이 흐른다 (%s, %s)" % [world.daylight.hour, Sound.music_id], world.daylight.hour == "noon" and Sound.music_id == "echoes_of_home" and world.town.did("last"))
+
+
+## 마을의 장면 id 를 끝까지 보고, 사람들이 제자리로 돌아갈 때까지 기다립니다.
+func _settled_town(id: String) -> void:
+	await _until(func() -> bool: return world.town.did(id) and not world.over and world.town.quiet() and world.town.folk.values().all(func(one: Traveler) -> bool: return one.following or one.idle()), 120.0)
+	await _frames(3)
+
+
 func _part() -> String:
 	return world.ferry.camp.part
 
@@ -574,6 +681,8 @@ func _state() -> Dictionary:
 		"본 장면": world._seen.duplicate(),
 		"장면 중": world.over or world.cinema.busy,
 		"땅의 물건": world._pickups.map(func(pickup: Pickup) -> Vector2: return pickup.position),
+		"때": world.daylight.hour,
+		"집": world.homes.looks() if world.homes else {},
 	}
 
 
@@ -680,6 +789,7 @@ func _until(done: Callable, sec := 60.0) -> void:
 			world.dialog.press()
 			world.cinema.skip()
 			world.grasp.press()
+			world.town.ledger.press()
 	_check("%.0f초를 기다려도 되지 않음 %s" % [sec, done], false)
 
 
