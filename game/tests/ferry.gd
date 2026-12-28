@@ -335,15 +335,15 @@ func _again() -> void:
 	_let_go()
 	var crossed := _clock
 	var seen := ""
-	while ferry.beat == "over" and _clock - crossed < 70.0:
+	while ferry.camp.part == "" and _clock - crossed < 70.0:
 		await _frames(1)
 		var now := world.speech.showing()
 		if not now.is_empty() and now[0] != seen:
 			seen = now[0]
 			await _frames(30)
 			_shoot("feast")
-	if ferry.beat != "free" or world.over:
-		return _end("FAIL 반전이 끝나지 않음(마디 %s)" % ferry.beat)
+	if ferry.camp.part != "farewell" or not world.over or ferry.pet.visible == false:
+		return _end("FAIL 다 먹고도 작별이 시작되지 않음(마디 %s, 밤의 대목 '%s')" % [ferry.beat, ferry.camp.part])
 	for line: Array in world._data.ferry.feast.talk:
 		if not _heard.has(line[1]):
 			return _end("FAIL 반전에서 하지 않은 말 %s" % line[1])
@@ -354,48 +354,9 @@ func _again() -> void:
 	await _go_east()
 
 
-## 냄비에서 풀려난 슬라임은, 주인공이 바로 곁에 와서 무기를 휘둘러도 달아나지 않고 솥 앞에서 놉니다. 놀던 자리에서 가장 멀어진 거리를 돌려줍니다.
-func _by_the_pot() -> float:
-	var pet := world.ferry.pet
-	var home := Fight._point(world._data.ferry.feast.slime)
-	if not await _go_to(home + Vector2(-70, 0)):
-		return INF
-	_hold(KEY_Q, true)
-	await _frames(2)
-	_let_go()
-	var far := 0.0 if pet.visible else INF
-	for i in 240:
-		far = maxf(far, pet.position.distance_to(home))
-		await _frames(1)
-	_shoot("by_the_pot")
-	return far
-
-
-## 끝난 뒤에는 동쪽 끝까지 걸어가 맵을 떠납니다.
+## 다 먹으면 해가 지고, 오크들과 작별합니다. 그 뒤의 하룻밤은 tests/camp.gd 가 봅니다.
 func _go_east() -> void:
-	var far := await _by_the_pot()
-	if far > 100.0:
-		_end("FAIL 풀려난 슬라임이 솥 앞에 없음(%.0f)" % far)
-	elif await _go_to(Vector2(6300, 1270), func() -> bool: return world.passage.busy, 20.0) and await _over_again():
-		_end("OK")
-
-
-## 맨 끝의 까만 화면에서 Esc 를 눌러 이 맵을 처음부터 다시 합니다. 화면이 다시 밝아지고 걸을 수 있어야 합니다.
-func _over_again() -> bool:
-	_let_go()
-	await _frames(70)
-	_shoot("unmade")
-	await _tap(KEY_ESCAPE, false)
-	if not world.menu.visible:
-		return _end("FAIL 맨 끝의 화면에서 Esc 를 눌러도 멈춤 화면이 열리지 않음")
-	await _tap(KEY_DOWN, false)
-	_shoot("unmade_menu")
-	await _tap(KEY_ENTER, false)
-	await _frames(90)
-	_shoot("over_again")
-	if world.menu.visible or world.passage.busy or world.passage.dark() or world.over or Rules.span(world.hero.position - Fight._point(world._data.start)) > 60.0:
-		return _end("FAIL 맨 끝에서 이 맵을 처음부터 다시 하면 화면이 까맣거나 움직일 수 없음")
-	return true
+	_end("OK")
 
 
 ## H 를 눌러 들은 말이 hints[at[0]][at[1]][at[2]] 인지.
@@ -701,8 +662,8 @@ func _send(code: Key, on: bool) -> void:
 	Input.parse_input_event(event)
 
 
-func _hears(text: String) -> bool:
-	return await _wait_for("\"%s\" 하고 말한다" % text, func() -> bool: return world.speech.showing().has(text), 4.0)
+func _hears(text: String, sec := 4.0) -> bool:
+	return await _wait_for("\"%s\" 하고 말한다" % text, func() -> bool: return world.speech.showing().has(text), sec)
 
 
 func _wait_for(what: String, done: Callable, sec: float, meanwhile := Callable()) -> bool:

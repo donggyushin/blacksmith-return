@@ -12,7 +12,7 @@ const FACE := 40.0           # 얼굴 그림의 크기
 const CELL := Vector2(162, 72)
 const GAP := 6.0
 const TOP := 12.0
-const DOES := {"board": "태우기", "off": "내리기", "ride": "타기", "steer": "타기", "cast": "사슬 풀기", "early": "사슬 풀기", "sign": "읽기"}
+const DOES := {"board": "태우기", "off": "내리기", "ride": "타기", "steer": "타기", "cast": "사슬 풀기", "early": "사슬 풀기", "sign": "읽기", "talk": "말 걸기", "sleep": "들어가 자기"}
 
 var ferry: Ferry
 var _strong: FontVariation
@@ -27,6 +27,9 @@ func _ready() -> void:
 
 
 func _draw() -> void:
+	if ferry.camp.on():
+		_night()
+		return
 	if not ferry.on() or ferry.world.cinema.busy or ferry.world.passage.busy or ferry.beat not in ["load", "sail", "danger"]:
 		return
 	var said := ferry.world.speech.talking()
@@ -43,6 +46,34 @@ func _draw() -> void:
 			hint_key(self, _strong, _cap, Vector2(size.x * 0.5 + CELL.x * 1.5 + GAP * 2.0 + 8.0, TOP + 20.0), ferry.fails >= 2 and not ferry.used.has("hint"), ferry.age)
 	elif ferry.world.over:
 		_key_line(self, _strong, _cap, Vector2(size.x * 0.5, size.y - 52.0), "attack", "누르고 있으면 빨리")
+
+
+## 야영하는 밤(camp.gd). 불가에 앉은 사람들의 이름과, 말을 걸거나 자러 들어갈 수 있다는 표시만 있습니다.
+func _night() -> void:
+	if ferry.world.over or ferry.world.passage.busy:
+		return
+	var said := ferry.world.speech.talking()
+	for id: String in ferry.camp.awake():
+		var one: Traveler = ferry.folk[id]
+		if said.has(one):
+			continue
+		if ferry.target.get("who", "") != id:
+			_name(one)
+		if ferry.camp.waits(id):
+			_waiting(one, 30.0 if ferry.target.get("who", "") == id else 20.0)
+	if not ferry.target.is_empty() and not said.has(ferry.mark()):
+		_call()
+
+
+## 아직 이야기하지 않은 사람의 이름표 위에서 통통거리는 금빛 말줄임표.
+func _waiting(one: Traveler, up: float) -> void:
+	var at := (_above(one) + Vector2(0, -up - 21.0 + 2.0 * sin(ferry.age * 3.4 + one.position.x))).round()
+	if at.x < -20.0 or at.x > size.x + 20.0:
+		return
+	pill(self, Rect2(at + Vector2(-17, -9), Vector2(34, 18)), Color(PAPER, 0.92))
+	pill(self, Rect2(at + Vector2(-15, -7), Vector2(30, 14)), GOLD)
+	for i in 3:
+		draw_rect(Rect2(at + Vector2(-9.0 + i * 7.0, -2.0 - (2.0 if int(ferry.age * 4.0) % 4 == i else 0.0)), Vector2(4, 4)), Color("33261c"))
 
 
 # --- 표 ---
@@ -127,11 +158,16 @@ func _point_at(who: Node2D) -> void:
 func _call() -> void:
 	var text: String = DOES[ferry.target.do]
 	if ferry.folk.has(ferry.target.who):
-		text = "%s %s" % [ferry.folk[ferry.target.who].title, text]
+		text = ("%s에게 %s" if ferry.target.do == "talk" else "%s %s") % [ferry.folk[ferry.target.who].title, text]
 	var key := "" if ferry.used.has(ferry.target.do) else Controls.label("attack")
 	var wide := _strong.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 	var more := 34.0 if key != "" else 0.0
-	var at := _above(ferry.mark()) + Vector2(0, roundf(2.0 * sin(ferry.age * 5.0)))
+	var at := _above(ferry.mark())
+	if ferry.target.do == "talk":      # 앉은 사람의 뒤에 서 있을 때는, 주인공을 가리지 않게 그 머리 위로 올립니다
+		var mine := _above(ferry.world.hero)
+		if absf(mine.x - at.x) < 130.0:
+			at.y = minf(at.y, mine.y - 4.0)
+	at.y += roundf(2.0 * sin(ferry.age * 5.0))
 	var box := Rect2(at + Vector2(-(wide + more) * 0.5 - 12.0, -30), Vector2(wide + more + 24.0, 32))
 	box.position.x = clampf(box.position.x, 10.0, size.x - box.size.x - 10.0)
 	pill(self, box.grow(2.0), GOLD)

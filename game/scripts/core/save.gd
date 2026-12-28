@@ -138,6 +138,12 @@ func _process(_delta: float) -> void:
 		_keep()
 
 
+## 장면이 나오는 중이라도, 이어 할 자리가 바뀌었으면 바로 적습니다. 조작 없이 이어지는 긴 이야기가 다음 대목으로 넘어갈 때 부르면, 도중에 꺼도 그 대목부터 다시 봅니다(world/camp.gd).
+func mark() -> void:
+	if path() != "" and _begun and _place() != _kept:
+		_keep()
+
+
 ## 이어 할 자리. 이 가운데 하나라도 바뀌면 저장합니다.
 func _place() -> Dictionary:
 	var on := clampi(_fight, 0, maxi(world._data.fights.size() - 1, 0))

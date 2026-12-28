@@ -3,6 +3,7 @@ extends CanvasLayer
 ## 하늘 나룻배의 퍼즐(기획서 4.7.3). 맵 json 의 ferry(tools/art/ferry.py 의 FERRY)를 읽습니다.
 ## 규칙은 둘뿐입니다: 배는 딱 seats 명이 타야 뜨고, 우리가 있는 데서 오크가 더 많아지면 밀립니다(danger). 시험도 같은 판정을 부릅니다.
 ## 마디(beat): arrive 선착장으로 걸어감 → meet 만남 → load 태우기 ⇄ sail 건너는 중(밀리면 danger 를 지나 되돌아옴) → over 저쪽에서의 이야기 → free 다 끝나 돌아다님.
+## 스튜를 나눠 먹은 뒤의 하룻밤(오크들과의 작별, 야영, 아침)은 camp.gd 가 잇습니다.
 ## 셋째 배는 하나가 모자랍니다. 서쪽 문으로 되돌아가 이전 맵의 슬라임을 잡아 오면(herd.gd) 이어집니다. 건너던 자리는 passage.tale["ferry"] 에 적어 둡니다(_write_down).
 ## 싸움이 없는 맵이라 공격 키로 태우고, 내리고, 사슬을 풉니다(press). 화면에 띄우는 표와 이름표는 ferry_panel.gd 가 그립니다.
 
@@ -18,6 +19,7 @@ const WHEN := {"near": 0.16, "boat": 0.45, "far": 0.86}      # 밀린 것을 알
 
 var world: Fight
 var panel := FerryPanel.new()
+var camp := Camp.new()            # 다 건넌 뒤의 하룻밤
 ## 지금의 마디. 이 맵이 아니면 "". 시험이 읽습니다.
 var beat := ""
 ## 건너간 배의 수.
@@ -58,6 +60,8 @@ var _pan: Tween                   # 카메라의 자리를 천천히 옮기는 �
 var _double := Traveler.new()     # 배에 탄 주인공. 진짜 주인공은 걸을 자리에 묶여 있어, 타는 동안 숨기고 대신 태웁니다
 var _camp := Node2D.new()         # 저쪽에 건 가마솥과 모닥불
 var _pot := Sprite2D.new()
+var _fire: Flame                  # 솥 밑의 모닥불
+var _fire_size := Vector2.ONE
 var _steam := Node2D.new()
 var _post := Sprite2D.new()
 var _chain := Node2D.new()
@@ -70,6 +74,8 @@ func _ready() -> void:
 	layer = 1
 	panel.ferry = self
 	add_child(panel)
+	camp.ferry = self
+	add_child(camp)
 
 
 # --- 규칙 ---
@@ -176,14 +182,16 @@ func setup(rules: Dictionary) -> void:
 	people.add_child(_stele)
 	_camp.position = Fight._point(rules.pot) + Vector2(0, 1)
 	people.add_child(_camp)
-	var fire := Flame.column(Vector2(0, 6), 66.0, 74.0)
-	fire.power = 1.0
-	_camp.add_child(fire)
+	_fire = Flame.column(Vector2(0, 6), 66.0, 74.0)
+	_fire.power = 1.0
+	_fire_size = _fire.scale
+	_camp.add_child(_fire)
 	_pot.texture = load(SkyBoat.ART % "cauldron")
 	_pot.offset = Vector2(0, -_pot.texture.get_height() * 0.5 - 26.0)
 	_camp.add_child(_pot)
 	_steam.draw.connect(_paint_steam)
 	_camp.add_child(_steam)
+	camp.setup()
 	world.way_to(folk.boss.home, _ledge(0))      # 길 찾기의 칸을 미리 만들어, 처음 태울 때 멈칫하지 않습니다
 
 
@@ -223,13 +231,14 @@ func reset() -> void:
 	folk.boss.dress("orc_boss")
 	folk.elf.motion = "sit"      # 엘프는 성직자가 그은 금 위에 앉아 볕을 쬐고 있습니다
 	folk.elf.facing = Vector2(-0.7, 0.7)
+	camp.reset()
 	_moor()
 
 
 ## 건너던 자리를 적어 둡니다. 맵을 오가도 남고 저장에도 들어갑니다.
 func _write_down() -> void:
 	world.passage.tale["ferry"] = {"trip": trip, "far": far.duplicate(), "seats": seats.duplicate(), "fails": fails, "slime": slime,
-		"told": _told.duplicate(), "asked": _asked.duplicate(), "used": used.duplicate(), "done": beat in ["over", "free"]}
+		"told": _told.duplicate(), "asked": _asked.duplicate(), "used": used.duplicate(), "done": beat in ["over", "free"]}.merged(camp.note())
 
 
 ## 배가 many 번 건너간 뒤의 적어 둔 것. 되는 차례(오크 셋, 그다음 우리 셋)로 건넌 것으로 봅니다. 도중부터 해 볼 때 씁니다.
@@ -246,6 +255,8 @@ func _pick_up() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--trip=") and was.is_empty():
 			was = after(int(arg.trim_prefix("--trip=")), _rules)
+		elif arg.begins_with("--camp=") and was.is_empty():
+			was = Camp.from(arg.trim_prefix("--camp="), _rules)
 	if was.is_empty():
 		world.cut_to(view())
 		return
@@ -271,14 +282,7 @@ func _pick_up() -> void:
 	if was.done:
 		boat.moor(Fight._point(_rules.boat.far))      # 마지막 배는 저쪽에 남아 있습니다
 		_docked = false
-		_pot.texture = load(SkyBoat.ART % "cauldron_open")
-		runt.put(runt.away)
-		pet.dress(slime)
-		pet.stay(Fight._point(_rules.feast.slime))
-		world.hero.position = Fight._point(_rules.steer_far)
-		world.cut_to(world.hero.position)
-		folk.reed.put(world.hero.position + Vector2(-90, 10))
-		folk.reed.tag_along()
+		camp.resume(was)
 		return
 	for one: Traveler in [runt, folk.reed]:
 		if not far.has(one.id) and not seats.has(one.id):
@@ -324,6 +328,7 @@ func step(dt: float) -> void:
 			one.step(pace if one != world.guest else pace - dt)
 		if one.aboard:
 			one.position = boat.seat(one.seat)
+	camp.step(dt)
 	world.hero.heat = 0.0
 	_heal = maxf(0.0, _heal - dt)
 	_lead_hero()
@@ -403,6 +408,8 @@ func _mind_dock() -> void:
 
 ## 가장 가까운 할 일. do: board 태우기, off 내리기, ride 주인공이 타기, steer 아직 탈 차례가 아님, cast 사슬 풀기, early 아직 풀 때가 아님, sign 비석 읽기.
 func _find() -> Dictionary:
+	if camp.on():
+		return camp.find()
 	if world.over or not _docked or beat != "load" or world.hero.position.x < _rules.west:
 		return {}
 	var hero := world.hero
@@ -486,6 +493,8 @@ func press() -> void:
 			_sail()
 		"sign":
 			_say("sign")
+		"talk", "sleep":
+			camp.press(target)
 		"early":
 			if crew().is_empty():
 				_say("empty")
@@ -1015,6 +1024,7 @@ func _feast(run: int) -> void:
 				_pot.texture = load(SkyBoat.ART % "cauldron_open")
 				Sound.play("slime_land", -10.0)
 				folk.boss.motion = ""
+				camp.sunset()      # 먹는 동안 해가 집니다
 				for one: Traveler in [priest, folk.reed, elf, _double, runt, folk.axe, folk.club]:
 					one.held = "bowl"
 					Sound.play("lamp", -12.0)
@@ -1039,26 +1049,8 @@ func _feast(run: int) -> void:
 					folk[id].glee = 1.0
 		if not await _speak(line[0], line[1], run):
 			return
-	if not await _wait(0.6, run):
-		return
-	for one: Traveler in folk.values():
-		one.glee = 0.0
-	folk.boss.motion = "stir"
-	# 리드가 앞서 달려가, 다음에 갈 길을 알려 줍니다
-	var reed: Traveler = folk.reed
-	reed.held = ""
-	reed.walk(Fight._point(_rules.onward.stand))
-	_pan = create_tween()
-	_pan.tween_property(self, "_gaze", Fight._point(_rules.onward.look), 1.2).set_trans(Tween.TRANS_SINE)
-	if not await _until(reed.idle, 4.0, run):
-		return
-	reed.facing = Vector2.DOWN
-	if not await _tell("onward", run):
-		return
-	_dismount(_double.position)
-	_hand_back("free")
-	reed.wait_up()
-	_write_down()
+	if await _wait(0.6, run):
+		camp.farewell(run)
 
 
 # --- 기다리기 ---
@@ -1128,7 +1120,7 @@ func _paint_chain() -> void:
 func mark() -> Node2D:
 	if folk.has(target.who):
 		return folk[target.who]
-	return {"post": _post, "stele": _stele}.get(target.who, world.hero)
+	return {"post": _post, "stele": _stele, "tent": camp.door}.get(target.who, world.hero)
 
 
 func post() -> Node2D:

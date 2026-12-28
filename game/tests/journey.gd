@@ -2,7 +2,7 @@ extends "res://tests/ferry.gd"
 ## 막힌 굴 입구에서 하늘 나룻배의 건너편까지를 사람처럼 한 판으로 이어 해 봅니다.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --journey [--shots=폴더]
 ## 시작 화면의 "이어하기" → cave_back(더미를 태움) → mountain_back(지도를 펴고 길을 고름) → frontier(싸우며 걸음) → ferry(한 번 밀리고, 두 번 건넌 뒤 막힘)
-## → frontier_back(슬라임을 잡음) → ferry(끝까지 건너고 동쪽 끝까지). 방향키와 Q, W, A, M, H, 1, Space 만 누릅니다.
+## → frontier_back(슬라임을 잡음) → ferry(끝까지 건너고, 오크들을 보내고, 하룻밤 자고, 아침에 동쪽 끝까지). 방향키와 Q, W, A, M, H, 1, Space 만 누릅니다.
 ## 맵마다 따로 하는 시험은 보지 못하는, 맵을 넘어갈 때의 일을 봅니다(_arrive): 짐·무기·체력·본 안내가 그대로인지, 바로 저장됐는지, 로딩 화면에 그 맵의 그림이 나오는지,
 ## 카메라가 주인공에게 있고 튀지 않는지, 그 맵의 곡이 흐르는지, 동행이 곁의 걸을 수 있는 자리에 서 있는지.
 ## 맵마다 한 번씩 도중에 껐다 켜, 시작 화면의 "이어하기"로 이어 갑니다. 끝까지 가면 JOURNEY OK, 어긋나면 JOURNEY FAIL.
@@ -10,6 +10,7 @@ extends "res://tests/ferry.gd"
 ##   --every=0.15      맵이 바뀌는 앞뒤를 그 간격(초)으로 촘촘히 찍습니다.
 
 const Saves := preload("res://tests/save.gd")
+const Nights := preload("res://tests/camp.gd")
 const STEPS := ["cave_back", "mountain_back", "frontier", "ferry", "frontier_back", "ferry_again"]
 const WATCH := 2.2         # 새 맵이 열린 뒤 이만큼(초) 지켜봅니다
 const READ := 0.7          # 말이 다 나온 뒤 읽고 넘기기까지
@@ -17,6 +18,7 @@ const MISS := 0.3          # 적의 예고를 놓치는 비율. 사람처럼 가
 
 var title: Title
 var _saves := Saves.new()
+var _nights: Nights      # 나루터의 하룻밤을 지나가는 손(tests/camp.gd)
 var _failed := 0
 var _over := false
 var _hp := 97.0            # 맵을 넘을 때마다 다른 체력으로 넘어갑니다
@@ -26,6 +28,7 @@ var _times: Array[String] = []
 var _fights := 0
 var _falls := 0
 var _fighting := false
+var _seen := ""            # 마지막에 보인 로딩 화면의 그림
 
 
 func _ready() -> void:
@@ -65,6 +68,11 @@ func _process(delta: float) -> void:
 	_clock += delta
 	if Loading.now and DisplayServer.get_name() == "headless":
 		OS.delay_msec(3)      # 창이 없으면 게임의 시간이 훨씬 빨리 흘러, 파일을 읽을 틈을 줍니다
+	if Loading.now and Loading.now._art.texture and Loading.now.heat > 0.5:
+		var art: String = Loading.now._art.texture.resource_path.get_file().get_basename()
+		if art != _seen:
+			_seen = art
+			_shoot("loading_" + art)
 	if _here():
 		for text: String in world.speech.showing():
 			if _heard.is_empty() or _heard[-1] != text:
@@ -173,15 +181,53 @@ func _on_ferry_again() -> void:
 	await _again()
 
 
-## 다 건넌 뒤에 껐다 켜고, 동쪽 끝까지 걸어가 맵을 떠납니다.
+## 다 건넌 뒤의 하룻밤. 작별하는 도중에 껐다 켜고, 모닥불 둘레와 깊은 밤과 아침에도 한 번씩 껐다 켭니다. 아침에 동쪽 끝까지 걸어가 맵을 떠납니다.
 func _go_east() -> void:
-	_check("풀려난 슬라임이 주인공 곁에서도 달아나지 않는다", await _by_the_pot() < 100.0)
-	await _resume("다 건넌 뒤")
-	_check("건너편에서 이어지고, 배에는 할 일이 없다 %s" % world.hero.position.round(), world.ferry.beat == "free" and world.hero.position.x > world.map_size.x * 0.5)
-	_check("이어한 뒤에도 그 자리에서 논다", await _by_the_pot() < 100.0)
-	if not await _go_to(Vector2(6300, 1270), func() -> bool: return world.passage.busy, 24.0):
+	_nights = Nights.new()
+	_nights.lent = true
+	_nights._shots = _shots
+	add_child(_nights)
+	await _frames(200)
+	await _saves._reopen()
+	_take_over()
+	_check("작별하는 도중에 껐다 켜면 작별부터 다시 본다 '%s'" % world.ferry.camp.part, world.ferry.camp.part == "farewell" and world.over and world.ferry.folk.boss.visible)
+	for part: String in ["farewell", "fire", "watch", "morning"]:
+		_check("하룻밤의 대목이 차례대로 이어진다 %s" % part, world.ferry.camp.part == part)
+		if not await _nights.pass_part():
+			_over = true
+			return
+		if part == "watch":      # 아침이 밝는 동안은 이야기가 흐르고 있어, 같은 대목이 다시 열리는지만 봅니다
+			await _saves._reopen()
+			_take_over()
+			_check("아침에 껐다 켜면 그 아침이 다시 열린다 '%s'" % world.ferry.camp.part, world.ferry.camp.part == "morning" and world.hero.hp == Rules.HERO.hp)
+			continue
+		if not await _nights._free("%s 다음에 움직일 수 있다" % part):
+			_over = true
+			return
+		var now := world.ferry.camp.part
+		await _resume("하룻밤의 %s" % now, 9.0)
+		_check("%s 에 이어서 하면 로딩 그림은 %s" % [now, _seen], (_seen == "ferry_night") == (now in ["fire", "watch"]))
+	if not await _nights.pass_part():
+		_over = true
 		return
+	_shoot("unmade")
 	_over = not await _over_again()
+
+
+## 맨 끝의 까만 화면에서 Esc 를 눌러 이 맵을 처음부터 다시 합니다. 화면이 다시 밝아지고 걸을 수 있어야 합니다.
+func _over_again() -> bool:
+	_let_go()
+	await _tap(KEY_ESCAPE, false)
+	if not world.menu.visible:
+		return _end("FAIL 맨 끝의 화면에서 Esc 를 눌러도 멈춤 화면이 열리지 않음")
+	await _tap(KEY_DOWN, false)
+	_shoot("unmade_menu")
+	await _tap(KEY_ENTER, false)
+	await _frames(90)
+	_shoot("over_again")
+	if world.menu.visible or world.passage.busy or world.passage.dark() or world.over or Rules.span(world.hero.position - Fight._point(world._data.start)) > 60.0:
+		return _end("FAIL 맨 끝에서 이 맵을 처음부터 다시 하면 화면이 까맣거나 움직일 수 없음")
+	return true
 
 
 # --- 맵을 넘어가기 ---
@@ -257,12 +303,12 @@ func _arrive(to: String) -> bool:
 	return true
 
 
-## 지금 자리에서 껐다 켜고 "이어하기"를 누릅니다. 앞뒤가 같은지는 tests/save.gd 의 _same 이 견줍니다. 걷다가 이미 나눈 말도 되풀이하지 않아야 합니다.
-func _resume(when: String) -> void:
+## 지금 자리에서 껐다 켜고 "이어하기"를 누릅니다. 앞뒤가 같은지는 tests/save.gd 의 _same 이 견줍니다(opens 는 그 자리를 여는 짧은 장면을 기다리는 시간). 걷다가 이미 나눈 말도 되풀이하지 않아야 합니다.
+func _resume(when: String, opens := 0.0) -> void:
 	_let_go()
 	await _frames(2)      # 바로 앞에서 찍은 사진이 다 찍히기를 기다립니다
 	var told := world.remarks.heard()
-	await _saves._same("%s(%s)" % [when, _saves._map()])
+	await _saves._same("%s(%s)" % [when, _saves._map()], opens)
 	_take_over()
 	_check("%s: 나눈 말은 다시 하지 않는다 %s" % [when, told], told.all(func(i: int) -> bool: return world.remarks.said.has(i)))
 	await _frames(20)
@@ -272,6 +318,8 @@ func _resume(when: String) -> void:
 func _take_over() -> void:
 	world = get_tree().current_scene as Fight
 	_saves.world = world
+	if _nights:
+		_nights.world = world
 	_down.clear()
 
 

@@ -148,6 +148,8 @@ func _paint() -> void:
 	for slot: Dictionary in SLOTS:
 		if (slot.id == "skill_1" and (not world.hero.has_fire() or world.ferry.on())) or (slot.id == "swap" and world.hero.other() == "") or (slot.id == "map" and world.hero.bag.count("map") == 0):
 			continue
+		if slot.id == "attack" and world.ferry.camp.on():      # 무기를 내려놓고 쉬는 밤입니다. 말을 거는 키는 그 사람의 머리 위에 적습니다
+			continue
 		if world.packed or not (slot.id == "bag" or slot.has("quick")):      # 가방을 빼앗긴 동안에는 가방과 단축 칸이 없습니다
 			_slot(slot)
 	_notes()
