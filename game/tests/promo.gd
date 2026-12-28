@@ -91,9 +91,16 @@ static var SCENES := {
 	"dock": {"sec": 12.0, "crew": [], "trip": 0, "at": Vector2(1290, 1400), "to": Vector2(1600, 1420), "panel": true},      # 아직 아무도 타지 않은 배 앞으로 걸어갑니다
 	# 14일차부터: 저절로 흘러가는 연출을 봅니다. at 에서 시작해 to 로 걷고, 말은 read 초마다 넘깁니다. 이름표가 있는 대화 창은 보이지 않게 합니다.
 	# 말이 나올 때마다 기록에 say1, say2 ... 를 적습니다(어느 말인지는 그 뒷줄에)
-	"eight": {"sec": 30.0, "play": true, "at": Vector2(760, 1330), "to": Vector2(1240, 1400), "read": 0.9},
-	"two": {"sec": 26.0, "play": true, "at": Vector2(760, 1330), "to": Vector2(1160, 1430), "read": 1.1},
-	"clash": {"sec": 50.0, "play": true, "at": Vector2(1160, 1430), "to": Vector2(1160, 1430), "read": 1.1},
+	# gaze 는 연출 대신 카메라가 볼 자리이고, turn 의 두 장 사이에 둘째 자리로 옮겨 갑니다. eight 는 옛 판이라, 같은 자리에서 찍어 여덟이 둘로 바뀌는 것을 보입니다
+	"eight": {"sec": 30.0, "play": true, "at": Vector2(1085, 1377), "to": Vector2(1240, 1400), "read": 0.9, "gaze": [Vector2(1350, 1520)]},
+	"two": {"sec": 26.0, "play": true, "at": Vector2(1085, 1377), "to": Vector2(1160, 1430), "read": 1.1, "gaze": [Vector2(1350, 1520), Vector2(1950, 1530)], "turn": [161, 221]},
+	# 오크들이 오는 장면(--orcs 와 함께). slow 는 쿵쿵 소리를 북의 반 박(24장)에 맞추는 빠르기이고, lower 만큼 카메라를 내려 사람을 종이 위로 올립니다
+	"clash": {"sec": 50.0, "play": true, "at": Vector2(1160, 1430), "to": Vector2(1160, 1430), "from": 0, "read": 1.4, "slow": 0.905, "lower": 110.0},
+	# from 은 그 장면을 몇 번째 말부터 보는지입니다. spot(맵 json 의 clash 의 자리)에 먼저 서 있습니다. count 는 대장 오크가 세는 말을 북에 맞추고,
+	# stand 는 마주 선 두 편이 함께 보이는 자리, peer 는 미끄러지는 뚜껑을, punch 는 딱 멈춘 순간의 리드를 보는 크기입니다
+	"face": {"sec": 20.0, "play": true, "from": 3, "spot": ["first"], "read": 9.0, "count": [24, 48, 72, 144, 168, 192], "gaze": [Vector2(860, 1290), Vector2(1560, 1290)], "turn": [136, 182]},
+	"halt": {"sec": 20.0, "play": true, "from": 4, "spot": ["line"], "read": 9.0, "stand": Vector2(1190, 1430), "peer": 3.0, "punch": 1.5},
+	"pact": {"sec": 20.0, "play": true, "from": 14, "spot": ["line", "rush"], "read": 0.5, "stay": 3, "gaze": [Vector2(1430, 1442)]},      # stay 번째 말은 넘기지 않아, 퍼즐의 표가 뜨지 않습니다
 	"small": {"sec": 6.0, "trek": [Vector2(420, 420), Vector2(700, 350), Vector2(1040, 480)]},      # 좁고 하늘섬 같던 첫 나루터
 }
 ## paint 에서 주인공을 그리는 셰이더. 대검의 여덟 색(hot_blade.gdshader 의 part)만 남기고 몸을 어둡게(alone), 고른 점을 한 가지 색으로(pick) 칠합니다.
@@ -186,10 +193,11 @@ func _begin() -> void:
 		hero.position = _scene.at
 		hero.facing = Vector2.RIGHT
 	elif _scene.has("play"):
-		hero.position = _scene.at
-		hero.facing = (_scene.to - _scene.at).normalized()
-		if world.guest != null:
-			world.guest.position = hero.position + Vector2(-90, 20)
+		if _scene.has("at"):      # 적지 않은 장면은 나루터가 자리를 잡은 뒤에 _jump_to 가 세웁니다
+			hero.position = _scene.at
+			hero.facing = (_scene.to - _scene.at).normalized()
+			if world.guest != null:
+				world.guest.position = hero.position + Vector2(-90, 20)
 	elif _scene.has("pack"):
 		_pro = load("res://tests/monsters.gd").new()
 		_pro.set("world", world)
@@ -836,11 +844,17 @@ func _fall_together(dt: float) -> Vector2:
 	return _go(1.0 if _route.size() > 2 else 0.5) if _stage == "alone" else Vector2.ZERO
 
 
-## 연출이 흘러가는 대로 봅니다. 조작이 돌아와 있으면 to 로 걷습니다.
+## 저절로 흘러가는 연출을 봅니다(14일차부터). 화면 틀과 안내, 검은 띠, 이름표가 있는 대화 창은 보이지 않습니다.
 func _watch(dt: float) -> Vector2:
+	if _scene.has("from") and world.ferry.beat == "wait":
+		_jump_to(world.ferry.get("parley"), world._data.ferry.clash)
+	elif _stage == "" and world.ferry.beat == "orcs":      # 쿵, 하고 오크들이 오는 순간
+		_mark("boom")
 	_quiet()
 	world.hud.visible = false
 	world.coach.visible = false
+	for bar: ColorRect in world.cinema._bars:
+		bar.visible = false
 	if world.get("remarks"):
 		world.remarks.setup([])
 	var talk: Dialog = world.dialog
@@ -850,11 +864,115 @@ func _watch(dt: float) -> Vector2:
 			_act = talk.showing()
 			_moves += 1
 			_read = 0.0
+			_leg = _frame
 			print("PROMO say%d %d" % [_moves, _frame])
 			print("  ", _act)
 		_read += dt
-		if _read > float(_scene.read):
+		if _scene.has("count") and _moves == 1:
+			_count_out(talk)
+		if _read > float(_scene.read) and _moves != _scene.get("stay", 0):
 			talk.press()
 			talk.press()
+	_aim()
+	if not _scene.has("to"):
+		return Vector2.ZERO
 	var way: Vector2 = _scene.to - world.hero.position
 	return way.normalized() if way.length() > 14.0 else Vector2.ZERO
+
+
+## 카메라가 볼 자리. 정해 두지 않은 장면은 게임의 연출이 보는 곳을 봅니다.
+func _aim() -> void:
+	if _scene.has("lower"):
+		world._camera.drag_vertical_offset = _scene.lower / (get_viewport().get_visible_rect().size.y * 0.5 * world._camera.drag_bottom_margin)
+	if _scene.has("gaze"):
+		var turn: Array = _scene.get("turn", [INF, INF])
+		world.ferry.set("_gaze", _scene.gaze[0].lerp(_scene.gaze[-1], smoothstep(turn[0], turn[1], _frame)))
+		world.ending.zoom = 1.0
+	if _scene.has("punch"):
+		_mind_halt()
+
+
+## 맞붙기 직전의 정적(hush), 뚜껑이 떨어진 순간(clang), 리드가 막아선 순간(halt)을 기록에 적습니다.
+## 세로 화면에 두 편이 함께 보이게 서고, 게임이 뚜껑을 볼 때(두 배)와 막아선 뒤에는 더 바짝 다가갑니다.
+func _mind_halt() -> void:
+	var reed: Node2D = world.ferry.folk.reed
+	var windy: bool = Sound.get("_loops").has("")      # 정적에 부는 바람 소리의 갈래
+	if _stage == "boom" and windy:
+		_mark("hush")
+	elif _stage == "hush" and not windy:
+		_mark("clang")
+	elif _stage == "clang" and reed.get("motion") == "stop":
+		_mark("halt")
+	var at: Vector2 = _scene.stand
+	var size := 1.0
+	if _stage == "halt":
+		at = reed.position + Vector2(0, -30)
+		size = _scene.punch
+	elif world.ending.zoom >= 1.9:
+		at = world.ferry.folk.runt.position + Vector2(18, -40)
+		size = _scene.peer
+	world.ferry.set("_gaze", at)
+	world.ending.zoom = size
+	world.cut_to(at)
+
+
+## 대장 오크가 세는 말("하나, 둘, 많이")을 정해 둔 장마다 하나씩 내놓습니다. 머리 위의 표는 휴대폰에서도 읽히게 두 배로 크게 그립니다.
+func _count_out(talk: Dialog) -> void:
+	if _sheet == null:
+		world.ferry.panel.modulate.a = 0.0
+		var over := CanvasLayer.new()
+		add_child(over)
+		_sheet = Control.new()
+		_sheet.draw.connect(_paint_counts)
+		over.add_child(_sheet)
+	_sheet.queue_redraw()
+	var at := 0
+	var shown := 0
+	for k in _scene.count.size():
+		var word: String = world.ferry.get("parley").COUNTED[k][0]
+		at = _act.find(word, at) + word.length()
+		if _frame - _leg >= _scene.count[k]:
+			shown = at
+	talk._shown = shown
+
+
+func _paint_counts() -> void:
+	var panel: Control = world.ferry.panel
+	var counted: Dictionary = world.ferry.get("parley").counted
+	var apart := {"reed": Vector2(-10, -18), "priest": Vector2(26, -18)}      # 붙어 선 사람의 표가 겹치지 않게
+	for id: String in counted:
+		var at: Vector2 = panel._above(world.ferry._who(id)) + apart.get(id, Vector2.ZERO)
+		var wide: float = panel._strong.get_string_size(counted[id], HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x
+		var box := Rect2(at + Vector2(-wide * 0.5 - 18.0, -58), Vector2(wide + 36.0, 54))
+		panel.pill(_sheet, box.grow(5.0), Color("2a1c18"))
+		panel.pill(_sheet, box, panel.GOLD)
+		_sheet.draw_string(panel._strong, (at + Vector2(-wide * 0.5, -18)).round(), counted[id], HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color("33261c"))
+
+
+## 오크들이 오는 장면을 바로 시작합니다. 도중의 말부터 볼 때는 그때 서 있을 자리에 미리 세워 둡니다.
+func _jump_to(parley: Node, clash: Dictionary) -> void:
+	if _scene.from == 0:
+		parley._storm()
+		return
+	var folk: Dictionary = world.ferry.folk
+	for spot: String in _scene.spot:
+		for id: String in clash[spot]:
+			var at := Fight._point(clash[spot][id])
+			if id == "hero":
+				world.hero.position = at
+			else:
+				folk[id].put(at)
+				folk[id].visible = true
+				folk[id].facing = Vector2.RIGHT if parley.ORCS.has(id) else Vector2.LEFT
+	folk.runt.held = "catch"
+	clash.talk = clash.talk.slice(_scene.from)
+	parley._storm()
+	parley._sun_to(parley.TENSE, 0.01)
+	if _id == "halt":
+		parley._line_up(clash.line, 260.0, 200.0)
+		world.cut_to(Fight._point(clash.look))
+	elif _id == "pact":
+		world.cut_to(Fight._point(clash.after))
+		folk.reed.put(Fight._point(clash.stop))
+		parley._free = true
+		parley._sun_to(Color.WHITE, 0.01)
