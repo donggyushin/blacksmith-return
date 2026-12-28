@@ -33,8 +33,22 @@ func run() -> void:
 		await _look_around()
 	elif _tour:
 		await _walk_all()
+	elif world.place == "village_morning" and not await _third_morning():
+		return
 	else:
 		await super.run()
+
+
+## 대장장이에게 인사하기 전에는 북쪽 길로 떠날 수 없고, 벽에는 살림살이 열하나가 걸려 있으며 마지막 걸이만 비어 있습니다. 망치 소리는 여관 앞에서도 들립니다.
+func _third_morning() -> bool:
+	var wall: Array = town.stage.hooks.things()
+	if wall.size() != 12 or wall.count("") != 1 or wall[11] != "":
+		return end("FAIL 벽의 걸이가 다름 %s" % [wall])
+	var before: int = town.stage.blows
+	await frames(170)
+	if town.stage.blows - before < 2:
+		return end("FAIL 망치질이 들리지 않음")
+	return await _held_back(Vector2(5500, 420), "영감님한테 인사는 하고 가야지.")
 
 
 ## 첫날에는 장부를 꺼내기 전에 여관으로도, 다리 너머로도 갈 수 없습니다.
@@ -55,8 +69,8 @@ func _held_back(at: Vector2, line: String) -> bool:
 		sec -= get_process_delta_time()
 		await frames(1)
 	let_go()
-	if world.passage.busy or not town.calls():
-		return end("FAIL 장부를 꺼내기 전에 떠남(%s)" % where())
+	if world.passage.busy or (world.place == "village" and not town.calls()):
+		return end("FAIL 할 일을 마치기 전에 떠남(%s)" % where())
 	return _heard.has(line) or end("FAIL 막히지 않음: %s (%s)" % [line, where()])
 
 

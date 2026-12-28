@@ -47,6 +47,7 @@ func _ready() -> void:
 			await _night()
 		if "village" in parts:
 			await _village()
+			await _third_morning()
 		if "maps" in parts:
 			await _every_map()
 		if "first" in parts:
@@ -510,6 +511,24 @@ func _village() -> void:
 	await _frames(5)
 	_check("멈춤 화면의 처음부터는 해 지기 전의 마을이고, 장부도 다시 들고 있다 (%s, %s, %s, 장부 %d, %s)" % [world.daylight.hour, Sound.music_id, world.homes.looks().inn, world.hero.bag.count("ledger"), world.passage.tale], world.daylight.hour == "gold" and not world.town.did("meet") and world.hero.bag.count("ledger") == 1 \
 		and world.homes.looks().inn[1] and Sound.music_id == "echoes_of_home")
+
+
+## 망치 소리가 돌아온 셋째 날 아침. 주전자를 맡긴 뒤와, 대장장이에게 인사한 뒤에 껐다 켭니다.
+func _third_morning() -> void:
+	await _go("village_morning")
+	_check("안개 낀 아침에 열린다 (%s, %s)" % [world.daylight.hour, Sound.music_id], world.daylight.hour == "dawn" and Sound.music_id == "overworld_folk")
+	world.hero.position = Vector2(2600, 2770)
+	await _settled_town("kettle")
+	await _same("주전자를 맡긴 뒤")
+	_check("안개가 걷혔고, 대장장이는 망치질을 하고, 벽에는 살림살이가 걸려 있다", world.daylight.hour == "morning" and world.town.folk.smith.motion == "work" and world.town.stage.hooks.things().count("") == 1)
+	for row: Array in [["kid", "ear"], ["smith", "last"]]:
+		world.hero.position = world.settle(world.town.folk[row[0]].position + Vector2(-20, 90))
+		world.hero.facing = Vector2.UP
+		await _frames(4)
+		world.town.press()
+		await _settled_town(row[1])
+	await _same("대장장이에게 인사한 뒤")
+	_check("한낮이고, 인사한 뒤의 곡이 흐른다 (%s, %s)" % [world.daylight.hour, Sound.music_id], world.daylight.hour == "noon" and Sound.music_id == "echoes_of_home" and world.town.did("last"))
 
 
 ## 마을의 장면 id 를 끝까지 보고, 사람들이 제자리로 돌아갈 때까지 기다립니다.

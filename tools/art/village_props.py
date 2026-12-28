@@ -65,6 +65,9 @@ PROPS = {
 }
 LANTERN = [[(14, 37), (27, 37), (28, 58), (18, 58)], [(32, 38), (51, 38), (49, 58), (35, 58)], [(55, 37), (68, 37), (63, 58), (53, 58)]]      # 길의 등불의 유리 세 칸(잿빛이라 색으로 찾지 못함)
 GLASS = [(24, 24, 50), (62, 78, 128)]       # 불이 꺼진 창 유리의 짙은 남색(빛깔마다 가장 어두운 값과 밝은 값)
+HUNG = ["sword", "pot", "hoe", "pan", "ring", "chain", "kettle"]      # 대장간의 걸이에 거는 것들(hang_<이름>.png). 거는 것은 게임의 world/hooks.gd 입니다
+
+BELL = 38                                   # 처마에 거는 종의 키
 
 
 def stand_in(name):
@@ -228,6 +231,10 @@ def main():
                 on.save(to / f"{name}_lit.png", optimize=True)
         image.save(to / f"{name}.png", optimize=True)
         table[name] = line
+    for name in HUNG:
+        clean(Image.open(find(f"hang_{name}"))).save(to / f"hang_{name}.png", optimize=True)
+    bell = clean(Image.open(find("bell")))      # 여관 처마의 빈 고리에 다시 거는 저녁 종(world/village_morning.gd). 고리와 간판 사이에 들어가게 줄입니다
+    clean(bell.resize((round(bell.width * BELL / bell.height), BELL), Image.LANCZOS)).save(to / "bell.png", optimize=True)
     furnish(find, to, table)
     (to / "props.json").write_text(json.dumps(table))
     print("넣음", len(PROPS), "아직 네모인 것", [name for name in PROPS if "part" not in PROPS[name] and find(name) is None])

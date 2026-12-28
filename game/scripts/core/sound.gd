@@ -96,6 +96,12 @@ func loop(id: String, volume_db := 0.0, lane := "") -> void:
 	_loops[lane] = player
 
 
+## 갈래에 흐르는 소리의 크기를 바꿉니다. 다가갈수록 커지는 소리(물레방아)에 씁니다.
+func level(lane: String, volume_db: float) -> void:
+	if _loops.has(lane):
+		_loops[lane].volume_db = volume_db
+
+
 ## 갈래에 흐르던 소리를 sec 초에 걸쳐 멈춥니다.
 func stop_loop(sec := 0.0, lane := "") -> void:
 	if not _loops.has(lane):
