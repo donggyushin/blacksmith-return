@@ -87,6 +87,9 @@ SHEETS = {
     ("innkeeper", "hide"): {"from": "innkeeper_hide", "clip": "hide", "like": ("innkeeper", "idle")},      # 등 뒤에 주전자를 숨김
     ("innkeeper", "offer"): {"from": "innkeeper_offer", "clip": "offer", "like": ("innkeeper", "idle")},      # 주전자를 내밂
     ("innkeeper", "bang"): {"from": "innkeeper_lid", "clip": "bang", "like": ("innkeeper", "idle"), "swap": {"south-west": "south-east"}},      # 냄비 뚜껑을 숟가락으로 두드림
+    # 막내를 한 팔로 안고 집으로 들어가는 빵집 주인
+    ("baker_kid", "idle"): {"from": "baker_kid", "clip": "idle", "like": ("baker", "idle")},
+    ("baker_kid", "walk"): {"from": "baker_kid", "clip": "walk", "like": ("baker", "idle")},
     # 셋째 날 아침, 고칠 것을 등 뒤에 숨기고 줄 선 이웃들. 빵집 주인은 쇠판, 장수는 저울, 마을 사람(villager_b)은 냄비입니다
     ("baker", "hide"): {"from": "baker_hide", "clip": "hide", "like": ("baker", "idle")},
     ("merchant", "hide"): {"from": "merchant_hide2", "clip": "hide", "like": ("merchant", "idle")},      # 처음 뽑은 merchant_hide 는 콧수염이 없어져 버림

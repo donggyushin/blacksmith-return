@@ -40,6 +40,9 @@ uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-pyt
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/reed_sheets.py
 # 불가에 앉은 주인공·리드·성직자와, 두 팔을 벌려 막아선 리드
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/camp_sheets.py
+# 첫 마을의 사람들과, 은빗을 꽂은 방앗간 할머니
+uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/village_sheets.py
+uv run -q --no-project --with pillow --with numpy python -I tools/art/granny_comb.py "$to/characters"
 # 떠나는 오크들에게 등을 보이고 손을 흔드는 성직자
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/wave_sheet.py
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/sit_sheets.py "$art/round-2026-12-23-den" "$to/characters"
@@ -54,6 +57,8 @@ world="$art/round-2026-12-27-world-map/codex"
 cp "$world/icon_map.png" "$to/ui/"
 # 동행을 부르는 칸(E)의 아이콘과, 첫 마을에서 사고 받는 물건들
 uv run -q --no-project --with pillow --with numpy python -I tools/art/kit_icons.py "$village/kit" "$to/ui" icon_reed icon_bread icon_blanket icon_shoes icon_spoon icon_horse icon_horse_ear
+# 리드가 장부에 그려 둔 펜 그림
+uv run -q --no-project --with pillow --with numpy python -I tools/art/ledger_sketches.py "$village/kit" "$to/ui"
 uv run -q --no-project --with pillow --with numpy python -I tools/art/world_map.py "$art/round-2026-12-28-camp/codex/map_a.png" "$to/ui/world_map.png" "$to/ui/map_smoke.png"
 for part in frame fill mark; do cp "$after/codex4/B1_$part.png" "$to/ui/boss_$part.png"; done
 mkdir -p "$to/props" && cp "$art/round-2026-12-22-forest-props/out/"{pine,spruce,stump,rock,bush}[1-5].png "$to/props/"
