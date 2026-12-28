@@ -3,7 +3,7 @@ extends Node
 ## 시작 화면(기록 없음) → 시작하기 → 깨진 파일들 → 맵마다 저장하고 껐다 켠 것처럼 시작 화면으로 나갔다가 "이어하기"를 눌러, 나가기 전과 같은지 봅니다.
 ## 장면 도중에 나가면 그 장면부터 다시 나오는지, 다 본 장면은 다시 나오지 않는지, 이긴 싸움을 또 하지 않는지도 봅니다. 끝으로 두 "처음부터"를 눌러 봅니다.
 ## 다 맞으면 SAVE OK, 어긋나면 SAVE FAIL.
-## 서로 기대지 않는 세 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나가는 길까지), --part=maps(모든 맵).
+## 서로 기대지 않는 네 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=maps(모든 맵).
 ## 조각만 연 판:  ... -- --map=mountain --save  (이기고 맵을 넘어가도 아무것도 저장하지 않는지)
 ## 적은 한 번에 쓰러뜨리고 주인공은 옮겨 놓습니다. 싸움과 잠입과 장면 자체는 다른 시험이 봅니다.
 
@@ -21,7 +21,7 @@ func _ready() -> void:
 	if lent:
 		return
 	Engine.time_scale = 2.0      # 긴 장면을 기다리는 시간을 줄입니다. 한 프레임이 1/30초로, 게임이 한 번에 나아가는 가장 큰 걸음입니다
-	var parts := ["first", "back", "maps"]
+	var parts := ["first", "back", "night", "maps"]
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			_shots = arg.trim_prefix("--shots=")
@@ -43,6 +43,8 @@ func _ready() -> void:
 			await _way_out()
 			await _road()
 			await _ferry()
+		if "night" in parts:
+			await _night()
 		if "maps" in parts:
 			await _every_map()
 		if "first" in parts:
@@ -411,6 +413,85 @@ func _come_near() -> void:
 	world.hero.position = world.settle(Fight._point(world._data.ferry.meet.stand))
 
 
+## 나루터의 하룻밤. 대목마다 도중에 꺼도 그 대목부터 이어지고, 이 밤이 생기기 전에 다 건넌 판은 오크들과 작별하는 데서 이어집니다. 밤을 지나는 것 자체는 tests/camp.gd 가 봅니다.
+func _night() -> void:
+	await _go("ferry")
+	world.hero.position = world.settle(Fight._point(world._data.ferry.meet.stand))
+	await _until(func() -> bool: return world.ferry.beat == "load")
+	await _frames(3)
+	var old := Save.read()
+	var was := Ferry.after(2, world._data.ferry).merged({"trip": 3, "slime": "yellow", "done": true}, true)
+	was.far += ["runt", "hero", "slime"]
+	old.tale = {"ferry": was}
+	old.goods.tale = {"ferry": was}
+	_put(_signed(old).to_utf8_buffer())
+	await _reopen()
+	_check("예전에 다 건넌 기록은 오크들과 작별하는 데서 이어진다 '%s'" % _part(), _part() == "farewell" and world.over and world.ferry.folk.boss.visible)
+	await _frames(400)
+	await _reopen()
+	_check("작별하는 도중에 꺼도 작별부터 다시 본다 '%s'" % _part(), _part() == "farewell" and world.over and world.ferry.folk.boss.visible)
+	await _open_night("fire")
+	await _same("모닥불에 둘러앉은 뒤", 9.0)
+	_check("밤에는 불과 풀벌레 소리가 함께 들린다 %s" % [Sound._loops.keys()], Sound._loops.has("fire") and Sound._loops.has("night"))
+	get_tree().change_scene_to_file(TITLE)
+	await _until(func() -> bool: return get_tree().current_scene is Title)
+	_check("밤에 시작 화면으로 나가면 그 소리가 남지 않는다 %s" % [Sound._loops.keys()], Sound._loops.is_empty())
+	await _reopen()
+	await _open_night("fire")
+	await _talk("elf")
+	await _same("엘프와 이야기한 뒤", 9.0)
+	_check("나눈 이야기를 기억한다 %s" % [world.ferry.camp.met], world.ferry.camp.met == ["elf"] and _part() == "fire")
+	world.ferry.camp._chat("priest")
+	await _until(func() -> bool: return world.dialog.open)
+	await _reopen()
+	_check("이야기하는 도중에 껐으면 그 사람과는 다시 이야기한다 %s" % [world.ferry.camp.met], world.ferry.camp.met == ["elf"] and _part() == "fire" and not world.dialog.open)
+	await _open_night("fire")
+	await _talk("priest")
+	await _talk("reed")
+	await _same("셋과 다 이야기한 뒤", 9.0)
+	_check("리드와 성직자는 벌써 잠자리에 들었다 %s" % [world.ferry.camp.awake()], world.ferry.camp.awake() == ["elf"])
+	world.hero.position = Fight._point(world._data.ferry.camp.beds.hero)
+	await _frames(3)
+	_check("천막 앞에서 잘 수 있다 %s" % [world.ferry.target], world.ferry.target.get("do", "") == "sleep")
+	world.ferry.camp._sleep()
+	await _open_night("watch")
+	await _same("깊은 밤에 깬 뒤", 9.0)
+	world.ferry.camp._confide()
+	await _until(func() -> bool: return world.dialog.open)
+	await _reopen()
+	_check("깊은 밤의 이야기 도중에 껐으면 그 밤부터다 '%s'" % _part(), _part() == "watch" and world.vista.night == 1.0)
+	await _open_night("watch")
+	world.ferry.camp._confide()
+	await _until(func() -> bool: return _part() == "morning")
+	await _frames(30)
+	await _reopen()
+	_check("아침에 껐다 켜면 그 아침이다 '%s'" % _part(), _part() == "morning" and world.vista.night == 0.0)
+	await _open_night("gone")
+	_check("아침에는 무기를 다시 들고 있다 '%s'" % world.hero.held, world.hero.owned.has(world.hero.held))
+	await _same("셋이 앞서 간 뒤", 9.0)
+	_check("셋은 길에서 기다린다", ["reed", "elf", "priest"].all(func(id: String) -> bool: return world.ferry.folk[id].position.x > world.hero.position.x + 300.0))
+	world.menu.restart.emit()
+	await _frames(5)
+	_check("멈춤 화면의 처음부터는 이 맵에 들어올 때로 돌아간다 '%s' %s" % [_part(), world.ferry.beat], _part() == "" and world.ferry.trip == 0 and world.vista.night == 0.0 and world.hero.held != "" and world.ferry.camp._gear.is_empty())
+
+
+func _part() -> String:
+	return world.ferry.camp.part
+
+
+## 대목 part 가 열려 움직일 수 있을 때까지 기다립니다.
+func _open_night(part: String) -> void:
+	await _until(func() -> bool: return _part() == part and not world.over, 90.0)
+	await _frames(3)
+
+
+## 그 사람과 나눌 이야기를 끝까지 나눕니다.
+func _talk(id: String) -> void:
+	world.ferry.camp._chat(id)
+	await _until(func() -> bool: return world.ferry.camp.met.has(id) and not world.over)
+	await _frames(3)
+
+
 ## 나룻배에 crew 를 태우고 사슬을 풉니다. 태우는 것과 사슬을 푸는 것 자체는 tests/ferry.gd 가 봅니다.
 func _ride(crew: Array) -> void:
 	for id: String in crew:
@@ -453,15 +534,23 @@ func _piece() -> void:
 # --- 거들기 ---
 
 ## 지금 모습을 적어 두고, 껐다 켜서 이어한 뒤와 견줍니다. 이어하기만 했으면 기록도 그대로여야 합니다.
-func _same(when: String) -> void:
+func _same(when: String, opens := 0.0) -> void:
 	var before := _state()
 	var kept := FileAccess.get_file_as_string(Save.path())
 	await _reopen()
+	if opens > 0.0:
+		await _until(func() -> bool: return not world.over, opens)
 	var after := _state()
 	var off := before.keys().filter(func(id: String) -> bool: return before[id] != after[id])
-	_check("%s: 껐다 켜도 같다" % when, off.is_empty() and world.hero.hp == Rules.HERO.hp and FileAccess.get_file_as_string(Save.path()) == kept)
+	var now := FileAccess.get_file_as_string(Save.path())
+	_check("%s: 껐다 켜도 같다" % when, off.is_empty() and world.hero.hp == Rules.HERO.hp and now == kept)
 	for id: String in off:
 		print("     %s: %s → %s" % [id, before[id], after[id]])
+	if now != kept:      # 첫 줄은 글 전체의 값이라 늘 다릅니다. 그다음에 처음으로 달라진 데를 보입니다
+		var i := 33
+		while i < mini(now.length(), kept.length()) and now[i] == kept[i]:
+			i += 1
+		print("     기록이 바뀜: …%s → …%s" % [kept.substr(i - 60, 120), now.substr(i - 60, 120)])
 	_count += 1
 	if not world.over:      # 장면은 기다리는 동안 흘러가므로 찍지 않습니다
 		await _shoot("resume_%02d_%s_%d" % [_count, _map(), world.fight])

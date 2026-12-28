@@ -14,6 +14,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).parent))
+import ferry_camp
 import journey_ground
 
 NAME = "ferry"
@@ -155,7 +156,6 @@ SAY = {
     "three": ["hero", "좋아, 이제 셋이야!"],
     "here": ["runt", "취익! 이리! 이리!"],
     "early": ["reed", "나루터는 저쪽이야."],
-    "onward": ["reed", "가자. 마을은 이 길 끝이야."],
 }
 # 수가 밀렸을 때: 맨 먼저 알아챈 오크의 말, 그다음 오크들의 말, 밀린 우리의 비명
 MORE = "하나, 둘, 많이! 우리가 더 많다! 취이익!"
@@ -211,8 +211,8 @@ FERRY = {
     "dock": [1870, 1430],                             # 선착장에서 태우는 동안 카메라가 당겨 가는 자리. 배와 사람들이 함께 보입니다
     "grill": GRILL, "meet": MEET, "wait": WAIT, "clash": CLASH,
     "feast": {"look": by_camp(20, -48), "slime": by_camp(196, 204), "heal": by_camp(196, 78), "talk": FEAST},      # 카메라의 자리, 냄비에서 풀려난 슬라임이 노는 자리, 성직자가 졸개 오크를 낫게 해 주는 자리
-    "onward": {"stand": [5910, 1318], "look": [5740, 1330]},      # 다 먹은 뒤 리드가 앞서 달려가 다음 길(동쪽 끝)을 알려 주는 자리와, 그때의 카메라. 돌계단은 구경하는 언덕으로 가는 곁길입니다
     "say": SAY, "more": MORE, "threat": THREAT, "scream": SCREAM, "hints": HINTS, "herd": HERD,
+    "camp": ferry_camp.CAMP,                          # 다 먹은 뒤 해가 지고, 넷이 야영하는 하룻밤(ferry_camp.py)
 }
 DATA = {
     "vista": {"at": [3300, 1400], "look": [1800, 1050]}, "breeze": [{"kind": "petal", "in": [0, 0, W, H]}],
@@ -258,6 +258,8 @@ def lay_decks(out):
     for name, places in spots.items():
         for x, y in places:
             assert walk.getpixel((int(x * k), int(y * k))) > 127, f"{name}의 자리가 땅 밖입니다: {x, y}"
+    for who, (x, y) in ferry_camp.places():
+        assert walk.getpixel((int(x * k), int(y * k))) > 127, f"야영의 {who} 자리가 땅 밖입니다: {x, y}"
 
 
 if __name__ == "__main__":

@@ -172,12 +172,20 @@ func join(at: Vector2, hurry: float) -> void:
 
 ## at 의 곁에서 설 만한 자리. 가까운 쪽부터 봅니다.
 func _beside(at: Vector2) -> Vector2:
-	var near := signf(position.x - at.x)
-	for way: Vector2 in [Vector2(near if near != 0.0 else -1.0, 0.15), Vector2(-near if near != 0.0 else 1.0, 0.15), Vector2(0, 0.8), Vector2(0, -0.8)]:
+	var near := signf(position.x - at.x) if position.x != at.x else -1.0
+	for way: Vector2 in [Vector2(near, 0.15), Vector2(-near, 0.15), Vector2(0, 0.8), Vector2(0, -0.8)]:
 		var spot := at + way * BESIDE
 		if world.settle(spot).distance_to(spot) < 2.0 and world.open_line(at, spot):
 			return spot
-	return at
+	var from := at      # 곁이 비어 있지 않은 좁은 구석입니다. 달려오는 길에서 조금 못 미쳐 섭니다
+	var road := world.way_to(position, at)
+	road.reverse()
+	for stop: Vector2 in road + [position] as Array[Vector2]:
+		while from.distance_to(stop) > 1.0:
+			from = from.move_toward(stop, 6.0)
+			if from.distance_to(at) >= BESIDE * 0.8:
+				return from
+	return from
 
 
 ## at 까지 걸어갑니다(연출). 다 가면 face 쪽을 봅니다.

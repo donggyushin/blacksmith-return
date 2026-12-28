@@ -59,8 +59,8 @@ func take(boss: Chief, scene: Dictionary) -> void:
 	world.guest.join(stand, RUSH)
 	stage.look = _between(boss.position, stand, boss.head, 1.12)
 	stage.drift(1.12, 2.0)
-	var left := 2.4
-	while (left > 1.0 or not _road.is_empty() or world.guest.dashing()) and left > 0.0:
+	var left := 3.4      # 멀리 있던 동행이 달려오는 데 많아야 3초쯤 걸립니다. 다 오면 기다리지 않습니다
+	while (left > 2.0 or not _road.is_empty() or world.guest.dashing()) and left > 0.0:
 		await get_tree().process_frame
 		if run != _run:
 			return

@@ -5,6 +5,8 @@ shader_type canvas_item;
 uniform float day = 0.0;
 // 1 이면 멀리 내려다보이는 강(vista.gd). 물살은 보이지 않고 볕에 반짝이는 점만 있습니다.
 uniform float far = 0.0;
+// 먼 강에 비친 달빛의 정도(밤). 물 전체가 은은하게 밝고, 잔물결이 반짝입니다.
+uniform float moon = 0.0;
 
 float dice(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
@@ -36,6 +38,10 @@ void fragment() {
 		vec2 cell = floor(UV / TEXTURE_PIXEL_SIZE);
 		float glint = soft(vec2(cell.x * 0.21, cell.y * 0.33 - t * 0.9)) * 0.55 + soft(vec2(cell.x * 0.05 + t * 0.10, cell.y * 0.08) + 7.0) * 0.45;
 		color = glint > 0.76 ? vec4(1.0, 1.0, 1.0, 0.75) : (glint > 0.71 ? vec4(0.80, 0.96, 0.98, 0.45) : vec4(0.0));
+		if (moon > 0.0) {      // 밤하늘빛이 곱해진 뒤에도 밝게 남도록 1 을 넘겨 적습니다
+			vec4 silver = glint > 0.72 ? vec4(2.3, 2.2, 1.35, 0.95) : (glint > 0.60 ? vec4(1.75, 1.85, 1.30, 0.62) : vec4(1.15, 1.45, 1.20, 0.34));
+			color = mix(color, silver, moon);
+		}
 	}
 	COLOR = vec4(color.rgb, color.a * step(0.5, water));
 }

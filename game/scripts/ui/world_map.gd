@@ -16,6 +16,7 @@ const ROUTE := Color("bd2a18")         # 길의 점선과 표시. 양피지에 �
 const EDGE := Color("f7e6ba", 0.8)     # 점선과 동그라미가 그림에 묻히지 않게 두르는 테
 const LIGHT := Color("fffbea")
 const GLOW := Color("ffd684")
+const BY_FIRE := Color("eed8bd")       # 밤에 불빛으로 보는 양피지
 const DASH := 20.0                     # 점선 한 칸의 길이와 사이
 const GAP := 16.0
 const POP := 0.13                      # 한 칸이 도장처럼 찍히는 시간
@@ -26,6 +27,8 @@ static var _loaded: Texture2D          # 맵이 바뀌어도 다시 읽지 않�
 
 ## 그릴 그림. 시안을 바꿔 볼 때만 따로 넣습니다.
 var art: Texture2D
+## 양피지 뒤에 햇살을 그릴지. 밤에 펴는 지도의 뒤에는 어둠만 있습니다.
+var sunny := true
 ## 아래에서 이만큼은 대화 창에 가립니다. 지도를 그만큼 올려, 보는 곳이 늘 창의 위에 옵니다.
 var low := 0.0
 
@@ -35,7 +38,7 @@ var _eye := MIDDLE                     # 가운데에 오는 그림 안의 자�
 var _zoom := 1.0
 var _marks: Array[Dictionary] = []     # {"at", "name", "here", "t": 나타난 뒤 지난 시간(음수면 기다리는 중), "hop": 뛰어오른 높이}
 var _roads: Array[Dictionary] = []     # {"id", "line": 지나는 점들, "long": 점마다 처음부터의 길이, "dashes": 칸마다 시작하는 길이, "step": 한 칸에 걸리는 시간, "t", "gone": 지워진 정도(0~1)}
-var _rings: Array[Dictionary] = []     # {"at", "t"}
+var _rings: Array[Dictionary] = []     # {"at", "wide", "t"}
 var _tweens: Array[Tween] = []
 var _pan: Tween
 var _clock := 0.0
@@ -94,6 +97,7 @@ func clear() -> void:
 	_roads.clear()
 	_rings.clear()
 	low = 0.0
+	sunny = true
 	_spread = 1.0
 	_eye = MIDDLE
 	_zoom = 1.0
@@ -105,6 +109,14 @@ func unroll(sec := 0.6) -> void:
 	_age = 0.0
 	Sound.play("map_open", -4.0, 0.03)
 	_tween().tween_property(self, "_spread", 1.0, sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+## 양옆에서 가운데로 도르르 말려 치워집니다.
+func roll_up(sec := 0.45) -> void:
+	Sound.play("map_open", -9.0, 0.03)
+	var away := _tween()
+	away.tween_property(self, "_spread", 0.0, sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	away.tween_callback(hide)
 
 
 ## 아래의 px 만큼을 대화 창에 내주고 지도를 올립니다. 0 이면 되돌립니다.
@@ -119,7 +131,7 @@ func mark(place: String, here := false, after := 0.0) -> void:
 
 ## 곳의 둘레에 after 초 뒤에 동그라미를 칩니다.
 func ring(place: String, after := 0.0) -> void:
-	_rings.append({"at": Atlas.PLACES[place].at, "t": -after})
+	_rings.append({"at": Atlas.PLACES[place].at, "wide": Atlas.PLACES[place].get("wide", 1.0), "t": -after})
 
 
 ## 길(Atlas.ROADS)의 점선을 after 초 뒤부터 sec 초에 걸쳐 한 칸씩 찍어 나갑니다.
@@ -236,13 +248,16 @@ static func _stamped(road: Dictionary) -> int:
 # --- 그리기 ---
 
 func _draw() -> void:
-	_sunshine()
+	if sunny:
+		_sunshine()
+	else:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.03, 0.06, 0.72 * _spread))
 	if art == null:
 		art = picture()
 	var frame := _frame()
 	var from := 0.5 - 0.5 * _spread
 	var tex := art.get_size()
-	draw_texture_rect_region(art, Rect2(frame.position + Vector2(from * frame.size.x, 0), frame.size * Vector2(_spread, 1.0)), Rect2(from * tex.x, 0.0, _spread * tex.x, tex.y))
+	draw_texture_rect_region(art, Rect2(frame.position + Vector2(from * frame.size.x, 0), frame.size * Vector2(_spread, 1.0)), Rect2(from * tex.x, 0.0, _spread * tex.x, tex.y), Color.WHITE if sunny else BY_FIRE)
 	if _spread < 1.0:
 		for side: float in [-1.0, 1.0]:
 			_roll(Vector2(frame.get_center().x + side * 0.5 * _spread * frame.size.x, frame.position.y), frame.size.y, side)
@@ -334,7 +349,7 @@ func _circle(ring_: Dictionary) -> void:
 	var line := PackedVector2Array()
 	for i in int(54.0 * drawn) + 1:
 		var way := -2.2 + TAU * i / 48.0
-		line.append(spot(ring_.at) + Vector2.from_angle(way) * Vector2(96.0, 62.0) * (1.0 + 0.0022 * i) * scale_)
+		line.append(spot(ring_.at) + Vector2.from_angle(way) * Vector2(96.0, 62.0) * ring_.wide * (1.0 + 0.0022 * i) * scale_)
 	if line.size() > 1:
 		for coat: Array in [[11.5, EDGE], [6.0, ROUTE]]:
 			_over.draw_polyline(line, coat[1], coat[0] * scale_, true)

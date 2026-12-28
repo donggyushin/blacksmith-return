@@ -108,7 +108,7 @@ func play(scene: Dictionary) -> void:
 			if not await _wait(OPEN, run):
 				return
 			_light.visible = false      # 지도가 다 덮었습니다
-			map.lift(_covered(), 0.5)
+			map.lift(covered(), 0.5)
 		elif what != "":
 			_show(what)
 		elif beat == "air":
@@ -226,7 +226,7 @@ func _dawn(at: Vector2) -> void:
 
 
 ## 화면의 아래에서 대화 창과 이름표가 가리는 높이.
-func _covered() -> float:
+func covered() -> float:
 	return map.size.y - world.dialog.place().position.y + 20.0
 
 
