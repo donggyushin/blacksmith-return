@@ -125,6 +125,7 @@ void fragment() {
 }"
 
 var world: Fight
+var _story: Node          # 이야기 쇼츠의 장면(--story)
 var _scene := {}
 var _id := ""
 var _time := -0.1
@@ -151,6 +152,11 @@ func _ready() -> void:
 	seed(5)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--story="):      # 이야기 쇼츠의 장면은 story.gd 가 찍습니다
+			_story = load("res://tests/story.gd").new()
+			_story.set("world", world)
+			add_child(_story)
+			return
 		if arg.begins_with("--scene="):
 			_id = arg.trim_prefix("--scene=")
 		elif arg.begins_with("--seed="):
@@ -391,6 +397,8 @@ func _press(code: Key) -> void:
 
 
 func think(dt: float) -> Vector2:
+	if _story:
+		return _story.call("think", dt)
 	if _time < 0.0:
 		_time = 0.0
 		_begin()
