@@ -12,6 +12,8 @@ static var _count := 0
 static var _clock := 0.0
 static var _maps: Array[String] = []
 
+## 다른 시험(tests/journey.gd)이 손만 빌려 쓸 때 적습니다. 제 차례의 시험은 하지 않고, 끝나거나 어긋나면 그 글로 이것을 부릅니다.
+var lent := Callable()
 var world: Fight
 var town: Town
 var _title := "TOWN"
@@ -27,6 +29,8 @@ var _heard: Array[String] = []
 
 
 func _ready() -> void:
+	if lent.is_valid():
+		return
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			_shots = arg.trim_prefix("--shots=")
@@ -48,7 +52,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
-	if world == null or not world.is_inside_tree():
+	if gone():
 		return
 	for text: String in world.speech.showing() + [world.dialog.showing()]:
 		if text != "" and not _heard.has(text):
@@ -63,18 +67,30 @@ func run() -> void:
 	if world._data.get("town", {}).is_empty() or (_stop and _maps.size() > 1):
 		end("OK 지나온 맵 %s, %.0f초" % [_maps, _clock])
 		return
-	if not await stands():
-		return
-	while true:
-		if not await settled():
-			return
+	if await stands() and await finish():
+		await leave()
+
+
+## 이 맵에서 할 것을 모두 합니다. between 은 하나를 할 때마다 몇 번째인지로 불러, 거짓이면 그만둡니다. 하다가 다음 맵으로 넘어가도 다 한 것입니다.
+func finish(between := Callable()) -> bool:
+	var many := 0
+	while await settled():
+		if gone():
+			return true
+		if many > 0 and between.is_valid() and not await between.call(many):
+			return false
+		many += 1
 		var next := errand()
 		if next == "":
-			break
+			return true
 		if not await talk(next):
-			return
-	if not await leave():
-		return
+			return false
+	return false
+
+
+## 이 맵을 떠나는 중이거나 이미 떠났는지. 손만 빌려 준 때에는 맵이 사라져도 여기 남아 있습니다.
+func gone() -> bool:
+	return not is_instance_valid(world) or not world.is_inside_tree() or world.passage.busy
 
 
 ## 남은 이야기 가운데 가장 가까운 것. 없으면 "" 입니다.
@@ -130,11 +146,13 @@ func _find(id: String) -> Dictionary:
 ## 장면이 끝나 다시 움직일 수 있을 때까지. 그 사이의 말은 읽고 넘깁니다.
 func settled(sec := 120.0) -> bool:
 	while sec > 0.0:
+		if gone():
+			return true
 		if world.dialog.open and world.dialog.full() and not world.dialog.passed:
 			await frames(int(_read * 60.0))
 			shoot("say")
 			await tap(KEY_Q)
-		elif not world.over and not world.cinema.busy and not world.passage.busy and not world.passage.dark() and world.hud.visible:
+		elif not world.over and not world.cinema.busy and not world.passage.dark() and world.hud.visible:
 			return true
 		sec -= get_process_delta_time()
 		await frames(1)
@@ -143,6 +161,8 @@ func settled(sec := 120.0) -> bool:
 
 ## 나가는 문으로 갑니다. "만드는 중"이라는 한 줄이 나와도 끝까지 온 것입니다.
 func leave() -> bool:
+	if gone():
+		return true
 	var doors: Array = world._data.get("exits", []).filter(town.holds)
 	if doors.is_empty():
 		return end("OK 지나온 맵 %s, %.0f초(나가는 문이 아직 없음)" % [_maps, _clock])
@@ -252,6 +272,8 @@ func shoot(label: String) -> void:
 
 func end(text: String) -> bool:
 	let_go()
+	if lent.is_valid():
+		return lent.call(text)
 	print("%s %s" % [_title, text])
 	get_tree().quit(0 if text.begins_with("OK") else 1)
 	return false
