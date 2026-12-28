@@ -1,0 +1,257 @@
+extends Node
+## 마을의 틀(scripts/world/town.gd)로 만든 맵을 사람처럼 방향키와 Q 만 눌러 끝까지 지나가 봅니다.
+##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=village --town [--shots=폴더]
+## 할 이야기가 있는 사람과 살펴볼 것을 가까운 차례로 찾아가 모두 이야기하고, 더 할 것이 없으면 나가는 문으로 갑니다. 다음 맵도 틀을 쓰면 거기서 이어 합니다.
+## 끝까지 가면 TOWN OK, 막히면 TOWN FAIL. 맵마다 따로 볼 것이 있는 시험(village.gd)은 이것을 이어받아 run 만 고쳐 쓰고 손은 빌려 씁니다.
+##   --read=0.5   말마다 읽는 시간(초).   --every=0.1   촘촘히 찍음. --beat=welcome 을 더하면 그 장면이 나오는 동안만.   --stop   맵이 바뀌면 멈춤.
+
+const STEP := 12.0      # 가려는 자리에 이만큼 가까우면 다 온 것으로 봅니다
+
+# 맵이 바뀌어도 이어지는 것
+static var _count := 0
+static var _clock := 0.0
+static var _maps: Array[String] = []
+
+var world: Fight
+var town: Town
+var _title := "TOWN"
+var _shots := ""
+var _every := 0.0
+var _beat := ""
+var _read := 0.5
+var _stop := false
+var _next := 0.0
+var _down: Array[Key] = []
+## 말풍선과 대화 창에 나온 말들.
+var _heard: Array[String] = []
+
+
+func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="):
+			_shots = arg.trim_prefix("--shots=")
+		elif arg.begins_with("--every="):
+			_every = float(arg.trim_prefix("--every="))
+		elif arg.begins_with("--beat="):
+			_beat = arg.trim_prefix("--beat=")
+		elif arg.begins_with("--read="):
+			_read = float(arg.trim_prefix("--read="))
+		elif arg == "--stop":
+			_stop = true
+	await frames(1)
+	world._bot = null      # 사람과 똑같이 키 입력으로 움직입니다
+	town = world.town
+	await frames(1)
+	_maps.append(world.place)
+	run()
+
+
+func _process(delta: float) -> void:
+	_clock += delta
+	if world == null or not world.is_inside_tree():
+		return
+	for text: String in world.speech.showing() + [world.dialog.showing()]:
+		if text != "" and not _heard.has(text):
+			_heard.append(text)
+	if _every > 0.0 and _clock >= _next and town and _beat in ["", town.playing]:
+		_next = _clock + _every
+		shoot("t%06.2f" % _clock)
+
+
+## 이 맵을 처음부터 끝까지 지나갑니다.
+func run() -> void:
+	if world._data.get("town", {}).is_empty() or (_stop and _maps.size() > 1):
+		end("OK 지나온 맵 %s, %.0f초" % [_maps, _clock])
+		return
+	if not await stands():
+		return
+	while true:
+		if not await settled():
+			return
+		var next := errand()
+		if next == "":
+			break
+		if not await talk(next):
+			return
+	if not await leave():
+		return
+
+
+## 남은 이야기 가운데 가장 가까운 것. 없으면 "" 입니다.
+func errand() -> String:
+	var best := ""
+	var least := INF
+	for row: Dictionary in town._now.values() + world._data.town.get("looks", []):
+		if not row.is_empty() and town.news(row) and town._speaks(row):
+			var gap := world.hero.position.distance_to(_place(row))
+			if gap < least:
+				least = gap
+				best = row.id
+	return best
+
+
+func _place(row: Dictionary) -> Vector2:
+	return town.folk[row.id].position if town.folk.has(row.id) else Fight._point(row.at)
+
+
+## 표에 적은 사람들의 자리가 모두 서 있을 수 있는 데인지. 물건 속이나 물 위에 적은 자리는 여기서 걸립니다.
+func stands() -> bool:
+	var bad := []
+	for row: Dictionary in world._data.town.get("folk", []):
+		for spot: Array in ([row.at] if row.has("at") else []) + row.get("stroll", []):
+			var at := Fight._point(spot)
+			if world.settle(at).distance_to(at) > 2.0:
+				bad.append("%s %s → %s" % [row.id, at, world.settle(at).round()])
+	return true if bad.is_empty() else end("FAIL 설 수 없는 자리: %s" % [bad])
+
+
+## 그 사람이나 물건에 다가가 말을 걸고, 나오는 말을 끝까지 읽습니다.
+func talk(id: String) -> bool:
+	if not await near(id):
+		return false
+	await frames(8)
+	shoot("call_" + id)
+	await tap(KEY_Q)
+	return await settled()
+
+
+## 말을 걸 수 있을 만큼 다가갑니다.
+func near(id: String) -> bool:
+	return await go(func() -> Vector2: return _place(_find(id)), func() -> bool: return town.target.get("id", "") == id)
+
+
+func _find(id: String) -> Dictionary:
+	for row: Dictionary in town._now.values() + world._data.town.get("looks", []):
+		if row.get("id", "") == id:
+			return row
+	return {}
+
+
+## 장면이 끝나 다시 움직일 수 있을 때까지. 그 사이의 말은 읽고 넘깁니다.
+func settled(sec := 120.0) -> bool:
+	while sec > 0.0:
+		if world.dialog.open and world.dialog.full() and not world.dialog.passed:
+			await frames(int(_read * 60.0))
+			shoot("say")
+			await tap(KEY_Q)
+		elif not world.over and not world.cinema.busy and not world.passage.busy and not world.passage.dark() and world.hud.visible:
+			return true
+		sec -= get_process_delta_time()
+		await frames(1)
+	return end("FAIL 장면이 끝나지 않음(%s)" % where())
+
+
+## 나가는 문으로 갑니다. "만드는 중"이라는 한 줄이 나와도 끝까지 온 것입니다.
+func leave() -> bool:
+	var doors: Array = world._data.get("exits", []).filter(town.holds)
+	if doors.is_empty():
+		return end("OK 지나온 맵 %s, %.0f초(나가는 문이 아직 없음)" % [_maps, _clock])
+	if not await go(func() -> Vector2: return Fight._point(doors[0].at), func() -> bool: return world.passage.busy, 60.0):
+		return false
+	if doors[0].to == "":
+		await frames(60)
+		shoot("unmade")
+		return end("OK 지나온 맵 %s, %.0f초" % [_maps, _clock]) if not world.passage._lines.is_empty() else end("FAIL 만드는 중이라는 말이 나오지 않음")
+	return true
+
+
+# --- 손 ---
+
+## 방향키로 to(자리를 돌려주는 함수)까지 갑니다. there 를 적으면 그것이 맞을 때 멈춥니다.
+func go(to: Callable, there := Callable(), sec := 40.0) -> bool:
+	var road: Array[Vector2] = world.way_to(world.hero.position, to.call())
+	var again := 1.0
+	while sec > 0.0:
+		if (there.is_valid() and there.call()) or (not there.is_valid() and world.hero.position.distance_to(to.call()) < STEP):
+			let_go()
+			await frames(2)
+			return true
+		if world.over:      # 가는 길에 장면이 시작되었습니다
+			let_go()
+			if not await settled():
+				return false
+			again = 0.0
+		again -= get_process_delta_time()
+		if again <= 0.0:      # 걸어 다니는 사람을 쫓아갑니다
+			again = 1.0
+			road = world.way_to(world.hero.position, to.call())
+		while road.size() > 1 and world.hero.position.distance_to(road[0]) < STEP:
+			road.pop_front()
+		steer(road[0])
+		sec -= get_process_delta_time()
+		await frames(1)
+	return end("FAIL %s 까지 가지 못함(%s)" % [to.call().round(), where()])
+
+
+## 방향키 네 개만으로 at 쪽으로 걷습니다.
+func steer(at: Vector2) -> void:
+	var way := at - world.hero.position
+	hold(KEY_LEFT, way.x < -6.0)
+	hold(KEY_RIGHT, way.x > 6.0)
+	hold(KEY_UP, way.y < -6.0)
+	hold(KEY_DOWN, way.y > 6.0)
+
+
+func hold(code: Key, on: bool) -> void:
+	if on == _down.has(code):
+		return
+	if on:
+		_down.append(code)
+	else:
+		_down.erase(code)
+	_send(code, on)
+
+
+func let_go() -> void:
+	for code: Key in _down.duplicate():
+		hold(code, false)
+
+
+func tap(code: Key) -> void:
+	let_go()
+	_send(code, true)
+	await frames(3)
+	_send(code, false)
+	await frames(2)
+
+
+func _send(code: Key, on: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.keycode = code
+	event.pressed = on
+	Input.parse_input_event(event)
+
+
+func wait_for(what: String, done: Callable, sec: float) -> bool:
+	while sec > 0.0:
+		if done.call():
+			return true
+		sec -= get_process_delta_time()
+		await frames(1)
+	return end("FAIL %s 를 기다렸으나 아님(%s)" % [what, where()])
+
+
+func where() -> String:
+	return "%s, 주인공 %s, 장면 '%s', 할 수 있는 것 '%s', 끝난 것 %s, 마지막 말 %s" % [world.place, world.hero.position.round(), town.playing, town.target.get("id", ""), town.story().get("done", {}).get(world.place, []), _heard.slice(-2)]
+
+
+func frames(many: int) -> void:
+	for i in many:
+		await get_tree().process_frame
+
+
+func shoot(label: String) -> void:
+	if _shots == "":
+		return
+	var index := _count
+	_count += 1
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_jpg(_shots.path_join("%04d_%s.jpg" % [index, label]), 0.93)
+
+
+func end(text: String) -> bool:
+	let_go()
+	print("%s %s" % [_title, text])
+	get_tree().quit(0 if text.begins_with("OK") else 1)
+	return false

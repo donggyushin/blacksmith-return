@@ -37,6 +37,8 @@ var _hot := HotBlade.new()      # 달아오른 칼날의 그림
 var owned: Array[String] = []
 ## 지금 든 무기. 맨손이면 "" 입니다.
 var held := "sword"
+## 마을에서 넣어 둔 무기. 없으면 "" 입니다.
+var sheathed := ""
 ## 싸우고 있지 않던 때에 마지막으로 든 무기. 쓰러져 그 싸움을 다시 할 때 이것부터 듭니다.
 var drawn := "sword"
 
@@ -77,6 +79,13 @@ func go_bare() -> void:
 	figure.who = "hero_bare"
 	figure.spare = "hero"
 	cool()
+
+
+## 마을에서는 무기를 넣고 맨손으로 다닙니다. 맵을 나가면 넣어 둔 것을 다시 듭니다(passage.gd).
+func sheathe() -> void:
+	if held != "":
+		sheathed = held
+	go_bare()
 
 
 ## 불의 대검을 들고 있는지. 열과 불은 이 무기에만 있습니다.

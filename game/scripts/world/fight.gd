@@ -44,6 +44,8 @@ var plan := Plan.new()
 var finds := Finds.new()
 ## 하늘 나룻배의 퍼즐(맵 json 의 ferry).
 var ferry := Ferry.new()
+## 사람들과 이야기하며 돌아다니는 마을(맵 json 의 town).
+var town := Town.new()
 ## 꽃밭의 순한 슬라임과, 그 하나를 몰아 냄비에 담는 놀이(맵 json 의 critters, herd).
 var herd := Herd.new()
 ## 고블린이 낚아챈 것과, 바닥에 쏟아진 것.
@@ -285,6 +287,10 @@ func _ready() -> void:
 	remarks.world = self
 	remarks.setup(_data.get("remarks", []))
 	add_child(remarks)
+	town.world = self
+	add_child(town)
+	if _data.has("town"):
+		town.setup(_data.town)
 	menu.restart.connect(restart)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--fight=") and given == "":      # 길을 지나 넘어온 맵에는 쓰지 않습니다
@@ -292,7 +298,7 @@ func _ready() -> void:
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--village", "--kiln", "--forge"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--village", "--kiln", "--forge"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -456,6 +462,7 @@ func begin(index: int, going_on := false) -> void:
 	_lay_items()
 	finds.reset()
 	ferry.reset()
+	town.reset()
 	herd.reset()
 	hero.slide = Vector2.ZERO
 	hero.safe = 0.5
@@ -585,6 +592,11 @@ func _process(delta: float) -> void:
 				ferry.press()
 			elif not over and Input.is_action_just_pressed("roll"):
 				hero.press("roll")
+		elif town.on():      # 마을에서는 공격 키로 말을 겁니다
+			if Input.is_action_just_pressed("attack"):
+				town.press()
+			elif not over and Input.is_action_just_pressed("roll"):
+				hero.press("roll")
 		elif over:
 			if Input.is_action_just_pressed("attack"):
 				grasp.press()
@@ -642,7 +654,7 @@ func _process(delta: float) -> void:
 		_keep_apart()
 		_check()
 		if fight >= _data.fights.size() or loose(_data.fights[fight]):      # 몰래 지나가는 굴과 넓은 길은 적을 남기고 떠날 수 있습니다
-			passage.step([] if ferry.shut() else _data.get("exits", []))
+			passage.step([] if ferry.shut() else _data.get("exits", []).filter(town.holds) if town.on() else _data.get("exits", []))
 	if guest:
 		guest.step(dt)
 		lure.step(dt)
@@ -659,6 +671,7 @@ func _process(delta: float) -> void:
 	_mind_edges(dt)
 	finds.step(dt)
 	ferry.step(dt)
+	town.step(dt)
 	herd.step(dt)
 	coach.step(real)
 	speech.step(real)
@@ -897,6 +910,8 @@ func _hold_back(rule: Dictionary) -> bool:
 func _hero_view() -> Vector2:
 	if ferry.on():
 		return ferry.view()
+	if town.on():
+		return town.view()
 	return hero.position + Vector2(0, -50) + hero.facing * 26.0
 
 

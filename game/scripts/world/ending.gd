@@ -128,8 +128,9 @@ static func _named(part: Variant) -> Array:
 	var out := []
 	if part is Dictionary:
 		out.append(part.get("cut", ""))
-		for line: Array in part.get("talk", []):
-			out.append_array(line.slice(2, 3))
+		for line: Variant in part.get("talk", []):
+			if line is Array:
+				out.append_array(line.slice(2, 3))
 		part = part.values()
 	if part is Array:
 		for inner: Variant in part:

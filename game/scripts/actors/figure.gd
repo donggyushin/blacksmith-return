@@ -114,6 +114,16 @@ static func frames(who_: String, motion: String) -> int:
 	return int(texture.get_width() / float(cell(who_))) if texture else 0
 
 
+## 남쪽을 보고 선 첫 장에서 잰 [키, 너비]. 이름표와 말풍선의 높이, 발밑의 그림자에 씁니다.
+static func body(who_: String) -> Array:
+	var side := cell(who_)
+	var image := sheet(who_, "idle").get_image().get_region(Rect2i(0, 0, side, side))
+	if image.is_compressed():
+		image.decompress()
+	var box := image.get_used_rect()
+	return [FOOT.y + (side - CELL) * 0.5 - box.position.y, box.size.x]
+
+
 static func cell(who_: String) -> int:
 	return CELLS.get(who_, CELL)
 
