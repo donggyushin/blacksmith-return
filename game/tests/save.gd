@@ -780,6 +780,11 @@ func _every_map() -> void:
 			await _frames(3)
 			if not world.passage.busy:      # 장면의 끝에서 곧바로 다음 맵으로 떠나는 맵도 있습니다
 				await _same(map + " 맵이 열리며 나오는 장면을 다 본 뒤")
+		if world._data.has("hours"):      # 걷는 자리를 따라 하루가 흐르는 맵(daylight.gd)은, 이어 하면 선 자리의 때로 바로 시작합니다. 아침부터 다시 흐르지 않습니다
+			world.hero.position = Fight._point(world._data.camps[-1])
+			await _frames(30)
+			await _same(map + " 맵의 마지막 쉼터에 닿은 뒤")
+			_check("%s 맵의 마지막 쉼터에서 이어 하면 그 자리의 때다 '%s'" % [map, world.daylight.hour], world.daylight.hour == world._data.hours[-1][0] and not world.daylight.turning())
 
 
 ## -- --map=... 으로 연 판. 이기고 맵을 넘어가도 기록을 만들지 않습니다.

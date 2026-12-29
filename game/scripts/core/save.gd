@@ -128,6 +128,10 @@ func _process(_delta: float) -> void:
 	if calm:
 		_met = (world.fighting and not Fight.loose(_rules(world.fight))) or (_met and world.fight == _fight)
 		_fight = world.fight
+		if _rules(world.fight).is_empty():      # 싸울 것이 없는 맵이나 다 이긴 맵에서는 Fight 가 쉼터를 살피지 않습니다
+			for pair: Array in world._data.get("camps", []):
+				if Rules.span(world.hero.position - Fight._point(pair)) < 150.0:
+					world._camp = Fight._point(pair)
 		_seen = world._seen.duplicate()
 		_begun = true
 		if not world.fighting:      # 무리 하나를 다 이긴 뒤에 한 번만 저장합니다. 싸우는 동안에는 짐을 빼앗겨 있을 수도 있습니다
@@ -205,6 +209,9 @@ func _resume(saved: Dictionary) -> void:
 			world._camp = Fight._point(data.camps[saved.camp])
 		if saved.met or world._camp != Vector2.INF:
 			world._retry()
+			if world._camp != Vector2.INF and not _rules(world.fight).has("retry"):      # 싸울 것이 없는 맵이나 다 이긴 맵에서도, 맵의 처음이 아니라 마지막 쉼터에 섭니다
+				world.hero.position = world._camp
+				world._camera.position = world._camp
 		for foe: Bandit in world.foes.duplicate():
 			if saved.fallen.has(foe.number):
 				world.remove(foe)

@@ -21,6 +21,8 @@ sheets.ART = RAW
 DIRS, OUT, TURNED, clean = sheets.DIRS, sheets.OUT, sheets.TURNED, sheets.clean
 PERSON = (256, (128, 200))      # 칸, 발의 자리
 CELLS = {"brute": (256, (128, 218)), "hornet": (192, (96, 168))}
+# 앞을 보는 세 방향만 뽑은 동작에서, 방향마다 대신 쓰는 가까운 방향
+FRONT = {"south": "south", "south-east": "south-east", "east": "south-east", "north-east": "south-east", "north": "south", "north-west": "south-west", "west": "south-west", "south-west": "south-west"}
 # 왼쪽 세 방향을 오른쪽을 뒤집어 씀. PixelLab 이 베는 동안 몸을 엉뚱한 쪽으로 돌린 방향입니다
 MIRROR = {"north-west": "north-east", "west": "east", "south-west": "south-east"}
 REED = {"from": "reed_sword", "like": ("reed", "idle"), "turn": TURNED}
@@ -48,6 +50,7 @@ DOWN = {
 #   from   내려받은 폴더, clip 뽑은 동작의 이름, turn PixelLab 의 방향 이름이 밀려 있을 때(리드), like 자리와 크기를 맞출 이미 있는 시트
 #   pick   방향(게임의 방향)마다 쓸 장. 숫자는 그 방향의 장, "north-west:10" 은 다른 방향의 장, "dive/east:3" 은 다른 동작의 장, 끝에 ~ 를 붙이면 뒤집은 것, "stand" 는 선 그림
 #          "@폴더:3" 은 따로 뽑은 그림 폴더의 장, "=폴더:3" 은 게임의 칸을 그대로 시작 그림으로 주고 뽑은 폴더의 장(칸에 그대로 얹음)
+#          "!폴더/동작/방향:3" 은 같은 인물의 다른 상태(PixelLab 의 state)를 받은 폴더의 장. 상태끼리는 그림의 가운데가 같아 자리가 저절로 맞음
 #   swap   맞은편을 통째로 뒤집어 쓰는 방향
 #   alone  가장 큰 덩어리만 남김(날아가는 화살, 약병, 튀는 돌을 지움), patch 장의 네모를 다른 장에서 옮겨 옴(village_sheets.py 의 opened)
 #   dim    {(방향, 장): 네모} 안의 희게 빛나는 점을 다른 방향의 바위와 같은 회갈색으로 가라앉힘
@@ -80,6 +83,9 @@ SHEETS = {
             "north": [2, 4, 5, 6, 8, 9, 10, 12], "north-west": [2, 4, 5, 7, 9, 10, 11, 12], "west": [1, 2, 4, 7, 8, 9, 10, 12], "south-west": [1, 2, 4, 6, 7, 8, 9, 12]}.items()},
         "sheath": {("reed_draw_north-east", k): (56, 120, 130, 216) for k in (2, 4, 6, 8)},
         "bare": {("reed_draw_north", 6): (40, 120, 118, 200), ("reed_draw_north-west", 7): (150, 150, 190, 224), ("reed_draw_north-west", 9): (150, 146, 190, 224)}},
+    # 이가 나간 칼날을 들여다보기는 여섯 장: 칼을 들어 올림(0~2), 손끝을 댐(3, 4), 들여다봄(5. 여기서 멈춤). 앞을 보는 세 방향만 뽑았고 나머지 줄은 가까운 방향의 그림입니다
+    ("reed", "inspect"): {**REED, "clip": "inspect", "alone": True, "pick": {
+        d: [f"{near}:{k}" for k in (2, 3, 5, 7, 8, 12)] for d, near in FRONT.items()}},
     # 주저앉기는 무릎이 꺾여(0~4) 한 손으로 땅을 짚고 숨을 몰아쉼(5~7, 되풀이), 일어서기는 그것을 거꾸로 돌린 것입니다
     ("reed", "down"): {**REED, "clip": "down", "alone": True, "pick": DOWN["reed"]},
     ("reed", "rise"): {**REED, "clip": "down", "alone": True, "pick": rise(DOWN["reed"])},
@@ -108,6 +114,11 @@ SHEETS = {
         "south": [2, 3, 5, 7], "south-east": [2, 3, 5, 7], "east": [2, 3, 5, 7], "north-east": [2, 3, 5, 7], "north": [4, 5, 7, 8], "north-west": [4, 5, 6, 7], "west": [2, 3, 5, 7], "south-west": [1, 2, 4, 6]}},
     # 두 손을 모으고 고개를 숙임(0~2), 기도(3~7, 되풀이)
     ("priest", "bless"): {**PRIEST, "clip": "bless", "pick": {"all": [1, 2, 3, 8, 10, 11, 13, 15]}},
+    # 두 팔을 벌려 막아서기는 열두 장: 움찔함(0, 1), 팔을 벌림(2, 3), 막아선 채 무릎을 떪(4~11, 되풀이)
+    ("priest", "shield"): {**PRIEST, "clip": "guardup_s", "alone": True, "pick": {
+        d: [k if k == "stand" else f"guardup_{short}/{d}:{k}" for k in first] + [f"!priest_guard/tremble/{d}:{k}" for k in range(1, 9)] for d, (short, first) in {
+            "south": ("s", [1, 3, 5, 6]), "south-east": ("se", [1, 3, 4, 5]), "east": ("e", [1, 3, 5, 6]), "north-east": ("ne", ["stand", 1, 2, 3]),
+            "north": ("n", ["stand", 1, 2, 3]), "north-west": ("nw", [1, 2, 3, 4]), "west": ("w", [1, 3, 5, 6]), "south-west": ("sw", [1, 3, 4, 5])}.items()}},
     ("priest", "down"): {**PRIEST, "clip": "down", "alone": True, "pick": DOWN["priest"]},
     ("priest", "rise"): {**PRIEST, "clip": "down", "alone": True, "pick": rise(DOWN["priest"])},
     ("brute", "pound"): {**BRUTE, "clip": "pound", "pick": {
@@ -286,7 +297,10 @@ def pack(who, motion, how):
                 ref = int(k)
         if ref is not None:
             found = clips
-            if "/" in source:
+            if source[0] == "!":
+                name, clip, source = source[1:].split("/")
+                found = clips_of(sheets.root_of(name), clip)
+            elif "/" in source:
                 name, source = source.split("/")
                 found = clips_of(root, name)
             files = sorted(found[turn.get(source, source)].glob("*.png"))
