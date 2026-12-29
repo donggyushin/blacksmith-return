@@ -2,8 +2,8 @@ extends Node
 ## 마을의 틀(scripts/world/town.gd)로 만든 맵을 사람처럼 방향키와 Q 만 눌러 끝까지 지나가 봅니다.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=village --town [--shots=폴더]
 ## 할 이야기가 있는 사람과 살펴볼 것을 가까운 차례로 찾아가 모두 이야기하고, 들어서면 시작되는 장면의 자리를 차례로 지나고, 더 할 것이 없으면 나가는 문으로 갑니다. 다음 맵도 틀을 쓰면 거기서 이어 합니다.
-## 끝까지 가면 TOWN OK, 막히면 TOWN FAIL. 맵마다 따로 볼 것이 있는 시험(village.gd)은 이것을 이어받아 run 만 고쳐 쓰고 손은 빌려 씁니다.
-##   --read=0.5   말마다 읽는 시간(초).   --every=0.1   촘촘히 찍음. --beat=welcome 을 더하면 그 장면이 나오는 동안만.   --stop   맵이 바뀌면 멈춤.
+## 끝까지 가면 TOWN OK 와 장면마다 걸린 시간을 적고, 막히면 TOWN FAIL. 맵마다 따로 볼 것이 있는 시험(village.gd)은 이것을 이어받아 run 만 고쳐 쓰고 손은 빌려 씁니다.
+##   --read=0.5   말마다 읽는 시간(초). -1 이면 글자 수만큼(사람이 읽는 빠르기의 길이를 잴 때).   --every=0.1   촘촘히 찍음. --beat=welcome 을 더하면 그 장면이 나오는 동안만.   --stop   맵이 바뀌면 멈춤.
 ##   --until=scale   그 장면이나 이야기가 끝나면 멈춤. 게임의 --from=smithy(그 앞부터 시작함. town.gd 의 _skip_to)와 함께 쓰면 한 대목만 봅니다.
 
 const STEP := 12.0      # 가려는 자리에 이만큼 가까우면 다 온 것으로 봅니다
@@ -12,6 +12,7 @@ const STEP := 12.0      # 가려는 자리에 이만큼 가까우면 다 온 것
 static var _count := 0
 static var _clock := 0.0
 static var _maps: Array[String] = []
+static var _spent := {}      # 장면마다 걸린 시간
 
 ## 다른 시험(tests/journey.gd)이 손만 빌려 쓸 때 적습니다. 제 차례의 시험은 하지 않고, 끝나거나 어긋나면 그 글로 이것을 부릅니다.
 var lent := Callable()
@@ -28,6 +29,8 @@ var _next := 0.0
 var _down: Array[Key] = []
 ## 말풍선과 대화 창에 나온 말들.
 var _heard: Array[String] = []
+var _line := ""              # 대화 창에 지금 나온 말과, 그 말이 나오기 시작한 때
+var _line_at := 0.0
 
 
 func _ready() -> void:
@@ -66,6 +69,11 @@ func _process(delta: float) -> void:
 	for text: String in world.speech.showing() + [world.dialog.showing()]:
 		if text != "" and not _heard.has(text):
 			_heard.append(text)
+	if town and town.playing != "":
+		_spent[town.playing] = _spent.get(town.playing, 0.0) + delta
+	if world.dialog.showing() != _line:
+		_line = world.dialog.showing()
+		_line_at = _clock
 	for one: Node2D in town.folk.values() + [world.hero] if town else []:
 		if one.visible and _blank(one.figure):
 			end("FAIL %s 이(가) 보이지 않음: %s 동작에 %s 쪽 %d번째 장이 없음(%s)" % [one.get("id") if one != world.hero else "주인공", one.figure.shown[0], one.figure._facing.snappedf(0.01), one.figure.shown[2], where()])
@@ -246,7 +254,7 @@ func settled(sec := 400.0) -> bool:
 		if gone():
 			return true
 		if world.dialog.open and world.dialog.full() and not world.dialog.passed:
-			await frames(int(_read * 60.0))
+			await frames(int((_read if _read >= 0.0 else maxf(Speech.reading(_line) - (_clock - _line_at), 0.3)) * 60.0))
 			shoot("say")
 			if not _present():
 				return end("FAIL 말하는 사람이 곁에 없음: %s \"%s\" (%s)" % [world.dialog.tag(), world.dialog.showing(), where()])
@@ -340,9 +348,13 @@ func leave() -> bool:
 
 # --- 손 ---
 
-## 방향키로 to(자리를 돌려주는 함수)까지 갑니다. there 를 적으면 그것이 맞을 때 멈춥니다.
+## 방향키로 to(자리를 돌려주는 함수)까지 갑니다. there 를 적으면 그것이 맞을 때 멈춥니다. 길이 아주 멀면 sec 보다 더 기다립니다.
 func go(to: Callable, there := Callable(), sec := 40.0) -> bool:
 	var road := _road(to.call())
+	var far := world.hero.position.distance_to(road[0])
+	for i in range(1, road.size()):
+		far += road[i - 1].distance_to(road[i])
+	sec = maxf(sec, 1.5 * far / Rules.HERO.speed)
 	var again := 1.0
 	while sec > 0.0:
 		if (there.is_valid() and there.call()) or (not there.is_valid() and world.hero.position.distance_to(to.call()) < STEP):
@@ -448,6 +460,8 @@ func end(text: String) -> bool:
 	let_go()
 	if lent.is_valid():
 		return lent.call(text)
+	if text.begins_with("OK") and not _spent.is_empty():
+		print("장면마다 " + ", ".join(_spent.keys().map(func(id: String) -> String: return "%s %.0f초" % [id, _spent[id]])))
 	print("%s %s" % [_title, text])
 	get_tree().quit(0 if text.begins_with("OK") else 1)
 	return false

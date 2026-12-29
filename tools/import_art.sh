@@ -92,6 +92,8 @@ uv run -q --no-project --with pillow --with numpy python -I tools/art/night_prop
 north="$art/round-2026-12-29-north"
 uv run -q --no-project --with pillow --with numpy --with scipy python tools/art/pass_props.py "$north/land/kit" "$to/props"
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/pass_views.py "$north/land/kit" "$to"
+# 고개의 첫 저녁: 냄비를 젓고 꿀단지를 안는 토비, 그릇을 들고 먹는 세 사람, 칼을 갈다 말고 고개를 드는 주인공
+uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/supper_sheets.py
 cuts="$art/round-2026-12-22-memory-cuts"
 cp "$cuts/fix/5_smile.png" "$to/ending/cut_smile.png"
 # 우두머리의 컷은 새 생김새(C1)로 다시 그린 것입니다. 대검에 아직 불이 붙지 않은 쪽(A)을 씁니다.

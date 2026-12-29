@@ -8,6 +8,9 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
+from PIL import Image
+
 sys.path.insert(0, str(Path(__file__).parent))
 import village_props
 
@@ -21,11 +24,13 @@ NEW = {
     # 개울
     "log_bridge": {"size": (260, 380), "up": 0, "see": True},
     # 고갯마루와 야영지
-    "camp_tree": {"size": (640, 680), "up": 44, "radius": 62}, "spring": {"size": (260, 190), "up": 44, "block": village_props.box(-110, 110, -70, 0)},
+    "camp_tree": {"size": (640, 680), "up": 44, "radius": 62}, "spring": {"size": (260, 190), "up": 44, "block": village_props.box(-118, 118, -78, 38)},
     "wall_a": {"size": (320, 140), "up": 20, "block": village_props.box(-150, 150, -30, 6)}, "wall_b": {"size": (240, 110), "up": 18, "block": village_props.box(-110, 110, -28, 6)}, "wall_c": {"size": (170, 170), "up": 20, "block": village_props.box(-72, 72, -44, 6)},
     "cairn": {"size": (120, 170), "up": 20, "radius": 44}, "helm_nest": {"size": (100, 90), "up": 14, "radius": 26},
     # 저녁의 재료
     "berry_bush": {"size": (150, 120), "up": 16, "radius": 0}, "forage_shroom": {"size": (110, 80), "up": 14, "radius": 0, "see": True}, "herb_tuft": {"size": (100, 90), "up": 12, "radius": 0},
+    # 저녁의 냄비. 앞쪽만 오린 camp_pot_front(발 (60, 122))를 38px 앞에 겹쳐 놓으면, 그 사이에 앉은 사람의 국자가 죽에 잠깁니다
+    "camp_pot": {"size": (120, 140), "foot": (60, 84), "radius": 0, "see": True},
     # 서늘해지는 기미
     "frost_a": {"size": (90, 60), "up": 10, "radius": 0}, "frost_b": {"size": (90, 60), "up": 10, "radius": 0},
     # 바람에 눕는 긴 풀
@@ -40,6 +45,19 @@ PROPS = NEW | OLD
 picture, row = village_props.picture, village_props.row
 
 
+def front(pot):
+    """냄비의 앞쪽: 삼발이의 앞 두 다리와 묶은 끈, 냄비의 앞 테두리와 앞 벽. 죽과 뒤 테두리와 고리는 비웁니다."""
+    y, x = np.mgrid[0:pot.height, 0:pot.width]
+    a = np.array(pot)
+    rim = 91 + 10.5 * np.sqrt(np.clip(1 - ((x - 60) / 27.5) ** 2, 0, 1))
+    keep = (np.abs(x - 60) < 33) & (y > rim) | (y < 42)
+    for top, low in (((36, 56), (-3, 15)), ((66, 82), (104, 122))):      # 앞 다리: 위와 아래에서의 [왼쪽, 오른쪽]
+        part = np.clip((y - 40) / 98, 0, 1)
+        keep |= (x >= top[0] + (low[0] - top[0]) * part) & (x <= top[1] + (low[1] - top[1]) * part) & (y >= 40)
+    a[~keep] = 0
+    return Image.fromarray(a)
+
+
 def main():
     kit, to = [Path(one) for one in sys.argv[1].split(":")], Path(sys.argv[2])
     table = json.loads((to / "props.json").read_text())
@@ -48,6 +66,9 @@ def main():
         image = picture(name, find)
         table[name] = row(name, image)
         image.save(to / f"{name}.png", optimize=True)
+        if name == "camp_pot":
+            front(image).save(to / "camp_pot_front.png", optimize=True)
+            table["camp_pot_front"] = table[name] | {"foot": (60, 122)}
     (to / "props.json").write_text(json.dumps(table))
     print("넣음", len(NEW), "아직 네모인 것", [name for name in NEW if find(name) is None])
 

@@ -132,6 +132,7 @@ var scars := Scars.new()
 var _first := 0
 ## 앞의 싸움이 끝난 뒤 숨을 돌리는 시간. 그동안은 다음 적에게 다가가도 싸움이 시작되지 않습니다(베면 시작됩니다).
 var _calm := 0.0
+var _swinging := false       # 지금 누르고 있는 공격 키로 휘두르기 시작했는지. 말을 넘기느라 누른 키로는 이어 베지 않습니다
 const CALM := 2.5
 const PINCER_CRY := "양쪽에서!"      # 초안
 var _chased := {}         # 넓은 길에서, 덤비는 무리의 적이 마지막으로 가까이 있던 때(무리의 번호 → clock)
@@ -337,6 +338,8 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--fight=") and given == "":      # 길을 지나 넘어온 맵에는 쓰지 않습니다
 			_first = clampi(int(arg.trim_prefix("--fight=")), 0, _data.fights.size() - 1)
+		elif arg.begins_with("--from=") and given == "" and Town.tells(_data.get("town", {}), arg.trim_prefix("--from=")):      # 그 장면은 싸움을 모두 이긴 뒤의 것입니다
+			_first = _data.fights.size()
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
@@ -421,8 +424,10 @@ func restart() -> void:
 	_seen.clear()
 	_heard.clear()
 	_camp = Vector2.INF
+	daylight.reset()
+	remarks.reset()
 	begin(_first)
-	if _first > 0:
+	if _first > 0 and _first < _data.fights.size():
 		hero.position = _point(_data.fights[_first].retry)
 		_camera.position = hero.position
 		if party.on():
@@ -519,7 +524,8 @@ func begin(index: int, going_on := false) -> void:
 	if _data.has("hour"):
 		daylight.turn(_data.hour)
 	ferry.reset()
-	town.reset()
+	if not going_on:      # 앞의 싸움을 막 이긴 것이면, 함께 걷던 사람들과 카메라와 곡이 그대로 이어집니다
+		town.reset()
 	herd.reset()
 	kiln.reset()
 	hero.slide = Vector2.ZERO
@@ -648,6 +654,8 @@ func _process(delta: float) -> void:
 	clock += dt
 	var move := Controls.move()
 	var aim := Vector2.ZERO
+	if not Input.is_action_pressed("attack"):
+		_swinging = false
 	if _bot:
 		move = _bot.call("think", dt)
 	elif not cinema.busy and not passage.busy:
@@ -659,7 +667,7 @@ func _process(delta: float) -> void:
 				ferry.press()
 			elif not over and Input.is_action_just_pressed("roll"):
 				hero.press("roll")
-		elif town.on():      # 마을에서는 공격 키로 말을 겁니다
+		elif town.hears():      # 마을에서는 공격 키로 말을 겁니다
 			if Input.is_action_just_pressed("attack"):
 				town.press()
 			elif Input.is_action_just_pressed("skill_1"):
@@ -681,8 +689,9 @@ func _process(delta: float) -> void:
 		elif Input.is_action_just_pressed("skill_2"):
 			tandem.press()
 		elif Input.is_action_just_pressed("attack"):
+			_swinging = true
 			hero.press("attack")
-		elif Input.is_action_pressed("attack"):
+		elif _swinging and Input.is_action_pressed("attack"):
 			hero.hold_attack()
 		if Input.is_action_just_pressed("hint"):
 			ferry.hint()

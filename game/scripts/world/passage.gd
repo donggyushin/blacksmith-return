@@ -4,7 +4,7 @@ extends CanvasLayer
 ## 싸우는 중에는 열리지 않습니다(넓은 길에서 쫓기는 중에는 열려, 문으로 달아날 수 있습니다). 짐과 체력, 이미 본 안내는 다음 맵으로 들고 갑니다.
 
 const DARK := 0.55
-const UNMADE := "(얼어붙은 호수로 가는 길은 아직 만드는 중입니다)"      # exits 의 to 가 비어 있으면 어두워진 채 이 한 줄로 끝납니다. 지금은 셋째 날 아침 마을의 북쪽 끝뿐입니다
+const UNMADE := "(얼어붙은 호수로 가는 길은 아직 만드는 중입니다)"      # exits 의 to 가 비어 있으면 어두워진 채 이 한 줄로 끝납니다. 다른 글로 끝내려면 그 줄에 unmade 를 적습니다
 const UNMADE_KEY := "Esc 를 누르면 끝내거나, 이 맵을 처음부터 다시 할 수 있습니다"
 const LIGHT := 0.88        # 새 맵이 어둠에서 다 밝아지는 시간
 const HOARD := "lair"      # 금화와 지도를 얻는 맵(우두머리의 방)
@@ -51,16 +51,16 @@ func step(exits: Array) -> void:
 	for exit: Dictionary in exits:
 		if Rules.span(world.hero.position - Vector2(exit.at[0], exit.at[1])) < exit.near:
 			world.slip_away(DARK)
-			_go(exit.to)
+			_go(exit.to, exit.get("unmade", UNMADE))
 			return
 
 
-func _go(to: String) -> void:
+func _go(to: String, unmade := UNMADE) -> void:
 	busy = true
 	_dawning = false
 	_dusk = create_tween()
 	_dusk.tween_property(_black, "modulate:a", 1.0, DARK)
-	_dusk.tween_callback(_leave.bind(to) if to != "" else _unmade)
+	_dusk.tween_callback(_leave.bind(to) if to != "" else _unmade.bind(unmade))
 
 
 ## 맵을 처음부터 다시 할 때, 어두워지던 화면과 맨 끝의 한 줄을 걷습니다.
@@ -82,8 +82,8 @@ func _leave(to: String) -> void:
 	Loading.open(get_tree(), to)
 
 
-func _unmade() -> void:
-	for row: Array in [[UNMADE, 24, 0.0, 1.0], [UNMADE_KEY, 17, 46.0, 0.55]]:      # 글, 크기, 가운데에서 내려오는 만큼, 밝기
+func _unmade(text: String) -> void:
+	for row: Array in [[text, 24, 0.0, 1.0], [UNMADE_KEY, 17, 46.0, 0.55]]:      # 글, 크기, 가운데에서 내려오는 만큼, 밝기
 		var line := Label.new()
 		line.text = row[0]
 		line.add_theme_font_size_override("font_size", row[1])

@@ -66,6 +66,7 @@ const OF := {
 static func at(to: String, tale := {}) -> Dictionary:
 	if to == "ferry" and str(tale.get("ferry", {}).get("camp", "")) in ["fire", "watch"]:
 		return OF.ferry_night
-	if to == "flower_pass" and not str(tale.get("flower_pass", {}).get("camp", "")) in ["", "morning"]:
+	var done: Array = tale.get("flower_pass", {}).get("done", {}).get("flower_pass", [])
+	if to == "flower_pass" and done.has("arrive") and not done.has("night"):
 		return OF.flower_pass_eve
 	return OF.get(to, {})

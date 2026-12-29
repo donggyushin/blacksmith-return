@@ -46,6 +46,8 @@ var _t := 0.0
 var night := 0.0
 ## 그림을 옆으로 이만큼 옮겨 보입니다. 밤에 골짜기를 내려다보는 자리에서 마을들이 보이게 합니다. 화면이 어두울 때만 바꿉니다.
 var aside := 0.0
+## 북쪽 풍경(horizon.gd)에서 하늘을 올려다본 만큼(px). 산과 호수가 내려가고 하늘이 넓게 열립니다.
+var tilt := 0.0
 var _land := Sprite2D.new()
 var _river := Sprite2D.new()
 var _lights: Array[Dictionary] = []
@@ -167,8 +169,9 @@ func step(dt: float, seen: Rect2) -> void:
 	if _views.size() > 1:
 		_choose(eye)
 	if _view.has("north"):
+		_horizon.tilt = tilt
 		_horizon.step(dt, seen)
-		_birds.visible = night < 0.3
+		_birds.visible = (get_parent() as Fight).breeze.night < 0.3
 		_birds.queue_redraw()
 		return
 	# 그림의 끝에 다다르면 더 흐르지 않고 화면에 붙어 따라와, 절벽 너머가 까맣게 비지 않습니다

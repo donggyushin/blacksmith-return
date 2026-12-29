@@ -28,6 +28,12 @@ var _told := false      # 이야기가 때를 정했는지
 var _walked := -1       # 걸어서 닿은 때의 차례
 
 
+## 걷는 자리를 따라 흐르던 하루를 처음부터 다시 봅니다(맵을 처음부터 다시 할 때).
+func reset() -> void:
+	_told = false
+	_walked = -1
+
+
 ## 그 때로 sec 초에 걸쳐 넘어갑니다.
 func turn(to: String, sec := 0.0) -> void:
 	_told = true
