@@ -56,6 +56,8 @@ var tandem := Tandem.new()
 var party := Party.new()
 ## 숯가마의 장면들과 굴러 내려가는 통나무, 되찾은 칼의 셈(맵 json 의 kiln).
 var kiln := Kiln.new()
+## 들꽃 고개의 두 싸움과 그 앞뒤의 장면(맵 json 의 unsheathe).
+var unsheathe := Unsheathe.new()
 ## 절벽 너머로 멀리 내려다보이는 계곡(맵 json 의 vista). 없으면 null.
 var vista: Vista
 ## 바람에 실려 떠다니는 꽃잎과 홀씨, 구름 그림자(맵 json 의 breeze). 없으면 null.
@@ -333,6 +335,10 @@ func _ready() -> void:
 	add_child(kiln)
 	if _data.has("kiln"):
 		kiln.setup(_data.kiln)
+	unsheathe.world = self
+	add_child(unsheathe)
+	if _data.has("unsheathe"):
+		unsheathe.setup(_data.unsheathe)
 	menu.restart.connect(restart)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--fight=") and given == "":      # 길을 지나 넘어온 맵에는 쓰지 않습니다
@@ -340,7 +346,7 @@ func _ready() -> void:
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--pace"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--pace"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -485,6 +491,7 @@ func begin(index: int, going_on := false) -> void:
 	lockup.stop()
 	plan.stop()
 	kiln.stop()
+	unsheathe.stop()
 	loot.refund()
 	party.calm()
 	_fallen = 0
@@ -522,6 +529,7 @@ func begin(index: int, going_on := false) -> void:
 	town.reset()
 	herd.reset()
 	kiln.reset()
+	unsheathe.reset()
 	hero.slide = Vector2.ZERO
 	hero.safe = 0.5
 	hero.facing = _point(_data.face).normalized() if index == 0 and _data.has("face") else Vector2.UP      # 맵 json 의 face 는 들어서서 갈 쪽입니다. 적지 않으면 북쪽을 봅니다
@@ -654,6 +662,9 @@ func _process(delta: float) -> void:
 		if dialog.open:
 			if Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("roll"):
 				dialog.press()
+		elif unsheathe.beat != "":      # 장면의 말풍선을 넘깁니다
+			if Input.is_action_just_pressed("attack"):
+				unsheathe.press()
 		elif ferry.on():      # 나루터에는 싸움이 없어, 공격 키로 태우고 내리고 사슬을 풉니다
 			if Input.is_action_just_pressed("attack"):
 				ferry.press()
@@ -731,6 +742,7 @@ func _process(delta: float) -> void:
 		_keep_apart()
 		_check()
 		kiln.step(dt)
+		unsheathe.step(dt)
 		if fight >= _data.fights.size() or loose(_data.fights[fight]):      # 몰래 지나가는 굴과 넓은 길은 적을 남기고 떠날 수 있습니다
 			passage.step([] if ferry.shut() else _data.get("exits", []).filter(town.holds) if town.on() else _data.get("exits", []))
 	if party.on():
@@ -1048,7 +1060,7 @@ func _check() -> void:
 	if _data.fights[fight].get("wild", false):
 		_check_wild()
 		return
-	var living := foes.any(func(f: Bandit) -> bool: return f.alive())
+	var living := foes.any(func(f: Bandit) -> bool: return f.alive()) or party.coming()
 	var nobody := foes.is_empty() and _fallen == 0      # 적이 없는 싸움(장면만 있는 자리)인지. 터진 슬라임은 바로 치워지므로 쓰러진 적이 있었는지도 봅니다
 	if not fighting and (living or nobody):      # 시작하기도 전에 모두 쓰러뜨렸으면 이긴 것으로 보고 아래로 넘어갑니다
 		_present(_data.fights[fight])
@@ -1107,7 +1119,8 @@ func _check() -> void:
 			play_map_music()
 		if armed and guest:      # 물러나 있을 자리까지 달려갑니다
 			guest.dash(_point(_data.fights[fight].guest), Rules.HERO.speed)
-		Sound.play("gate")
+		if not unsheathe.on():
+			Sound.play("gate")
 	elif not _data.has("gate"):
 		var beaten: Dictionary = _data.fights[fight]
 		fight += 1       # 끝 장면이 없는 맵은 이긴 뒤에도 그대로 돌아다닙니다
@@ -1433,14 +1446,21 @@ func _open_cell(at: Vector2) -> Vector2i:
 func _present(rules: Dictionary) -> void:
 	if not rules.has("scene") or _seen.has(fight) or foes.is_empty() or _calm > 0.0:      # 앞의 싸움이 끝난 여운이 가신 뒤에 비춥니다
 		return
-	if Rules.span(hero.position - _point(rules.scene.from)) > rules.scene.near:
+	if rules.scene.has("in"):      # 넓은 들에서는 점이 아니라 네모([x, y, 너비, 높이])에 들어설 때입니다. 가장자리에 붙어 지나가도 놓치지 않습니다
+		var box: Array = rules.scene.in
+		if not Rect2(box[0], box[1], box[2], box[3]).has_point(hero.position):
+			return
+	elif Rules.span(hero.position - _point(rules.scene.from)) > rules.scene.near:
 		return
 	_seen[fight] = true
 	hero.enter("idle")
 	hero._want = ""
 	hero.slide = Vector2.ZERO
 	if rules.scene.has("act"):
-		kiln.play(rules.scene)
+		if unsheathe.on():
+			unsheathe.play(rules.scene)
+		else:
+			kiln.play(rules.scene)
 		return
 	if rules.scene.has("chat"):
 		cinema.overhear(rules.scene, _camera.position, _hero_view())
@@ -2077,6 +2097,14 @@ func dust(at: Vector2, count: int) -> void:
 
 func splash(at: Vector2, way: Vector2, count: int, power: float, colors: Array) -> void:
 	_effects.splash(at, way, count, power, colors)
+
+
+func blow(at: Vector2, way: Vector2, count: int, colors: Array) -> void:
+	_effects.blow(at, way, count, colors)
+
+
+func howl(at: Vector2, way: Vector2) -> void:
+	_effects.howl(at, way)
 
 
 func puff(at: Vector2, power: float, color: Color) -> void:

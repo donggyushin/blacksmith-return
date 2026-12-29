@@ -9,6 +9,7 @@ extends Companion
 const ACTS := {
 	"slash": {"raise": [0, 3], "hit": [3, 1], "hold": [4, 2], "back": [6, 2]},
 	"thrust": {"raise": [0, 3], "hit": [3, 1], "hold": [4, 2], "back": [6, 2]},
+	"strike": {"raise": [0, 3], "hit": [3, 1], "hold": [4, 2], "back": [6, 2]},
 	"shoot": {"raise": [0, 4], "hit": [4, 1], "hold": [5, 1], "back": [6, 2]},
 	"toss": {"raise": [0, 3], "hit": [3, 1], "hold": [4, 2], "back": [6, 2]},
 	"hop": {"raise": [0, 1], "loop": [1, 3], "back": [4, 2]},
@@ -35,6 +36,9 @@ var lift := 0.0           # 일으켜 세워진 정도 0~1
 var blessed := false      # 토비가 지금 일으키는 중인지(한 장마다 다시 적음)
 var fallen := 0.0         # 주저앉은 뒤의 시간
 var slide := Vector2.ZERO
+## 연출이 정해 주는 동작과 장(world/unsheathe.gd). "" 이면 스스로 합니다. 그동안에는 걷지도 싸우지도 않습니다.
+var staged := ""
+var staged_frame := 0
 var _flash := 0.0
 var _read := {}           # 지금 벼르는 괴물마다: 예고를 읽었는지와, 비키기 시작하기까지 남은 시간
 var _refuge := Vector2.INF      # 비켜서 갈 자리
@@ -54,6 +58,7 @@ func setup(world_: Fight, who: String) -> void:
 func place(at: Vector2, face: Vector2) -> void:
 	hp = rules.hp
 	mode = ""
+	staged = ""
 	t = 0.0
 	safe = 0.0
 	air = 0.0
@@ -166,6 +171,12 @@ func step(dt: float) -> void:
 	if slide.length_squared() > 16.0:
 		position = world.settle(position + slide * dt)
 		slide *= exp(-Actor.SLIDE_DRAG * dt)
+	if staged != "":
+		_fade_ghosts(dt)
+		figure.modulate.a = 1.0
+		figure.show_frame(staged, staged_frame, facing)
+		queue_redraw()
+		return
 	if _blow != "" or (mode == "" and (pull != Vector2.INF or goal != Vector2.INF or not _detour.is_empty() or not following)):      # 부름과 연출은 동행의 것 그대로입니다
 		super(dt)
 		return

@@ -128,7 +128,7 @@ func _process(_delta: float) -> void:
 	if calm:
 		_met = (world.fighting and not Fight.loose(_rules(world.fight))) or (_met and world.fight == _fight)
 		_fight = world.fight
-		if _rules(world.fight).is_empty():      # 싸울 것이 없는 맵이나 다 이긴 맵에서는 Fight 가 쉼터를 살피지 않습니다
+		if _rules(world.fight).is_empty() or _far_off():      # 싸울 것이 없는 맵이나 다 이긴 맵에서는 Fight 가 쉼터를 살피지 않습니다
 			for pair: Array in world._data.get("camps", []):
 				if Rules.span(world.hero.position - Fight._point(pair)) < 150.0:
 					world._camp = Fight._point(pair)
@@ -152,7 +152,7 @@ func mark() -> void:
 func _place() -> Dictionary:
 	var on := clampi(_fight, 0, maxi(world._data.fights.size() - 1, 0))
 	# 이긴 순간: 벌써 다음으로 넘어가 장면이 나오는 중이거나, 마지막 적과 함께 쓰러져 일어나기를 기다리는 중입니다
-	var won := world.fight > on or (world.fighting and not world.foes.any(func(foe: Bandit) -> bool: return foe.alive()))
+	var won := world.fight > on or (world.fighting and not world.party.coming() and not world.foes.any(func(foe: Bandit) -> bool: return foe.alive()))
 	return {
 		"fight": on,
 		"won": won,
@@ -197,6 +197,11 @@ func _keep() -> void:
 
 func _rules(index: int) -> Dictionary:
 	return world._data.fights[index] if index < world._data.fights.size() else {}
+
+
+## 다음 싸움이 아직 저 멀리 있는지(맵 json 의 싸움의 apart). 넓은 땅에 싸움이 띄엄띄엄 놓인 맵에서는, 그 싸움의 장면을 보기 전까지 지나온 쉼터에서 이어 합니다.
+func _far_off() -> bool:
+	return _rules(world.fight).get("apart", false) and not world.fighting and not world._seen.has(world.fight)
 
 
 ## 맵이 처음 모습으로 열린 뒤에, 저장한 자리로 옮깁니다.
@@ -259,4 +264,5 @@ func _win() -> void:
 				world.tandem.lay(foe)
 		else:
 			world.remove(foe)
+	world.party.empty_nest()
 	world.fighting = true

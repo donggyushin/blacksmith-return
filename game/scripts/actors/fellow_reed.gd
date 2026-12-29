@@ -1,6 +1,6 @@
 class_name FellowReed
 extends Fellow
-## 함께 싸우는 리드(Rules.REED). 칼을 뽑아 싸웁니다. 주인공이 치는 적이 아닌 다른 적을 맡고, 에일라나 토비에게 붙은 적이 있으면 그리로 먼저 갑니다.
+## 함께 싸우는 리드(Rules.REED). 칼을 뽑아 싸웁니다(맵 json 의 싸움에 sheathed 가 있으면 뽑지 않고 칼집째로 칩니다). 주인공이 치는 적이 아닌 다른 적을 맡고, 에일라나 토비에게 붙은 적이 있으면 그리로 먼저 갑니다.
 ## 단단한 괴물은 이따금 찔러 작은 틈을 내고(probe), 주인공이 부르면(E, world/tandem.gd) 달려와 큰 틈을 냅니다. 그 틈에 베는 것은 주인공의 몫입니다.
 
 const CRIES := {      # 모두 초안
@@ -13,6 +13,7 @@ const CRIES := {      # 모두 초안
 
 const DRAW := 0.5             # 싸움이 시작되면 칼을 뽑고, 끝나면 거두는 데 걸리는 시간
 
+var _bare := false            # 칼을 뽑아 들고 있는지
 var _mark: Bandit             # 맡은 적
 var _pick_in := 0.0
 var _again := 0.8
@@ -23,6 +24,7 @@ var _side_in := 0.0
 
 func place(at: Vector2, face: Vector2) -> void:
 	super(at, face)
+	_bare = false
 	_mark = null
 	_again = 0.8
 	_probe_in = 4.0
@@ -33,11 +35,32 @@ func _lines(key: String) -> Array:
 
 
 func _arms(on: bool) -> void:
+	if on == _bare or (on and world.party.sheathed()):
+		return
+	_bare = on
 	_begin("draw" if on else "sheathe")
 	Sound.play("roll", -14.0, 0.1)
 
 
+## 칼을 뽑아 든 모습으로 둡니다. 연출에서 이미 뽑았을 때입니다(world/unsheathe.gd).
+func bare(on: bool) -> void:
+	_bare = on
+	_was_fighting = on
+
+
+func _armed(motion: String, plain: String) -> String:
+	return super(motion, plain) if _bare else plain
+
+
+## 뽑지 않았으면 베고 찌르는 그림 대신 칼집째로 치는 그림입니다.
+func _shot(motion: String, part: String, x: float) -> void:
+	super("strike" if not _bare and motion in ["slash", "thrust"] else motion, part, x)
+
+
 func _plan(dt: float) -> Array:
+	if not _bare and not world.party.sheathed():      # 싸움이 시작되는 순간에 맞고 있어 미처 뽑지 못했습니다
+		_arms(true)
+		return STILL
 	_again -= dt
 	_probe_in -= dt
 	_pick_in -= dt
@@ -142,6 +165,8 @@ func _cut() -> void:
 		world.sparks(_mark.position + Vector2(0, -_mark.core * 0.8), way, 12, 1.0)
 		Sound.play("sheath_rap", -7.0)
 		world.party.shout(self, "probe", CRIES.probe, 9.0)
+	if not _bare:
+		Sound.play("sheath_rap", -9.0, 0.12)
 	world.party.hit(self, _mark, rules.thrust if mode == "thrust" else rules.slash, way, 34.0)
 
 

@@ -107,6 +107,11 @@ func nudge(by: Vector2) -> void:
 	_sprite.position = by
 
 
+## 땅에 닿은 자리를 축으로 그림만 기울입니다(쓰러지는 나무: unsheathe.gd). 막는 자리는 그대로입니다.
+func tilt(angle: float) -> void:
+	_sprite.rotation = angle
+
+
 ## 숨 쉬듯 부풀거나(양수) 가라앉습니다(음수). 땅에 닿은 자리는 그대로입니다(코 고는 사람의 천막: camp.gd).
 func swell(much: float) -> void:
 	_sprite.scale = Vector2(1.0 + much * 0.45, 1.0 + much)

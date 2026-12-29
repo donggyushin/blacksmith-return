@@ -133,6 +133,11 @@ func _rage() -> void:
 	world.party.rouse(rules.swarm)
 
 
+## 울부짖을 때의 입의 자리.
+func mouth() -> Vector2:
+	return position + Vector2(facing.x * 134.0, facing.y * 34.0 - 232.0)
+
+
 func warning() -> bool:
 	return alive() and (state == "warn" or _rushes() or _in_air())
 
@@ -239,6 +244,8 @@ func _live(dt: float) -> void:
 				next = ""
 				enter("idle")
 		"roar":
+			if t < ROAR - 0.15 and int(t / 0.16) != int((t - dt) / 0.16):
+				world.howl(mouth(), facing)
 			if t >= ROAR:
 				_pause = 0.2
 				enter("idle")

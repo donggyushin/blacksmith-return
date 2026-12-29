@@ -3,7 +3,7 @@ extends Node
 ## 시작 화면(기록 없음) → 시작하기 → 깨진 파일들 → 맵마다 저장하고 껐다 켠 것처럼 시작 화면으로 나갔다가 "이어하기"를 눌러, 나가기 전과 같은지 봅니다.
 ## 장면 도중에 나가면 그 장면부터 다시 나오는지, 다 본 장면은 다시 나오지 않는지, 이긴 싸움을 또 하지 않는지도 봅니다. 끝으로 두 "처음부터"를 눌러 봅니다.
 ## 다 맞으면 SAVE OK, 어긋나면 SAVE FAIL.
-## 서로 기대지 않는 일곱 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=village(첫 마을), --part=kiln(마을 뒷산의 숯가마), --part=forge(그날 밤의 대장간), --part=maps(모든 맵).
+## 서로 기대지 않는 여덟 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=village(첫 마을), --part=kiln(마을 뒷산의 숯가마), --part=forge(그날 밤의 대장간), --part=pass(들꽃 고개의 두 싸움), --part=maps(모든 맵).
 ## 조각만 연 판:  ... -- --map=mountain --save  (이기고 맵을 넘어가도 아무것도 저장하지 않는지)
 ## 적은 한 번에 쓰러뜨리고 주인공은 옮겨 놓습니다. 싸움과 잠입과 장면 자체는 다른 시험이 봅니다.
 
@@ -22,7 +22,7 @@ func _ready() -> void:
 	if lent:
 		return
 	Engine.time_scale = 2.0      # 긴 장면을 기다리는 시간을 줄입니다. 한 프레임이 1/30초로, 게임이 한 번에 나아가는 가장 큰 걸음입니다
-	var parts := ["first", "back", "night", "village", "kiln", "forge", "maps"]
+	var parts := ["first", "back", "night", "village", "kiln", "forge", "pass", "maps"]
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			_shots = arg.trim_prefix("--shots=")
@@ -53,6 +53,8 @@ func _ready() -> void:
 			await _kiln()
 		if "forge" in parts:
 			await _forge()
+		if "pass" in parts:
+			await _pass()
 		if "maps" in parts:
 			await _every_map()
 		if "first" in parts:
@@ -765,6 +767,59 @@ func _ride(crew: Array) -> void:
 			world.ferry._board(world.ferry.folk[id])
 	await _until(world.ferry.full)
 	world.ferry._sail()
+
+
+## 들꽃 고개의 두 싸움. 땅이 넓어, 싸움 앞의 장면을 다 보기 전에는 지나온 쉼터에서 이어 합니다. 이긴 뒤의 장면은 다 볼 때까지 처음부터 다시 나옵니다.
+func _pass() -> void:
+	await _go("flower_pass")
+	var wild := func() -> bool: return world.unsheathe._trees.all(func(tree: Dictionary) -> bool: return tree.stand.visible and not tree.down.visible)
+	for i in 2:
+		var scene: String = ["flower", "draw"][i]
+		var after: String = ["honey", "won"][i]
+		var camp := Fight._point(world._data.camps[[1, 3][i]])
+		var inside := [Vector2(3000, 4120), Vector2(3920, 2310)][i] as Vector2
+		world.hero.position = camp
+		await _frames(30)
+		await _same("%s 앞의 쉼터에 닿은 뒤" % scene)
+		_check("그 쉼터에 서 있다 %s" % world.hero.position.round(), world.hero.position.distance_to(camp) < 160.0 and world.unsheathe.beat == "")
+		world.hero.position = inside
+		await _until(func() -> bool: return world.unsheathe.beat == scene)
+		await _frames(260 if i == 1 else 60)
+		await _reopen()
+		_check("%s 도중에 껐으면 그 앞의 쉼터이고, 적은 아직 숨어 있다" % scene, world.unsheathe.beat == "" and not world._seen.has(i) and world.hero.position.distance_to(camp) < 160.0 and not world.fighting
+			and (world.foes[0].staged == "fly" and world.foes[1].away if i == 0 else world.foes[0].away and wild.call()))
+		world.hero.position = inside
+		await _until(func() -> bool: return world.unsheathe.beat == scene)
+		await _until(func() -> bool: return world.fighting and not world.over)
+		await _same("%s 뒤의 싸움이 시작된 뒤" % scene)
+		await _frames(2)
+		_check("그 싸움의 앞에 서 있고, 적은 숨지 않고 기다린다 %s" % world.hero.position.round(), _at_retry(i) and not world.fighting and world.foes.all(func(foe: Bandit) -> bool: return not foe.away and foe.staged == "") and wild.call() == (i == 0))
+		world.hero.position = inside
+		await _until(func() -> bool: return world.fighting)
+		_check("장면 없이 싸움만 한다", world.unsheathe.beat == "")
+		if i == 0:
+			_beat()
+			await _frames(20)
+			_check("다 쓰러뜨려도 벌집에서 셋이 더 날아온다", world.fight == 0 and world.fighting and world.party.coming())
+			await _reopen()
+			_check("그 사이에 껐으면 그 싸움을 처음부터 다시 한다", world.fight == 0 and _at_retry(0) and not world.party.coming() and world.foes.filter(func(foe: Bandit) -> bool: return foe.alive()).size() == 4)
+			world.hero.position = inside
+			await _until(func() -> bool: return world.fighting)
+		await _until(func() -> bool:      # 벌집에서 마저 나오는 것까지 쓰러뜨립니다. 다음 싸움의 적은 건드리지 않습니다
+			if world.fight == i and world.fighting:
+				_beat()
+			return world.unsheathe.beat == after)
+		await _frames(90)
+		await _reopen()
+		_check("%s 도중에 껐으면 그 장면을 처음부터 다시 보고, 싸움은 또 하지 않는다" % after, world.fight == i + 1 and world.unsheathe.beat == after and world.over and world.hero.bag.count("honey") == i)
+		await _until(func() -> bool: return world.unsheathe.beat == "" and not world.over)
+		await _frames(30)
+		await _same("%s 뒤" % after)
+		await _frames(60)
+		_check("한 번만 나오고, 벌집과 나무는 떨어지고 쓰러진 그대로다", world.unsheathe.beat == "" and world.hero.bag.count("honey") == 1 and world.unsheathe._dropped.visible and wild.call() == (i == 0))
+	world.menu.restart.emit()
+	await _frames(5)
+	_check("멈춤 화면의 처음부터는 고개에 들어선 때다", world.fight == 0 and world.hero.bag.count("honey") == 0 and world.foes[0].staged == "fly" and world.unsheathe._hung.visible and wild.call() and not world.unsheathe.did("honey") and world.hero.position.distance_to(Fight._point(world._data.start)) < 5.0)
 
 
 ## 맵 폴더에 있는 모든 맵에서, 들어서서 껐다 켜도 같은지. 맵이 열리며 장면이 나오면 도중에 꺼 보고, 다 본 뒤에도 꺼 봅니다. 새 맵을 더해도 저절로 봅니다.

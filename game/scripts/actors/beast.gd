@@ -16,6 +16,12 @@ var grudge := {}
 ## 마지막으로 노려서 친 사람과, 그 사람을 잇달아 노린 횟수.
 var hunted: Node2D
 var hunts := 0
+## 연출이 정해 주는 동작과 장(world/unsheathe.gd). "" 이면 스스로 합니다. 그동안에는 덤비지도 맞지도 않습니다.
+var staged := ""
+var staged_frame := 0
+## 연출이 걸려 보내는 길. 다 걸으면 비고, 그 자리에 섭니다. 벽을 가리지 않으므로 숲 속에서 걸어 나올 수도 있습니다.
+var march: Array[Vector2] = []
+var march_pace := 150.0
 
 
 func ambushable() -> bool:
@@ -29,6 +35,10 @@ func queues() -> bool:
 
 func roams() -> bool:
 	return true
+
+
+func can_be_hit() -> bool:
+	return super() and staged == "" and march.is_empty()
 
 
 ## 휘청이는 동안 베어도 졸개처럼 무기를 놓고 항복하지 않습니다(tandem.gd). 대신 틈이 나 있어 칼이 크게 들어갑니다.
@@ -71,6 +81,9 @@ static func covers(mark: Dictionary, at: Vector2, body: float) -> bool:
 func step(dt: float) -> void:
 	if away:
 		return
+	if staged != "" or not march.is_empty():
+		_perform(dt)
+		return
 	step_body(dt)
 	rested += dt
 	_breath += dt
@@ -83,6 +96,23 @@ func step(dt: float) -> void:
 	_live(dt)
 	if is_queued_for_deletion():
 		return
+	_show(before.distance_to(position))
+
+
+## 연출이 시키는 대로 걷거나(march) 그 모습으로 있습니다(staged).
+func _perform(dt: float) -> void:
+	_flash = maxf(0.0, _flash - dt * 9.0)
+	figure.flash(_flash * _blink)
+	_breath += dt
+	if march.is_empty():
+		figure.show_frame(staged, staged_frame, facing)
+		queue_redraw()
+		return
+	var before := position
+	_turn_to(march[0] - position, 4.0 * dt)
+	position = position.move_toward(march[0], march_pace * dt)
+	if position.distance_to(march[0]) < 2.0:
+		march.remove_at(0)
 	_show(before.distance_to(position))
 
 
