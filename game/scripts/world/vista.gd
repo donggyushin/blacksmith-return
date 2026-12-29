@@ -4,7 +4,8 @@ extends Node2D
 ## 그 위로 옅은 안개가 바람을 타고 흐르고, 새들이 지나갑니다. 그림과 강물(흰 곳)은 tools/art/valley.py 가 만듭니다.
 ## 밤이 되면(night) 집마다 불빛이 하나둘 켜지고 강에 달빛이 비칩니다(world/camp.gd).
 ##
-## 맵 json: "vista": {"at": [x, y], "look": [x, y]}. 카메라의 가운데가 at 에 있을 때 그림의 look 이 화면의 가운데에 옵니다.
+## 맵 json: "vista": {"at": [x, y], "look": [x, y], "far": 0.3}. 카메라의 가운데가 at 에 있을 때 그림의 look 이 화면의 가운데에 옵니다.
+## far 는 FAR 대신 쓸 값입니다. 적지 않아도 됩니다. 아주 넓은 맵에서는 작게 적어야 그림이 모자라지 않습니다.
 
 const PICTURE := "res://assets/map/valley.webp"
 const RIVER := "res://assets/map/valley_river.png"
@@ -21,6 +22,7 @@ const WINDOWS := [Color("ffd27a"), Color("ffbe62"), Color("ffe7ad")]
 
 var _at := Vector2.ZERO
 var _look := Vector2.ZERO
+var _far := FAR
 var _floor := Node2D.new()
 var _puffs: Array[Sprite2D] = []
 var _birds := Node2D.new()
@@ -40,6 +42,7 @@ var _homes := Node2D.new()
 func setup(rules: Dictionary) -> void:
 	_at = Vector2(rules.at[0], rules.at[1])
 	_look = Vector2(rules.look[0], rules.look[1])
+	_far = rules.get("far", FAR)
 	add_child(_floor)
 	_land.texture = load(PICTURE)
 	_land.centered = false
@@ -82,7 +85,7 @@ func step(dt: float, seen: Rect2) -> void:
 	var eye := seen.get_center()
 	_eye = eye
 	# 그림의 끝에 다다르면 더 흐르지 않고 화면에 붙어 따라와, 절벽 너머가 까맣게 비지 않습니다
-	_floor.position = (eye - _look - Vector2(aside, 0) - (eye - _at) * FAR).clamp(seen.end - _land.texture.get_size() + Vector2.ONE, seen.position - Vector2.ONE).round()
+	_floor.position = (eye - _look - Vector2(aside, 0) - (eye - _at) * _far).clamp(seen.end - _land.texture.get_size() + Vector2.ONE, seen.position - Vector2.ONE).round()
 	_river.material.set_shader_parameter("moon", night)
 	_land.modulate = Color.WHITE.lerp(DUSKY, night)
 	_homes.queue_redraw()
@@ -95,7 +98,7 @@ func step(dt: float, seen: Rect2) -> void:
 
 ## 맵의 자리 at 바로 아래의 골짜기 바닥(맵의 자리로). 하늘에 뜬 배의 그림자처럼 바닥에 떨어지는 것을 둘 때 씁니다.
 func below(at: Vector2) -> Vector2:
-	return _eye + (at - _eye) * FAR + Vector2(0, 150)
+	return _eye + (at - _eye) * _far + Vector2(0, 150)
 
 
 ## 불빛의 자리와, 저마다 켜지는 때를 정합니다. 집이 모인 곳에 많고, 둘레의 밭과 길로 갈수록 드뭅니다.

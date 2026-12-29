@@ -7,6 +7,7 @@ extends Node
 ## 조각만 연 판:  ... -- --map=mountain --save  (이기고 맵을 넘어가도 아무것도 저장하지 않는지)
 ## 적은 한 번에 쓰러뜨리고 주인공은 옮겨 놓습니다. 싸움과 잠입과 장면 자체는 다른 시험이 봅니다.
 
+const Kilns := preload("res://tests/kiln.gd")
 const TITLE := "res://scenes/title.tscn"
 
 ## 다른 시험(tests/journey.gd)이 껐다 켜는 손(_same, _reopen, _opened)만 빌려 쓸 때 켭니다. 제 차례의 시험은 하지 않습니다.
@@ -601,28 +602,28 @@ func _third_morning() -> void:
 ## 숯가마. 장면 도중과 싸움 사이마다 껐다 켭니다. 되찾은 칼의 수, 앉아 있는 졸개들, 안고 있는 꾸러미가 그대로여야 합니다.
 func _kiln() -> void:
 	await _go("kiln")
-	world.hero.position = Vector2(2110, 2760)
+	world.hero.position = Kilns.WAY.camp
 	await _until(func() -> bool: return world.kiln.beat == "hear")
 	await _frames(60)
 	await _reopen()
 	_check("엿듣는 도중에 껐으면 엿듣기 전이고, 졸개들은 도로 앉아 있다", world.kiln.beat == "" and not world._seen.has(0) and not world.over and world.foes.all(func(f: Bandit) -> bool: return not f.awake))
-	world.hero.position = Vector2(2110, 2760)
+	world.hero.position = Kilns.WAY.camp
 	await _until(func() -> bool: return world.kiln.beat == "hear")
 	await _until(func() -> bool: return world.fighting and not world.over)
 	for i in 3:
 		if i == 2:
-			world.hero.position = Vector2(1565, 1000)
+			world.hero.position = Kilns.WAY.log_mid
 			await _until(func() -> bool: return world.kiln.beat == "trap")
 			await _frames(60)
 			await _reopen()
 			_check("덮치는 도중에 껐으면 그 싸움의 앞이고, 셋은 도로 가마 안에 있다", world.kiln.beat == "" and not world._seen.has(2) and _at_retry(2) and _napping() == 3 and not world.kiln.logs.cut)
-			world.hero.position = Vector2(1565, 1000)
+			world.hero.position = Kilns.WAY.log_mid
 			await _until(func() -> bool: return world.kiln.beat == "trap")
 			await _until(func() -> bool: return world.fighting and not world.over)
 		await _same("숯가마의 %d번째 싸움이 시작된 뒤" % (i + 1))
 		await _frames(2)
 		_check("그 싸움의 앞에 서 있고 싸움은 아직이다 %s" % world.hero.position.round(), _at_retry(i) and not world.fighting and world.tandem.swords() == [0, 3, 6][i] and world.kiln.tally.count == [0, 3, 6][i])
-		world.hero.position = [Vector2(2110, 2760), Vector2(2700, 1850), Vector2(1690, 960)][i]
+		world.hero.position = [Kilns.WAY.camp, Kilns.WAY.yard, Kilns.WAY.top][i]
 		await _until(func() -> bool: return world.fighting)
 		_beat()
 		await _until(func() -> bool: return world.fight == i + 1)

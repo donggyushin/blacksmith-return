@@ -9,6 +9,7 @@ CREEKS, LAKES, FORDS, FALLS, LANDMARKS, sunny(land), place(x, y, 햇살), DATA(�
 ALSO(같은 땅을 쓰는 다른 맵: {이름: DATA 에서 바꿀 것}. 값이 None 인 칸은 뺍니다. trade 는 그 맵에서만 다른 물건으로 바꿀 것 {이름: 바꿀 이름, 치우려면 None}),
 PROPS(journey_props.py 에 없는 물건의 표. village_props.py 를 보기로 씁니다), PATCHES(풀과 흙길 말고 다른 무늬를 깔 자리: {재료의 이름: [[(x, 화면 y), ...], ...]}. 높은 땅이면 점의 셋째 값에 높이를 적습니다),
 BLOCKS(걷지 못하는 자리의 다각형. 화면의 자리), DECKS(물 위에서도 걷는 자리 [왼쪽, 위, 오른쪽, 아래]. 화면의 자리), BANK(물가에 놓을 것: [(이름들, 놓는 간격 px, 나올 확률), ...]),
+TERRACES 의 높이에는 수 대신 땅을 받아 자리마다의 높이를 돌려주는 함수를 적을 수도 있습니다(기울어진 산등성이. kiln.py 의 slope).
 HEDGE(걸을 자리의 가장자리를 따라 놓을 것: [(이름들, 간격, 확률, 가려도 되는 정도), ...]. 풀밭 한가운데에 보이지 않는 벽이 생기지 않게 합니다).
 재료 폴더는 "가:나" 처럼 여럿을 적을 수 있고, 앞에 적은 폴더의 그림을 먼저 씁니다. 아직 그려지지 않은 물건은 PROPS 에 적은 크기의 네모로 놓입니다.
 절벽 너머는 비워 둡니다(투명). 게임이 그 뒤에 멀리 내려다보이는 계곡을 그립니다(scripts/world/vista.gd, tools/art/valley.py).
@@ -146,6 +147,7 @@ class Land:
         sky = self.inside(m.SKY) + rough
         L = np.where(sky > 0, VOID, L)
         for level, edge in m.TERRACES:
+            level = level(self) if callable(level) else level
             d = self.inside(edge) + rough
             up = smooth(d, -5, 7)
             slope = np.where(L >= 0, level * 0.16 * smooth(d, -46, -4), L)      # 땅 위의 절벽은 밑이 조금 비스듬합니다
