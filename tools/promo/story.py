@@ -3,9 +3,12 @@
     ./tools/promo/story.sh <이름> [출력.mp4]            영상까지
     ./tools/promo/story.sh <이름> --look=1.0            영상 대신, 1초마다 한 장씩 뽑아 한 장에 모아 봅니다(--look=3.2,4.8,0.1 은 그 사이를 촘촘히)
     ./tools/promo/story.sh <이름> --still=0.5,7.2       그때의 장을 크게 봅니다
+    ./tools/promo/story.sh <이름> --lines               찍지 않고, 자막이 게임의 대사와 글자 그대로인지만 봅니다(묶을 때에도 늘 봄)
+    ./tools/promo/story.sh <이름> --sound               그림 없이 소리만 섞어 wav 로 두고, 크기와 음악 위로 솟는 효과음을 알려 줍니다(몇 초)
 
 한 편의 표는 tools/promo/stories/<이름>.py 의 STORY 하나입니다. 때는 모두 초입니다.
     films   찍을 장면 {이름: {...}}. 게임을 열고 연기시키는 것은 game/tests/story.gd 이고, 그 파일의 첫머리에 적은 것(eye, track, acts, press, walk, bot, skip, sec, ...)을 그대로 씁니다.
+            첫 마을처럼 표로 움직이는 맵은 tell 에 장면을 적습니다. 대사와 사람의 움직임은 town.py 의 scene 이 맵 json 에서 그대로 꺼내 줍니다.
             args 는 게임의 인자, size 는 찍는 넓이(맵의 px. 한 번에 넓게 찍어 두고 cuts 에서 오려 씁니다. 맵보다 넓으면 카메라가 맵의 가운데에 서므로 eye 도 그 가운데로 적습니다)
     cuts    컷 [{...}, ...]. at 영상에서 시작하는 때, film 과 from(그 장면의 몇 초부터) 또는 art(일러스트의 파일), cam 카메라 [(컷의 몇 초, x, y, 배율[, 잇는 법]), ...].
             film 의 x, y 는 맵의 자리이고(follow 를 적거나 track 으로 찍었으면 찍을 때의 카메라에서 잰 자리) 배율은 맵의 1px 이 화면에서 몇 px 인지입니다. art 의 x, y 는 그림 안의 0~1 자리이고 배율 1 이 화면을 꽉 채우는 크기입니다.
@@ -14,18 +17,21 @@
     cards   화면에 크게 얹는 글 [(시작, 끝, 종류, 글[, 누가]), ...]. 종류는 hook(첫머리의 한 줄. 0초에 시작하면 첫 장부터 다 보임), title(끝의 제목. 줄을 바꾸면 그 아래 작은 글), note(때와 곳)
     songs   [(파일, 곡의 몇 초부터, 영상의 몇 초에, 길이, 크기, 들어오는 시간, 나가는 시간), ...]
     sounds  덧붙이는 소리 [(파일, 영상의 몇 초에, 크기), ...]
+    airs    그 자리의 공기(풀벌레, 물소리, 장작불) [(게임의 소리 이름, 영상의 몇 초에, 길이, 크기), ...]. 짧은 소리도 길이만큼 되풀이됩니다. 음악이 멎는 자리가 아무 소리도 없이 비지 않게 옅게 깝니다
     fades   온 화면을 덮는 어둠이나 빛 [(시작, 끝, 처음의 짙기, 마지막의 짙기[, 색]), ...]. 색을 적으면 어둠 대신 그 빛입니다. curtains 는 글까지 함께 어둡게 합니다
     그 밖에 sec(길이), scrim(자막 자리의 그늘), hook_y·note_y·sub_y·title_y(글의 높이), loud(소리의 크기, LUFS)
 
-찍은 장면은 표가 그대로이면 다시 찍지 않습니다(CACHE). 게임을 고쳤으면 --again 을 더합니다.
+찍은 장면은 표가 그대로이면 다시 찍지 않습니다(CACHE). 게임을 고쳤으면 --again 을 더합니다. 게임을 한꺼번에 둘까지 띄우는데, --solo 를 더하면 하나씩만 띄웁니다.
 """
 import hashlib
 import importlib.util
 import json
 import math
 import os
+import re
 import subprocess
 import sys
+import time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from functools import lru_cache
 from pathlib import Path
@@ -39,9 +45,11 @@ CACHE = Path(os.environ.get("STORY_CACHE", Path.home() / "Library/Caches/blacksm
 W, H, FPS, RATE = 1080, 1920, 30, 48000
 SERIF = str(GAME / "assets/fonts/Hahmlet-Variable.ttf")
 INK, GOLD = (255, 249, 238), (243, 217, 176)
-# 말하는 사람의 이름과 색(scripts/story/names.gd 의 색을 조금 밝힌 것). 주인공의 이름은 가칭이라 영상에 적지 않습니다
-WHO = {"hero": ("소년", (255, 190, 130)), "reed": ("리드", (160, 216, 232)), "elf": ("엘프", (190, 232, 198)), "priest": ("성직자", (244, 222, 160)), "chief": ("하겐", (240, 130, 116)),
-       "boss": ("대장 오크", (190, 226, 130)), "orcs": ("오크들", (190, 226, 130)), "runt": ("졸개 오크", (190, 226, 130)), "axe": ("도끼 오크", (190, 226, 130)), "guard": ("보초", (214, 190, 170)), "": ("", INK)}
+# 말하는 사람의 이름과 색(scripts/story/names.gd 의 색을 조금 밝힌 것). 주인공은 대장장이에게 이름을 말하기 전까지(ember 편) 소년(hero)이고, 그 뒤로는 모루(moru)입니다
+WHO = {"hero": ("소년", (255, 190, 130)), "moru": ("모루", (255, 190, 130)), "reed": ("리드", (160, 216, 232)), "elf": ("엘프", (190, 232, 198)), "priest": ("성직자", (244, 222, 160)), "chief": ("하겐", (240, 130, 116)),
+       "boss": ("대장 오크", (190, 226, 130)), "orcs": ("오크들", (190, 226, 130)), "runt": ("졸개 오크", (190, 226, 130)), "axe": ("도끼 오크", (190, 226, 130)), "guard": ("보초", (214, 190, 170)),
+       "smith": ("대장장이", (208, 217, 226)), "innkeeper": ("여관 주인", (246, 178, 164)), "granny": ("방앗간 할머니", (222, 196, 236)), "kid": ("빵집 막내", (248, 221, 134)), "baker": ("빵집 주인", (240, 206, 152)),
+       "herbalist": ("약초 할아버지", (188, 216, 152)), "merchant": ("잡화 상인", (156, 220, 202)), "bandit": ("졸개", (228, 172, 136)), "pot": ("냄비 쓴 졸개", (228, 172, 136)), "": ("", INK)}
 SUB_Y, SUB_WIDE = 1395, 800         # 자막의 가운데. 쇼츠 화면의 아래쪽 설명과 오른쪽 단추에 가리지 않는 자리입니다
 # 빛깔: glow 밝은 곳이 번지는 정도, edge 가장자리가 어두워지는 정도, warm 따뜻하게(+) 차갑게(-), fade 옅게 바래는 정도, blur 흐림, lift 어두운 곳을 밝히는 정도(0.2 면 감옥처럼 어두운 데도 휴대폰에서 보임)
 MOODS = {
@@ -95,10 +103,15 @@ def shoot(name, film, again=False):
     fps = film.get("fps", FPS)
     command = [str(GAME / "tests/godot.sh"), "--behind", "--path", str(CACHE / "stage" / f"{film['size'][0]}x{film['size'][1]}"), "--fixed-fps", str(fps), "--quit-after", str(int(film["sec"] * fps) + 60),
                "--write-movie", str(out / "movie.avi"), "--", *film["args"], "--promo", f"--story={out / 'plan.json'}", f"--frames={out}"]
+    wrong = lambda: [line for line in (out / "log.txt").read_text().splitlines() if "STORY 식" in line or "SCRIPT ERROR" in line or "Parse Error" in line]
     with open(out / "log.txt", "w") as log:
-        subprocess.run(command, stdout=log, stderr=subprocess.STDOUT)
-    text = (out / "log.txt").read_text()
-    bad = [line for line in text.splitlines() if "STORY 식" in line or "SCRIPT ERROR" in line or "Parse Error" in line]
+        game = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
+        while game.poll() is None:        # 잘못된 식이 있으면 끝까지 기다리지 않고 그칩니다
+            time.sleep(0.5)
+            if wrong():
+                game.terminate()
+                game.wait()
+    text, bad = (out / "log.txt").read_text(), wrong()
     count = len(list(out.glob("f*.webp")))
     if bad or not count:
         raise SystemExit(f"{name}: 찍지 못했습니다({count}장)\n" + "\n".join(bad[:12] or text.splitlines()[-12:]))
@@ -383,8 +396,8 @@ def frame(story, index):
     cut = cuts[k]
     image = cut_frame(story, cut, now - cut["at"])
     mix = cut.get("mix", 0)
-    if k and now - cut["at"] < mix:       # 앞 컷이 아직 비칩니다
-        part = (now - cut["at"]) / mix
+    if k and mix and now - cut["at"] < mix:       # 앞 컷이 아직 비칩니다
+        part = max(now - cut["at"], 0) / mix
         image = Image.blend(cut_frame(story, cuts[k - 1], now - cuts[k - 1]["at"]), image, part * part * (3 - 2 * part))
     image = veil(story, image, now, False)
     if story.get("scrim", 0.34):
@@ -442,11 +455,25 @@ def mix(story):
         done = json.loads((folder / "done").read_text())
         end = cuts[k + 1]["at"] + max(cuts[k + 1].get("mix", 0), 0.12) if k + 1 < len(cuts) else total
         add(audio(folder / "sound.wav", cut.get("from", 0.0) - done["first"], end - cut["at"]), cut["at"], gain, max(cut.get("mix", 0), 0.05), max(cuts[k + 1].get("mix", 0), 0.12) if k + 1 < len(cuts) else 0.8)
+    for name, at, seconds, gain in story.get("airs", []):
+        one = audio(GAME / f"assets/sfx/{name}.ogg", 0, 60)
+        long = round(min(seconds, total - at) * RATE)
+        add(np.tile(one, (long // len(one) + 1, 1))[:long].copy(), at, gain, 1.0, 1.0)
     for row in story.get("sounds", []):
         path, at, gain = row[:3]
         path = Path(path) if "/" in str(path) else GAME / f"assets/sfx/{path}.ogg"
         add(audio(path, 0, 60), at, gain, 0.005, 0.05)
     return sound
+
+
+def loudness(sound):
+    """소리 전체의 크기(LUFS)."""
+    told = subprocess.run(["ffmpeg", "-hide_banner", "-f", "f32le", "-ac", "2", "-ar", str(RATE), "-i", "-", "-af", "ebur128", "-f", "null", "-"], input=sound.tobytes(), capture_output=True).stderr.decode()
+    return float(told.rsplit("I:", 1)[1].split("LUFS")[0])
+
+
+def told_of(story, sound):
+    return "음악 위로 솟는 효과음: " + (", ".join(f"{at:.1f}초(+{over}dB)" for at, over in jutting(story, sound)) or "없음")
 
 
 def jutting(story, sound):
@@ -455,6 +482,34 @@ def jutting(story, sound):
     level = lambda clip: np.array([10 * np.log10((clip[k:k + step] ** 2).mean() + 1e-9) for k in range(0, len(clip) - step + 1, step)])
     whole, music = level(sound), level(mix({**story, "cuts": [], "sounds": []}))
     return [(k / 2, round(float(whole[k] - music[k]))) for k in range(len(whole)) if whole[k] - music[k] > 6 and whole[k] > np.median(whole)]
+
+
+@lru_cache(maxsize=1)
+def spoken():
+    """게임에 나오는 모든 말(맵 json 의 글과 스크립트에 적힌 글). 띄어쓰기와 줄바꿈은 뺍니다."""
+    found = []
+
+    def dig(what):
+        if isinstance(what, str):
+            found.append(what)
+        for one in what.values() if isinstance(what, dict) else what if isinstance(what, list) else []:
+            dig(one)
+
+    for path in (GAME / "assets/map").glob("*.json"):
+        dig({k: v for k, v in json.loads(path.read_text()).items() if k not in ("props", "walk", "picture")})
+    for path in (GAME / "scripts").rglob("*.gd"):
+        found += re.findall(r'"((?:[^"\\]|\\.)*)"', path.read_text())
+    return {re.sub(r"\s|\\n", "", text) for text in found if re.search("[가-힣]", text)}
+
+
+def strays(story):
+    """게임의 대사와 글자가 다른 자막 [(때, 말), ...]. 앞이나 뒤나 가운데의 문장을 뺀 것은 봐줍니다(줄이는 것은 됨)."""
+    out = []
+    for start, _, text in [(a, b, t) for a, b, _, t in story.get("lines", [])] + [(a, b, t) for a, b, kind, t, *_ in story.get("cards", []) if kind == "hook"]:
+        parts = [part for part in re.split(r"(?<=[.?!…,])(?![.?!…,])", re.sub(r"\s", "", text)) if part]
+        if not any(all(part in line for part in parts) for line in spoken()):
+            out.append((start, text.replace("\n", " ")))
+    return out
 
 
 def load(name):
@@ -476,14 +531,25 @@ def main():
     flags = [a for a in sys.argv[2:] if a.startswith("--")]
     out = Path(next((a for a in sys.argv[2:] if not a.startswith("--")), ART / f"shorts/story/{name}.mp4"))
     story = load(name)
+    for at, text in strays(story):
+        print(f"게임에 없는 말입니다: {at:.1f}초 {text}")
+    if "--lines" in flags:
+        return
     only = next((f.split("=")[1].split(",") for f in flags if f.startswith("--film=")), None)
     for size in {tuple(f["size"]) for f in story["films"].values()}:
         stage(size)
     films = {n: f for n, f in story["films"].items() if only is None or n in only}
-    with ThreadPoolExecutor(2) as pool:       # 게임을 한꺼번에 둘까지 띄웁니다
+    with ThreadPoolExecutor(1 if "--solo" in flags else 2) as pool:
         for told in pool.map(lambda one: shoot(one[0], one[1], "--again" in flags), films.items()):
             print(told, flush=True)
     if "--shoot" in flags:
+        return
+    if "--sound" in flags:
+        sound = mix(story)
+        path = CACHE / f"{name}.wav"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ac", "2", "-ar", str(RATE), "-i", "-", str(path)], input=sound.tobytes(), check=True)
+        print(f"{path}  {len(sound) / RATE:.2f}초  소리 {loudness(sound):.1f} LUFS")
+        print(told_of(story, sound))
         return
     total = round(story["sec"] * FPS)
     still = next((f.split("=")[1] for f in flags if f.startswith("--still=")), None)
@@ -526,15 +592,14 @@ def main():
     listing.write_text("".join(f"file '{Path(p).resolve()}'\n" for p in parts))
     # 유튜브가 맞추는 크기(-14 LUFS)에 가깝게 올리고, 넘치는 순간만 누릅니다
     sound = mix(story)
-    loud = subprocess.run(["ffmpeg", "-hide_banner", "-f", "f32le", "-ac", "2", "-ar", str(RATE), "-i", "-", "-af", "ebur128", "-f", "null", "-"], input=sound.tobytes(), capture_output=True).stderr.decode()
-    level = float(loud.rsplit("I:", 1)[1].split("LUFS")[0])
+    level = loudness(sound)
     gain = min(max(story.get("loud", -15.0) - level, -20), 20)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-f", "f32le", "-ac", "2", "-ar", str(RATE), "-i", "-", "-map", "0:v", "-map", "1:a", "-c:v", "copy",
                     "-af", f"volume={gain:.2f}dB,alimiter=limit=0.89:level=false", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(out)], input=sound.tobytes(), check=True)
     for p in [*parts, listing]:
         Path(p).unlink()
     print(f"{out}  {total / FPS:.2f}초  소리 {level:.1f} → {level + gain:.1f} LUFS")
-    print("음악 위로 솟는 효과음:", ", ".join(f"{at:.1f}초(+{over}dB)" for at, over in jutting(story, sound)) or "없음")
+    print(told_of(story, sound))
 
 
 if __name__ == "__main__":

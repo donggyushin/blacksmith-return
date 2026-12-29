@@ -4,6 +4,8 @@ extends Node
 ##   eye    카메라가 볼 자리 [[초, x, y, 잇는 법], ...]. 자리는 정수로 맞추고 크기는 늘 1 입니다. 다가가고 물러나는 것은 story.py 가 찍은 장을 오려서 합니다
 ##   acts   [[초, "식"], ...]. 식은 Godot 의 Expression 이고, NAMES 에 적은 이름과 이 파일의 함수(put, stand, look, sit, hide, ...)를 부를 수 있습니다
 ##   every  매 장마다 부르는 식
+##   tell   표로 움직이는 맵(첫 마을과 여관. world/town.gd)의 장면을 때맞춰 틉니다 [[초, [줄, ...]], ...]. 줄은 게임의 표와 같은 모양이고(tools/promo/town.py 가 맵 json 에서 꺼냄), 말하는 줄에는 다섯째 칸에 머무는 초를 적습니다.
+##          말할 때마다 기록에 "STORY say <초> <말>" 이 남습니다. 저절로 시작하는 장면은 그칩니다
 ##   track  eye 대신, 사람들을 따라가는 카메라 [[이름, ...], 옆으로, 아래로]. 그 사람들의 가운데에서 그만큼 떨어진 자리를 봅니다. 찍은 장마다의 정확한 자리는 eye.json 에 적어 story.py 가 읽습니다
 ##   bot    싸움을 시험 봇에게 맡깁니다 [시험의 이름(chief, flail), 그때부터]
 ##   press  대화 창의 말을 넘기는 때 [초, ...]. 비우면 넘기지 않습니다
@@ -11,7 +13,7 @@ extends Node
 ##   skip, sec  저장하지 않는 앞부분과, 끝나는 때
 ## 화면 틀, 안내, 이름표, 검은 띠, 대화 창, 말풍선, 배경음악은 감춥니다(show 에 적은 것은 남김). 효과음은 --write-movie 가 녹음합니다.
 
-const NAMES := ["world", "hero", "ferry", "camp", "folk", "reed", "ending", "Sound"]
+const NAMES := ["world", "hero", "ferry", "camp", "folk", "reed", "ending", "Sound", "town", "stage"]
 
 var world: Fight
 var _plan := {}
@@ -21,12 +23,16 @@ var _folder := ""
 var _saving: Array[int] = []
 var _pressed := 0
 var _said := ""
+var _heard: Array[String] = []
 var _beat := ""           # 게임의 연출이 지금 어느 마디인지. 바뀔 때마다 기록에 적어, 자를 자리를 찾습니다
 var _held := {}            # hold_frame 으로 붙잡아 둔 [사람, 동작, 장]
 var _exact := Vector2.ZERO # 이 장의 카메라가 정수로 맞추기 전에 보던 자리
 var _eyes: Array = []
 var _bot: Node
 var _lean := Vector2.ZERO  # 제자리에서 이쪽을 겨눕니다(slam)
+var _lap := 0.0            # 이어지는 망치질의 한 바퀴(hammering). 0 이면 치지 않습니다
+var _blow := 0.0           # 큰 망치가 다음에 닿을 때
+var _tapped := false       # 그 앞의 작은 망치를 짚었는지
 
 
 func _ready() -> void:
@@ -71,14 +77,19 @@ func _exit_tree() -> void:
 func think(dt: float) -> Vector2:
 	if _time == 0.0:
 		Sound.music("")
-		world.coach.done = {"walk": true, "roll": true, "bag": true}
+		for card: String in Coach.CARDS:      # 안내는 모두 이미 본 것으로 칩니다. 처음 보는 예고에서 시간이 느려지지 않습니다
+			world.coach.done[card] = true
 	_time += dt
 	if _time > float(_plan.sec):
 		get_tree().quit()
 	while not _plan.get("acts", []).is_empty() and _plan.acts[0][0] <= _time:
 		_run(_plan.acts.pop_front()[1])
+	while not _plan.get("tell", []).is_empty() and _plan.tell[0][0] <= _time:
+		tell(_plan.tell.pop_front()[1])
 	for code: String in _plan.get("every", []):
 		_run(code)
+	if _lap > 0.0:
+		_keep_time()
 	var press: Array = _plan.get("press", [])
 	if _pressed < press.size() and press[_pressed] <= _time and world.dialog.open and not world.dialog.passed:
 		_pressed += 1
@@ -87,6 +98,10 @@ func think(dt: float) -> Vector2:
 	if world.dialog.showing() != _said:
 		_said = world.dialog.showing()
 		print("STORY say %.3f %s" % [_time, _said])
+	for word: String in world.speech.showing():      # 말풍선의 말은 감추지만, 언제 하는지는 적습니다
+		if not _heard.has(word):
+			_heard.append(word)
+			print("STORY say %.3f %s" % [_time, word])
 	var beat: String = "%s %s %s %s" % [world.ending.beat, world.grasp.beat, world.comeback.beat, world.lockup.beat]
 	if beat != _beat:
 		_beat = beat
@@ -114,10 +129,18 @@ func _process(_dt: float) -> void:
 	for bar: ColorRect in world.cinema._bars:
 		bar.visible = false
 	world.speech.visible = show.has("speech")
+	world.kiln.tally.visible = show.has("tally")      # 숯가마의, 되찾은 칼의 셈
 	for layer: CanvasItem in world.ending._cuts.values() + [world.ending._sparkle, world.ending._white, world.ending._title, world.ending._again, world.ending._black]:
 		layer.visible = false           # 일러스트와 어둠은 story.py 가 얹습니다
 	if world.ferry != null and world.ferry.panel != null:
 		world.ferry.panel.visible = show.has("panel")
+	if _in_town():
+		world.town.panel.visible = false
+		world.town.ledger.visible = show.has("ledger")
+		world.town.glass.visible = show.has("glass")
+		for id: String in ["bar", "shop"]:      # 박자의 막대와 가게의 나무판
+			if world.town.stage.get(id) is CanvasLayer:
+				world.town.stage.get(id).visible = show.has(id)
 	if not show.has("clear"):      # 나무 뒤를 지나갈 때 나무가 비치지 않게 합니다. 놀 때는 필요하지만 영상에서는 어색합니다
 		for prop: Prop in world.props:
 			if prop.hides(world.hero.position):
@@ -166,8 +189,7 @@ func _run(code: String) -> void:
 	if expression.parse(code, NAMES) != OK:
 		printerr("STORY 식을 읽지 못했습니다: ", code, "  ", expression.get_error_text())
 		return
-	var ferry = world.ferry
-	expression.execute([world, world.hero, ferry, ferry.camp, ferry.folk, ferry.folk.get("reed", world.guest), world.ending, Sound], self)
+	expression.execute([world, world.hero, world.ferry, world.ferry.camp, _folk(), _person("reed"), world.ending, Sound, world.town, world.town.stage], self)
 	if expression.has_execute_failed():
 		printerr("STORY 식이 실패했습니다: ", code, "  ", expression.get_error_text())
 
@@ -180,7 +202,16 @@ func _person(id: String) -> Object:
 			return world.chief()
 		"captive":
 			return world.lockup.captive
-	return world.ferry.folk.get(id, world.guest)
+	return _folk().get(id, world.guest)
+
+
+## 이 맵이 표로 움직이는지(첫 마을, 여관).
+func _in_town() -> bool:
+	return world.town != null and not world.town.folk.is_empty()
+
+
+func _folk() -> Dictionary:
+	return world.town.folk if _in_town() else world.ferry.folk
 
 
 ## 우두머리와의 싸움을 시험 봇의 솜씨로 합니다. 주인공은 쓰러지지 않습니다.
@@ -194,6 +225,74 @@ func _duel(dt: float) -> Vector2:
 		return Vector2.ZERO
 	_bot.set("_tap", _bot.get("_tap") - dt)
 	return _bot.call("_play", boss)
+
+
+# --- 첫 마을 ---
+
+## 줄들을 차례로 틉니다(tell). 대화 창은 열지 않고, 말은 story.py 가 자막으로 얹습니다. 빈 목록이면 저절로 시작하던 장면을 그치고 사람들을 그 자리에 세워 두기만 합니다.
+func tell(lines: Array) -> void:
+	var town := world.town
+	town._run += 1
+	var run: int = town._run
+	town._quiet()
+	town.playing = "film"      # 장면이 나오는 중으로 쳐야 주인공이 표대로 걷습니다
+	town._partner = ""
+	town._before = ""
+	town._turned.clear()
+	town._cast.assign([])
+	for line: Variant in lines:
+		if line is Array and not town._cast.has(line[0]):
+			town._cast.append(line[0])
+	world.over = true
+	world.hero.enter("idle")
+	world.ending.walk = Vector2.ZERO
+	for one: Traveler in town.folk.values():
+		one.halt()
+		one.following = false
+	for line: Variant in lines:
+		if line is Dictionary:
+			if not await town.happen(line, run):
+				return
+			continue
+		if line.size() > 2 and not await town.happen(line[2], run):
+			return
+		town._attend(line[0], line[3] if line.size() > 3 else "")
+		print("STORY say %.3f %s" % [_time, line[1]])
+		if not await town.wait(line[4] if line.size() > 4 else Speech.reading(line[1]), run, true):
+			return
+	print("STORY told %.3f" % _time)
+
+
+## 저절로 흐르던 움직임(Tween)을 모두 그칩니다. 연출이 천천히 다가가는 그림을 한자리에 붙잡아 두고 찍을 때 씁니다(다락방의 밤).
+func still() -> void:
+	for one: Tween in get_tree().get_processed_tweens():
+		one.kill()
+
+
+## 밤의 대장간에서 두 사람이 망치를 주고받고 리드가 풀무를 밟습니다. 큰 망치는 first 초부터 lap 초마다, 작은 망치는 그 반 박 앞에 닿으므로 곡의 박에 맞출 수 있습니다. burn 은 화덕의 불입니다.
+func hammering(first := 1.0, lap := 1.2, burn := 1.2) -> void:
+	var stage = world.town.stage
+	stage._line_up()
+	stage._to_bellows()
+	stage.forge.lay(true)
+	stage.forge.burn(burn)
+	stage.mode = "listen"      # 게임의 박자는 쉬게 합니다
+	stage._raise = true
+	_lap = lap
+	_blow = first
+	stage._tap_next = stage._t + maxf(first - lap * 0.5 - _time, 0.0)
+
+
+func _keep_time() -> void:
+	var stage = world.town.stage
+	if not _tapped and _time >= _blow - _lap * 0.5 - 0.001:
+		_tapped = true
+		stage._tap()
+		stage._tap_next = stage._t + _lap
+	if _time >= _blow - 0.001:
+		_tapped = false
+		_blow += _lap
+		stage._strike(false)
 
 
 # --- 식에서 부르는 함수 ---
@@ -327,6 +426,13 @@ func beat_foes() -> void:
 ## 장면의 표(맵 json 의 싸움)에서 그 칸을 바꿉니다. 장면이 시작되기 전에 부릅니다.
 func rewrite(fight: int, scene: String, key: String, value: Variant) -> void:
 	world._data.fights[fight][scene][key] = value
+
+
+## 숯가마의 세 싸움을 다 이긴 것으로 치고, 항복한 졸개들이 줄지어 앉는 장면을 엽니다(--map=kiln --fight=2). home 이면 그 장면도 끝난 것으로 치고, 꾸러미를 안고 산등성이 길을 내려가는 데부터입니다.
+func win_kiln(home := false) -> void:
+	world.save._win()
+	if home:
+		world.kiln._mark()
 
 
 ## 우두머리와 바로 맞붙습니다. 앞의 장면은 이미 본 것으로 칩니다. heat 는 대검의 열입니다.
