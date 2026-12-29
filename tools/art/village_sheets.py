@@ -1,4 +1,4 @@
-"""첫 마을의 사람들과, 그 이야기에 쓰는 후치와 리드의 동작을 PixelLab 에서 내려받은 장으로 게임 시트로 묶습니다.
+"""첫 마을의 사람들과, 그 이야기에 쓰는 주인공과 리드의 동작을 PixelLab 에서 내려받은 장으로 게임 시트로 묶습니다.
 
     uv run --no-project --with pillow --with numpy --with scipy python -I tools/art/village_sheets.py [이름[/동작]...] [--look <그림>]
 
@@ -72,7 +72,7 @@ SHEETS = {
     ("reed", "unbelt"): {"from": "reed_idle", "clip": "unbelt", "like": ("reed", "idle"), "turn": TURNED, "only": ["north"]},      # 허리의 칼을 풀어 벽에 거는 높이까지 듦
     ("reed", "write"): {"from": "reed_write", "clip": "write", "like": ("reed", "idle"), "turn": TURNED},      # 장부에 줄을 그음
     ("reed_bare", "pedal"): {"from": "reed_bare", "clip": "pedal", "like": ("reed", "idle"), "turn": TURNED},      # 풀무 밟기
-    # 후치의 연기
+    # 주인공의 연기
     ("hero_bare", "brush"): {"from": "hero_bare_state", "clip": "brush", "like": ("hero_bare", "idle"), "alone": True, "only": ["west", "east"]},      # 모루의 먼지를 쓸어 봄
     ("hero_bare", "offer"): {"from": "hero_offer", "clip": "offer", "like": ("hero_bare", "idle")},      # 칼을 두 손으로 내밂
     ("hero_bare", "stagger"): {"from": "hero_hammer", "clip": "stagger", "like": ("hero_bare", "idle"), "only": ["west", "east"]},      # 큰 망치를 받다가 휘청

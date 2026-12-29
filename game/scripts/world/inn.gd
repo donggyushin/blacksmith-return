@@ -248,7 +248,7 @@ func _make_bed(who: String, parent: Node, at: Vector2, tint := Color.WHITE) -> v
 	_beds[who] = one
 
 
-## 침대의 모습을 바꿉니다: sleep, awake, sit(후치가 벌떡 일어나 앉음), pillow(리드가 베개를 뒤집어씀).
+## 침대의 모습을 바꿉니다: sleep, awake, sit(주인공이 벌떡 일어나 앉음), pillow(리드가 베개를 뒤집어씀).
 func _lay(who: String, how: String) -> void:
 	_beds[who].texture = load(ART % ("bed_%s_%s" % [who, how]))
 

@@ -85,10 +85,10 @@ HALL = {
             {"edge": [200, 640, 64], "until": "rooms", "say": [["innkeeper", "벌써 자려고요? 더 먹고 가요!"]]},
         ],
         "nudges": [
-            {"wait": 30, "until": "priest", "say": [["priest", "후치 님! 이쪽입니다! 자리를 맡아 뒀습니다!"]]},
+            {"wait": 30, "until": "priest", "say": [["priest", "모루 님! 이쪽입니다! 자리를 맡아 뒀습니다!"]]},
             {"wait": 30, "until": "innkeeper", "say": [["innkeeper", "손님, 뭐 좀 먹었어요? 이리 와요!"]]},
             {"wait": 30, "until": "kid", "say": [["kid", "형아, 번개 볼래요?"]]},
-            {"wait": 30, "until": "elf", "say": [["elf", "후치 님, 여기서 보면 집들이 다 보여요."]]},
+            {"wait": 30, "until": "elf", "say": [["elf", "모루 님, 여기서 보면 집들이 다 보여요."]]},
             {"wait": 25, "after": "rooms", "say": [["innkeeper", "계단은 저쪽이에요. 푹 자요!"]]},
         ],
     },

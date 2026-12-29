@@ -675,7 +675,7 @@ func _forge() -> void:
 		_check("칼을 거는 도중('%s')에 껐으면, 다시 꾸러미를 안고 길에 서 있다 %s" % [line, now], now.안은_것 and now.벽.count("") == 12 and now.화덕 == 0.0 and now.옷 == ["smith", "reed"] and now.몸짓 == "wipe" and now.켜진_집 == ["smithy"] \
 			and world.town.folk.reed.following and world.hero.position.distance_to(Vector2(2100, 2300)) < 30.0 and not world.over)
 	world.hero.position = _inside("twelfth")
-	for when: Array in [["불을 풀기를 기다릴 때", func() -> bool: return world.town.stage.mode == "light"], ["큰 망치를 받은 뒤", func() -> bool: return world.dialog.showing() == "후치요!"]]:
+	for when: Array in [["불을 풀기를 기다릴 때", func() -> bool: return world.town.stage.mode == "light"], ["큰 망치를 받은 뒤", func() -> bool: return world.dialog.showing() == "모루요!"]]:
 		await _cut(when[1])
 		await _bright("fire")
 		var now := _workshop()

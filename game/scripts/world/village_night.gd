@@ -448,7 +448,7 @@ func _apron(run: int) -> bool:
 	return await _frames(smith, 0, 8, 1.3, run)
 
 
-## 후치가 불의 대검을 듭니다. 아직 벌겋게 달아 있습니다.
+## 주인공이 불의 대검을 듭니다. 아직 벌겋게 달아 있습니다.
 func _bring_fire(run: int) -> bool:
 	var smith: Traveler = town.folk.smith
 	var hero := world.hero
@@ -540,7 +540,7 @@ func _roar() -> void:
 
 # --- 망치 ---
 
-## 대검을 넣은 후치에게 대장장이가 큰 망치를 내밉니다.
+## 대검을 넣은 주인공에게 대장장이가 큰 망치를 내밉니다.
 func _offer(run: int) -> bool:
 	var hero := world.hero
 	var smith: Traveler = town.folk.smith
@@ -1021,7 +1021,7 @@ func _strike_out(run: int) -> bool:
 	return await town.wait(1.0, run, true)
 
 
-## 갈아 놓은 후치의 칼을 건넵니다.
+## 갈아 놓은 주인공의 칼을 건넵니다.
 func _honed(run: int) -> bool:
 	var smith: Traveler = town.folk.smith
 	world.dialog.close()

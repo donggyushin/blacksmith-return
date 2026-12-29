@@ -1,5 +1,5 @@
 class_name Names
-## 인물의 이름표. 대화 창에 뜨는 이름은 여기에만 적습니다(기획서 14장의 주의: 주인공의 이름은 가칭이고, 공개하기 전에 다시 정합니다).
+## 인물의 이름표. 대화 창에 뜨는 이름은 여기에만 적습니다. 주인공의 이름은 모루입니다(기획자, 2026-12-29. 쇠를 올려놓고 두드리는 그 모루).
 ## 대사에는 이 표의 열쇠("hero", "chief", "reed")를 적습니다. title 은 우두머리의 체력 막대에 이름 앞에 붙는 말입니다. 오크들의 이름은 아직 정하지 않아 하는 일로 적습니다.
 ##
 ## 이름을 듣기 전에는 하는 일(role)로 나옵니다. 누가 그 이름을 입에 올리면(대화 창과 말풍선의 글에 name 이 나오면) 그 순간부터 이름으로 나옵니다(기획자, 2026-12-29).
@@ -7,7 +7,7 @@ class_name Names
 ## since 는 들어설 때 이미 이름을 알고 있는 첫 맵입니다. 이름을 말하는 장면을 지나온 옛 기록이나, 그 맵만 열어 해 볼 때 씁니다.
 
 const WHO := {
-	"hero": {"name": "후치", "color": Color("f0a35a"), "left": true},
+	"hero": {"name": "모루", "color": Color("f0a35a"), "left": true},
 	"chief": {"name": "하겐", "role": "우두머리", "since": "jail", "title": "도적 우두머리", "color": Color("c9584a"), "left": false},      # 공터의 졸개가 떠드는 말에서
 	"reed": {"name": "리드", "role": "감옥 당번", "since": "burrow", "color": Color("7fb8c9"), "left": false},      # 감옥 문이 열린 뒤 서로 이름을 말함
 	"elf": {"name": "에일라", "role": "엘프", "since": "village", "color": Color("a9d8b0"), "left": false},      # 나루터에서 천막을 치기 전에
