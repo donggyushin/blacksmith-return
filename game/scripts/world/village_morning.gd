@@ -7,7 +7,7 @@ const FAR := 2600.0                  # 망치 소리가 여관 앞에서도 들�
 const BELL := Vector2(756, 346)      # 여관의 그림(inn_house) 안에서, 처마의 빈 고리
 const BELL_TALL := 38                # 종의 키. 고리와 간판 사이에 들어가게 줄입니다
 const SWING := {"beat": 2.7, "reach": 34.0, "rise": 9.0, "link": 46}      # 그네가 한 번 갔다 오는 시간, 앞뒤로 움직이는 만큼, 끝에서 떠오르는 만큼, 사슬 그림이 되풀이되는 길이
-const SEAT := 40.0                   # 앉은 그림(elf/swing)의 발 자리에서 엉덩이까지
+const SEAT := 60.0                   # 앉은 그림(elf/swing)의 발 자리에서 엉덩이까지
 const HORSE := "res://assets/ui/%s.png"
 
 var hooks := Hooks.new()

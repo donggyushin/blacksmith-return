@@ -23,7 +23,7 @@ SIDE = {"SE": "E", "NE": "E", "NW": "-E", "W": "-E", "SW": "-E"}      # 옆모�
 SHEETS = {
     "hero_bare/stretch": {"S": ("hero_stretch/frames", range(17))},      # 자고 일어나 기지개를 켬
     "smith_apron/work": {"W": ("smith_work/work_W", [0, 1, 2, 3, 3, 4, 5, 7, 9, 11, 12, 13, 15])} | {d: "-W" if d in ("N", "NE", "E", "SE") else "W" for d in ROWS if d != "W"},      # 모루에 작은 망치질. 일곱째 장(6)에서 닿습니다
-    "elf/swing": {"S": ("swing/frames", range(1, 17))},      # 그네에 앉아 발을 흔듦. 앉은 자리는 칸의 (128, 160) 입니다
+    "elf/swing": {"S": ("swing/small", range(1, 17))},      # 그네에 앉아 발을 흔듦. 앉은 자리는 칸의 (128, 140) 입니다. 머리와 몸통은 서 있는 그림의 것이라 크기가 같습니다
     "porter/idle": {"S": ("bandits/sack/idle_S", range(8)), "E": ("bandits/sack/idle_E", range(8)), "N": ("bandits/sack/idle_N", range(8))} | SIDE,      # 숯 자루를 멘 졸개
     "porter/walk": {"S": ("bandits/sack/walk_S", range(3, 15)), "E": ("bandits/sack/walk_E", range(1, 10)), "N": ("bandits/sack/walk_N", range(1, 14))} | SIDE,
 }
