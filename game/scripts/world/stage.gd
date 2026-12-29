@@ -10,6 +10,9 @@ extends Node
 ##               Sound.play("door_shut")
 ##               return await town.wait(0.4, run)
 ##       return true
+##
+## 여기서 직접 시키는 몸짓(motion, dress, staged)은 표에 없어 틀이 미리 알지 못합니다. 일의 이름마다 처음 쓰는 시트를 SHEETS 로 적어 두면, 쓰기 조금 전에 뒤에서 읽어 둡니다(rehearsal.gd).
+##   const SHEETS := {"hang": ["smith/look", "smith/hang"]}
 
 var town: Town
 var world: Fight

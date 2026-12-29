@@ -141,6 +141,8 @@ func step(dt: float) -> void:
 		tally.put(world.tandem.swords())
 	elif beat != "after":
 		tally.set_to(world.tandem.swords())
+	else:      # 곧 꾸러미를 안습니다. 안는 순간에 읽으면 멈칫합니다
+		Figure.warm("hero_bare", "carry")
 	if world.fight > _last() and world.hero.alive():
 		if beat == "" and not done():
 			_after(_rules.after)

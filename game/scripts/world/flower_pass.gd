@@ -17,11 +17,8 @@ const PERCH := 60.0              # 돌담 위에 올라앉은 에일라의 높�
 const EDGE := Vector2(26, -86)   # 비춰 보는 칼(hone_look)의 발에서 잰 칼날의 끝
 const SKY := Vector2(4700, 900)  # 밤의 끝에 카메라가 올려다보는 자리
 const LIFT := 250.0              # 그때 하늘을 더 올려다보는 만큼(vista.gd 의 tilt)
-const NIGH := 1500.0             # 싸움을 다 마치고 이 줄보다 북쪽에 있으면 고갯마루에 올라선 것이라, 곧 야영지입니다
-## 고갯마루를 걷는 동안 뒤에서 미리 읽어 둘 시트(쓰는 차례). 처음 쓰는 순간에 읽으면 큰 창에서 45~75ms 씩 멈칫합니다. 로딩 화면이 읽은 것은 맵이 열리면 놓아 버립니다.
-const COLD := ["priest/walk", "priest/down", "priest/rise", "hero_bare/idle", "hero_bare/run", "reed/inspect", "priest/stir", "priest/hug", "priest/gulp", "priest/empty",
-	"reed/walk", "elf/walk", "reed/sit", "elf/sit", "priest/sit", "hero_bare/sit", "hero_bare/eat", "reed/eat", "elf/eat",
-	"hero_bare/hone", "hero_bare/hone_rest", "reed/sit_feed", "hero_bare/hone_look", "hero_bare/hone_give", "reed/sit_take"]
+## 여기서 직접 시키는 몸짓. 틀이 쓰기 조금 전에 뒤에서 읽어 둡니다(rehearsal.gd). 나머지는 표에서 저절로 찾습니다.
+const SHEETS := {"hone": ["hero_bare/hone"], "feed": ["reed/sit_feed"], "rest": ["hero_bare/hone_rest"], "look": ["hero_bare/hone_look"], "give": ["hero_bare/hone_give"], "take": ["reed/sit_take"]}
 
 var _act := ""                   # 칼을 만지는 모루의 동작과 장. "" 이면 틀(town.gd)이 정합니다
 var _frame := 0
@@ -35,7 +32,6 @@ var _singing := false
 var _log: Sprite2D
 var _glint := Node2D.new()
 var _glint_t := -1.0
-var _cold := COLD.duplicate()
 var _moves: Array[Tween] = []    # 기다리지 않고 저절로 이어지는 움직임들
 
 
@@ -89,8 +85,6 @@ func act(what: String, run: int) -> bool:
 
 func step(dt: float) -> void:
 	_mind_birds()
-	if not _cold.is_empty() and (town.did("arrive") or town.on() and world.hero.position.y < NIGH) and Figure.warm(_cold[0].get_slice("/", 0), _cold[0].get_slice("/", 1)):
-		_cold.pop_front()
 	if _honing:
 		_hone_on(dt)
 	if _act != "":

@@ -25,6 +25,15 @@ const SLACK := [0.42, 0.13, 0.30]       # 봐주는 폭: 사이의 이만큼, �
 const LONG := 7.0                # 이만큼 치지 않으면 다시 짚어 줍니다
 const DUET := [0.0, 0.46, 1.16]  # 이어지는 망치질의 한 바퀴: 짚는 때, 치는 때, 한 바퀴의 시간
 const FAR := 3000.0              # 망치 소리가 온 마을에 들립니다
+## 여기서 직접 시키는 몸짓. 일마다 그때 처음 쓰는 것을 적어 두면, 틀이 쓰기 조금 전에 뒤에서 읽어 둡니다(rehearsal.gd).
+const SHEETS := {
+	"caught": ["smith/run", "smith/walk"], "set_down": ["hero_bare/run"], "hang": ["smith/look", "smith/hang"],
+	"empty": ["reed/run", "reed/walk", "reed/unbelt", "reed_bare/idle"], "draw": ["reed_bare/run", "reed_bare/walk"], "hands": ["smith/hands"],
+	"apron": ["smith_apron/idle", "smith_apron/forge"], "great": ["hero_great/idle"],
+	"light": ["smith_apron/run", "smith_apron/walk", "hero_great/run", "hero_great/overhead", "hero_great/slam"],
+	"offer": ["smith_apron/big"], "sledge": ["hero_bare/stagger"], "anvil": ["smith_apron/tap", "hero_bare/hammer"], "beat": ["reed_bare/pedal"],
+	"belt": ["reed/unbelt", "reed/write"], "honed": ["smith_apron/give"], "pay": ["hero_bare/offer"],
+}
 
 var hooks := Hooks.new()
 var forge := Forge.new()

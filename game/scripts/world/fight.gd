@@ -349,16 +349,17 @@ func _ready() -> void:
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--pace"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--pace", "--hitch"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
-			if arg != "--keys":
+			if not arg in ["--keys", "--hitch"]:      # 이 둘은 주인공을 움직이지 않습니다
 				_bot = test
 	if _data.fights.any(func(rules: Dictionary) -> bool: return rules.enemies.any(func(foe: Array) -> bool: return foe[0] == "chief_flail")):
 		FlailChief.warm()
 	restart()
 	add_child(save)      # 맵이 처음 모습으로 열린 뒤에 붙입니다
+	Rehearsal.coat.call_deferred(self)      # 풀밭의 재질은 이 프레임의 끝에 입혀집니다(ground.gd 의 _lean)
 
 
 static func _point(pair: Array) -> Vector2:
