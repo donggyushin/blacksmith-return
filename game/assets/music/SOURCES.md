@@ -11,8 +11,9 @@
 | `world_op2.ogg` | [World_OP2](https://peritune.com/blog/2020/10/09/world_op2/) | PeriTune | 시작 화면, 막힌 굴 입구가 무너진 뒤 | CC BY 4.0 | 끊기지 않게 되풀이되도록 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0 끝 118 겹침 8) |
 | `the_summoning.ogg` | [The Summoning](https://www.scottbuckley.com.au/library/the-summoning/) | Scott Buckley | 우두머리가 나타나는 두 장면(첫 만남, 철퇴를 들고 돌아옴) | CC BY 4.0 | 처음의 105초만 쓰고, 끊기지 않게 되풀이되도록 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0 끝 105 겹침 6) |
 | `world_op2_box.ogg` | [World_OP2 (Music Box)](https://peritune.com/blog/2020/10/09/world_op2/) | PeriTune | 우두머리를 가두는 감옥, 우두머리의 방, 첫 마을의 여관 | CC BY 4.0 | 고치지 않음(만든 사람이 주는 반복판 그대로) |
-| `overworld_folk.ogg` | [OverWorld_Folk](https://peritune.com/blog/2021/02/22/overworld_folk/) | PeriTune | 나루터까지 가는 길, 첫 마을의 이튿날(장보기) | CC BY 4.0 | 같은 가락이 두 번 나오는 곡이라, 되돌아갈 자리에서 꼭 한 바퀴 뒤에서 자름(`tools/sound/loop_repeat.py`, 한 바퀴 75 되돌아갈 자리 22) |
+| `overworld_folk.ogg` | [OverWorld_Folk](https://peritune.com/blog/2021/02/22/overworld_folk/) | PeriTune | 나루터까지 가는 길, 첫 마을의 이튿날(식은 대장간을 나선 뒤)과 셋째 날의 시작 | CC BY 4.0 | 같은 가락이 두 번 나오는 곡이라, 되돌아갈 자리에서 꼭 한 바퀴 뒤에서 자름(`tools/sound/loop_repeat.py`, 한 바퀴 75 되돌아갈 자리 22) |
 | `whistling_winds.ogg` | [Whistling_Winds](https://peritune.com/blog/2024/07/11/whistling_winds/) | PeriTune | 하늘 나루터 | CC BY 4.0 | 고치지 않음(만든 사람이 주는 반복판 그대로) |
+| `village_fete.ogg` | [Village_Fete](https://peritune.com/blog/2024/04/12/village_fete/) | PeriTune | 첫 마을의 이튿날(장보기). 기획자가 넣자고 함(2026-12-29) | CC BY 4.0 | 고치지 않음(만든 사람이 주는 반복판 그대로) |
 | `night_lullaby.ogg` | [A Dragon's Lullaby](https://www.scottbuckley.com.au/library/a-dragons-lullaby-2023/) (2023) | Scott Buckley | 하늘 나루터의 건너편에서 자는 밤, 첫 마을 여관의 다락방에서 자는 밤 | CC BY 4.0 | 앞의 157.5초를 써서 처음 9초와 겹쳐 되풀이되게 자름(`tools/sound/loop_bgm.py`, 되돌아갈 자리 9). **제안, 듣지 않음** |
 | `with_these_hands.ogg` | [With These Hands](https://www.scottbuckley.com.au/library/with-these-hands/) | Scott Buckley | 첫 마을의 밤, 화덕에 불을 붙인 뒤부터 망치질이 끝날 때까지. **제안, 듣지 않음** | CC BY 4.0 | 끊기지 않게 되풀이되도록 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0 끝 301 겹침 4.6) |
 | `echoes_of_home.ogg` | [Echoes of Home](https://www.scottbuckley.com.au/library/echoes-of-home/) | Scott Buckley | 첫 마을의 첫날(마을이 처음 보일 때부터)과 셋째 날(연기 오르는 온 마을이 보일 때부터). **제안, 듣지 않음** | CC BY 4.0 | 크게 들어오는 자리부터 쓰고 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 54.5 끝 286 겹침 5.6) |
@@ -39,6 +40,7 @@ http://creativecommons.org/licenses/by/4.0/
 "World_OP2 (Music Box)" PeriTune (https://peritune.com/)
 "OverWorld_Folk" PeriTune (https://peritune.com/), edited to loop
 "Whistling_Winds" PeriTune (https://peritune.com/)
+"Village_Fete" PeriTune (https://peritune.com/)
 Licensed under Creative Commons: By Attribution 4.0 License
 http://creativecommons.org/licenses/by/4.0/
 ```

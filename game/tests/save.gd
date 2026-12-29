@@ -527,7 +527,9 @@ func _village() -> void:
 	_check("첫날 밤이 끝나 다음 날로 넘어가는 도중에 껐어도 이튿날이 온다 (%s)" % world.place, world.place == "village_day")
 	world.hero.bag.earn(50)
 	await _go("village_day")
+	_check("이튿날은 새소리뿐인 조용한 아침으로 열린다 (%s)" % Sound.music_id, Sound.music_id == "")
 	await _settled_town("wake")
+	_check("장을 보러 나서면 장터의 곡이 흐른다 (%s)" % Sound.music_id, Sound.music_id == "village_fete")
 	await _same("이튿날 여관 앞")
 	await _trade(["haggle", "praise", "quit"])
 	_check("빵값을 깎아만 두고 나왔다", not world.town.did("bread") and world.town.story().deals.bread == 5 and not world.over)
@@ -543,7 +545,12 @@ func _village() -> void:
 	await _until(func() -> bool: return world.dialog.showing() == "……우리 집에도 이런 거 있었는데.")
 	await _reopen()
 	_check("대장간의 장면 도중에 껐으면 그 장면을 처음부터 다시 본다", not world.town.did("smithy") and not world.town._with("smith").is_empty() and world.town.folk.smith.motion == "carve")
-	for id: String in ["smithy", "outside", "villager_well", "kid"]:
+	world.hero.position = Vector2(2520, 2720)
+	await _frames(5)
+	world.town.play(world.town._with("smith"))
+	await _settled_town("smithy")
+	_check("식은 대장간을 나서면 장터의 곡이 그치고 다른 곡으로 바뀐다 (%s)" % Sound.music_id, Sound.music_id == "overworld_folk")
+	for id: String in ["outside", "villager_well", "kid"]:
 		world.town.mark(id)
 	await _frames(5)
 	await _same("표시 셋 가운데 둘을 본 뒤")
@@ -832,6 +839,7 @@ func _state() -> Dictionary:
 		"땅의 물건": world._pickups.map(func(pickup: Pickup) -> Vector2: return pickup.position),
 		"때": world.daylight.hour,
 		"집": world.homes.looks() if world.homes else {},
+		"곡": Sound.music_id if world.fight >= world._data.get("fights", []).size() else "",      # 싸움이 남아 있으면 견주지 않습니다. 이어 하면 싸움이 다시 시작될 때까지 맵의 곡이 흐릅니다
 	}
 
 

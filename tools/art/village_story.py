@@ -121,6 +121,11 @@ ARRIVAL = {"exits": [{"at": [3480, 1542], "near": 46, "to": "inn", "after": "thu
 }}
 
 # --- 이튿날, 낮 ---------------------------------------------------------------
+# 이튿날은 새소리뿐인 조용한 아침으로 열립니다. 장을 보러 나설 때 FETE 가 들어오고, 식은 대장간을 나설 때 FOLK 로 바뀝니다. 셋째 날 아침도 FOLK 로 엽니다(village.py)
+FETE = ["village_fete", -12.0, 0.0]
+FOLK = ["overworld_folk", -13.5, 23.0975]
+
+
 # 가게(scripts/world/village_day.gd). 열쇠는 그 가게의 장면의 id. 말을 잘 들으면 상인마다 약한 데가 보입니다
 def turn_away(hero, reed):
     """둘이 돌아서서 두 걸음 갑니다. 도로 오는 것은 come_back."""
@@ -169,7 +174,7 @@ WAKE = [
      "go": {"villager_b": [1180, 1736, -1, 0, 96], "villager_c": [1440, 1744, -1, 0, 96]}, "wait": 2.3},
     {"do": "cart_gone", "hide": ["villager_b", "villager_c"], "view": [3490, 1600, 1.3, 0], "motion": {"hero": "stretch"}, "wait": 1.5},
     ["hero", "잘 잤다! 진짜 조용하네.", "", [0, 1]],
-    ["reed", "장부터 보자. 얼어붙은 호수까지 가려면 빵에, 약에, 담요에…….", {"motion": {"hero": ""}}, [-0.4, 1]],
+    ["reed", "장부터 보자. 얼어붙은 호수까지 가려면 빵에, 약에, 담요에…….", {"motion": {"hero": ""}, "music": [*FETE, 1.5]}, [-0.4, 1]],
     ["reed", "신발도. 발가락 나왔어.", "", "hero"],
     ["hero", "시원하고 좋은데?", "", [0, 1]],
     ["reed", "얼음 위에서도 그 소리 하나 보자. 깎는 건 내가 가르쳐 줄게. 상인마다 약한 데가 있거든. 말을 잘 들어 봐."],
@@ -205,7 +210,7 @@ SMITHY = [
     {"motion": {"smith": "stop"}, "view": [2520, 2600, 1.5, 1.6], "soften": -40, "wait": 2.9, "firm": True},      # 깎는 소리가 그칩니다
     {"motion": {"smith": "-stop"}, "wait": 1.0},
     ["smith", "……손 더러워진다. 가라.", {"motion": {"smith": "carve"}}],
-    {"motion": {"hero": ""}, "wait": 0.2},
+    {"motion": {"hero": ""}, "music": [*FOLK, 4.0], "wait": 0.2},      # 장터의 곡은 여기까지입니다
 ]
 # 언덕 위의 풍차. 마을이 왜 고쳐 달라는 말을 하지 못하는지
 MILL = [
@@ -238,6 +243,7 @@ DAY = {"exits": [{"at": [5980, 2930], "near": 70, "to": "kiln", "after": "mill"}
     "states": [
         {"props": {"stool": False}, "loop": {"birds": ["morning_birds", -9]}},      # 대장장이의 그림에 걸상이 들어 있습니다
         *[{"after": one, "hour": ["noon"]} for one in BOUGHT],
+        {"after": "wake", "until": "smithy", "music": FETE}, {"after": "smithy", "music": FOLK},
     ],
     "folk": [
         {"id": "reed", "follow": 0},
