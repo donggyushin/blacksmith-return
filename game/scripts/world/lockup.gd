@@ -168,7 +168,7 @@ func play(scene: Dictionary) -> void:
 	# 눈길이 돌아오면, 제 덴 손을 내려다봅니다
 	beat = "gaze"
 	stage.drift(GAZE, 1.0)
-	stage.look = _between(captive.position, captive.position, captive.head, GAZE)
+	stage.look = _between(captive.position, captive.position, captive.head, GAZE) - Vector2(0, 24)      # 나가던 주인공의 머리끝이 화면 아래에 걸리지 않는 높이
 	if not await _wait(0.8, run):
 		return
 	captive.turn("hand")
@@ -238,7 +238,7 @@ func _between(high: Vector2, low: Vector2, tall: float, size: float) -> Vector2:
 	var top := minf(high.y - tall, low.y - world.hero.head)
 	var bottom := maxf(high.y, low.y) + 14.0
 	var clear := (Cinema.BAR + world.dialog.place().position.y - 20.0) * 0.5      # 이름표가 창 위로 20px 나와 있습니다
-	return Vector2((high.x + low.x) * 0.5, (top + bottom) * 0.5 + (get_viewport().get_visible_rect().size.y * 0.5 - clear) / size)
+	return Vector2((high.x + low.x) * 0.5, (top + bottom) * 0.5 + (get_viewport().get_visible_rect().size.y * 0.5 - clear) / world.scale_at(size))
 
 
 ## 카메라의 크기를 sec 초에 걸쳐 바꾸며, 세 사람이 그대로 들어오게 볼 자리를 함께 옮깁니다.

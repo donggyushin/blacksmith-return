@@ -173,7 +173,7 @@ func _look(dt: float) -> void:
 	cinema.zoom = lerpf(cinema.zoom, CLOSE_UP, near)
 	var clear := (Cinema.BAR + world.dialog.place().position.y) * 0.5
 	var low := world.get_viewport_rect().size.y * 0.5 - clear
-	var to := (world.hero.position + world.guest.position) * 0.5 + Vector2(0, -80.0 + low / cinema.zoom) + _way(_along) * pace / EYE
+	var to := (world.hero.position + world.guest.position) * 0.5 + Vector2(0, -80.0 + low / world.scale_at(cinema.zoom)) + _way(_along) * pace / EYE
 	cinema.eye = cinema.eye.lerp(to, near)
 
 

@@ -4,7 +4,8 @@ extends Node2D
 ## 그 위로 옅은 안개가 바람을 타고 흐르고, 새들이 지나갑니다. 그림과 강물(흰 곳)은 tools/art/valley.py 가 만듭니다.
 ## 밤이 되면(night) 집마다 불빛이 하나둘 켜지고 강에 달빛이 비칩니다(world/camp.gd).
 ##
-## 맵 json: "vista": {"at": [x, y], "look": [x, y]}. 카메라의 가운데가 at 에 있을 때 그림의 look 이 화면의 가운데에 옵니다.
+## 맵 json: "vista": {"at": [x, y], "look": [x, y], "far": 0.3}. 카메라의 가운데가 at 에 있을 때 그림의 look 이 화면의 가운데에 옵니다.
+## far 는 FAR 대신 쓸 값입니다. 적지 않아도 됩니다. 아주 넓은 맵에서는 작게 적어야 그림이 모자라지 않습니다.
 
 const PICTURE := "res://assets/map/valley.webp"
 const RIVER := "res://assets/map/valley_river.png"
@@ -12,8 +13,8 @@ const RIVER := "res://assets/map/valley_river.png"
 const FAR := 0.45
 const MIST := 0.66
 const PUFFS := 9
-const FIELD := Vector2(3400, 1900)      # 안개가 되풀이되는 넓이(화면 px)
-const VIEW := Vector2(1280, 720)
+const FIELD := Vector2(3400, 1900)      # 안개가 되풀이되는 넓이
+const FLOCK := 1200.0      # 새 떼가 화면의 가운데에서 이만큼 떨어진 데서 나타나고, 그만큼 지나가 사라집니다
 ## 그림에서 집이 모여 있는 곳 [x, y, 가로로 퍼진 만큼, 세로로 퍼진 만큼, 창문의 불빛 수]. 그 둘레의 밭과 길에도 불빛이 드문드문 더 있습니다.
 const HOMES := [[1810, 838, 40, 17, 14], [1848, 868, 32, 14, 10], [1440, 1138, 34, 16, 17], [1500, 1128, 44, 18, 9], [1244, 1264, 46, 14, 17], [1252, 1328, 26, 18, 11], [1794, 1418, 44, 18, 18], [1870, 1440, 40, 18, 9], [1648, 1614, 34, 19, 17], [1956, 1636, 52, 17, 20], [2090, 1700, 44, 24, 14], [1632, 626, 32, 12, 10], [1546, 664, 26, 15, 11], [2000, 336, 54, 18, 16], [1704, 176, 30, 14, 9], [1660, 1885, 32, 14, 9]]
 const DUSKY := Color(0.60, 0.64, 0.74)      # 밤의 골짜기. 불빛이 돋보이게 절벽 위보다 어둡습니다
@@ -21,10 +22,12 @@ const WINDOWS := [Color("ffd27a"), Color("ffbe62"), Color("ffe7ad")]
 
 var _at := Vector2.ZERO
 var _look := Vector2.ZERO
+var _far := FAR
 var _floor := Node2D.new()
 var _puffs: Array[Sprite2D] = []
 var _birds := Node2D.new()
 var _eye := Vector2.ZERO
+var _seen := Rect2()
 var _t := 0.0
 ## 밤이 된 정도 0~1. 오를수록 집집의 불빛이 하나둘 켜집니다.
 var night := 0.0
@@ -39,6 +42,7 @@ var _homes := Node2D.new()
 func setup(rules: Dictionary) -> void:
 	_at = Vector2(rules.at[0], rules.at[1])
 	_look = Vector2(rules.look[0], rules.look[1])
+	_far = rules.get("far", FAR)
 	add_child(_floor)
 	_land.texture = load(PICTURE)
 	_land.centered = false
@@ -74,25 +78,27 @@ func setup(rules: Dictionary) -> void:
 	_birds.draw.connect(_flock)
 
 
-## eye 는 지금 카메라의 가운데(맵의 자리).
-func step(dt: float, eye: Vector2) -> void:
+## seen 은 지금 화면에 보이는 맵의 자리(Fight.shown).
+func step(dt: float, seen: Rect2) -> void:
 	_t += dt
+	_seen = seen
+	var eye := seen.get_center()
 	_eye = eye
-	_floor.position = (eye - _look - Vector2(aside, 0) - (eye - _at) * FAR).round()
+	# 그림의 끝에 다다르면 더 흐르지 않고 화면에 붙어 따라와, 절벽 너머가 까맣게 비지 않습니다
+	_floor.position = (eye - _look - Vector2(aside, 0) - (eye - _at) * _far).clamp(seen.end - _land.texture.get_size() + Vector2.ONE, seen.position - Vector2.ONE).round()
 	_river.material.set_shader_parameter("moon", night)
 	_land.modulate = Color.WHITE.lerp(DUSKY, night)
 	_homes.queue_redraw()
 	for puff in _puffs:
 		var seat: Vector2 = puff.get_meta("seat") + Vector2(puff.get_meta("pace") * _t, 0) - (eye - _at) * MIST
-		seat = Vector2(fposmod(seat.x, FIELD.x), fposmod(seat.y, FIELD.y)) - (FIELD - VIEW) * 0.5
-		puff.position = (eye - VIEW * 0.5 + seat).round()
+		puff.position = (eye + Vector2(fposmod(seat.x, FIELD.x), fposmod(seat.y, FIELD.y)) - FIELD * 0.5).round()
 	_birds.visible = night < 0.3
 	_birds.queue_redraw()
 
 
 ## 맵의 자리 at 바로 아래의 골짜기 바닥(맵의 자리로). 하늘에 뜬 배의 그림자처럼 바닥에 떨어지는 것을 둘 때 씁니다.
 func below(at: Vector2) -> Vector2:
-	return _eye + (at - _eye) * FAR + Vector2(0, 150)
+	return _eye + (at - _eye) * _far + Vector2(0, 150)
 
 
 ## 불빛의 자리와, 저마다 켜지는 때를 정합니다. 집이 모인 곳에 많고, 둘레의 밭과 길로 갈수록 드뭅니다.
@@ -111,7 +117,7 @@ func _light_up() -> void:
 func _windows() -> void:
 	if night <= 0.0:
 		return
-	var seen := Rect2(_eye - _floor.position - VIEW * 0.7, VIEW * 1.4)
+	var seen := Rect2(_seen.position - _floor.position, _seen.size).grow(24.0)
 	for light: Dictionary in _lights:
 		if not seen.has_point(light.at):
 			continue
@@ -129,10 +135,10 @@ func _windows() -> void:
 
 ## 골짜기 위를 비스듬히 지나가는 새 떼. 40초마다 한 번 지나갑니다.
 func _flock() -> void:
-	var lap := fposmod(_t, 40.0)
-	if lap > 17.0:
+	var gone := fposmod(_t, 40.0) * 98.0 - FLOCK
+	if gone > FLOCK:
 		return
-	var lead := _eye + Vector2(-820.0 + lap * 98.0, 120.0 - lap * 17.0)
+	var lead := _eye + Vector2(gone, -22.0 - gone * 0.1735)
 	for k in 7:
 		var side := (1.0 if k % 2 == 0 else -1.0) * float((k + 1) / 2)
 		var at := (lead + Vector2(-26.0 * absf(side), 15.0 * side)).round()

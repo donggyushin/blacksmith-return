@@ -81,8 +81,11 @@ func _draw_dizzy(foe: Bandit) -> void:
 
 
 ## 눈치채지 못한 적의 시야. 안에 머무는 동안 눈에서부터 차오릅니다.
+## 가까운 보초(SIGHT.show)의 것과, 멀어도 화면에 보이는 보초의 것은 모두 그립니다. 카메라가 물러나 있어도 멈춰서 길을 고를 수 있어야 합니다.
 func _draw_sight(foe: Bandit) -> void:
-	var near := clampf((Rules.SIGHT.show - Rules.span(world.hero.position - foe.position)) / 120.0, 0.0, 1.0)
+	var seen := world.shown()
+	var out := foe.position.distance_to(foe.position.clamp(seen.position, seen.end))
+	var near := clampf(maxf(Rules.SIGHT.show - Rules.span(world.hero.position - foe.position), 120.0 - out) / 120.0, 0.0, 1.0)
 	near *= 1.0 - clampf(foe.fooled / Rules.EXCUSE.back, 0.0, 1.0)      # 변명에 넘어간 동안에는 보지 않습니다
 	if near <= 0.0:
 		return

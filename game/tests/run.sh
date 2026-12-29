@@ -54,7 +54,7 @@ one "길에서 만나는 몬스터" "MONSTERS OK" 24000 -- --map=mountain_back -
 one "싸울 때의 동행" "MONSTERS OK" 24000 -- --map=frontier --monsters --part=mate --spot=2820,1780 & pids+=($!)
 one "리드를 불러 함께 싸우기" "KILN OK" 12000 -- --map=frontier --spot=2416,2792 --kiln --part=call & pids+=($!)
 one "숯가마의 세 싸움과 장면" "KILN OK" 30000 -- --map=kiln --kiln --part=whole --read=0 & pids+=($!)
-one "숯가마에 갇히는 구석이 없고 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=kiln --kiln --part=nook,follow --tries=100 & pids+=($!)
+one "숯가마에 갇히는 구석이 없고 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=kiln --kiln --part=climb,nook,follow --tries=100 & pids+=($!)
 one "동행이 낮은 물건에 걸리지 않고 따라온다" "KILN OK" 60000 -- --map=cave_back --kiln --part=follow --tries=200 & pids+=($!)
 one "숯가마에서 쓰러져 다시 하기" "KILN OK" 40000 -- --map=kiln --kiln --part=again & pids+=($!)
 one "놓인 자리에서 싸우는 봇" "MONSTERS OK" 40000 -- --map=frontier --monsters --part=packs --tries=1 & pids+=($!)

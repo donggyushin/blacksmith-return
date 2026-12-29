@@ -112,6 +112,10 @@ var _pickups: Array[Pickup] = []
 var sky := CanvasModulate.new()
 ## 이 맵의 하늘빛. 맵 json 의 sky 가 없으면 DUSK 입니다.
 var dusk := DUSK
+## 카메라가 물러나 있는 정도. 장면마다 적은 크기(Ending.zoom, Cinema.zoom)에 모두 똑같이 곱해지므로, 멀고 가까움은 여기서만 고칩니다.
+## 8/9 이면 맥북을 가득 채운 화면(2880x1800)에서 그림의 한 점이 꼭 2px 이라 고르게 보입니다. 다른 값으로 해 보기: `-- --map=<맵> --away=0.8`
+const AWAY := 8.0 / 9.0
+var _away := AWAY
 var _camera := Camera2D.new()
 var _ground := Ground.new()
 var _marks := FloorMarks.new()
@@ -157,6 +161,8 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--map=") and given == "":
 			map = arg.trim_prefix("--map=")
+		elif arg.begins_with("--away="):
+			_away = float(arg.trim_prefix("--away="))
 	place = map
 	_data = JSON.parse_string(FileAccess.get_file_as_string(MAP % map))
 	passage.world = self
@@ -264,6 +270,7 @@ func _ready() -> void:
 	_camera.limit_top = 0
 	_camera.limit_right = int(map_size.x)
 	_camera.limit_bottom = int(map_size.y)
+	_camera.zoom = Vector2.ONE * scale_at(1.0)
 	ferry.world = self
 	add_child(ferry)
 	if _data.has("ferry"):
@@ -713,14 +720,14 @@ func _process(delta: float) -> void:
 	_marks.queue_redraw()
 	_follow(dt)
 	if vista:
-		vista.step(dt, eye())
+		vista.step(dt, shown())
 	if breeze:
-		breeze.step(dt, eye())
+		breeze.step(dt, shown())
 	daylight.step(dt)
 	if homes:
 		homes.step(dt)
 	if smoke:
-		smoke.step(dt, eye())
+		smoke.step(dt, shown())
 	remarks.step(dt)
 	_see_through(real)
 	_pick_up()
@@ -982,10 +989,10 @@ func _follow(dt: float) -> void:
 		look = ending.look
 		quick = 2.6
 	_camera.position = _camera.position.lerp(look, 1.0 - exp(-quick * dt))
-	_camera.zoom = Vector2.ONE * ending.zoom
+	_camera.zoom = Vector2.ONE * scale_at(ending.zoom)
 	if cinema.busy:
 		_camera.position = cinema.eye
-		_camera.zoom = Vector2.ONE * cinema.zoom
+		_camera.zoom = Vector2.ONE * scale_at(cinema.zoom)
 	_shake = maxf(0.0, _shake - dt * (12.0 + _shake * 5.0))
 	_camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
 
@@ -1956,8 +1963,20 @@ func view() -> Vector2:
 
 ## 화면의 가운데에 보이는 맵의 자리. 카메라가 맵의 가장자리에서 멈춘 것까지 셉니다.
 func eye() -> Vector2:
-	var half := get_viewport_rect().size * 0.5 / _camera.zoom
-	return _camera.position.clamp(half, (map_size - half).max(half))
+	return shown().get_center()
+
+
+## 지금 화면에 보이는 맵의 자리. 화면의 넓이로 셈하는 것(안개와 꽃잎, 화면 밖에서 달려오는 사람)은 모두 이것을 봅니다.
+func shown() -> Rect2:
+	var room := get_viewport_rect().size / _camera.zoom
+	return Rect2((_camera.position - room * 0.5).clamp(Vector2.ZERO, (map_size - room).max(Vector2.ZERO)), room)
+
+
+## 장면에 적은 크기 size 가 실제로 화면에서 되는 크기. 맵이 화면보다 작아 보일 만큼은 물러나지 않습니다.
+## 대화 창의 높이처럼 화면에서 잰 길이를 맵의 길이로 바꿀 때는 size 가 아니라 이것으로 나눕니다.
+func scale_at(size: float) -> float:
+	var least := get_viewport_rect().size / map_size
+	return maxf(size * _away, maxf(least.x, least.y))
 
 
 ## 카메라를 그 자리로 바로 옮깁니다(장면이 바뀔 때).

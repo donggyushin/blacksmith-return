@@ -119,7 +119,7 @@ func step(dt: float) -> void:
 		if x >= 1.0:
 			_up = false
 			_wait = REST if _scared > 0.0 else randf_range(0.5, 1.3)
-			if Rules.span(world.view() - position) < 900.0:
+			if world.shown().grow(260.0).has_point(position):
 				Sound.play("boing", -11.0 if _scared > 0.0 else -19.0, 0.12)
 	else:
 		_wait -= dt

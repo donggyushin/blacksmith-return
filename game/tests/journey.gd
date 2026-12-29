@@ -14,6 +14,7 @@ extends "res://tests/ferry.gd"
 const Saves := preload("res://tests/save.gd")
 const Nights := preload("res://tests/camp.gd")
 const Walkers := preload("res://tests/town.gd")
+const Kilns := preload("res://tests/kiln.gd")
 const TOWNS := ["village", "inn", "village_day", "kiln", "village_night", "inn_morning", "village_morning"]
 const STEPS := ["cave_back", "mountain_back", "frontier", "ferry", "frontier_back", "ferry_again"] + TOWNS
 const UNLIT := ["inn_morning"]      # 이야기가 어둠에서 이어져, 로딩 그림 없이 열리는 맵
@@ -230,21 +231,22 @@ func _go_east() -> void:
 ## 숯가마. 숲길을 올라 졸개들의 말을 엿듣고, 층마다 하나씩 세 번 싸웁니다. 싸우는 동안 E 로 리드를 부르고(_battle), 뒤에서 덮치는 셋에게는 끈을 베어 통나무를 굴립니다.
 ## 첫 싸움을 이긴 뒤와, 칼 꾸러미를 안은 채로 한 번씩 껐다 켭니다. 봇이 빠르게 여러 판을 하는 것은 tests/kiln.gd 입니다.
 func _on_kiln() -> bool:
-	for spot: Vector2 in [Vector2(1340, 3400), Vector2(1330, 2940)]:
+	var way := Kilns.WAY
+	for spot: Vector2 in [way.woods, way.edge]:
 		if not await _walk(spot):
 			return false
-	if not await _walk(Vector2(2110, 2760), func() -> bool: return world.kiln.beat == "hear") or not await _story():
+	if not await _walk(way.camp, func() -> bool: return world.kiln.beat == "hear") or not await _story():
 		return false
-	if not await _walk(Vector2(2600, 2740)) or not await _wait_for("칼 셋을 되찾는다", func() -> bool: return world.fight == 1 and world.tandem.swords() == 3, 5.0):
+	if not await _walk(way.camp_out) or not await _wait_for("칼 셋을 되찾는다", func() -> bool: return world.fight == 1 and world.tandem.swords() == 3, 5.0):
 		return false
 	await _frames(40)
 	await _resume("숯가마의 첫 싸움을 이긴 뒤")
 	await _tap(KEY_A, false)      # 다음 싸움은 다른 무기로 합니다. 바꿔 든 것은 다음에 저장할 때 함께 적힙니다
-	for spot: Vector2 in [Vector2(3060, 2500), Vector2(3060, 1880), Vector2(2320, 1840)]:
+	for spot: Vector2 in [way.up_a, way.up_b, way.yard_mid]:
 		if not await _walk(spot):
 			return false
 	_check("리드를 부르면 달려든다 %d번" % _calls, world.fight == 2 and _calls > 0)
-	if not await _walk(Vector2(1565, 1780)) or not await _walk(Vector2(1565, 930), func() -> bool: return world.kiln.beat == "trap") or not await _story():
+	if not await _walk(way.log_a) or not await _walk(way.log_b, func() -> bool: return world.kiln.beat == "trap") or not await _story():
 		return false
 	var pile := world.kiln.logs.pile.position
 	if not await _go_to(pile + Vector2(20, 30), func() -> bool: return Rules.span(world.hero.position - pile) < 140.0, 4.0):
@@ -264,8 +266,10 @@ func _on_kiln() -> bool:
 	_check("칼 열한 자루를 안았다 %d" % world.kiln.tally.count, world.hero.burden and world.kiln.tally.count == 11 and world.kiln.done())
 	await _resume("칼 꾸러미를 안은 뒤")
 	_check("이어해도 꾸러미를 안고 있다", world.hero.burden and world.kiln.tally.count == 11)
-	await _out(40.0)
-	return world.passage.busy
+	for spot: Vector2 in Kilns.DOWN.slice(0, -1):
+		if not await _walk(spot):
+			return false
+	return await _walk(Kilns.DOWN[-1], func() -> bool: return world.passage.busy)
 
 
 ## 장면이 끝나 다시 움직일 수 있을 때까지. 대화 창의 말은 읽고 넘기고, 말풍선은 흘러가게 둡니다.
@@ -378,7 +382,7 @@ func _arrive(to: String) -> bool:
 	var kept := Save.read()
 	_check("%s 에 들어서자마자 저장됐다" % to, kept.get("map", "") == to and _trim(kept.get("goods", {})) == goods)
 	# 카메라와 사람들
-	var half := world.get_viewport_rect().size * 0.5
+	var half := world.shown().size * 0.5
 	var inside := INF      # 주인공의 발에서 가장 가까운 화면 가장자리까지
 	var leap := 0.0
 	var last := world.eye()
@@ -509,12 +513,33 @@ func _walk(at: Vector2, there := Callable(), sec := 24.0) -> bool:
 			return true
 		if road.is_empty():
 			road = world.way_to(world.hero.position, at)
-		while road.size() > 1 and world.hero.position.distance_to(road[0]) < STEP:
+		while road.size() > 1 and (world.hero.position.distance_to(road[0]) < STEP or _sat_on(road[0])):
 			road.pop_front()
-		_steer_to(road[0])
+		_steer_to(_beside(road[0]))
 		sec -= get_process_delta_time()
 		await _frames(1)
 	return _end("FAIL %s 까지 가지 못함(%s)" % [at, _where()])
+
+
+## 항복해 주저앉은 졸개는 밀리지 않습니다(Fight._keep_apart). 그 몸이 덮은 자리는 밟을 수 없습니다.
+func _sat_on(at: Vector2) -> bool:
+	return world.foes.any(func(foe: Bandit) -> bool: return foe.beaten() and foe.position.distance_to(at) < 34.0 + STEP)
+
+
+## at 으로 가는 길을 주저앉은 졸개가 막고 있으면, 사람처럼 돌아갈 그 옆의 자리.
+func _beside(at: Vector2) -> Vector2:
+	var here := world.hero.position
+	var way := (at - here).normalized()
+	for foe in world.foes:
+		if not foe.beaten() or here.distance_to(foe.position) > 90.0:
+			continue
+		var near := Geometry2D.get_closest_point_to_segment(foe.position, here, at)
+		if near.distance_to(foe.position) > 40.0 or near.distance_to(here) < 1.0:
+			continue
+		var side := way.orthogonal() * (1.0 if (here - foe.position).dot(way.orthogonal()) >= 0.0 else -1.0)
+		var spot := foe.position + side * 60.0 + way * 40.0
+		return spot if world.settle(spot).distance_to(spot) < 2.0 else foe.position - side * 60.0 + way * 40.0
+	return at
 
 
 ## 싸움이 끝날 때까지 가까운 적에게 다가가 벱니다. 예고가 보이면 옆으로 구르지만 가끔 놓칩니다. 체력이 낮으면 회복약을 마십니다.

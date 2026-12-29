@@ -12,7 +12,8 @@ const DRIP := 1.9                                 # 주전자에서 물이 한 �
 const FALL := 26.0                                # 떨어지는 높이
 const BLOW := 1.3                                 # 망치질 한 번(열세 장)
 const HIT := 6                                    # 그 가운데 망치가 모루에 닿는 장
-const PEOPLE := {"smith": ["smith_apron", "dream", Vector2(652, 474)], "kid": ["kid_sit", "swing", Vector2(462, 494)]}      # 꿈속의 두 사람: 시트, 동작, 화면의 자리
+const STAGE := Vector2(1280, 720)                 # 꿈을 그리는 넓이. 이 가운데가 화면의 가운데에 옵니다
+const PEOPLE := {"smith": ["smith_apron", "dream", Vector2(652, 474)], "kid": ["kid_sit", "swing", Vector2(462, 494)]}      # 꿈속의 두 사람: 시트, 동작, 그 안의 자리
 const IRON := Vector2(740, 387)                   # 망치가 닿는 자리, 모루 위의 달군 쇠
 
 var _cover := CanvasLayer.new()
@@ -193,10 +194,17 @@ func _go_up(run: int) -> bool:
 	return await town.wait(2.2, run, true)
 
 
-## 덮은 겹의 그림에서 (800, y) 가 화면의 가운데에 오게 합니다.
+## 덮은 겹의 그림에서 (800, y) 가 화면의 가운데에 오게 합니다. 그림은 맵과 같은 넓이라, 카메라처럼 그림의 끝에서 멈춥니다.
 func _aim(size: float, y: float) -> void:
+	size = world.scale_at(size)
+	var half := _scene.get_viewport_rect().size.y * 0.5 / size
+	_frame(size, Vector2(800, clampf(y, half, world.map_size.y - half)))
+
+
+## 덮은 겹의 자리 middle 이 화면의 가운데에 오게 합니다.
+func _frame(size: float, middle: Vector2) -> void:
 	_scene.scale = Vector2.ONE * size
-	_scene.position = (_scene.get_viewport_rect().size * 0.5 - Vector2(800, y) * size).round()
+	_scene.position = (_scene.get_viewport_rect().size * 0.5 - middle * size).round()
 
 
 ## 창으로 드는 달빛 속에 떠다니는 먼지.
@@ -277,11 +285,11 @@ func _start_dream(run: int) -> bool:
 
 
 func _make_dream() -> void:
+	_frame(world.scale_at(1.0), STAGE * 0.5)
 	var dark := ColorRect.new()
 	dark.color = Color("0a0506")
-	dark.size = _scene.get_viewport_rect().size
-	_scene.position = Vector2.ZERO
-	_scene.scale = Vector2.ONE
+	dark.size = _scene.get_viewport_rect().size / _scene.scale
+	dark.position = (STAGE - dark.size) * 0.5
 	_scene.add_child(dark)
 	var lamp := Flame.light(1.0, 1.0, Color.WHITE)
 	for row: Array in [[Vector2(110, -14), 1300.0, Color("a8380c")], [Vector2(84, 0), 640.0, Color("ff8a2c")], [Vector2(46, 2), 240.0, Color("ffd98a")]]:

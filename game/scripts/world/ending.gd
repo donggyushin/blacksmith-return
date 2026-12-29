@@ -494,7 +494,7 @@ func reveal(chief: Chief, talk: Array = []) -> void:
 		beat = "talk"
 		# 대화 창이 화면 아래를 가리므로, 검은 띠와 대화 창 사이에 두 사람이 모두 들어오게 카메라를 내립니다
 		var clear := (Cinema.BAR + world.dialog.place().position.y) * 0.5
-		look = Vector2(chief_at.x, (chief.position.y - chief.head + world.hero.position.y) * 0.5 + get_viewport().get_visible_rect().size.y * 0.5 - clear)
+		look = Vector2(chief_at.x, (chief.position.y - chief.head + world.hero.position.y) * 0.5 + (get_viewport().get_visible_rect().size.y * 0.5 - clear) / world.scale_at(zoom))
 		if not await _talk(talk, run):
 			return
 	beat = "calm"
@@ -541,7 +541,7 @@ func wake(scene: Dictionary) -> void:
 	var bottom := maxf(home.y, scene.key[1]) + 16.0
 	var clear := (Cinema.BAR + world.dialog.place().position.y) * 0.5
 	var frame := func(size: float) -> Vector2:
-		return Vector2((minf(hero.position.x, come.x) + home.x) * 0.5, (top + bottom) * 0.5 + (get_viewport().get_visible_rect().size.y * 0.5 - clear) / size)
+		return Vector2((minf(hero.position.x, come.x) + home.x) * 0.5, (top + bottom) * 0.5 + (get_viewport().get_visible_rect().size.y * 0.5 - clear) / world.scale_at(size))
 	zoom = WAKE_NEAR
 	look = frame.call(zoom)
 	world.cut_to(look)

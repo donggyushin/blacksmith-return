@@ -5,10 +5,11 @@
     <표>.py x y --plan <그림>                  땅의 모양과 걸을 자리만 작은 그림으로 봅니다(몇 초). 자리나 길을 고치면 이것부터 봅니다
 
 표에 적는 것: NAME, W, H(화면의 크기), VH(땅의 앞뒤. H 에 가장 높은 땅의 높이와 100 을 더한 값 이상), SPOTS, REACH(걸어서 닿는지 볼 자리의 이름들), TERRACES, SKY, RAMPS, TRAILS,
-CREEKS, LAKES, FORDS, FALLS, LANDMARKS, sunny(land), place(x, y, 햇살), DATA(맵 json 에 그대로 들어갈 것). 없어도 되는 것: STONES, BAKED, PRINTS, GROWTH, SEEN, ALWAYS,
+CREEKS, LAKES, FORDS, FALLS, LANDMARKS, sunny(land), place(x, y, 햇살), DATA(맵 json 에 그대로 들어갈 것). 없어도 되는 것: STONES, BAKED, PRINTS, GROWTH, ALWAYS, SEEN(연출의 카메라가 가서 더 그려 둘 곳 [(왼쪽, 위, 오른쪽, 아래), ...]. 다섯째 값은 심는 차례이고 없으면 0. SIGHTS),
 ALSO(같은 땅을 쓰는 다른 맵: {이름: DATA 에서 바꿀 것}. 값이 None 인 칸은 뺍니다. trade 는 그 맵에서만 다른 물건으로 바꿀 것 {이름: 바꿀 이름, 치우려면 None}),
 PROPS(journey_props.py 에 없는 물건의 표. village_props.py 를 보기로 씁니다), PATCHES(풀과 흙길 말고 다른 무늬를 깔 자리: {재료의 이름: [[(x, 화면 y), ...], ...]}. 높은 땅이면 점의 셋째 값에 높이를 적습니다),
 BLOCKS(걷지 못하는 자리의 다각형. 화면의 자리), DECKS(물 위에서도 걷는 자리 [왼쪽, 위, 오른쪽, 아래]. 화면의 자리), BANK(물가에 놓을 것: [(이름들, 놓는 간격 px, 나올 확률), ...]),
+TERRACES 의 높이에는 수 대신 땅을 받아 자리마다의 높이를 돌려주는 함수를 적을 수도 있습니다(기울어진 산등성이. kiln.py 의 slope).
 HEDGE(걸을 자리의 가장자리를 따라 놓을 것: [(이름들, 간격, 확률, 가려도 되는 정도), ...]. 풀밭 한가운데에 보이지 않는 벽이 생기지 않게 합니다).
 재료 폴더는 "가:나" 처럼 여럿을 적을 수 있고, 앞에 적은 폴더의 그림을 먼저 씁니다. 아직 그려지지 않은 물건은 PROPS 에 적은 크기의 네모로 놓입니다.
 절벽 너머는 비워 둡니다(투명). 게임이 그 뒤에 멀리 내려다보이는 계곡을 그립니다(scripts/world/vista.gd, tools/art/valley.py).
@@ -42,6 +43,11 @@ GROWTH = [
     (["flower_blue_a", "flower_blue_b", "flower_lavender_a", "flower_white_a"], 128, 0.42, 14, 1, "forest"),
 ]
 BLOOM = [("flower_pink_a", "flower_pink_b"), ("flower_white_a", "flower_white_a"), ("flower_lavender_a", "flower_lavender_b"), ("flower_yellow_a", "flower_yellow_a"), ("flower_blue_a", "flower_blue_b")]
+
+
+# 카메라에 들어올 수 있는 거리: 걸을 자리에서 (가로, 세로) 이만큼까지 그리고, 그 밖은 비워 파일을 줄입니다. 화면의 반과 주인공을 비켜 보는 만큼(가로 26, 위로 76)을 더한 값 이상이어야 합니다(scripts/world/fight.gd 의 AWAY).
+# 카메라를 물러나게 하면서 뒤의 둘레를 더했습니다. 한꺼번에 넓히면 이미 있던 나무와 꽃까지 모두 자리가 바뀌므로, 적힌 차례대로 따로 심습니다
+SIGHTS = [(720, 480), (848, 592)]
 
 
 def smooth(a, lo, hi):
@@ -82,6 +88,7 @@ class View:
         self.side, self.east = side, self.at(slope) > 0
         self.wall = wall | side
         self.open = none | self.at(sky) & ~self.wall | (self.lift < VOID + 6)          # 비어 있는 곳(하늘이 보임)
+        self.brim = none & (L[0] > WATER - 30)         # 맵의 북쪽 끝에서 땅이 조금 낮아 그 너머가 보이는 몇 줄. 비워 두지 않고 같은 땅이 이어진 것으로 칠합니다
         self.steep = steep
 
     def at(self, a):
@@ -140,6 +147,7 @@ class Land:
         sky = self.inside(m.SKY) + rough
         L = np.where(sky > 0, VOID, L)
         for level, edge in m.TERRACES:
+            level = level(self) if callable(level) else level
             d = self.inside(edge) + rough
             up = smooth(d, -5, 7)
             slope = np.where(L >= 0, level * 0.16 * smooth(d, -46, -4), L)      # 땅 위의 절벽은 밑이 조금 비스듬합니다
@@ -431,7 +439,7 @@ def band(land, light, y0, y1):
     # 골짜기로 떨어지는 절벽은 아래로 갈수록 멀리 있는 땅의 푸르스름한 빛(valley.py 의 HAZE)에 잠깁니다
     haze = (smooth(-lift, 40, 400) * wall)[..., None]
     image = image * (1 - 0.72 * haze) + np.array([136, 178, 188]) * 0.72 * haze
-    alpha = np.where(see.open[y0:y1], 0.0, 1 - smooth(-lift, 300, 424) * wall)
+    alpha = np.where(see.open[y0:y1] & ~see.brim[y0:y1], 0.0, 1 - smooth(-lift, 300, 424) * wall)
     return np.clip(image, 0, 255).astype(np.uint8), (alpha * 255).astype(np.uint8), (wet | fall)
 
 
@@ -481,13 +489,20 @@ class Garden:
         self.flat &= cv2.dilate(built, np.ones((25, 41), np.uint8)) == 0
         self.sunny = see.at(land.sunny)
         self.sums = cv2.integral(walk.astype(np.uint8), sdepth=cv2.CV_64F)
-        self.near = cv2.dilate(cv2.resize(walk, (W // 16, H // 16), interpolation=cv2.INTER_NEAREST), np.ones((2 * 480 // 16 + 1, 2 * 720 // 16 + 1), np.uint8)) > 0      # 카메라에 들어올 수 있는 곳
-        for x0, y0, x1, y1 in getattr(land.m, "SEEN", []):      # 연출이 카메라를 데려가는 곳도 그립니다
-            self.near[max(y0, 0) // 16:y1 // 16 + 1, max(x0, 0) // 16:x1 // 16 + 1] = True
+        self.rings, self.near = [], np.zeros((H // 16, W // 16), bool)      # 카메라에 들어올 수 있는 곳. 심는 차례마다 새로 더해진 둘레를 따로 둡니다
+        for turn, (across, down) in enumerate(SIGHTS):
+            ring = cv2.dilate(cv2.resize(walk, (W // 16, H // 16), interpolation=cv2.INTER_NEAREST), np.ones((2 * down // 16 + 1, 2 * across // 16 + 1), np.uint8)) > 0
+            for x0, y0, x1, y1, *late in getattr(land.m, "SEEN", []):      # 연출이 카메라를 데려가는 곳도 그립니다
+                if late == [turn] or not late and turn == 0:
+                    ring[max(y0, 0) // 16:y1 // 16 + 1, max(x0, 0) // 16:x1 // 16 + 1] = True
+            self.rings.append(ring & ~self.near)
+            self.near |= ring
+        self.ring = self.rings[0]
         self.taken, self.rows = [], []
 
     def seen(self, x, y):
-        return bool(self.near[min(max(y, 0) // 16, self.m.H // 16 - 1), min(max(x, 0) // 16, self.m.W // 16 - 1)])
+        """지금 심는 둘레 안인지."""
+        return bool(self.ring[min(max(y, 0) // 16, self.m.H // 16 - 1), min(max(x, 0) // 16, self.m.W // 16 - 1)])
 
     def covers(self, x, y, a, foot):
         """그림이 가리는 걸을 자리의 비율."""
@@ -516,7 +531,13 @@ class Garden:
         W, H = self.m.W, self.m.H
         for name, x, y, flip in self.m.LANDMARKS:
             self.put(name, x, y, flip, max(piece(name)[2], piece(name)[0].shape[1] * 0.30))
-        rng = np.random.default_rng(12)
+        for turn, self.ring in enumerate(self.rings):
+            self.scatter(np.random.default_rng(12 + turn))
+        self.rows.sort(key=lambda r: r[2])
+
+    def scatter(self, rng):
+        """지금의 둘레(ring)에 나무와 바위, 꽃을 흩뿌립니다."""
+        W, H = self.m.W, self.m.H
         self.bank(rng)
         self.hedge(rng)
         for names, gap, chance, away, hide, where in getattr(self.m, "GROWTH", GROWTH):
@@ -545,7 +566,6 @@ class Garden:
                 kind = BLOOM[int(np.clip((hue + 1.5) / 3 * len(BLOOM), 0, len(BLOOM) - 1))][pick]
                 if roll < (0.92 * smooth(thick, 0.05, 0.75) + 0.05) * (1 if much is None else much[y, x]) and self.fits(x, y, 12, 6) and self.free(x, y, 6):
                     self.put(kind, x, y, flip, 12)
-        self.rows.sort(key=lambda r: r[2])
 
     def bank(self, rng):
         """물길의 양쪽 기슭을 따라 바위와 풀을 놓습니다(표의 BANK). 길과 다리가 지나는 데는 비웁니다."""

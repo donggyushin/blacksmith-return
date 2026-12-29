@@ -4,7 +4,7 @@ extends Node
 ## hear  아랫마당: 모닥불에서 노닥거리는 졸개들의 말을 엿듣다가 앞으로 나섭니다. 냄비를 쓴 "두목"은 위로 달아납니다.
 ##       가운데 마당의 빈 가마에서는 셋이 낮잠을 잡니다(코 고는 소리와 함께 가마가 부풉니다).
 ## trap  윗마당: 자던 셋이 깨어 뒤에서 비탈을 오르고, 리드가 묶어 둔 통나무의 끈을 눈짓합니다. 끈을 베면 통나무가 굴러 내려갑니다(logs.gd).
-## after 이긴 뒤: 항복한 졸개들이 줄지어 앉고, 되찾은 칼은 열두 자루 가운데 열한 자루입니다. 후치가 꾸러미를 안고, 리드가 앞장서 내려갑니다.
+## after 이긴 뒤: 항복한 졸개들이 줄지어 앉고, 되찾은 칼은 열두 자루 가운데 열한 자루입니다. 모루가 꾸러미를 안고, 리드가 앞장서 서쪽의 산등성이 길로 내려갑니다.
 ## 내려가는 동안 하늘이 저물고 골짜기의 불빛이 켜집니다. 되찾은 칼의 수는 화면 위에 늘 보입니다(ui/tally.gd).
 ## 카메라와 검은 띠와 어둠은 Ending 의 것을 빌려 씁니다. 장면은 한 번만 나오고, 끝난 것은 Passage.tale 의 village 에 적습니다(town.gd 와 같은 모양).
 
@@ -16,7 +16,9 @@ const CLIMB := 0.94             # 비탈을 오르는 셋의 빠르기(Rules.SWO
 const WATCH := 3.0              # 구르는 통나무를 따라가 보는 시간
 const HOLD := 2.8               # 셋째 싸움이 시작되고, 윗마당의 적이 둘러서기만 하는 시간
 const COUNT := 0.10             # 칼을 한 자루씩 세는 간격
+const VALLEY := Vector2(-120, -80)      # 내려가는 동안, 골짜기가 넓게 보이게 카메라를 앞과 위로 두는 만큼. 아래로 꺾인 길에서는 앞이 보이게 거둡니다
 const BEAMS := preload("res://assets/shaders/sunbeams.gdshader")
+const SHAFT := {"slant": 0.40, "early": 290.0, "reach": 1900.0}      # 저녁 햇살: 빛줄기의 기울기, 절벽에 닿기 전의 허공에서부터 보이는 거리, 볕이 닿는 거리
 
 var world: Fight
 var logs := Logs.new()
@@ -35,7 +37,7 @@ var _nagged := false
 var _snore := 0.0
 var _mumble := 0.0
 var _late := 0.0                # 저문 정도. 정수마다 표의 하늘빛(sky)이 하나씩입니다
-var _beams := ColorRect.new()   # 서쪽에서 드는 저녁 햇살
+var _beams := Node2D.new()      # 서쪽에서 드는 저녁 햇살
 var _left := false              # 돌아서 내려가는 두 사람의 등 뒤에서 졸개들이 말을 나눴는지
 var _fresh := true              # 막 열렸거나 다시 시작한 뒤의 첫 걸음인지. 이미 되찾은 칼은 번쩍이지 않고 처음부터 빛나 있습니다
 
@@ -45,9 +47,10 @@ func setup(rules: Dictionary) -> void:
 	add_child(tally)
 	_beams.material = ShaderMaterial.new()
 	_beams.material.shader = BEAMS
-	_beams.size = Vector2(world._data.size[0], world._data.size[1])
-	_beams.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_beams.z_index = 5
+	for id: String in SHAFT:
+		_beams.material.set_shader_parameter(id, SHAFT[id])
+	_beams.draw.connect(_shafts.bind(rules.rim.map(Fight._point)))
 	world.add_child(_beams)
 	logs.world = world
 	add_child(logs)
@@ -60,6 +63,8 @@ func on() -> bool:
 
 func stop() -> void:
 	_run += 1
+	if beat == "down":
+		world.ending.look = Vector2.ZERO
 	beat = ""
 	_road.clear()
 
@@ -141,10 +146,12 @@ func step(dt: float) -> void:
 			_after(_rules.after)
 		elif beat == "":
 			_settle_down()
-		elif beat == "down" and not _left and world.hero.position.x < _rules.after.away:
-			_left = true
-			if logs.cut:
-				_chatter(_rules.after.chatter)
+		elif beat == "down":
+			world.ending.look = world._hero_view() + VALLEY * (1.0 - maxf(0.0, world.hero.facing.y))
+			if not _left and world.hero.position.x < _rules.after.away:
+				_left = true
+				if logs.cut:
+					_chatter(_rules.after.chatter)
 
 
 func _last() -> int:
@@ -165,12 +172,38 @@ func _mark() -> void:
 
 # --- 하늘빛 ---
 
-## 지금 있어야 할 때. 싸움이 넘어갈 때마다 조금씩 저물고, 꾸러미를 안고 비탈을 내려가는 만큼 밤이 됩니다.
+## 지금 있어야 할 때. 싸움이 넘어갈 때마다 조금씩 저물고, 꾸러미를 안고 내려가는 만큼 밤이 됩니다.
 func _hour() -> float:
 	if world.fight <= _last() or beat != "down":
 		return minf(world.fight, _last() + 1.0)
-	var road: Array = _rules.after.path
-	return _last() + 1.0 + smoothstep(float(road[1][1]), float(road[-1][1]) - 120.0, world.hero.position.y)
+	var top := Fight._point(_rules.after.path[1])
+	var down := 0.0
+	for exit: Dictionary in world._data.exits:      # 산등성이 길로 내려가든, 올라온 비탈로 되돌아가든 나가는 자리에 가까워진 만큼입니다
+		var out := Fight._point(exit.at)
+		down = maxf(down, smoothstep(top.distance_to(out), 120.0, world.hero.position.distance_to(out)))
+	return _last() + 1.0 + down
+
+
+## 햇살이 닿는 자리에만 띠를 놓습니다. 절벽의 끝(rim)을 잇는 두 점마다 빛줄기를 따라 누운 띠가 하나이고, 그 사이의 끝은 곧은 선이라 x = UV.x + UV.y * (줄기에 비껴 잰 자리) 로 적습니다.
+## 셰이더가 점마다 모든 토막을 훑어 찾게 하면 2880x1800 창에서 한 장이 2ms 느려집니다.
+func _shafts(rim: Array) -> void:
+	var along := Vector2(1, SHAFT.slant)
+	var points := PackedVector2Array()
+	var lines := PackedVector2Array()
+	var order := PackedInt32Array()
+	for i in range(1, rim.size()):
+		var a: Vector2 = rim[i - 1]
+		var b: Vector2 = rim[i]
+		var top := a.y - a.x * along.y
+		var lean := (b.x - a.x) / (b.y - b.x * along.y - top)
+		var first := points.size()
+		for end: Vector2 in [a, b]:
+			points.append(end - along * (SHAFT.early + 260.0))
+			points.append(end + along * (SHAFT.reach - SHAFT.early))
+		for k in 4:
+			lines.append(Vector2(a.x - lean * top, lean))
+		order.append_array([first, first + 1, first + 3, first, first + 3, first + 2])
+	RenderingServer.canvas_item_add_triangle_array(_beams.get_canvas_item(), order, points, PackedColorArray([Color.WHITE]), lines)
 
 
 func _paint() -> void:
@@ -292,7 +325,7 @@ func _hear(scene: Dictionary) -> void:
 		return
 	for line: Array in scene.talk:
 		match line[2] if line.size() > 2 else "":
-			"step":      # 후치가 앞으로 나섭니다
+			"step":      # 모루가 앞으로 나섭니다
 				_rest()
 				_walk_to(Fight._point(scene.hero))
 				guest.dash(Fight._point(scene.mate), WALK)
@@ -401,7 +434,7 @@ func _watch() -> void:
 		var dt := _beat()
 		left -= dt
 		low.y = maxf(low.y, minf(logs.front(), logs._down.y - 230.0))
-		world.cinema.eye = world.cinema.eye.lerp(low + Vector2(110, -40), 1.0 - exp(-5.5 * dt))
+		world.cinema.eye = world.cinema.eye.lerp(low + Vector2(-110, -40), 1.0 - exp(-5.5 * dt))
 		world.cinema.zoom = lerpf(world.cinema.zoom, 1.0, 1.0 - exp(-5.5 * dt))
 	var from := world.cinema.eye
 	var back := 0.0
@@ -560,7 +593,7 @@ func _settle_down() -> void:
 	_go_down()
 
 
-## 리드가 앞장서고, 꾸러미를 안은 후치가 뒤따라 내려갑니다.
+## 리드가 앞장서고, 꾸러미를 안은 모루가 뒤따라 내려갑니다.
 func _go_down() -> void:
 	beat = "down"
 	world.guest.following = false
@@ -610,7 +643,7 @@ func _step_boss(dt: float) -> void:
 	if _boss == null:
 		return
 	_boss.step(dt)
-	if beat == "" and (_boss.errand.is_empty() or Rules.span(_boss.position - world.hero.position) > 900.0):
+	if beat == "" and (_boss.errand.is_empty() or not world.shown().grow(200.0).has_point(_boss.position)):      # 온몸이 화면을 벗어났습니다
 		_boss.queue_free()
 		_boss = null
 

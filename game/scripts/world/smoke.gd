@@ -6,7 +6,7 @@ extends Node2D
 ##
 ## 크기는 1 이 집의 굴뚝이고, 2 까지 커집니다(더 크고 높이 오름). 이름을 적은 것은 power("이름", 0) 으로 끄고 power("이름", 1) 로 다시 피웁니다. 한 이름을 여럿이 써도 됩니다.
 ## 빛깔은 곱하는 색이라 흰 연기가 그 빛깔이 됩니다(숯가마의 짙은 연기는 "8d8796" 쯤). 끄면 오르던 연기는 마저 오르고 새로 나지 않습니다.
-## 카메라 둘레의 것만 그립니다. 하늘빛에 함께 물들어 밤에는 어둡습니다.
+## 화면에 들어올 것만 그립니다. 하늘빛에 함께 물들어 밤에는 어둡습니다.
 
 const PUFF := "res://assets/map/puff.png"
 const CELL := 80
@@ -17,6 +17,7 @@ const LIFE := 6.0         # 한 덩이가 사라지기까지
 const RISE := 34.0
 const WIND := 9.0         # 바람은 동쪽으로 붑니다
 const THIN := 0.55        # 이만큼 산 뒤부터 옅어집니다
+const REACH := 420.0      # 가장 큰 연기가 굴뚝에서 뻗는 거리. 이보다 멀리 화면을 벗어난 굴뚝은 그리지 않습니다
 
 var _sheet: Texture2D
 var _vents: Array[Dictionary] = []
@@ -54,15 +55,14 @@ func burning(id: String) -> bool:
 	return _vents.any(func(vent: Dictionary) -> bool: return vent.id == id and vent.to == INF)
 
 
-func step(dt: float, eye: Vector2) -> void:
+## seen 은 지금 화면에 보이는 자리(Fight.shown)이고, 굴뚝을 적은 좌표와 같은 좌표입니다.
+func step(dt: float, seen: Rect2) -> void:
 	_t += dt
-	var near := Rect2(eye - Vector2(1100, 760), Vector2(2200, 1720))      # 카메라가 물러나도 가장자리에서 튀어나오지 않습니다
-	var seen := false
+	var near := seen.grow(REACH)
 	for vent in _vents:
-		vent.seen = near.has_point(vent.at) or get_canvas_transform().get_scale().x < 0.9
-		seen = seen or vent.seen
-	visible = seen
-	if seen:
+		vent.seen = near.has_point(vent.at)
+	visible = _vents.any(func(vent: Dictionary) -> bool: return vent.seen)
+	if visible:
 		queue_redraw()
 
 
