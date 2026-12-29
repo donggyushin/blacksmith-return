@@ -2,7 +2,7 @@ extends Node
 ## 나루터까지 가는 길(frontier)을 처음부터 끝까지 걸어 봅니다. 길에서 만난 몬스터와는 싸우고, 끝의 문에서 다음 맵으로 넘어가면 됩니다.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=frontier --road [--shots=폴더]
 ## 길은 맵 json 의 route 이고, --side 를 붙이면 호수로 돌아가는 길(side)을 걷습니다. 끝까지 가면 ROAD OK, 막히면 ROAD FAIL.
-## --at=x,y;x,y 는 걷지 않고 그 자리들에 서서 한 장씩만 찍습니다(풍경 보기. 적은 나오지 않음).
+## --at=x,y;x,y 는 걷지 않고 그 자리들에 서서 한 장씩만 찍습니다(풍경 보기. 적은 나오지 않음). --hour=sunset 은 그 때로 바꿔 놓고(daylight.gd), --wait=3 은 자리마다 그만큼 서 있다가, --bare 는 화면 틀과 안내 창을 감추고 찍습니다.
 ## 걸리는 시간을 잴 때(measure_road.sh): --arm=sword 는 드는 무기, --shun 은 싸우지 않고 문까지 달아나기, --peace 는 적이 없는 길, --slip=0.3 은 예고를 놓치는 비율, --seed=3 은 운.
 
 const EVERY := 0.8         # 걷는 동안 사진을 찍는 간격
@@ -30,6 +30,9 @@ var _slip := 0.0
 var _fate := {}            # 적마다 지금의 예고를 읽었는지
 var _way: Array[Vector2] = []
 var _look := 0.0           # 다음에 길을 다시 살필 때까지
+var _hour := ""
+var _bare := false
+var _wait := 0.9
 
 
 func _ready() -> void:
@@ -39,6 +42,12 @@ func _ready() -> void:
 		if arg.begins_with("--at="):
 			for pair in arg.trim_prefix("--at=").split(";"):
 				_views.append(Vector2(float(pair.get_slice(",", 0)), float(pair.get_slice(",", 1))))
+		if arg == "--bare":
+			_bare = true
+		if arg.begins_with("--hour="):
+			_hour = arg.trim_prefix("--hour=")
+		if arg.begins_with("--wait="):
+			_wait = float(arg.trim_prefix("--wait="))
 		if arg.begins_with("--arm="):
 			_arm = arg.trim_prefix("--arm=")
 		if arg.begins_with("--slip="):
@@ -186,13 +195,18 @@ func _look_around(dt: float) -> Vector2:
 	if _leg >= _views.size():
 		return _end("OK 풍경 %d장" % _views.size(), 0)
 	if _still == 0.0:
+		if _hour != "":
+			world.daylight.turn(_hour)
 		world.hero.position = _views[_leg]
 		if world.guest:
 			world.guest.place(world.settle(_views[_leg] + Vector2(-90, 30)), Vector2.DOWN)
 			world.guest.following = true
 		world.cut_to(world._hero_view())
+	if _bare:
+		world.hud.hide()
+		world.coach.hide()
 	_still += dt
-	if _still > 0.9:
+	if _still > _wait:
 		_snap("view_%02d" % _leg)
 		_still = 0.0
 		_leg += 1

@@ -3,7 +3,7 @@ extends Node2D
 ## 바람에 실려 떠다니는 것들(맵 json 의 breeze)과, 그 위로 지나가는 구름 그림자·햇살. 여행길을 살아 있게 하는 장식이고 놀이에는 닿지 않습니다.
 ##
 ## 맵 json: "breeze": [{"kind": "spore", "in": [x, y, 너비, 높이]}, ...]. 뒤에 적은 자리가 앞의 것을 덮습니다. 종류:
-##   spore 버섯에서 피어오르는 빛나는 홀씨, petal 꽃잎, pollen 볕에 반짝이는 꽃가루.
+##   spore 버섯에서 피어오르는 빛나는 홀씨, petal 꽃잎, pollen 볕에 반짝이는 꽃가루, sky 절벽 너머로 하늘이 보이는 자리(아무것도 떠다니지 않음).
 ## 나비는 petal 과 pollen 의 자리에, 비스듬한 햇살은 spore 의 자리(숲)에만 있습니다. 저마다 정해진 넓이마다 되풀이되는 무늬이고 화면에 보이는 것만 그리므로(_spots), 맵이 넓거나 카메라가 물러나도 됩니다.
 ## 밤에는(night) 모두 쉬고 반딧불이가 날아다니며, 이른 아침에는(dawn) 어디에나 비스듬한 햇살이 들고 옅은 안개가 낍니다(world/camp.gd).
 
@@ -33,6 +33,19 @@ var _beams := Node2D.new()
 ## 밤이 된 정도와 아침 안개가 낀 정도 0~1.
 var night := 0.0
 var dawn := 0.0
+## 절벽 너머로 하늘이 보이는 동안 true(vista.gd 의 north). 구름 그림자와 아침 안개가 땅 위에만 깔리고, 비스듬한 햇살은 들지 않습니다.
+var aloft := false:
+	set(value):
+		aloft = value
+		if value and _shade.material == null:
+			var world: Fight = get_parent()
+			_shade.material = ShaderMaterial.new()
+			_shade.material.shader = preload("res://assets/shaders/on_ground.gdshader")
+			_shade.material.set_shader_parameter("ground", load("res://assets/map/%s" % world._data.picture))
+			_shade.material.set_shader_parameter("size", world.map_size)
+			_mist.material = _shade.material
+		if _shade.material:
+			_shade.material.set_shader_parameter("only", 1.0 if value else 0.0)
 var _flies: Array[Dictionary] = []
 var _glows := Node2D.new()
 var _haze: Array[Dictionary] = []
@@ -182,6 +195,8 @@ func _fireflies() -> void:
 			continue
 		var way := Vector2(sin(_t * 0.23 * fly.pace + fly.turn) * 120.0 + sin(_t * 0.71 + fly.turn * 2.0) * 26.0, cos(_t * 0.31 * fly.pace + fly.turn) * 58.0 + sin(_t * 0.93 * fly.pace) * 14.0)
 		for at in _spots(fly.seat + way):
+			if kind_at(at - way) == "sky":
+				continue
 			for ring: Array in ([[11, 0.06], [7, 0.12], [4, 0.24]] if fly.big else [[7, 0.08], [4, 0.18]]):
 				var r: int = ring[0]
 				_glows.draw_rect(Rect2(at - Vector2(r, r - 2), Vector2(r * 2 + 2, r * 2 - 2)), Color(GLOW, ring[1] * beat))
@@ -204,6 +219,8 @@ func _butterfly(at: Vector2, coat: Array, open: bool) -> void:
 
 ## 숲에 비스듬히 드는 햇살. 낮에는 그늘진 숲에만 있고, 이른 아침에는 어디에나 듭니다. 화면의 위쪽 끝에서 들어와 아래로 옅어지고, 카메라가 물러나면 그만큼 길어집니다.
 func _sunbeams() -> void:
+	if aloft:
+		return
 	var tall := _seen.size.y / 720.0
 	var lean := 330.0 * tall
 	for k in range(floori((_seen.position.x - 260.0) / 330.0), ceili((_seen.end.x + lean + 120.0) / 330.0)):

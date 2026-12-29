@@ -51,14 +51,21 @@ const OF := {
 		"깡. 깡. 깡. 어디선가 망치 소리가 들린다."]},
 	"village_morning": {"land": "개울가 마을", "name": "시끄러운 아침", "art": ["village_morning"], "lines": [
 		"연기가 오른다. 제일 굵은 굴뚝에서도!"]},
+	# 얼어붙은 호수로 가는 북쪽 길
+	"flower_pass": {"land": "북쪽으로 가는 길", "name": "들꽃 고개", "art": ["flower_pass_a", "flower_pass_b"], "lines": [
+		"도시락 챙겼고, 신발 끈 묶었고, 날씨 좋고. 북쪽으로 출발!"]},
 	# 같은 맵이라도 이야기가 다른 때(at 이 고릅니다)
 	"ferry_night": {"land": "협곡 위", "name": "야영의 밤", "art": ["ferry_night"], "lines": [
 		"배부르고, 불은 따뜻하고, 별은 많다. 오늘은 여기까지!"]},
+	"flower_pass_eve": {"land": "들꽃 고개", "name": "고갯마루의 저녁", "art": ["flower_pass_eve"], "lines": [
+		"저 멀리 반짝이는 게 호수란다. 내일부터 저기까지 걸어야 한다!"]},
 }
 
 
-## to 맵으로 갈 때 보일 것. tale 은 여기까지의 이야기(Passage.tale)입니다. 나루터에서 야영하는 밤에 이어서 하면 그 밤의 그림이 나옵니다.
+## to 맵으로 갈 때 보일 것. tale 은 여기까지의 이야기(Passage.tale)입니다. 나루터나 고갯마루에서 야영하는 밤에 이어서 하면 그 밤의 그림이 나옵니다.
 static func at(to: String, tale := {}) -> Dictionary:
 	if to == "ferry" and str(tale.get("ferry", {}).get("camp", "")) in ["fire", "watch"]:
 		return OF.ferry_night
+	if to == "flower_pass" and not str(tale.get("flower_pass", {}).get("camp", "")) in ["", "morning"]:
+		return OF.flower_pass_eve
 	return OF.get(to, {})

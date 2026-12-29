@@ -17,7 +17,6 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 import journey_ground
@@ -231,33 +230,7 @@ def table(folder):
 
 
 def seal(folder):
-    """사람 하나가 넉넉히 지나가지 못하는 틈 너머의 구석을 걸을 자리에서 뺍니다.
-    그런 틈은 억지로 비집고 들어갈 수는 있는데 길 찾기의 칸(fight.gd 의 _make_grid)으로는 막혀 있어, 들어간 동행이나 졸개가 나올 길을 찾지 못합니다. 칸의 크기와 몸의 너비는 게임과 같습니다."""
-    folder, cell, body, flat = Path(folder), 20, 14, 0.6
-    table = json.loads((Path(__file__).parents[2] / "game/assets/props/props.json").read_text())
-    path = folder / f"{NAME}_walk.png"
-    walk = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE) > 0
-    one = W / walk.shape[1]
-    x, y = np.meshgrid(np.arange(W // cell) * cell + cell / 2, np.arange(H // cell) * cell + cell / 2)
-    free = walk[(y / one).astype(int), (x / one).astype(int)]
-    for name, px, py, *_ in json.loads((folder / f"{NAME}.json").read_text())["props"]:
-        need = table[name].get("radius", 0) + body
-        if need > body:
-            free &= need - np.hypot(x - px, (y - py) / flat) <= 1
-    many, label = cv2.connectedComponents(free.astype(np.uint8), connectivity=4)
-    size = np.bincount(label.ravel())
-    size[0] = 0
-    for i in range(1, many):
-        if i != size.argmax():
-            at = np.argwhere(label == i).mean(0) * cell + cell / 2
-            print(f"빠듯한 틈 너머의 구석 {size[i]}칸을 막음: ({at[1]:.0f}, {at[0]:.0f})")
-    # 걸을 자리의 점마다 가장 가까운 빈 칸이 구석의 것이면 뺍니다
-    near = cv2.resize(label.astype(np.float32), (walk.shape[1], walk.shape[0]), interpolation=cv2.INTER_NEAREST).astype(np.int32)
-    _, zone = cv2.distanceTransformWithLabels((near == 0).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
-    owner = np.zeros(zone.max() + 1, np.int32)
-    owner[zone[near > 0]] = near[near > 0]
-    walk &= owner[zone] == size.argmax()
-    Image.fromarray(walk.astype(np.uint8) * 255).save(path, optimize=True)
+    journey_ground.seal(sys.modules[__name__], folder)
 
 
 if __name__ == "__main__":

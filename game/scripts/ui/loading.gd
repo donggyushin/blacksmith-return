@@ -62,9 +62,10 @@ static func open(tree: SceneTree, to: String) -> void:
 static func files(to: String) -> PackedStringArray:
 	var out: PackedStringArray = [Title.GAME]
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Fight.MAP % to))
-	for part: String in ["picture", "walk", "water"]:
+	for part: String in ["picture", "walk", "water", "turf"]:
 		if data.has(part):
 			out.append("res://assets/map/%s" % data[part])
+	out.append_array(Vista.files(data.get("vista", {})))
 	for row: Array in data.get("props", []):
 		var at := Prop.DIR % (row[0] + ".png")
 		if not out.has(at):
