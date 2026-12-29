@@ -49,7 +49,7 @@ INK, GOLD = (255, 249, 238), (243, 217, 176)
 WHO = {"hero": ("소년", (255, 190, 130)), "moru": ("모루", (255, 190, 130)), "reed": ("리드", (160, 216, 232)), "elf": ("엘프", (190, 232, 198)), "priest": ("성직자", (244, 222, 160)), "chief": ("하겐", (240, 130, 116)),
        "boss": ("대장 오크", (190, 226, 130)), "orcs": ("오크들", (190, 226, 130)), "runt": ("졸개 오크", (190, 226, 130)), "axe": ("도끼 오크", (190, 226, 130)), "guard": ("보초", (214, 190, 170)),
        "smith": ("대장장이", (208, 217, 226)), "innkeeper": ("여관 주인", (246, 178, 164)), "granny": ("방앗간 할머니", (222, 196, 236)), "kid": ("빵집 막내", (248, 221, 134)), "baker": ("빵집 주인", (240, 206, 152)),
-       "herbalist": ("약초 할아버지", (188, 216, 152)), "merchant": ("잡화 상인", (156, 220, 202)), "bandit": ("졸개", (228, 172, 136)), "": ("", INK)}
+       "herbalist": ("약초 할아버지", (188, 216, 152)), "merchant": ("잡화 상인", (156, 220, 202)), "bandit": ("졸개", (228, 172, 136)), "pot": ("냄비 쓴 졸개", (228, 172, 136)), "": ("", INK)}
 SUB_Y, SUB_WIDE = 1395, 800         # 자막의 가운데. 쇼츠 화면의 아래쪽 설명과 오른쪽 단추에 가리지 않는 자리입니다
 # 빛깔: glow 밝은 곳이 번지는 정도, edge 가장자리가 어두워지는 정도, warm 따뜻하게(+) 차갑게(-), fade 옅게 바래는 정도, blur 흐림, lift 어두운 곳을 밝히는 정도(0.2 면 감옥처럼 어두운 데도 휴대폰에서 보임)
 MOODS = {
@@ -396,8 +396,8 @@ def frame(story, index):
     cut = cuts[k]
     image = cut_frame(story, cut, now - cut["at"])
     mix = cut.get("mix", 0)
-    if k and now - cut["at"] < mix:       # 앞 컷이 아직 비칩니다
-        part = (now - cut["at"]) / mix
+    if k and mix and now - cut["at"] < mix:       # 앞 컷이 아직 비칩니다
+        part = max(now - cut["at"], 0) / mix
         image = Image.blend(cut_frame(story, cuts[k - 1], now - cuts[k - 1]["at"]), image, part * part * (3 - 2 * part))
     image = veil(story, image, now, False)
     if story.get("scrim", 0.34):

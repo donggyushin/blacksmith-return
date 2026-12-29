@@ -13,7 +13,7 @@ STORY = {
             "args": ["--map=village_day", "--from=kid"], "size": (1080, 1440), "skip": 1.0, "sec": 17.0, "eye": [[0, 3880, 2020]],
             "tell": [[0.05, [{"put": {"hero": [3998, 2196, -0.8, -0.6], "reed": [3702, 2196, 0.9, -0.5]}, "hide": ["priest"], "wait": 1.0}, *scene("village_day", "kid", 2, 5, secs=[5.2, 3.6, 2.6], leave=(1,)), {"wait": 3.0}]]],
         },
-        "swinging": {"args": ["--map=village_morning", "--from=ear"], "size": (1080, 1440), "skip": 1.0, "sec": 11.0, "eye": [[0, 3880, 1960]], "tell": [[0.05, [{"put": {"hero": [4046, 2210, -0.8, -0.6], "reed": [3690, 2240, 0.9, -0.5]}}]]]},
+        "swinging": {"args": ["--map=village_morning", "--from=ear"], "size": (1080, 1440), "skip": 1.0, "sec": 11.6, "eye": [[0, 3880, 1960]], "tell": [[0.05, [{"put": {"hero": [4046, 2210, -0.8, -0.6], "reed": [3690, 2240, 0.9, -0.5]}}]]]},
     },
     "cuts": [
         {"at": 0.0, "film": "still", "from": 1.1, "cam": [(0, 3890, 2050, 4.2), (2.9, 3890, 2046, 4.4, "line")]},

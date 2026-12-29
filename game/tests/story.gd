@@ -23,6 +23,7 @@ var _folder := ""
 var _saving: Array[int] = []
 var _pressed := 0
 var _said := ""
+var _heard: Array[String] = []
 var _beat := ""           # 게임의 연출이 지금 어느 마디인지. 바뀔 때마다 기록에 적어, 자를 자리를 찾습니다
 var _held := {}            # hold_frame 으로 붙잡아 둔 [사람, 동작, 장]
 var _exact := Vector2.ZERO # 이 장의 카메라가 정수로 맞추기 전에 보던 자리
@@ -76,7 +77,8 @@ func _exit_tree() -> void:
 func think(dt: float) -> Vector2:
 	if _time == 0.0:
 		Sound.music("")
-		world.coach.done = {"walk": true, "roll": true, "bag": true}
+		for card: String in Coach.CARDS:      # 안내는 모두 이미 본 것으로 칩니다. 처음 보는 예고에서 시간이 느려지지 않습니다
+			world.coach.done[card] = true
 	_time += dt
 	if _time > float(_plan.sec):
 		get_tree().quit()
@@ -96,6 +98,10 @@ func think(dt: float) -> Vector2:
 	if world.dialog.showing() != _said:
 		_said = world.dialog.showing()
 		print("STORY say %.3f %s" % [_time, _said])
+	for word: String in world.speech.showing():      # 말풍선의 말은 감추지만, 언제 하는지는 적습니다
+		if not _heard.has(word):
+			_heard.append(word)
+			print("STORY say %.3f %s" % [_time, word])
 	var beat: String = "%s %s %s %s" % [world.ending.beat, world.grasp.beat, world.comeback.beat, world.lockup.beat]
 	if beat != _beat:
 		_beat = beat
@@ -123,6 +129,7 @@ func _process(_dt: float) -> void:
 	for bar: ColorRect in world.cinema._bars:
 		bar.visible = false
 	world.speech.visible = show.has("speech")
+	world.kiln.tally.visible = show.has("tally")      # 숯가마의, 되찾은 칼의 셈
 	for layer: CanvasItem in world.ending._cuts.values() + [world.ending._sparkle, world.ending._white, world.ending._title, world.ending._again, world.ending._black]:
 		layer.visible = false           # 일러스트와 어둠은 story.py 가 얹습니다
 	if world.ferry != null and world.ferry.panel != null:
@@ -419,6 +426,13 @@ func beat_foes() -> void:
 ## 장면의 표(맵 json 의 싸움)에서 그 칸을 바꿉니다. 장면이 시작되기 전에 부릅니다.
 func rewrite(fight: int, scene: String, key: String, value: Variant) -> void:
 	world._data.fights[fight][scene][key] = value
+
+
+## 숯가마의 세 싸움을 다 이긴 것으로 치고, 항복한 졸개들이 줄지어 앉는 장면을 엽니다(--map=kiln --fight=2). home 이면 그 장면도 끝난 것으로 치고, 꾸러미를 안고 산등성이 길을 내려가는 데부터입니다.
+func win_kiln(home := false) -> void:
+	world.save._win()
+	if home:
+		world.kiln._mark()
 
 
 ## 우두머리와 바로 맞붙습니다. 앞의 장면은 이미 본 것으로 칩니다. heat 는 대검의 열입니다.
