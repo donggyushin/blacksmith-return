@@ -168,7 +168,7 @@ func play(scene: Dictionary) -> void:
 	# 눈길이 돌아오면, 제 덴 손을 내려다봅니다
 	beat = "gaze"
 	stage.drift(GAZE, 1.0)
-	stage.look = _between(captive.position, captive.position, captive.head, GAZE)
+	stage.look = _between(captive.position, captive.position, captive.head, GAZE) - Vector2(0, 24)      # 나가던 주인공의 머리끝이 화면 아래에 걸리지 않는 높이
 	if not await _wait(0.8, run):
 		return
 	captive.turn("hand")

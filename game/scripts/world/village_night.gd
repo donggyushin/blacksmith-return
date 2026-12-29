@@ -314,7 +314,7 @@ func _give_up_sword(run: int) -> bool:
 	world.dialog.close()
 	smith.motion = "hang"
 	_ease_down(smith)
-	town.look(hooks.spot(11) + Vector2(-16, 44), 1.5, 2.1)
+	town.look(hooks.spot(11) + Vector2(-16, 8), 1.5, 2.1)      # 앞에 선 두 사람의 머리끝이 화면 아래에 걸리지 않는 높이
 	if not await town.wait(2.6, run, true):
 		return false
 	_stand(smith, Vector2(2574, 2606), Vector2(1, -0.5))
