@@ -801,11 +801,18 @@ func _toward(at: Vector2) -> Vector2:
 	return (_road[0] - here).normalized() if not _road.is_empty() else (at - here).normalized()
 
 
-func _part_nook() -> void:
+## 싸움도 이야기도 없이 땅과 동행만 남깁니다. 옮겨 놓은 자리에서 장면이나 말이 시작되면 동행이 멈춰 서기 때문입니다.
+func _bare() -> void:
 	world.kiln._rules = {}
 	world._data.fights = []
+	for part: String in ["scenes", "bounds", "nudges"]:
+		world._data.get("town", {}).erase(part)
 	world.begin(0)
 	await _frames(3)
+
+
+func _part_nook() -> void:
+	await _bare()
 	world.way_to(world.hero.position, world.hero.position)
 	var lands := _lands()
 	var bad := []
@@ -835,12 +842,10 @@ func _part_follow() -> void:
 	if world.guest == null:
 		return
 	seed(100 + _first)      # 늘 같은 자리들을 봅니다. 걸리면 그 자리를 다시 볼 수 있습니다. 다른 자리들은 --first=1
-	world.kiln._rules = {}
-	world._data.fights = []
 	world._data.exits = []
-	world.begin(0)
-	await _frames(3)
+	await _bare()
 	world.way_to(world.hero.position, world.hero.position)
+	var near := 170.0 if world.party.on() else 134.0      # 넷이 함께 걸을 때는 주인공의 곁이 아니라 저마다의 자리(Party.spot)에 섭니다
 	var land: Array = _lands()[0]
 	var bad := []
 	for i in _tries:
@@ -852,7 +857,7 @@ func _part_follow() -> void:
 		world.guest.place(there, Vector2.DOWN)
 		world.guest.following = true
 		world.guest._met = true
-		if not await _until(func() -> bool: return Rules.span(world.guest.position - here) < 134.0, 9.0):
+		if not await _until(func() -> bool: return Rules.span(world.guest.position - here) < near, 9.0):
 			bad.append("%s → %s (%s 에 섬)" % [there, here, world.guest.position.round()])
 	_check("동행이 %d번 가운데 %d번 걸림 %s" % [_tries, bad.size(), bad.slice(0, 6)], bad.is_empty())
 

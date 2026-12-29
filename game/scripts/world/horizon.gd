@@ -39,6 +39,8 @@ const HOURS := {
 }
 
 var world: Fight
+## 하늘을 올려다본 만큼(px). 산과 호수가 그만큼 내려가고 하늘이 넓게 열립니다(vista.gd 의 tilt).
+var tilt := 0.0
 var _at := Vector2.ZERO
 var _look := Vector2.ZERO
 var _sky := Node2D.new()
@@ -132,7 +134,7 @@ func step(dt: float, seen: Rect2) -> void:
 		_room = seen.size.ceil() + Vector2.ONE
 		_sky.queue_redraw()
 	var gone := seen.get_center() - _at
-	var spot := seen.size * 0.5 - _look + Vector2(0, maxf(SHUT, -gone.y * OPEN))
+	var spot := seen.size * 0.5 - _look + Vector2(0, maxf(SHUT, -gone.y * OPEN) + tilt)
 	_far.position = (spot - Vector2(SIDE + gone.x * SLIDE[0], 0)).round()
 	_near.position = (spot - Vector2(SIDE + gone.x * SLIDE[1], -NEAR_TOP)).round()
 	for one: Sprite2D in _clouds + _puffs:

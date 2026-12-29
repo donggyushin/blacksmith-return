@@ -3,7 +3,7 @@ extends Node
 ## 시작 화면(기록 없음) → 시작하기 → 깨진 파일들 → 맵마다 저장하고 껐다 켠 것처럼 시작 화면으로 나갔다가 "이어하기"를 눌러, 나가기 전과 같은지 봅니다.
 ## 장면 도중에 나가면 그 장면부터 다시 나오는지, 다 본 장면은 다시 나오지 않는지, 이긴 싸움을 또 하지 않는지도 봅니다. 끝으로 두 "처음부터"를 눌러 봅니다.
 ## 다 맞으면 SAVE OK, 어긋나면 SAVE FAIL.
-## 서로 기대지 않는 여덟 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=village(첫 마을), --part=kiln(마을 뒷산의 숯가마), --part=forge(그날 밤의 대장간), --part=pass(들꽃 고개의 두 싸움), --part=maps(모든 맵).
+## 서로 기대지 않는 아홉 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=village(첫 마을), --part=kiln(마을 뒷산의 숯가마), --part=forge(그날 밤의 대장간), --part=pass(들꽃 고개의 두 싸움), --part=eve(들꽃 고개의 첫 저녁), --part=maps(모든 맵).
 ## 조각만 연 판:  ... -- --map=mountain --save  (이기고 맵을 넘어가도 아무것도 저장하지 않는지)
 ## 적은 한 번에 쓰러뜨리고 주인공은 옮겨 놓습니다. 싸움과 잠입과 장면 자체는 다른 시험이 봅니다.
 
@@ -22,7 +22,7 @@ func _ready() -> void:
 	if lent:
 		return
 	Engine.time_scale = 2.0      # 긴 장면을 기다리는 시간을 줄입니다. 한 프레임이 1/30초로, 게임이 한 번에 나아가는 가장 큰 걸음입니다
-	var parts := ["first", "back", "night", "village", "kiln", "forge", "pass", "maps"]
+	var parts := ["first", "back", "night", "village", "kiln", "forge", "pass", "eve", "maps"]
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			_shots = arg.trim_prefix("--shots=")
@@ -57,6 +57,8 @@ func _ready() -> void:
 			await _pass()
 		if "maps" in parts:
 			await _every_map()
+		if "eve" in parts:
+			await _eve()
 		if "first" in parts:
 			await _again()
 	print("SAVE OK" if _failed == 0 else "SAVE FAIL %d" % _failed)
@@ -592,14 +594,76 @@ func _third_morning() -> void:
 	await _same("주전자를 맡긴 뒤")
 	_check("안개가 걷혔고, 대장장이는 망치질을 하고, 벽에는 살림살이가 걸려 있다", world.daylight.hour == "morning" and world.town.folk.smith.motion == "work" and world.town.stage.hooks.things().count("") == 1)
 	for row: Array in [["kid", "ear"], ["smith", "last"]]:
-		world.hero.position = world.settle(world.town.folk[row[0]].position + Vector2(-20, 90))
-		world.hero.facing = Vector2.UP
-		await _frames(4)
-		world.town.press()
+		await _meet_with(row[0])
 		await _settled_town(row[1])
 	await _same("대장장이에게 인사한 뒤")
 	_check("숫돌을 하나 받았고, 에일라와 토비는 북쪽 길목에서 기다린다 (%d개, %s)" % [world.hero.bag.count("whetstone"), world.town.folk.priest.position], world.hero.bag.count("whetstone") == 1 and world.town.folk.elf.position.y < 900.0 and world.town.folk.priest.position.y < 900.0)
 	_check("한낮이고, 인사한 뒤의 곡이 흐른다 (%s, %s)" % [world.daylight.hour, Sound.music_id], world.daylight.hour == "noon" and Sound.music_id == "echoes_of_home" and world.town.did("last"))
+
+
+## 들꽃 고개의 첫 저녁. 두 싸움은 이긴 것으로 칩니다. 대목의 도중에 끄면 그 대목의 앞이나 처음이고, 기다리며 나눈 이야기와 천막과 불은 그대로여야 합니다. 이야기를 지나는 것 자체는 tests/town.gd 가 봅니다.
+func _eve() -> void:
+	await _go("flower_pass")
+	var town := func(ids: Array) -> bool: return ids.all(world.town.did)
+	var walking := func() -> bool: return world.hero.held != "" and world.party.mates.all(func(mate: Fellow) -> bool: return mate.visible and mate.following) and ["reed", "elf", "priest"].all(func(id: String) -> bool: return not world.town.folk[id].visible)
+	var looks := func() -> Array: return [world.daylight.hour, Sound.music_id, world.town.camp.gear(), snappedf(world.town.camp.size, 0.1)]
+	world.begin(world._data.fights.size())
+	for i in world._data.fights.size():
+		world._seen[i] = true
+	for id: String in ["honey", "won"]:
+		world.town.mark(id)
+	await _frames(5)
+	world.hero.position = _inside("arrive")
+	await _until(func() -> bool: return world.dialog.showing() == "저보다는 어려요.")
+	await _reopen()
+	_check("야영지에 닿은 장면 도중에 껐으면 아직 넷이 함께 걷고 있고 천막은 없다 %s" % [looks.call()], not world.town.did("arrive") and walking.call() and world.town.camp.gear().is_empty())
+	world.hero.position = _inside("arrive")
+	await _settled_town("arrive")
+	await _same("천막을 친 뒤")
+	_check("해가 저물고, 천막과 냄비가 놓였고, 무기는 내려놓았다 %s" % [looks.call()], looks.call() == ["dusk", "midvinter", ["tents", "pot"], 0.4] and world.hero.held == "" and world.party.mates.all(func(mate: Fellow) -> bool: return not mate.visible))
+	await _meet_with("elf", Vector2(0, 60))
+	await _settled_town("elf")
+	await _meet_with("reed", Vector2(-80, -30))
+	await _until(func() -> bool: return world.dialog.open)
+	await _reopen()
+	_check("이야기하는 도중에 껐으면 그 사람과는 다시 이야기한다", town.call(["arrive", "elf"]) and not world.town.did("reed") and world.town.news(world.town._now.reed) and not world.town.news(world.town._now.elf))
+	await _meet_with("reed", Vector2(-80, -30))
+	await _settled_town("reed")
+	await _meet_with("priest", Vector2(0, -80))
+	await _settled_town("priest")
+	await _same("셋과 이야기한 뒤")
+	_check("앉을 자리가 반짝인다", world.town._speaks(world._data.town.looks.filter(func(row: Dictionary) -> bool: return row.id == "seat")[0]) and not world.town.did("supper"))
+	world.hero.position = world.settle(Fight._point(world.town._with("seat").start))
+	await _frames(5)
+	world.town.play(world.town._with("seat"))
+	await _until(func() -> bool: return world.dialog.showing() == "벌 받을 때 먹는 건가요?")
+	await _reopen()
+	_check("밥 먹는 도중에 껐으면 아직 앉기 전이다 %s" % [looks.call()], not world.town.did("supper") and not world.over and looks.call() == ["dusk", "midvinter", ["tents", "pot"], 0.4])
+	world.town.play(world.town._with("seat"))
+	await _until(func() -> bool: return world.dialog.showing() == "……오늘은?", 120.0)
+	await _reopen()
+	await _until(func() -> bool: return world.dialog.open)
+	_check("모닥불 앞에서 이야기하는 도중에 껐으면 그 밤의 처음부터다 '%s' %s" % [world.dialog.showing(), looks.call()], town.call(["supper"]) and not world.town.did("night") and world.town.playing == "night" and looks.call() == ["night", "childhood", ["tents", "wood"], 1.0]
+		and "할아버지가 그러셨어. 리드도 언젠가 뽑을 거라고. 그때 갈아 주라고.".begins_with(world.dialog.showing()) and not world.town.folk.priest.visible)
+	await _until(func() -> bool: return world.dialog.showing() == "토비 님, 눈이 퉁퉁 부었어요.", 120.0)
+	await _reopen()
+	await _until(func() -> bool: return world.dialog.open)
+	_check("아침의 이야기 도중에 껐으면 그 아침의 처음부터다 '%s'" % world.dialog.showing(), town.call(["night"]) and world.town.playing == "morning" and "토비 님, 눈이 퉁퉁 부었어요.".begins_with(world.dialog.showing()) and world.vista.night == 0.0)
+	await _settled_town("morning")
+	await _same("넷이 다시 걷기 시작한 뒤")
+	_check("천막을 걷었고, 무기를 다시 들었고, 북쪽 길이 열려 있다 %s" % [looks.call()], looks.call() == ["morning", "whistling_winds", [], 0.0] and walking.call() and world._data.exits.filter(world.town.holds).size() == 1)
+	world.menu.restart.emit()
+	await _frames(5)
+	_check("멈춤 화면의 처음부터는 고개의 어귀이고, 새벽이고, 넷이 함께 있다 %s" % [looks.call()], world.fight == 0 and not world.town.did("arrive") and looks.call() == [world._data.hours[0][0], "whistling_winds", [], 0.0] and walking.call()
+		and world.party.mates.all(func(mate: Fellow) -> bool: return mate.position.distance_to(world.hero.position) < 400.0) and world.remarks.heard().is_empty())
+
+
+## 마을의 틀로 세운 사람 id 에게서 off 만큼 떨어진 자리로 옮겨 가 말을 겁니다.
+func _meet_with(id: String, off := Vector2(-20, 90)) -> void:
+	world.hero.position = world.settle(world.town.folk[id].position + off)
+	world.hero.facing = -off.normalized()
+	await _frames(4)
+	world.town.press()
 
 
 ## 숯가마. 장면 도중과 싸움 사이마다 껐다 켭니다. 되찾은 칼의 수, 앉아 있는 졸개들, 안고 있는 꾸러미가 그대로여야 합니다.
@@ -901,6 +965,7 @@ func _state() -> Dictionary:
 		"땅의 물건": world._pickups.map(func(pickup: Pickup) -> Vector2: return pickup.position),
 		"때": world.daylight.hour,
 		"집": world.homes.looks() if world.homes else {},
+		"야영지": [world.town.camp.gear(), world.town.camp.size] if world.town.camp else [],
 		"곡": Sound.music_id if world.fight >= world._data.get("fights", []).size() else "",      # 싸움이 남아 있으면 견주지 않습니다. 이어 하면 싸움이 다시 시작될 때까지 맵의 곡이 흐릅니다
 	}
 

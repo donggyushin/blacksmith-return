@@ -10,6 +10,7 @@ extends CanvasLayer
 ##   bare     true 면 무기를 넣고 맨손으로 다닙니다(맵을 나가면 들고 있던 것을 다시 듭니다)
 ##   folk     사람들   looks  살펴볼 것들   scenes  장면들   bounds  넘지 못하는 자리들   nudges  헤맬 때의 귀띔들
 ##   states   그때의 모습들. 맵에 들어서거나 이어 할 때, 때가 맞는 줄의 일을 위에서부터 모두 합니다(아래의 일과 같은 열쇠. 기다리는 일은 적지 않습니다)
+##   camp     야영지의 불과 천막과 짐(campsite.gd). 놓고 거두는 것은 아래의 일 camp 입니다
 ##
 ## 때: 모든 줄에 after(이것이 다 끝나야)와 until(이것이 다 끝나기 전까지)을 적을 수 있습니다. 값은 끝난 장면이나 이야기의 id 하나 또는 여럿이고, 다른 맵의 것은 "맵/id" 입니다.
 ##
@@ -18,10 +19,12 @@ extends CanvasLayer
 ##   talk 처음 말을 걸면 나누는 이야기(사람마다 한 번. 때마다 다른 이야기는 scenes 의 with 로), again 그 뒤에 말을 걸면 하는 한마디(글 하나, 돌아가며 할 글 여럿, 또는 [[누가, 말], ...])
 ##   still true 면 말을 걸어도 돌아보지 않음, reach 말을 걸 수 있는 거리(좌판이나 식탁 너머처럼 곁에 설 수 없는 사람에게 적음), noise [동작, 장(여럿이면 [장, ...]), 소리, dB] 그 장이 보일 때 나는 소리
 ##   follow 주인공을 이만큼 뒤에서 따라다님(0 부터), stroll [[x, y, 쉬는 초], ...] 거니는 길
+##   party true 면 이때는 함께 걷고 싸우는 동료(party.gd)가 그 사람입니다. 장면이 시작되면 같은 자리에서 연기하는 사람으로 바뀌고, 끝나면 도로 동료가 됩니다
 ##   glint [x, y] 새로 할 이야기가 있는 동안 반짝이는 자리(그 사람 곁의 물건), do 말을 걸 수 있을 때 머리 위에 뜨는 말("빵 사기")
 ##   같은 id 를 여러 줄 적으면 지금의 때에 맞는 마지막 줄이 그 사람의 모습입니다. 맞는 줄이 없으면 보이지 않습니다. 줄이 바뀌면 보는 앞에서 걸어갑니다.
 ## looks 의 한 줄: id, at, do 머리 위에 뜨는 말("우물 살펴보기"), up 그 말이 뜨는 높이, reach, glint true 면 반짝임, talk, again
 ## scenes 의 한 줄: id, talk, 그리고 시작하는 때 하나: open(때가 되면 바로) / in [x0, y0, x1, y1](그 안에 들어서면) / away [x, y, 거리](그 자리에서 이만큼 멀어지면) / with(그 사람이나 살펴볼 것에 말을 걸면) / item(가방에서 그 물건을 골라 쓰면. 그동안 가방의 그 칸이 반짝입니다) / cue(stage 가 cue(이름)을 부르면)
+##   start [x, y] `--from=<id>` 로 여기부터 해 볼 때 주인공이 설 자리(맵의 처음이 아닌 데서 시작하는 장면에만 적음)
 ##   how "bubble" 이면 걸어 다니는 동안 말풍선으로 흐르고, 적지 않으면 조작을 멈추고 대화 창으로 나눕니다. to 는 끝난 뒤 넘어갈 맵
 ##   back 끝나기 전에 그만둔 장면(drop)을 다시 시작하면 talk 대신 나오는 대사(다시 온 손님에게는 인사하지 않음)
 ##   whole true 면 말풍선의 말을 끝까지 다 해야 끝난 것입니다. 적지 않으면 말을 시작할 때 끝난 것으로 칩니다
@@ -37,6 +40,8 @@ extends CanvasLayer
 ##   music [곡, dB, 되돌아갈 초, 커지는 초], "map" 맵의 곡, "" 뚝 끊기    soften dB 곡을 그만큼 낮춤(장면이 끝나면 저절로 돌아옴)    hour [때, 초] 하늘빛(daylight.gd)
 ##   homes [[집, "shut", true, 창 번호(없으면 모두)], [집, "door", true], [집, "light", 0~1, 초], [집, "smoke", 0~1], ...] 창과 문, 불, 굴뚝(homes.gd)
 ##   props {물건: false 치우기, true 도로 놓기, "그림" 다른 그림으로} 맵의 물건(앉은 사람의 그림에 걸상이 들어 있으면 놓인 걸상을 치움)
+##   camp {"gear": [놓아둘 무리, ...], "fire": [크기 0~1, 초]} 야영지(campsite.gd). 적지 않은 무리는 거둡니다    bare true 무기를 내려놓기, false 다시 들기
+##   dark [세기 0~1, 초] 화면을 덮거나(1) 걷기(0). 자리를 옮기거나 때가 바뀌는 사이에 씁니다
 ##   mark 살펴보는 것의 그림(ui/closeup.gd), "" 거두기
 ##   read 장부의 장 을 펼쳐 끝까지 읽기, "" 덮기(ui/ledger.gd)    gain, lose [물건, ...] 가방에 넣기(이미 있으면 그대로), 빼기
 ##   bubble [누가, 말]    shake 세기    do stage.act 에 넘길 글    wait 초(firm true 면 눌러도 넘어가지 않는 침묵)    still true 면 go 로 보낸 사람이 다 설 때까지
@@ -62,6 +67,8 @@ var stage: Stage
 var ledger := Ledger.new()
 var glass := Closeup.new()
 var panel := TownPanel.new()
+## 야영지(표의 camp). 야영을 하지 않는 맵에서는 null 입니다.
+var camp: Campsite
 ## id → 사람(Traveler). 지금 보이지 않는 사람도 들어 있습니다.
 var folk := {}
 ## 지금 말을 걸거나 살펴볼 수 있는 사람이나 물건의 줄. 없으면 {} 입니다.
@@ -81,6 +88,7 @@ var _chat := 0                  # 말풍선으로 나누는 말의 번호
 var _chatting := false
 var _rest: Array = []           # 장면의 말풍선(how "bubble")이 다른 말에 끊겨 아직 하지 못한 말들
 var _whole := ""                # 그 말들을 다 하면 끝나는 장면의 id
+var _flow := {}                  # 그 말들이 적힌 장면
 var _fresh := false
 var _resumed := false           # 저장한 자리에서 막 열었는지
 var _now := {}                  # id → 지금 그 사람의 줄
@@ -130,10 +138,14 @@ func setup(rules: Dictionary) -> void:
 	for row: Dictionary in rules.get("folk", []):
 		if not folk.has(row.id):
 			folk[row.id] = _make(row.id)
-	if folk.has("reed"):      # 리드도 장면에서 연기해야 하므로, 따라다니기만 하는 동행을 바꿉니다
+	if folk.has("reed") and not world.party.on():      # 리드도 장면에서 연기해야 하므로, 따라다니기만 하는 동행을 바꿉니다
 		if world.guest:
 			world.guest.queue_free()
 		world.guest = folk.reed
+	if rules.has("camp"):
+		camp = Campsite.new()
+		world.people_layer().add_child(camp)
+		camp.setup(world, rules.camp)
 	stage = load("res://scripts/world/%s.gd" % rules.stage).new() if rules.has("stage") else Stage.new()
 	stage.town = self
 	stage.world = world
@@ -161,6 +173,11 @@ static func sheet(row: Dictionary) -> String:
 		if who != "" and Figure.sheet(who, "idle") != null:
 			return who
 	return "priest"
+
+
+## 표에 id 라는 장면이나 이야기가 있는지.
+static func tells(rules: Dictionary, id: String) -> bool:
+	return (rules.get("scenes", []) + rules.get("folk", [])).any(func(row: Dictionary) -> bool: return row.id == id and row.has("talk"))
 
 
 ## 맵을 열 때 미리 읽을 시트들(ui/loading.gd).
@@ -215,6 +232,8 @@ func reset() -> void:
 			tween.kill()
 	_undo.clear()
 	_hush()
+	if camp:
+		camp.turn({"gear": [], "fire": [0.0, 0.0]})
 	ledger.close(0.0)
 	glass.clear()
 	world.dialog.close()
@@ -245,6 +264,10 @@ func _pick_up() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--from="):
 			_skip_to(arg.trim_prefix("--from="))
+	if world.party.on():      # 야영하다가 맵을 처음부터 다시 했으면 감춰 둔 동료들이 있습니다
+		for mate in world.party.mates:
+			mate.visible = true
+		world.party.gather()
 	for id: String in folk:
 		_stand(id, false)
 	var states: Array = _rules.get("states", []).filter(holds)
@@ -266,6 +289,9 @@ func _skip_to(id: String) -> void:
 	var to := rows.find_custom(func(row: Dictionary) -> bool: return row.id == id)
 	if to < 0:      # 다음 맵까지 이어 하면 그 맵은 처음부터입니다
 		return
+	world.remarks.skip()
+	if rows[to].has("start"):
+		world.hero.position = Fight._point(rows[to].start)
 	var over: Array = story().get_or_add("done", {}).get_or_add(world.place, [])
 	var need: Array = rows.slice(0, to).filter(func(row: Dictionary) -> bool: return (row.has("open") or row.has("in") or row.has("away")) and not row.has("after")).map(func(row: Dictionary) -> String: return row.id)
 	var ask: Array = [id]
@@ -321,7 +347,33 @@ func _all_done(ids: Variant) -> bool:
 func who(id: String) -> Node2D:
 	if id == "hero":
 		return world.hero
+	var mate := world.party.mate_of(id)
+	if mate and mate.visible:
+		return mate
 	return folk.get(id, world.guest if id == "reed" else null)
+
+
+## 함께 걷던 동료(party.gd)와 장면에서 연기하는 사람을 같은 자리에서 바꿔 세웁니다. walking 이면 동료가 되어 다시 따라 걷습니다.
+func _trade(id: String, walking: bool) -> void:
+	var mate := world.party.mate_of(id)
+	if mate == null:
+		return
+	var one: Traveler = folk[id]
+	if mate.visible != walking:
+		if walking:
+			mate.place(one.position, one.facing)
+		else:
+			one.put(mate.position)
+			one.facing = mate.facing
+		mate.visible = walking
+		mate.following = walking
+	if walking:
+		one.visible = false
+
+
+## 지금의 줄에 party 가 적힌 사람인지. 걸어 다니는 동안에는 함께 걷는 동료가 그 사람입니다.
+func _walks(id: String) -> bool:
+	return _now.get(id, {}).get("party", false) and world.party.mate_of(id) != null
 
 
 func _rows(id: String) -> Array:
@@ -338,13 +390,18 @@ func _row(id: String) -> Dictionary:
 
 ## 지금의 줄대로 세웁니다. live 면 보는 앞에서 걸어가고, 아니면 바로 그 자리에 놓습니다.
 func _stand(id: String, live: bool) -> void:
-	var one: Traveler = folk[id]
 	var row := _row(id)
-	var seen := live and one.visible
 	var before: Dictionary = _now.get(id, {})
 	_now[id] = row
 	_legs.erase(id)
 	_glance.erase(id)
+	if _walks(id):
+		if playing == "":      # 장면이 나오는 동안에는 끝난 뒤에(_let_go) 바꿔 세웁니다
+			_trade(id, true)
+		return
+	_trade(id, false)
+	var one: Traveler = folk[id]
+	var seen := live and one.visible
 	one.visible = not row.is_empty()
 	if row.is_empty():
 		one.halt()
@@ -515,7 +572,7 @@ func _lead_hero(dt: float) -> void:
 
 ## id 가 sec 초 동안 주인공을 돌아봅니다. 어디로 가는 중인 사람은 그대로 갑니다.
 func _notice(id: String, sec: float) -> void:
-	if folk.has(id) and not _stays(id) and not folk[id].following and (folk[id].idle() or _now[id].has("stroll")):
+	if folk.has(id) and not _walks(id) and not _stays(id) and not folk[id].following and (folk[id].idle() or _now[id].has("stroll")):
 		_glance[id] = maxf(_glance.get(id, 0.0), sec)
 
 
@@ -620,6 +677,16 @@ func _with(id: String) -> Dictionary:
 		if scene.get("with", "") == id and not did(scene.id) and holds(scene):
 			return scene
 	return {}
+
+
+## 무기를 쓰지 않는 때인지. 마을에서는 늘 그렇고, 넷이 함께 걷는 길에서는 무기를 내려놓고 쉬는 동안뿐입니다.
+func rests() -> bool:
+	return on() and (not world.party.on() or world.hero.held == "")
+
+
+## 공격 키가 말을 거는 키인지. 무기를 든 채 걷는 길에서는 말을 걸 상대가 곁에 있거나 장면이 나오는 동안에만 그렇고, 아니면 여느 때처럼 휘두릅니다.
+func hears() -> bool:
+	return rests() or (on() and (world.over or not target.is_empty()))
 
 
 ## 공격 키를 눌렀습니다.
@@ -728,7 +795,10 @@ func _mind_scenes() -> void:
 	if not _rest.is_empty() and not _chatting:
 		var rest := _rest
 		_rest = []
-		_say_all(rest)
+		if holds(_flow):
+			_say_all(rest)
+		else:      # 끊긴 사이에 때가 지난 말입니다(밥 먹으라고 부르던 말을 다음 날 아침에 잇지 않습니다)
+			_whole = ""
 	for scene: Dictionary in _rules.get("scenes", []):
 		if did(scene.id) or not holds(scene):
 			continue
@@ -743,6 +813,7 @@ func _mind_scenes() -> void:
 
 ## 걸어 다니는 동안 말풍선으로 흐르는 장면.
 func _murmur(scene: Dictionary) -> void:
+	_flow = scene
 	if scene.get("whole", false):
 		_whole = scene.id
 	else:
@@ -795,6 +866,9 @@ func play(scene: Dictionary) -> void:
 	world.hero.enter("idle")
 	world.ending.walk = Vector2.ZERO
 	world.cinema.open(0.4)
+	for id: String in folk:
+		if _walks(id):
+			_trade(id, false)
 	for one: Traveler in folk.values():
 		one.halt()
 		one.following = false
@@ -829,12 +903,13 @@ func play(scene: Dictionary) -> void:
 func _step_aside(at: Vector2) -> void:
 	var hero := world.hero.position
 	var taken: Array[Vector2] = [hero, at]
+	var trails := func(id: String) -> bool: return _now[id].has("follow") or _walks(id)
 	for id: String in folk:
-		if folk[id].visible and not _now[id].has("follow"):
+		if folk[id].visible and not trails.call(id):
 			taken.append(folk[id].position)
 	for id: String in folk:
 		var one: Traveler = folk[id]
-		if not one.visible or not _now[id].has("follow"):
+		if not one.visible or not trails.call(id):
 			continue
 		var spot := one.position
 		if _hides(spot, taken):
@@ -885,7 +960,9 @@ func _let_go() -> void:
 	_rush = 1.0
 	look_back()
 	for id: String in folk:
-		if _now[id].is_empty():      # 장면에만 나온 사람입니다
+		if _walks(id):
+			_trade(id, true)
+		elif _now[id].is_empty():      # 장면에만 나온 사람입니다
 			folk[id].visible = false
 		elif folk[id].visible and (_now[id].has("follow") or _sent.has(id) or _cast.has(id) or _turned.has(id)):
 			_come_home(id)
@@ -972,6 +1049,15 @@ func happen(what: Variant, run: int) -> bool:
 				world.homes.smoke(row[0], row[2])
 	for kind: String in what.get("props", {}):
 		_swap(kind, what.props[kind])
+	if what.has("camp"):
+		camp.turn(what.camp)
+	if what.has("bare"):
+		if what.bare:
+			world.hero.sheathe()
+		elif world.hero.held == "" and world.hero.sheathed != "":
+			world.hero.wield(world.hero.sheathed)
+	if what.has("dark"):
+		world.ending.dark(what.dark[0], what.dark[1])
 	for item: String in what.get("gain", []):
 		if world.hero.bag.count(item) == 0:
 			world.hero.bag.add(item)

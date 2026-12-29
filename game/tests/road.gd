@@ -2,7 +2,9 @@ extends Node
 ## 나루터까지 가는 길(frontier)을 처음부터 끝까지 걸어 봅니다. 길에서 만난 몬스터와는 싸우고, 끝의 문에서 다음 맵으로 넘어가면 됩니다.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=frontier --road [--shots=폴더]
 ## 길은 맵 json 의 route 이고, --side 를 붙이면 호수로 돌아가는 길(side)을 걷습니다. 끝까지 가면 ROAD OK, 막히면 ROAD FAIL.
-## --at=x,y;x,y 는 걷지 않고 그 자리들에 서서 한 장씩만 찍습니다(풍경 보기. 적은 나오지 않음). --hour=sunset 은 그 때로 바꿔 놓고(daylight.gd), --wait=3 은 자리마다 그만큼 서 있다가, --bare 는 화면 틀과 안내 창을 감추고 찍습니다.
+## 길에 있는 이야기(맵 json 의 town)는 이미 한 것으로 칩니다. 걸으며 나누는 말은 마디마다 시작하고 끝난 때와 자리를 적습니다.
+## --dash --hear=0,2,3 은 어디에도 들르지 않고 가장 짧은 길로 문까지 달려도, 그 차례의 말들이 다음 장면의 자리(싸움의 scene 의 in)에 닿기 전에 끝까지 나오는지 봅니다. 싸움은 하지 않습니다.
+## --at=x,y;x,y 는 걷지 않고 그 자리들에 서서 한 장씩만 찍습니다(풍경 보기. 적은 나오지 않음). --hour=sunset 은 그 때로 바꿔 놓고(daylight.gd), --wait=3 은 자리마다 그만큼 서 있다가, --bare 는 화면 틀과 안내 창을 감추고, --tilt=250 은 하늘을 그만큼 올려다보고 찍습니다.
 ## 걸리는 시간을 잴 때(measure_road.sh): --arm=sword 는 드는 무기, --shun 은 싸우지 않고 문까지 달아나기, --peace 는 적이 없는 길, --slip=0.3 은 예고를 놓치는 비율, --seed=3 은 운.
 
 const EVERY := 0.8         # 걷는 동안 사진을 찍는 간격
@@ -32,6 +34,10 @@ var _way: Array[Vector2] = []
 var _look := 0.0           # 다음에 길을 다시 살필 때까지
 var _hour := ""
 var _bare := false
+var _tilt := 0.0
+var _hear: Array = []      # 끝까지 들려야 하는 말들의 차례
+var _told := {}            # 말의 차례 → [시작한 때, 자리]
+var _ended := []           # 끝까지 나온 말들
 var _wait := 0.9
 
 
@@ -48,6 +54,10 @@ func _ready() -> void:
 			_hour = arg.trim_prefix("--hour=")
 		if arg.begins_with("--wait="):
 			_wait = float(arg.trim_prefix("--wait="))
+		if arg.begins_with("--tilt="):
+			_tilt = float(arg.trim_prefix("--tilt="))
+		if arg.begins_with("--hear="):
+			_hear = Array(arg.trim_prefix("--hear=").split(",")).map(func(one: String) -> int: return int(one))
 		if arg.begins_with("--arm="):
 			_arm = arg.trim_prefix("--arm=")
 		if arg.begins_with("--slip="):
@@ -75,13 +85,23 @@ func think(dt: float) -> Vector2:
 	if _route.is_empty():
 		for pair: Array in world._data["side" if "--side" in OS.get_cmdline_user_args() else "route"]:
 			_route.append(Fight._point(pair))
+		if "--dash" in OS.get_cmdline_user_args():
+			_peace = true
+			_route = world.way_to(hero.position, Fight._point(world._data.exits[0].at))
+			world.passage._black.modulate.a = 1.0      # 앞 맵에서 넘어온 때처럼, 어두운 동안에도 달리고 첫말은 밝아진 뒤에 나옵니다
+			world.passage._dawning = true
 		if _arm != "":
 			hero.owned.assign(["sword", "great"])
 			hero.wield(_arm)
 		if _peace:
 			_clear()
+		for row: Dictionary in world._data.get("town", {}).get("scenes", []) + world._data.get("town", {}).get("folk", []):
+			if row.has("talk"):
+				world.town.mark(row.id)
 	for text: String in world.speech.showing():
 		_words[text] = true
+	if not _listen():
+		return _end("FAIL 말 %d 이 끝나기 전에 장면의 자리에 닿음 %s" % [world.remarks._now, hero.position.round()], 1)
 	if world.fighting != _was:
 		_was = world.fighting
 		if _was:
@@ -91,6 +111,9 @@ func think(dt: float) -> Vector2:
 			print("ROAD 싸움 끝 %.1f초 체력 %d" % [_time, hero.hp])
 	if world.passage.busy:
 		var left: int = world._data.get("remarks", []).size() - world.remarks.said.size()
+		var lost := _hear.filter(func(i: int) -> bool: return i not in _ended)
+		if not lost.is_empty():
+			return _end("FAIL 달리는 동안 끝까지 나오지 않은 말 %s" % [lost], 1)
 		return _end("OK %.1f초 싸움 %d번 말 %d마디 남은 말 %d 체력 %d 쓰러짐 %d" % [_time, _fights, _words.size(), left, hero.hp, world.deaths], 0)
 	if not hero.alive():
 		return Vector2.ZERO
@@ -123,6 +146,23 @@ func think(dt: float) -> Vector2:
 	if _stuck > 1.5 or _since > 14.0:
 		return _end("FAIL %s 에서 %s 로 가다 막힘" % [hero.position, goal], 1)
 	return (goal - hero.position).normalized()
+
+
+## 걸으며 나누는 말이 언제 어디서 시작하고 끝나는지 적습니다. 끝까지 들려야 할 말(--hear)을 하는 동안 장면의 자리에 들어섰으면 false 입니다.
+func _listen() -> bool:
+	var talk := world.remarks
+	if talk._now < 0 or talk._now in _ended:
+		return true
+	if not _told.has(talk._now):
+		_told[talk._now] = [_time, world.hero.position.round()]
+	if talk._queue.is_empty() and talk._wait <= Remarks.PAUSE:
+		_ended.append(talk._now)
+		print("ROAD 말 %d: %.1f초 %s → %.1f초 %s" % [talk._now, _told[talk._now][0], _told[talk._now][1], _time, world.hero.position.round()])
+		return true
+	var ahead: Array = world._data.fights.slice(world._data.remarks[talk._now].get("after", -1) + 1)      # 그 말을 할 때 아직 이기지 않은 싸움들
+	return not (talk._now in _hear and ahead.any(func(rules: Dictionary) -> bool:
+		var box: Array = rules.get("scene", {}).get("in", [])
+		return not box.is_empty() and Rect2(box[0], box[1], box[2], box[3]).has_point(world.hero.position)))
 
 
 ## 가까운 적에게 다가가 벱니다. 예고가 보이면 옆으로 구릅니다.
@@ -202,6 +242,7 @@ func _look_around(dt: float) -> Vector2:
 			world.guest.place(world.settle(_views[_leg] + Vector2(-90, 30)), Vector2.DOWN)
 			world.guest.following = true
 		world.cut_to(world._hero_view())
+	world.vista.tilt = _tilt
 	if _bare:
 		world.hud.hide()
 		world.coach.hide()
