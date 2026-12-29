@@ -287,7 +287,7 @@ func _advance(dt: float, way: Vector2, wish: float) -> bool:
 		_mired = 0.0
 		return false
 	var before := position
-	position = world.settle(position + way * _speed * dt)
+	position = world.settle(position + way * _speed * dt, true)
 	var went := position - before
 	if went.length() > 0.2 * _speed * dt:
 		facing = facing.slerp(went.normalized(), 1.0 - exp(-14.0 * dt)).normalized() if facing.dot(went) > -0.9 else went.normalized()

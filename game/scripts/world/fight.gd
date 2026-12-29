@@ -1584,7 +1584,9 @@ func spotted(foe: Bandit) -> void:
 # --- 자리 ---
 
 ## 걸을 수 있는 자리로 고칩니다. 밖이면 가장 가까운 가장자리로 옮겨, 벽을 따라 미끄러집니다.
-func settle(at: Vector2) -> Vector2:
+## 걸을 자리는 4px 칸이고 벽에 막히면 칸의 가운데로 되돌리므로, 한 장에 2px 도 가지 못하면(1초에 120장) 비켜선 만큼이 지워져 모서리에서 제자리걸음을 합니다.
+## close 를 켜면 칸의 가운데가 아니라 그 칸에서 가장 가까운 점으로 되돌려, 조금씩 비켜서도 미끄러집니다. 스스로 길을 찾아 걷는 동행이 씁니다.
+func settle(at: Vector2, close := false) -> Vector2:
 	for prop: Prop in _near(at):
 		at = prop.push_out(at, 14.0)
 	for stand in _stands:
@@ -1593,7 +1595,7 @@ func settle(at: Vector2) -> Vector2:
 			off = off.normalized() * 44.0 if off != Vector2.ZERO else Vector2(0, 44)
 			at = stand + Vector2(off.x, off.y * Rules.SQUASH)
 	if _walk:
-		return _on_path(at)
+		return _on_path(at, close)
 	var best := at
 	var least := INF
 	for id: String in zones:
@@ -1630,7 +1632,7 @@ func _near(at: Vector2) -> Array:
 
 
 ## 그림에서 걸을 수 있는 가장 가까운 자리.
-func _on_path(at: Vector2) -> Vector2:
+func _on_path(at: Vector2, close := false) -> Vector2:
 	var size := Vector2(_walk.get_size())
 	var one := map_size / size
 	var here := (at / one).clamp(Vector2.ZERO, size - Vector2.ONE)
@@ -1644,6 +1646,8 @@ func _on_path(at: Vector2) -> Vector2:
 			if spot.x < 0.0 or spot.y < 0.0 or spot.x >= size.x or spot.y >= size.y or not _walk.get_bitv(Vector2i(spot)):
 				continue
 			var middle := (Vector2(Vector2i(spot)) + Vector2(0.5, 0.5)) * one
+			if close:
+				middle = at.clamp(middle - one * 0.49, middle + one * 0.49)
 			if middle.distance_squared_to(at) < least:
 				least = middle.distance_squared_to(at)
 				best = middle
