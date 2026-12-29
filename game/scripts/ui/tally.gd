@@ -61,12 +61,12 @@ func set_to(many: int) -> void:
 	count = mini(many, MANY)
 
 
-## 셈이 차지하는 자리. 보이지 않는 동안에는 비어 있습니다. 말풍선이 여기를 비킵니다(ui/speech.gd 의 above).
+## 셈이 차지하는 자리. 보이지 않는 동안에는 비어 있습니다. 말풍선이 여기를 비킵니다(ui/speech.gd 의 above). 위에서 내려오는 동안에도 다 내려온 자리라, 말풍선이 한 번에 비켜 놓입니다.
 func frame() -> Rect2:
 	if not open:
 		return Rect2()
 	var half := Vector2(ART.get_size()) * 0.5
-	return Rect2(_at(0) - half, Vector2.ZERO).expand(_at(MANY - 1) + half)
+	return Rect2(_seat(0) - half, Vector2.ZERO).expand(_seat(MANY - 1) + half)
 
 
 ## 아직 비어 있는 자리가 천천히 두 번 밝아집니다.
@@ -84,9 +84,14 @@ func _process(delta: float) -> void:
 	_face.queue_redraw()
 
 
-func _at(i: int) -> Vector2:
+## 다 내려왔을 때의 자리.
+func _seat(i: int) -> Vector2:
 	var left := (_face.size.x - STEP * (MANY - 1)) * 0.5
-	return Vector2(roundf(left + STEP * i), TOP + ART.get_height() * 0.5 - roundf(24.0 * (1.0 - smoothstep(0.0, 1.0, _seen))))
+	return Vector2(roundf(left + STEP * i), TOP + ART.get_height() * 0.5)
+
+
+func _at(i: int) -> Vector2:
+	return _seat(i) - Vector2(0, roundf(24.0 * (1.0 - smoothstep(0.0, 1.0, _seen))))
 
 
 func _paint_slots() -> void:

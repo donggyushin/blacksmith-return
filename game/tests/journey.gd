@@ -378,7 +378,7 @@ func _arrive(to: String) -> bool:
 	var kept := Save.read()
 	_check("%s 에 들어서자마자 저장됐다" % to, kept.get("map", "") == to and _trim(kept.get("goods", {})) == goods)
 	# 카메라와 사람들
-	var half := world.get_viewport_rect().size * 0.5
+	var half := world.shown().size * 0.5
 	var inside := INF      # 주인공의 발에서 가장 가까운 화면 가장자리까지
 	var leap := 0.0
 	var last := world.eye()

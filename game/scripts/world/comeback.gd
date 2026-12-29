@@ -202,7 +202,7 @@ func _frame(size: float, scene: Dictionary, boss: FlailChief) -> Vector2:
 	var mate := Fight._point(scene.mate)
 	var middle := (stand.y - boss.head + maxf(hero.y, mate.y)) * 0.5
 	var clear := (Cinema.BAR + world.dialog.place().position.y - 20.0) * 0.5      # 이름표가 창 위로 20px 나와 있습니다
-	return Vector2((stand.x + mate.x) * 0.5, middle + (get_viewport().get_visible_rect().size.y * 0.5 - clear) / size)
+	return Vector2((stand.x + mate.x) * 0.5, middle + (get_viewport().get_visible_rect().size.y * 0.5 - clear) / world.scale_at(size))
 
 
 func _near(size: float, sec: float, scene: Dictionary, boss: FlailChief) -> void:

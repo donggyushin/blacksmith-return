@@ -101,7 +101,8 @@ func finished(id: String) -> void:
 
 func step(dt: float) -> void:
 	_t += dt
-	_kiln.step(dt, world.eye() - _kiln.position)
+	var seen := world.shown()
+	_kiln.step(dt, Rect2(seen.position - _kiln.position, seen.size))
 	if _cart:
 		_cart.position = town.folk.villager_b.position + CART + Vector2(0, roundf(sin(_t * 13.0)))
 	for word: String in _calls.keys():      # 상인이 그 값을 말하는 순간에 고쳐 적습니다

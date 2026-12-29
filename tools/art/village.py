@@ -120,7 +120,7 @@ def chimneys():
     return out
 
 
-SEEN = [(700, 0, 5600, 3400)]                         # 셋째 날 아침, 카메라가 물러나며 온 마을을 비춥니다
+SEEN = [(700, 0, 5600, 3400), (0, 0, 6200, 3400, 1)]      # 셋째 날 아침, 카메라가 물러나며 온 마을을 비춥니다
 ALWAYS = tuple(PROPS)                                 # 마을의 물건은 멀리 있는 집까지 모두 게임의 물건입니다(창에 불을 켜야 하므로)
 BANK = [(["rock_d", "rock_a", "rock_d", "bush_b"], 74, 0.62), (["flower_lavender_a", "flower_white_a", "fern_a", "flower_blue_a"], 60, 0.5)]
 HEDGE = [(["oak_b", "cherry", "oak_b"], 320, 0.6, 0.12), (["bush_a", "bush_b", "rock_a", "rock_b", "bush_a"], 120, 0.75, 0.4), (["flower_white_a", "flower_pink_b", "flower_yellow_a", "flower_lavender_a"], 64, 0.6, 1)]

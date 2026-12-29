@@ -28,7 +28,7 @@ const AGAIN := 1.5           # 발소리까지 들은 판을 이어하면 이만
 const SECOND := 0.95         # 첫 발소리에서 둘째 발소리까지
 const WARM := Color(1.0, 0.975, 0.91)      # 기다리는 동안의 볕과
 const TENSE := Color(0.84, 0.86, 0.95)     # 마주 선 동안의 빛. 맵의 빛에 곱합니다
-const TALK := 43.0           # 대화 창이 뜨면 보이는 가운데가 이만큼 올라갑니다
+const TALK := 43.0           # 대화 창이 뜨면 보이는 가운데가 화면에서 이만큼 올라갑니다
 const COUNTED := [["하나", ["boss"]], ["둘", ["axe"]], ["많이", ["club", "runt"]], ["하나", ["hero"]], ["둘", ["reed"]], ["많이", ["elf", "priest"]]]      # 대장 오크가 세는 말과, 그때 세는 사람
 
 var world: Fight
@@ -443,7 +443,7 @@ func _act(what: String, line: Array, run: int) -> bool:
 				_folk[id].walk(Fight._point(scene.first[id]), 260.0, func() -> void: _folk[id].facing = Vector2(1.0, 0.1).normalized())
 		"face":      # 우리는 선착장 쪽으로 물러나 한 줄로, 오크들도 한 줄로 마주 섭니다
 			world.dialog.close()
-			_see([scene.look[0], scene.look[1] + TALK], 1.0, 0.5)
+			_see([scene.look[0], scene.look[1] + TALK / world.scale_at(1.0)], 1.0, 0.5)
 			elf.motion = ""
 			priest.scared = false
 			_line_up(scene.line, Traveler.RUN, 200.0)
@@ -455,7 +455,7 @@ func _act(what: String, line: Array, run: int) -> bool:
 		"ease":      # 치켜든 것들이 내려오고, 졸개 오크는 뚜껑을 주우러 갑니다
 			_free = true
 			Sound.stop_loop(1.4)
-			_see([scene.look[0], scene.look[1] + TALK], 1.0, 0.7)
+			_see([scene.look[0], scene.look[1] + TALK / world.scale_at(1.0)], 1.0, 0.7)
 			for id: String in ORCS + ["priest"]:
 				_folk[id].held_still = []
 			hero.staged = GUARD[0]
@@ -577,7 +577,7 @@ func _burst(run: int) -> bool:
 	world.splash(hero.position + Vector2(-36, -4), Vector2.LEFT, 14, 0.8, DIRT)
 	Sound.play("great_land", -2.0)
 	world.shake(9.0)
-	_see([scene.close[0], scene.close[1] + TALK / scene.size], scene.size, 0.2)
+	_see([scene.close[0], scene.close[1] + TALK / world.scale_at(scene.size)], scene.size, 0.2)
 	return await ferry._wait(0.3, run)
 
 
