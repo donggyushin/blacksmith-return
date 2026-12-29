@@ -67,6 +67,7 @@ var stage: Stage
 var ledger := Ledger.new()
 var glass := Closeup.new()
 var panel := TownPanel.new()
+var rehearsal := Rehearsal.new()
 ## 야영지(표의 camp). 야영을 하지 않는 맵에서는 null 입니다.
 var camp: Campsite
 ## id → 사람(Traveler). 지금 보이지 않는 사람도 들어 있습니다.
@@ -120,6 +121,7 @@ var _lanes := {}                # 표(loop)가 흘려 둔 소리의 갈래
 func _ready() -> void:
 	layer = 1
 	panel.town = self
+	rehearsal.town = self
 	add_child(panel)
 	add_child(glass)
 	add_child(ledger)
@@ -243,6 +245,7 @@ func reset() -> void:
 
 func _exit_tree() -> void:
 	_hush()
+	rehearsal.leave()
 
 
 ## 표가 흘려 둔 소리를 모두 그칩니다. 맵을 떠나면 저절로 그칩니다.
@@ -278,6 +281,7 @@ func _pick_up() -> void:
 	_sent.clear()
 	stage.enter()
 	world.cut_to(world._hero_view())
+	rehearsal.again()
 	for scene: Dictionary in _rules.get("scenes", []):      # 그 장면을 다 보고 다음 맵으로 넘어가는 도중에 껐습니다. 이어서 넘어갑니다
 		if scene.has("to") and did(scene.id):
 			world.passage._go(scene.to)
@@ -328,6 +332,7 @@ func mark(id: String) -> void:
 	for one: String in folk:
 		if _row(one) != _now.get(one, {}):
 			_stand(one, true)
+	rehearsal.again()
 	world.save.mark()
 	stage.finished(id)
 
@@ -529,6 +534,7 @@ func step(dt: float) -> void:
 	stage.step(dt)
 	if not on():
 		return
+	rehearsal.step()
 	_lead_hero(dt)
 	_mind_glances(dt)
 	_wander(dt)
@@ -874,6 +880,7 @@ func play(scene: Dictionary) -> void:
 		one.following = false
 	while not scene.is_empty():
 		playing = scene.id
+		rehearsal.again()
 		_partner = scene.get("with", "")
 		_before = ""
 		_turned.clear()

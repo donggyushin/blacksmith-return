@@ -15,6 +15,7 @@ const HIT := 6                                    # 그 가운데 망치가 모�
 const STAGE := Vector2(1280, 720)                 # 꿈을 그리는 넓이. 이 가운데가 화면의 가운데에 옵니다
 const PEOPLE := {"smith": ["smith_apron", "dream", Vector2(652, 474)], "kid": ["kid_sit", "swing", Vector2(462, 494)]}      # 꿈속의 두 사람: 시트, 동작, 그 안의 자리
 const IRON := Vector2(740, 387)                   # 망치가 닿는 자리, 모루 위의 달군 쇠
+const SHEETS := {"upstairs": ["res://assets/map/inn_night.webp"], "dream": ["smith_apron/dream", "kid_sit/swing"]}      # 미리 읽어 둘 것(rehearsal.gd)
 
 var _cover := CanvasLayer.new()
 var _scene := Node2D.new()          # 덮은 겹에 그리는 그림

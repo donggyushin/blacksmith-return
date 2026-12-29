@@ -41,7 +41,10 @@ void fragment() { if (dye.x >= 0.0) { vec3 hsv = to_hsv(texture(TEXTURE, UV).rgb
 const CALM := 90.0
 
 static var _sheets := {}
+static var _ahead := {}       # 미리 읽어 두고(warm) 아직 쓰지 않은 시트. 처음 쓰는 순간 _sheets 로 옮깁니다
 static var _counts := {}
+static var _counting := {}    # 뒤에서 장 수를 세는 중인 시트 → [일의 번호, 센 것]
+static var _pulled := -1       # 장 수를 세려고 그림을 도로 꺼낸 마지막 프레임. 여럿을 함께 읽고 있어도 한 프레임에 하나만 꺼냅니다
 static var _shader: Shader
 
 var who := "hero"
@@ -86,27 +89,68 @@ func setup(name_: String, eight_ways: bool) -> void:
 static func sheet(who_: String, motion: String) -> Texture2D:
 	var path := DIR % [who_, motion]
 	if not _sheets.has(path):
-		_sheets[path] = load(path) if ResourceLoader.exists(path) else null
+		_sheets[path] = _ahead[path] if _ahead.has(path) else load(path) if ResourceLoader.exists(path) else null
+		_ahead.erase(path)
 	return _sheets[path]
 
 
-## 시트를 뒤에서 미리 읽고, 줄마다의 장 수도 세어 둡니다. 다 됐으면 true 이고, 그때까지 매 프레임 부릅니다.
-## 큰 시트는 처음 쓰는 순간에 읽으면 화면이 멈칫하므로, 장면의 중요한 순간에 처음 쓰는 것은 그 앞의 한가한 때에 읽어 둡니다.
+## 시트를 뒤에서 미리 읽고, 줄마다의 장 수도 뒤에서 세어 둡니다. 다 됐으면 true 이고, 그때까지 매 프레임 부릅니다.
+## 큰 시트는 처음 쓰는 순간에 읽으면 화면이 멈칫하므로, 장면의 중요한 순간에 처음 쓰는 것은 그 앞의 한가한 때에 읽어 둡니다. 이야기의 표로 움직이는 맵에서는 rehearsal.gd 가 저절로 부릅니다.
 static func warm(who_: String, motion: String) -> bool:
 	var path := DIR % [who_, motion]
-	if _counts.has(path) or not ResourceLoader.exists(path):
+	if not ResourceLoader.exists(path):
 		return true
-	match ResourceLoader.load_threaded_get_status(path):
-		ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:      # 아직 맡기지 않았습니다
-			ResourceLoader.load_threaded_request(path)
+	if not ready(who_, motion):
+		match ResourceLoader.load_threaded_get_status(path):
+			ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:      # 아직 맡기지 않았습니다
+				ResourceLoader.load_threaded_request(path)
+				return false
+			ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				return false
+			ResourceLoader.THREAD_LOAD_FAILED:                # 쓰는 순간에 예전처럼 읽습니다
+				return true
+		_ahead[path] = ResourceLoader.load_threaded_get(path)
+		return _counts.has(path)      # 그림을 도로 꺼내는 데도 몇 ms 가 걸려, 장 수는 다음 장부터 셉니다
+	if _counts.has(path):
+		return true
+	if not _counting.has(path):
+		if _pulled == Engine.get_process_frames():
 			return false
-		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			return false
-		ResourceLoader.THREAD_LOAD_FAILED:                # 쓰는 순간에 예전처럼 읽습니다
-			return true
-	_sheets[path] = ResourceLoader.load_threaded_get(path)
-	_counts[path] = _count(_sheets[path], cell(who_))
+		_pulled = Engine.get_process_frames()
+		var image: Image = (_sheets[path] if _sheets.has(path) else _ahead[path]).get_image()
+		var out: Array[int] = []
+		_counting[path] = [WorkerThreadPool.add_task(_tally.bind(image, cell(who_), out)), out]
+		return false
+	if not WorkerThreadPool.is_task_completed(_counting[path][0]):
+		return false
+	WorkerThreadPool.wait_for_task_completion(_counting[path][0])
+	_counts[path] = _counting[path][1]
+	_counting.erase(path)
 	return true
+
+
+## 시트가 이미 읽혀 있어, 쓰는 순간에 파일을 열지 않아도 되는지.
+static func ready(who_: String, motion: String) -> bool:
+	var path := DIR % [who_, motion]
+	return _sheets.has(path) or _ahead.has(path)
+
+
+## 로딩 화면이 읽어 둔 시트를, 그 화면이 놓아 버리기 전에 넘겨받습니다. 읽혀 있지 않으면 아무 일도 없습니다.
+static func keep(who_: String, motion: String) -> void:
+	var path := DIR % [who_, motion]
+	if not ready(who_, motion) and ResourceLoader.has_cached(path):
+		_ahead[path] = load(path)
+
+
+## 미리 읽어 두고 아직 쓰지 않은 시트의 크기(MB). 이미 쓴 것이면 0 입니다.
+static func waiting(who_: String, motion: String) -> float:
+	var one: Texture2D = _ahead.get(DIR % [who_, motion])
+	return one.get_width() * one.get_height() * 4 / 1048576.0 if one else 0.0
+
+
+## 미리 읽어 두었지만 쓰지 않고 지나간 시트를 놓아 줍니다.
+static func drop(who_: String, motion: String) -> void:
+	_ahead.erase(DIR % [who_, motion])
 
 
 static func frames(who_: String, motion: String) -> int:
@@ -167,14 +211,18 @@ func gait(facing: Vector2, run_lap: float, walk_lap: float) -> Array:
 
 static func _count(texture: Texture2D, side: int) -> Array[int]:
 	var out: Array[int] = []
-	var image := texture.get_image()
+	_tally(texture.get_image(), side, out)
+	return out
+
+
+## 줄마다 그려진 장 수를 out 에 적습니다. 뒤에서도 돕니다(warm).
+static func _tally(image: Image, side: int, out: Array[int]) -> void:
 	var columns := int(image.get_width() / float(side))
 	for row in int(image.get_height() / float(side)):
 		var count := columns
 		while count > 0 and image.get_region(Rect2i((count - 1) * side, row * side, side, side)).is_invisible():
 			count -= 1
 		out.append(count)
-	return out
 
 
 static func _full(texture: Texture2D, side: int) -> bool:

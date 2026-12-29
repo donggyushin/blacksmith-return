@@ -5,6 +5,7 @@ extends CanvasLayer
 ##   open(장)         펼칩니다. 이미 펼쳐져 있으면 그 장으로 넘깁니다. 다 읽고 공격 키로 넘기면 passed 가 켜집니다
 ##   await strike()   펼쳐 둔 장의 글씨에 줄을 죽 긋습니다
 ##   close()          덮습니다
+##   rehearse(장)     곧 펼칠 장을 미리 준비해 둡니다. 표에 적은 것은 rehearsal.gd 가 저절로 부릅니다
 
 const BOOK := "res://assets/ui/ledger_open.png"
 const SKETCH := "res://assets/ui/ledger_%s.png"      # 오른쪽 쪽에 리드가 그려 둔 그림. 없으면 빈 쪽입니다
@@ -30,6 +31,7 @@ const PACE := 13.0                                      # 1초에 읽는 글자
 const REST := 0.35                                      # 큰 글씨를 읽고 작은 글씨로 넘어가는 틈
 const TURN := 0.42                                      # 종이 한 장이 넘어가는 시간
 const STROKE := 0.34                                    # 줄 하나를 긋는 시간
+const DAB := 2                                          # 한 장에 미리 그려 보는 글자 수
 
 ## 펼쳐져 있는지.
 var up := false
@@ -50,6 +52,9 @@ var _said := 0.0          # 읽은 글자
 var _cut := 0.0           # 그은 줄의 수
 var _clock := 0.0
 var _drawn := {}          # 장 → 오른쪽 쪽의 그림. 그리는 동안 버려지지 않게 들고 있습니다
+var _practice: Array = []      # 보이지 않게 미리 그려 볼 글자들 [글꼴, 크기, 글자]
+var _tried := {}               # 그 글자들을 골라 둔 장
+var _read := {}                # 뒤에서 읽어 둔 파일
 
 
 func _ready() -> void:
@@ -61,22 +66,55 @@ func _ready() -> void:
 
 
 func open(which: String) -> void:
+	_fetch(which)
+	_old = page if up else ""
+	_turn = 0.0 if up else 1.0
+	page = which
+	up = true
+	passed = false
+	_said = 0.0
+	_cut = 0.0
+	Sound.play("page_turn", -3.0)
+
+
+func _fetch(which: String) -> void:
 	if _book == null:
 		_book = load(BOOK)
 		_rough = load(ROUGH)
 		_neat = load(NEAT)
 		_small = Coach.font(600)
 		_cap = Hud.key_box("key_small", 8, 7, 11)
-	_old = page if up else ""
-	_turn = 0.0 if up else 1.0
-	page = which
 	if not _drawn.has(which) and ResourceLoader.exists(SKETCH % which):
 		_drawn[which] = load(SKETCH % which)
-	up = true
-	passed = false
-	_said = 0.0
-	_cut = 0.0
-	Sound.play("page_turn", -3.0)
+
+
+## 곧 펼칠 장을 미리 준비합니다. 다 됐으면 true 이고, 그때까지 매 프레임 부릅니다.
+## 책과 글꼴을 뒤에서 읽은 뒤, 그 장의 글자를 한 장에 두 자씩 보이지 않게 그려 봅니다. 붓글씨는 한 자를 처음 그리는 데 1ms 가 넘게 걸려, 펼치는 순간에 한꺼번에 그리면 화면이 멈칫합니다.
+func rehearse(which: String) -> bool:
+	if not _tried.has(which):
+		var reading := false
+		for path: String in [BOOK, ROUGH, NEAT, SKETCH % which]:
+			if _read.has(path) or not ResourceLoader.exists(path):
+				continue
+			match ResourceLoader.load_threaded_get_status(path):
+				ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+					ResourceLoader.load_threaded_request(path)
+					reading = true
+				ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+					reading = true
+				_:
+					_read[path] = ResourceLoader.load_threaded_get(path)
+		if reading:
+			return false
+		_fetch(which)
+		_tried[which] = true
+		for i in 2:
+			for letter: String in "".join(PAGES[which][i]):
+				var one: Array = [[_rough, BIG], [_neat, SMALL]][i] + [letter]
+				if letter not in "— " and one not in _practice:
+					_practice.append(one)
+	_face.queue_redraw()
+	return _practice.is_empty()
 
 
 func press() -> void:
@@ -136,6 +174,9 @@ func _long() -> float:
 # --- 그리기 ---
 
 func _paint() -> void:
+	for one: Array in _practice.slice(0, DAB):
+		_face.draw_char(one[0], Vector2(-200, -200), one[2], one[1], Color.TRANSPARENT)
+	_practice = _practice.slice(DAB)
 	if _open <= 0.0:
 		return
 	var out := 1.0 - pow(1.0 - _open, 3.0)
