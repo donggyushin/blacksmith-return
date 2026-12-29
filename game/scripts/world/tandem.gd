@@ -92,7 +92,10 @@ func step(real: float, dt: float) -> void:
 		if foe != null:
 			_want = 0.0
 			wait = _again()
-			world.coach.did("mate")
+			if not foe is Beast:
+				world.coach.did("mate")
+			elif (foe as Beast).tough():
+				world.coach.did("opening")
 			world.hud.pressed("skill_2")
 			world.guest.strike(foe)
 		elif world.party.on():      # 칠 수 있는 것이 하늘에만 있습니다. 왜 오지 않는지 말해 줍니다

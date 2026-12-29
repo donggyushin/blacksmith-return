@@ -152,7 +152,10 @@ func _exit_tree() -> void:
 
 ## 싸움 앞의 장면(맵 json 의 싸움의 scene 의 act).
 func play(scene: Dictionary) -> void:
-	_settle()
+	if _fresh:      # 맵이 열리자마자 벌써 그 자리에 서 있었습니다. 이 장면을 보기 전의 모습으로 둡니다
+		world._seen.erase(world.fight)
+		_settle()
+		world._seen[world.fight] = true
 	if scene.act == "flower":
 		_flower()
 	else:

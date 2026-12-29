@@ -15,6 +15,8 @@ const CARDS := {
 	"map": ["지도", ["지도를 펼치시려면", {"action": "map"}, "을 누르세요"]],
 	"ferry": ["나룻배", ["태울 사람 곁에서", {"action": "attack"}, "를 누르세요"]],
 	"mate": ["함께 싸우기", ["리드를 부르시려면", {"action": "skill_2"}, "를 누르세요"], "리드가 칼집으로 적의 손을 치면, 그때 베어서 칼을 떨어뜨릴 수 있습니다"],
+	"opening": ["함께 싸우기", ["리드를 부르시려면", {"action": "skill_2"}, "를 누르세요"], "리드가 단단한 괴물을 찔러 비틀거리게 하면, 그때 더 깊이 벨 수 있습니다"],
+	"raise": ["주저앉은 동료", ["동료를 일으키시려면 곁에 잠깐 멈춰 서 계세요"], "동료는 죽지 않습니다. 싸움이 끝나면 저절로 일어납니다"],
 	"beat": ["망치질", ["대장장이가 짚은 박자대로", {"action": "attack"}, "를 누르세요"]],
 	"release": ["대검의 불", ["달아오른 불을 푸시려면", {"key": "W"}, "를 누르세요"]],
 }
@@ -25,6 +27,7 @@ const FIRST := 1.2        # 동행을 부르는 안내는 싸움이 시작되고
 const READ := 2.5         # 이만큼 떠 있었으면 읽은 것으로 봅니다
 const SLOW := 0.12        # 회피를 알려 줄 때의 시간의 빠르기. 적의 칼이 오는 동안 읽을 수 있게 합니다
 const SLOW_FOR := 4.0
+const HOT := ["roll", "mate", "opening", "raise"]      # 싸우는 동안에 나오는 안내. 이때만 시간이 느려집니다
 const GOLD := Color("e8c27a")
 const INK := Color("f7efdf")
 const FONT := "res://assets/fonts/Hahmlet-Variable.ttf"
@@ -97,7 +100,7 @@ func found() -> void:
 
 ## 이 안내가 떠 있는 동안의 시간의 빠르기.
 func pace() -> float:
-	return SLOW if now in ["roll", "mate"] and _age < SLOW_FOR else 1.0
+	return SLOW if now in HOT and _age < SLOW_FOR else 1.0
 
 
 ## dt 는 느려지지 않은 실제 시간입니다.
@@ -105,9 +108,11 @@ func step(dt: float) -> void:
 	_still = 0.0 if done.has("walk") or world.cinema.busy or world.over else _still + dt
 	_age += dt
 	_fought = _fought + dt if world.fighting else 0.0
-	if world.over or world.cinema.busy or not world.hero.alive() or (_age > (LONG if now == "mate" else STAY) and now != "ledger"):      # 장부는 꺼내야만 이야기가 나아가므로, 가방을 열 때까지 둡니다
+	if world.over or world.cinema.busy or not world.hero.alive() or (_age > (LONG if now != "" and CARDS[now].size() > 2 else STAY) and now != "ledger"):      # 장부는 꺼내야만 이야기가 나아가므로, 가방을 열 때까지 둡니다
 		now = ""
-	if world.fighting and now != "" and not now in ["roll", "mate"]:      # 싸움에 필요 없는 안내는 거둡니다. 읽을 틈이 없었으면 싸움이 끝난 뒤에 다시 보입니다
+	if now == "raise" and not _someone_down():      # 일으켜 세웠거나, 그새 토비가 일으켰습니다
+		now = ""
+	if world.fighting and now != "" and not now in HOT:      # 싸움에 필요 없는 안내는 거둡니다. 읽을 틈이 없었으면 싸움이 끝난 뒤에 다시 보입니다
 		if _age < READ:
 			done.erase(now)
 		now = ""
@@ -126,8 +131,14 @@ func _need() -> String:
 	var hero := world.hero
 	if not done.has("roll") and world.foes.any(func(f: Bandit) -> bool: return f.alive() and f.warning() and (f.kind == "bow" or Rules.span(f.position - hero.position) < 190.0)):
 		return "roll"
-	if not done.has("mate") and world.fighting and _fought > FIRST and world.tandem.on() and world.tandem.prey() != null:
-		return "mate"
+	if not done.has("raise") and world.fighting and _someone_down():
+		return "raise"
+	if world.fighting and _fought > FIRST and world.tandem.on() and world.tandem.wait <= 0.0 and world.tandem.prey() != null:
+		if not done.has("mate") and world.gives_up(world.fight):
+			return "mate"
+		var beast := world.tandem.prey() as Beast
+		if not done.has("opening") and beast != null and beast.tough():      # 베어도 잘 들어가지 않는 괴물 앞에서만 나옵니다
+			return "opening"
 	if world.fighting:
 		return ""
 	if not done.has("walk") and _still > WAIT:
@@ -145,6 +156,10 @@ func _need() -> String:
 	if not done.has("ferry") and world.ferry.puzzled():
 		return "ferry"
 	return ""
+
+
+func _someone_down() -> bool:
+	return world.party.on() and world.party.mates.any(func(mate: Fellow) -> bool: return mate.mode == "down")
 
 
 # --- 그리기 ---

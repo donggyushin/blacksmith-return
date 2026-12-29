@@ -1,13 +1,14 @@
 extends "res://tests/ferry.gd"
-## 막힌 굴 입구에서 나루터를 지나 첫 마을의 셋째 날 아침까지를 사람처럼 한 판으로 이어 해 봅니다.
+## 막힌 굴 입구에서 나루터와 첫 마을을 지나 북쪽 길의 첫날까지를 사람처럼 한 판으로 이어 해 봅니다.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --journey [--shots=폴더]
 ## 시작 화면의 "이어하기" → cave_back(더미를 태움) → mountain_back(지도를 펴고 길을 고름) → frontier(싸우며 걸음) → ferry(한 번 밀리고, 두 번 건넌 뒤 막힘)
-## → frontier_back(슬라임을 잡음) → ferry(끝까지 건너고, 오크들을 보내고, 하룻밤 자고, 아침에 동쪽 끝까지) → 첫 마을의 일곱 맵(할 이야기를 모두 하고, 숯가마에서 싸움). 방향키와 Q, W, E, A, M, H, I, 1, Space 만 누릅니다.
+## → frontier_back(슬라임을 잡음) → ferry(끝까지 건너고, 오크들을 보내고, 하룻밤 자고, 아침에 동쪽 끝까지) → 첫 마을의 일곱 맵(할 이야기를 모두 하고, 숯가마에서 싸움)
+## → flower_pass(넷이 함께 두 번 싸우고, 하룻밤 야영함). 방향키와 Q, W, E, A, M, H, I, 1, Space 만 누릅니다.
 ## 맵마다 따로 하는 시험은 보지 못하는, 맵을 넘어갈 때의 일을 봅니다(_arrive): 짐·무기·체력·본 안내가 그대로인지, 바로 저장됐는지, 로딩 화면에 그 맵의 그림이 나오는지,
 ## 카메라가 주인공에게 있고 튀지 않는지, 그 맵의 곡이 흐르는지, 동행이 곁의 걸을 수 있는 자리에 서 있는지.
 ## 맵마다 한 번씩 도중에 껐다 켜, 시작 화면의 "이어하기"로 이어 갑니다. 끝까지 가면 JOURNEY OK, 어긋나면 JOURNEY FAIL.
 ##   --part=frontier   그 맵부터 시작합니다. ferry_again 은 슬라임을 잡아 온 나루터입니다.
-##   --to=village      그 맵에 들어서는 것까지만 봅니다. 자동 시험은 --to=village 와 --part=village 의 둘로 나눠 함께 돌립니다.
+##   --to=village      그 맵에 들어서는 것까지만 봅니다. 자동 시험은 --to=village, --part=village --to=flower_pass, --part=flower_pass 의 셋으로 나눠 함께 돌립니다.
 ##   --every=0.15      맵이 바뀌는 앞뒤를 그 간격(초)으로 촘촘히 찍습니다.
 ##   --again           마을에서 이야기 하나를 마칠 때마다 껐다 켭니다(적지 않으면 맵마다 한 번). 장면이 바꾼 모습을 이어 할 때의 표(town 의 states)에 빠뜨리면 여기서 걸립니다.
 
@@ -15,7 +16,7 @@ const Saves := preload("res://tests/save.gd")
 const Nights := preload("res://tests/camp.gd")
 const Walkers := preload("res://tests/town.gd")
 const Kilns := preload("res://tests/kiln.gd")
-const TOWNS := ["village", "inn", "village_day", "kiln", "village_night", "inn_morning", "village_morning"]
+const TOWNS := ["village", "inn", "village_day", "kiln", "village_night", "inn_morning", "village_morning", "flower_pass"]      # 이야기를 town 의 표로 적은 맵
 const STEPS := ["cave_back", "mountain_back", "frontier", "ferry", "frontier_back", "ferry_again"] + TOWNS
 const UNLIT := ["inn_morning"]      # 이야기가 어둠에서 이어져, 로딩 그림 없이 열리는 맵
 const WATCH := 2.2         # 새 맵이 열린 뒤 이만큼(초) 지켜봅니다
@@ -272,6 +273,34 @@ func _on_kiln() -> bool:
 	return await _walk(Kilns.DOWN[-1], func() -> bool: return world.passage.busy)
 
 
+## 들꽃 고개의 낮. 넷이 함께 걸어, 초원에서 왕말벌과 싸우고 빈터에서 큰 괴물과 싸웁니다. 싸움의 앞뒤에 나오는 장면 넷을 차례로 읽고, 이긴 뒤마다 한 번씩 껐다 켭니다.
+## 야영지에 들어서는 자리부터는 마을과 같은 틀이라 _live_in 이 이어 합니다. 두 싸움만 따로 하는 것은 tests/unsheathe.gd 입니다.
+func _on_flower_pass() -> bool:
+	var camp: Array = world._data.town.scenes[0].in
+	var seen: Array[String] = []
+	for spot: Array in world._data.route:
+		if Rect2(camp[0], camp[1], camp[2] - camp[0], camp[3] - camp[1]).has_point(Fight._point(spot)):      # 이야기의 표의 네모는 [왼쪽 위 x, y, 오른쪽 아래 x, y] 입니다
+			break
+		while Rules.span(world.hero.position - Fight._point(spot)) > STEP * 2.0:
+			var there := func() -> bool: return world.unsheathe.beat != "" or Rules.span(world.hero.position - Fight._point(spot)) <= STEP * 2.0
+			if not await _walk(Fight._point(spot), there, 40.0):
+				return false
+			var beat: String = world.unsheathe.beat
+			if beat == "":
+				continue
+			seen.append(beat)
+			if not await _story(150.0):
+				return false
+			if world.unsheathe.did(beat):      # 이긴 뒤의 장면을 다 봤습니다
+				await _frames(40)
+				await _resume("들꽃 고개의 %d번째 싸움을 이긴 뒤" % world.fight)
+	_check("장면 넷이 차례대로 나온다 %s" % [seen], seen == ["flower", "honey", "draw", "won"])
+	_check("두 싸움을 모두 이겼다", world.fight == 2)
+	# 멈추지 않고 달려왔습니다. 언덕(1)의 말은 비켜선 자리라 놓칠 수 있지만, 나머지는 장면에 끊기지 않고 끝까지 들려야 합니다
+	_check("곧장 달려도 걸으며 나누는 말이 끝까지 들린다 %s" % [world.remarks.heard()], [0, 2, 3, 4].all(func(i: int) -> bool: return world.remarks.heard().has(i)))
+	return true
+
+
 ## 장면이 끝나 다시 움직일 수 있을 때까지. 대화 창의 말은 읽고 넘기고, 말풍선은 흘러가게 둡니다.
 func _story(sec := 90.0) -> bool:
 	_let_go()
@@ -287,10 +316,13 @@ func _story(sec := 90.0) -> bool:
 	return true
 
 
-## 첫 마을의 맵 하나. 할 이야기를 모두 하고 나갑니다. 첫 이야기가 끝난 뒤에(이야기가 하나뿐이면 나가기 전에) 한 번 껐다 켭니다. 셋째 날 아침의 북쪽 끝이 지금 만든 길의 끝입니다.
+## 첫 마을의 맵 하나. 할 이야기를 모두 하고 나갑니다. 첫 이야기가 끝난 뒤에(이야기가 하나뿐이면 나가기 전에) 한 번 껐다 켭니다. 들꽃 고개의 북쪽 끝이 지금 만든 길의 끝입니다.
 func _live_in(map: String) -> void:
 	if map == "kiln":
 		_over = not await _on_kiln()
+		return
+	if map == "flower_pass" and not await _on_flower_pass():
+		_over = true
 		return
 	if _walker == null:
 		_walker = Walkers.new()
@@ -395,7 +427,10 @@ func _arrive(to: String) -> bool:
 	_film = false
 	_shoot("in")
 	var mates: Array[Node2D] = []
-	if world.town.on():      # 마을에서는 지금 따라다니는 사람들입니다
+	if world.party.on():      # 북쪽 길에서는 함께 싸우는 셋입니다
+		mates.assign(world.party.mates)
+		_check("%s: 셋이 함께 걷는다 %d명" % [to, mates.size()], mates.size() == 3)
+	elif world.town.on():      # 마을에서는 지금 따라다니는 사람들입니다
 		mates.assign(world.town.folk.values().filter(func(one: Traveler) -> bool: return one.visible and one.following))
 	elif world.guest and not alone:      # 건너편에 있으면 곁에 없습니다
 		mates.append(world.guest)
@@ -556,7 +591,7 @@ func _battle() -> void:
 	while world.fighting or not hero.alive():
 		await _frames(1)
 		rest -= get_process_delta_time()
-		if _clock - start > 150.0:
+		if _clock - start > (300.0 if world.party.on() else 150.0):      # 넷이 함께인 싸움은 쓰러져 몇 번 다시 할 수 있습니다
 			_end("FAIL 싸움이 끝나지 않음 %s" % [world.foes.map(func(foe: Bandit) -> String: return "%s %s %s 체력 %d" % [foe.kind, foe.state, foe.position.round(), foe.hp])])
 			return
 		if not hero.alive():
@@ -634,6 +669,9 @@ func _goods(from: int) -> Dictionary:
 				owned.append(id)
 			else:
 				bag.add(id)
+	if from > STEPS.find("village_morning"):      # 대장장이에게 숟가락을 사고 숫돌을 받았습니다
+		bag.add("spoon")
+		bag.add("whetstone")
 	var tale := {}
 	if STEPS[from] in ["frontier_back", "ferry_again"]:
 		var rules: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(Fight.MAP % "ferry")) as Dictionary).ferry

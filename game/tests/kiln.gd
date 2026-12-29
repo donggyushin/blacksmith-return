@@ -327,11 +327,15 @@ func _part_call() -> void:
 	hero.facing = Vector2.LEFT
 	_check("돌아서면 그쪽의 적을 고른다", tandem.prey() == behind)
 	hero.facing = Vector2.RIGHT
+	world.coach.done.erase("mate")
+	var told: bool = await _until(func() -> bool: return world.coach.now != "", 3.0)
+	_check("졸개 앞에서는 칼을 떨어뜨리는 방법을 알려 준다", told and world.coach.now == "mate")
 	tandem.press()
 	await _frames(1)
 	_check("부르면 달려든다", mate.striking() and tandem.wait > Rules.CALL.again - 0.1)
 	var from := world.clock
 	await _until(func() -> bool: return ahead.state == "reel", 3.0)
+	_check("부르면 안내가 바로 닫힌다", world.coach.now == "")
 	_check("손목을 맞은 적이 휘청인다 %.2f초" % (world.clock - from), ahead.state == "reel" and ahead.hp == ahead.rules.hp and world.clock - from < 1.2)
 	_check("적의 앞에 멈춰서 친다 %d" % Rules.span(mate.position - ahead.position), Rules.span(mate.position - ahead.position) < 100.0)
 	await _shoot("reel")

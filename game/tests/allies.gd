@@ -7,10 +7,11 @@ extends "res://tests/monsters.gd"
 ## 3. elf: 나는 것을 먼저 쏘아 떨어뜨리고, 떨어진 동안 칼이 더 들어간다. 적이 붙으면 깡충 물러난다
 ## 4. priest: 다친 사람에게 약병을 던지고, 독을 풀어 주고, 저를 노리는 적이 다가오면 달아난다
 ## 5. help: 체력이 다하면 주저앉고, 곁에 서 있으면 일어서고, 그동안 맞으면 끊기고, 오래 두면 토비가 일으키고, 싸움이 끝나면 모두 일어선다
-## 6. brute, hornet: 공격마다 예고가 넉넉하고, 서 있으면 맞고 비켜서면 맞지 않는다. 바위에 들이받으면 휘청인다. 쏘이면 독이 든다
-## 7. bot: 다 읽고 피하는 봇은 한 대도 맞지 않는다
+## 6. hints: 부르는 방법은 단단한 괴물 앞에서, 일으키는 방법은 동료가 처음 주저앉았을 때, 저마다 한 번만 알려 준다. 해내면 바로 닫힌다
+## 7. brute, hornet: 공격마다 예고가 넉넉하고, 서 있으면 맞고 비켜서면 맞지 않는다. 바위에 들이받으면 휘청인다. 쏘이면 독이 든다
+## 8. bot: 다 읽고 피하는 봇은 한 대도 맞지 않는다
 ##   --party=reed,priest    데려갈 사람을 고릅니다. --party 를 빼면 혼자입니다.
-##   --part=walk,reed,elf,priest,help,brute,hornet,bot    그것만 봅니다.
+##   --part=walk,reed,elf,priest,help,hints,brute,hornet,bot    그것만 봅니다.
 ##   --film=brute,hornet    그 괴물들과 봇이 싸우는 것을 찍습니다(--shots 와 함께). --every, --sec, --stand, --near 는 monsters.gd 와 같습니다.
 ##   --part=bot --tries=6 --slip=0.35 --arm=sword    난이도를 잽니다(measure_party.sh). --foes 로 짝을 바꿉니다. 판마다 동료들이 준 피해, 주저앉은 횟수, 일으킨 횟수도 적습니다.
 
@@ -24,7 +25,7 @@ var _call_in := 0.0
 
 
 func _ready() -> void:
-	_parts = ["walk", "reed", "elf", "priest", "help", "brute", "hornet", "bot"]
+	_parts = ["walk", "reed", "elf", "priest", "help", "hints", "brute", "hornet", "bot"]
 	_tries = 2
 	_read_args()
 	if _fights.is_empty():
@@ -287,7 +288,62 @@ func _part_help() -> void:
 	_check("싸움이 끝나면 모두 일어선다", up and world.fight == 1)
 
 
-# --- 6. 괴물 ---
+# --- 6. 한 번씩만 나오는 안내 ---
+
+func _part_hints() -> void:
+	var coach := world.coach
+	var reed := _mate("reed")
+	var hero := world.hero
+	if reed != null:
+		await _set_up("hornet", "sword", [Vector2(160, 0)])
+		_only(["reed"])
+		_hold(_beasts("hornet")[0])
+		coach.done.erase("opening")
+		await _frames(150)
+		_check("왕말벌 앞에서는 리드를 부르라고 하지 않는다", coach.now == "" and not coach.done.has("opening"))
+		await _set_up("brute", "sword", [Vector2(200, 0)])
+		_only(["reed"])
+		_hold(_beasts("brute")[0])
+		reed._probe_in = 99.0
+		hero.safe = 99.0
+		var told: bool = await _until(func() -> bool: return coach.now == "opening", 3.0)
+		_check("단단한 괴물 앞에서 리드를 부르는 방법이 나온다. 읽는 동안 시간이 느려진다", told and coach.pace() < 1.0)
+		await _frames(24)
+		await _shoot("hint_opening")
+		world.tandem.press()
+		await _frames(2)
+		_check("부르면 바로 닫힌다", reed.striking() and coach.now == "" and coach.pace() == 1.0)
+	var mate: Fellow = world.party.mates[0]
+	await _set_up("brute", "sword", [Vector2(520, 0)])
+	_only([mate.id])
+	_hold(_beasts("brute")[0])
+	coach.done.erase("raise")
+	for one in world.party.mates:      # 멀찍이 주저앉혀 둔 나머지는 이 시험에서만 일으켜 세웁니다
+		if one != mate:
+			one.place(world.settle(_spot + Vector2(-420, 60)), Vector2.RIGHT)
+	await _frames(30)
+	_check("아무도 주저앉지 않았으면 일으키라고 하지 않는다", coach.now == "")
+	hero.safe = 99.0
+	_move = Vector2.RIGHT
+	mate.position = world.settle(hero.position + Vector2(-160, 0))
+	mate.safe = 0.0
+	mate.take(9999.0, Vector2.LEFT, 0.0)
+	await _frames(3)
+	_check("동료가 처음 주저앉으면 일으키는 방법이 나온다", coach.now == "raise" and coach.pace() < 1.0)
+	await _frames(24)
+	await _shoot("hint_raise")
+	_move = Vector2.ZERO
+	hero.position = world.settle(mate.position + Vector2(50, 0))
+	var up: bool = await _until(func() -> bool: return mate.standing(), 60.0)
+	await _frames(2)
+	_check("일으켜 세우면 바로 닫힌다", up and coach.now == "")
+	mate.safe = 0.0
+	mate.take(9999.0, Vector2.LEFT, 0.0)
+	await _frames(20)
+	_check("두 번째부터는 나오지 않는다", mate.mode == "down" and coach.now == "")
+
+
+# --- 7. 괴물 ---
 
 func _part_brute() -> void:
 	var hero := world.hero
