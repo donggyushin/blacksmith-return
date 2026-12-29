@@ -19,6 +19,7 @@ const SLIDE := [0.05, 0.07]                  # 카메라가 옆으로 간 만큼
 const OPEN := 0.14         # 카메라가 북쪽으로 간 만큼 풍경이 아래로 내려가는 몫
 const SHUT := -26.0        # 남쪽으로 물러날 때 풍경이 올라가는 한도
 const RIDGE := 80.0        # 먼 산의 능선이 있는 줄
+const SOLID := 88.0        # 이 줄부터는 산의 그림에 빈 점이 없습니다. 하늘은 여기까지만 그립니다: 별과 은하수는 점마다 셈하는 것이 많아, 산과 땅에 가린 데까지 그리면 큰 창에서 한 장에 7ms 가 더 걸립니다
 const LAKE := Rect2(709, 162, 220, 58)       # 얼음 호수와, 그 위로 솟는 빛기둥이 있는 자리
 const BEAM := Rect2(792, 76, 66, 88)
 const CLOUDS := [Rect2(0, 0, 138, 62), Rect2(0, 64, 121, 43), Rect2(0, 109, 94, 36), Rect2(0, 147, 115, 26), Rect2(0, 175, 120, 46), Rect2(0, 223, 120, 46), Rect2(0, 271, 167, 45), Rect2(0, 318, 70, 17), Rect2(0, 337, 61, 22)]
@@ -130,11 +131,12 @@ func step(dt: float, seen: Rect2) -> void:
 	_t += dt
 	_turn()
 	position = seen.position.round()
-	if _room != seen.size.ceil() + Vector2.ONE:
-		_room = seen.size.ceil() + Vector2.ONE
-		_sky.queue_redraw()
 	var gone := seen.get_center() - _at
 	var spot := seen.size * 0.5 - _look + Vector2(0, maxf(SHUT, -gone.y * OPEN) + tilt)
+	var room := Vector2(ceilf(seen.size.x) + 1.0, clampf(ceilf(spot.y + SOLID), 0.0, ceilf(seen.size.y) + 1.0))
+	if _room != room:
+		_room = room
+		_sky.queue_redraw()
 	_far.position = (spot - Vector2(SIDE + gone.x * SLIDE[0], 0)).round()
 	_near.position = (spot - Vector2(SIDE + gone.x * SLIDE[1], -NEAR_TOP)).round()
 	for one: Sprite2D in _clouds + _puffs:
