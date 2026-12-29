@@ -70,7 +70,7 @@ func _third_morning() -> bool:
 	await frames(170)
 	if town.stage.blows - before < 2:
 		return end("FAIL 망치질이 들리지 않음")
-	return await _held_back(Vector2(5500, 420), "영감님한테 인사는 하고 가야지.")
+	return town.did("last") or await _held_back(Vector2(5500, 420), "영감님한테 인사는 하고 가야지.")
 
 
 ## 첫날에는 장부를 꺼내기 전에 여관으로도, 다리 너머로도 갈 수 없습니다.

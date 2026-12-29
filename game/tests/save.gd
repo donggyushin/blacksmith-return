@@ -596,6 +596,7 @@ func _third_morning() -> void:
 		world.town.press()
 		await _settled_town(row[1])
 	await _same("대장장이에게 인사한 뒤")
+	_check("숫돌을 하나 받았고, 에일라와 토비는 북쪽 길목에서 기다린다 (%d개, %s)" % [world.hero.bag.count("whetstone"), world.town.folk.priest.position], world.hero.bag.count("whetstone") == 1 and world.town.folk.elf.position.y < 900.0 and world.town.folk.priest.position.y < 900.0)
 	_check("한낮이고, 인사한 뒤의 곡이 흐른다 (%s, %s)" % [world.daylight.hour, Sound.music_id], world.daylight.hour == "noon" and Sound.music_id == "echoes_of_home" and world.town.did("last"))
 
 

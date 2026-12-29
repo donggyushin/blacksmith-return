@@ -596,6 +596,11 @@ func tread_fire() -> bool:
 	return fresh
 
 
+## 몸의 어디에 불꽃이 붙는지 [몸의 뒤에 그릴 것, 앞에 그릴 것]. 몸이 사람과 다른 괴물은 바꿔 적습니다.
+func burns() -> Array:
+	return [BodyFire.BEHIND, BodyFire.FRONT]
+
+
 ## 몸에 붙은 불로 조금씩 다치고 불티가 날립니다. 화면이 멈춘 동안에는 부르지 않습니다.
 func smolder(dt: float) -> void:
 	_sting = maxf(0.0, _sting - dt)
@@ -610,7 +615,7 @@ func smolder(dt: float) -> void:
 		return
 	if _blazing == null:
 		_blazing = BodyFire.new()
-		_blazing.wear(self)
+		_blazing.wear(self, burns())
 	afire -= dt
 	_aglow = true
 	figure.light(0.42 + 0.06 * sin(world.clock * 23.0) + 0.4 * _seared)

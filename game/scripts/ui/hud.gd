@@ -30,6 +30,8 @@ const TEXT_X := 58.0
 const MATE_AT := Vector2(16, 66)
 const MATE_BAR := Rect2(58, 33, 84, 4)      # 그 띠에서 잰, 다시 부를 수 있을 때까지 차오르는 막대
 const READY := Color("8fd0c4")
+const MATE_STEP := 38.0    # 함께 싸우는 동료의 칸이 아래로 이어지는 간격
+const MATE_HP := Rect2(58, 31, 96, 5)      # 그 칸에서 잰 체력 막대
 const BURNT := 0.55        # 우두머리가 불에 탄 만큼이 막대에 남아 있는 시간
 const BOSS_HOLE := Vector2(50, 22)      # 우두머리의 막대 틀(boss_frame) 안에서 채움이 들어갈 자리의 왼쪽 위
 
@@ -57,7 +59,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS      # 가방에서 쓴 것이 뒤의 체력과 칸에도 바로 보이게
 	_body = Coach.font(500)
 	_strong = Coach.font(700)
-	for id: String in ["plate_hero", "plate_reed", "band_hero", "band_reed", "bar_fill", "bar_lag", "ember", "excuse", "button_big", "button_small", "icon_attack", "icon_roll", "icon_skill_1", "icon_reed", "icon_bag", "icon_map", "icon_gold", "icon_sword", "icon_great", "icon_slash", "icon_hammer", "boss_frame", "boss_fill", "boss_mark"]:
+	for id: String in ["plate_hero", "plate_reed", "plate_elf", "plate_priest", "band_hero", "band_reed", "bar_fill", "bar_lag", "ember", "excuse", "button_big", "button_small", "icon_attack", "icon_roll", "icon_skill_1", "icon_reed", "icon_bag", "icon_map", "icon_gold", "icon_sword", "icon_great", "icon_slash", "icon_hammer", "boss_frame", "boss_fill", "boss_mark"]:
 		_art[id] = load(ART % id)
 	_cap_box = key_box("key_small", 8, 7, 11)
 	_shade.color = Color(0.03, 0.02, 0.03, 0.0)
@@ -127,7 +129,7 @@ func _process(delta: float) -> void:
 	_red = maxf(0.0, _red - delta * 2.5)
 	if not world.passage.dark():      # 맵이 어둠에서 열리면, 밝아진 뒤에 켜집니다
 		_saved += delta
-	var chief := world.chief()
+	var chief := world.big_foe()
 	_boss_in = move_toward(_boss_in, 1.0 if chief != null and world.fighting else 0.0, delta * 2.5)
 	if chief != null and _boss_in > 0.0:
 		var left: float = chief.hp / float(chief.rules.hp)
@@ -184,7 +186,9 @@ func _health() -> void:
 	var where := HEALTH_AT + Vector2(TEXT_X, 22)
 	_text(where, now, 15, INK)
 	_text(where + Vector2(_strong.get_string_size(now, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 5.0, 0).round(), "/ %d" % int(Rules.HERO.hp), 13, Color(INK, 0.72))
-	if world.guest:
+	if world.party.on():
+		_mates()
+	elif world.guest:
 		_mate()
 
 
@@ -223,18 +227,42 @@ func _mate() -> void:
 		_face.draw_rect(Rect2(bar.position, Vector2(roundf(bar.size.x * part), 1)), Color(1, 1, 1, 0.35))
 
 
-## 우두머리의 체력. 싸우는 동안 화면 위 가운데에 보입니다. 아직 임시 그림이라 네모로 그립니다.
+## 함께 싸우는 동료들의 작은 칸: 초상화, 이름, 가는 체력 막대. 독에 쏘이면 막대가 풀빛이 되고, 주저앉으면 칸이 어두워지며 일으켜 세워지는 만큼 막대가 차오릅니다.
+func _mates() -> void:
+	world.speech.corner.y = MATE_AT.y + MATE_STEP * world.party.mates.size() + 8.0
+	for i in world.party.mates.size():
+		var mate := world.party.mates[i]
+		var at := MATE_AT + Vector2(0, i * MATE_STEP)
+		var down := mate.mode == "down"
+		var dim := Color(0.52, 0.48, 0.56) if down else Color.WHITE
+		_face.draw_texture(_art.band_reed, at, dim)
+		_face.draw_texture(_art["plate_" + mate.id], at + Vector2(5, 2), SHADOW)
+		_face.draw_texture(_art["plate_" + mate.id], at + Vector2(4, 0), dim)
+		_text(at + Vector2(TEXT_X, 24), Names.tag(mate.id), 14, INK if not down else Color("f0a08a"))
+		var bar := Rect2(at + MATE_HP.position, MATE_HP.size)
+		var part := clampf(mate.lift, 0.0, 1.0) if down else world.party.health(mate)
+		var color := Color("e0584a") if not world.party.ills.has(mate) else Color("8fc94a")
+		if down:
+			color = Color("7df0b4")
+		elif part < 0.35:      # 위태로우면 깜빡입니다
+			color = color.lightened(0.25 + 0.25 * sin(world.clock * 9.0))
+		_face.draw_rect(bar.grow(1.0), Color(0.05, 0.03, 0.05, 0.78))
+		_face.draw_rect(Rect2(bar.position, Vector2(roundf(bar.size.x * part), bar.size.y)), color)
+		_face.draw_rect(Rect2(bar.position, Vector2(roundf(bar.size.x * part), 1)), Color(1, 1, 1, 0.35))
+
+
+## 우두머리나 큰 괴물의 체력. 싸우는 동안 화면 위 가운데에 보입니다. 아직 임시 그림이라 네모로 그립니다.
 ## 가운데의 눈금은 싸움이 거세지는 절반입니다(대검에 불이 붙거나, 철퇴를 더 자주 이어 칩니다).
 ## 주인공의 불에 타는 동안에는 막대도 달아오르고, 탄 만큼이 불꽃으로 남아 있다가 꺼지며 사라집니다.
 func _boss() -> void:
-	var chief := world.chief()
+	var chief := world.big_foe()
 	if chief == null or _boss_in <= 0.0:
 		return
 	var wide: float = _art.boss_fill.get_width()
 	var tall: float = _art.boss_fill.get_height()
 	var at := Vector2(roundf((_face.size.x - wide) * 0.5), 48.0 - roundf(10.0 * (1.0 - _boss_in)))
 	var part: float = clampf(chief.hp / float(chief.rules.hp), 0.0, 1.0)
-	var called := Names.banner("chief")
+	var called := Names.banner("chief" if chief is Chief else chief.kind)
 	var name_wide := _strong.get_string_size(called, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 	var name_at := Vector2(roundf(_face.size.x * 0.5 - name_wide * 0.5), at.y - 11.0)
 	_face.draw_string_outline(_strong, name_at, called, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(0.05, 0.03, 0.04, 0.85 * _boss_in))
@@ -244,7 +272,7 @@ func _boss() -> void:
 	var beat := 0.5 + 0.5 * sin(world.clock * 19.0)
 	_face.draw_rect(Rect2(at, Vector2(roundf(wide * _boss_lag), tall)), Color(Color("ffb13d").lerp(Color("ffe08a"), beat), _boss_in) if afire else Color(Color("f3e6cb"), 0.85 * _boss_in))
 	# 붉은 막대는 불이 붙은 동안 주황빛으로 달아오릅니다(초록만 밝혀 색을 옮깁니다)
-	var hot := 1.0 if chief.burning else (0.45 + 0.3 * beat if afire else 0.0)
+	var hot := 1.0 if chief is Chief and (chief as Chief).burning else (0.45 + 0.3 * beat if afire else 0.0)
 	var left := Rect2(Vector2.ZERO, Vector2(roundf(wide * part), tall))
 	_face.draw_texture_rect_region(_art.boss_fill, Rect2(at, left.size), left, Color(1.0, 1.0 + 1.1 * hot, 1.0 - 0.3 * hot, _boss_in))
 	_face.draw_texture(_art.boss_frame, at - BOSS_HOLE, Color(1, 1, 1, _boss_in))

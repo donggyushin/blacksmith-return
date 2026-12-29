@@ -3,6 +3,7 @@ extends RefCounted
 ## 동행과 함께 싸우기. 부르면(E) 동행이 달려들어 칼을 뽑지 않고 칼집째로 적의 손목을 치고(Companion.strike), 맞은 적은 휘청입니다(Bandit.reel).
 ## 그때 주인공이 베면 무기가 손에서 튕겨 나가 땅에 꽂히고, 그 적은 두 손을 들고 물러나 앉습니다(Bandit.give_up). 그냥 체력을 다 깎아도 무기를 놓습니다.
 ## 맵 json 의 싸움에 mate_strike 가 적힌 곳에서만 부를 수 있고, 적이 죽지 않습니다. 다른 싸움은 그대로입니다. 값은 rules.gd 의 CALL 입니다.
+## 넷이 함께 싸우는 맵(party.gd)에서는 늘 부를 수 있고, 리드가 주인공이 보는 괴물에게 달려와 틈을 냅니다(Beast.open_up). 괴물은 항복하지 않습니다.
 
 const HOLD := 0.3        # 조금 일찍 누른 것도 이만큼은 받아 둡니다
 const HAND := 74.0       # 무기가 튕겨 나가는 손의 높이
@@ -19,12 +20,17 @@ var _told := 0           # 동행이 치며 말한 횟수
 
 ## 지금의 싸움에서 부를 수 있는지. 화면의 E 칸은 이때만 보입니다.
 func on() -> bool:
-	return world.guest != null and world.guest.following and not world.unarmed() and world.gives_up(world.fight)
+	return world.guest != null and world.guest.following and not world.unarmed() and (world.gives_up(world.fight) or world.party.calls())
 
 
 ## 다시 부를 수 있을 때까지 찬 정도 0~1.
 func full() -> float:
-	return 1.0 - clampf(wait / Rules.CALL.again, 0.0, 1.0)
+	return 1.0 - clampf(wait / _again(), 0.0, 1.0)
+
+
+## 다시 부르기까지의 시간.
+func _again() -> float:
+	return Rules.PARTY.again if world.party.on() else Rules.CALL.again
 
 
 ## 부르는 키를 눌렀습니다.
@@ -47,7 +53,7 @@ func _nearest(from: Vector2, reach: float, toward: Vector2, skip: Array) -> Band
 	var best: Bandit
 	var least := INF
 	for foe in world.foes:
-		if not foe.wristy() or skip.has(foe):
+		if not world.guest.takes(foe) or skip.has(foe):
 			continue
 		var to := Rules.ground(foe.position - from)
 		var cost := to.length()
@@ -85,10 +91,13 @@ func step(real: float, dt: float) -> void:
 		var foe := prey()
 		if foe != null:
 			_want = 0.0
-			wait = Rules.CALL.again
+			wait = _again()
 			world.coach.did("mate")
 			world.hud.pressed("skill_2")
 			world.guest.strike(foe)
+		elif world.party.on():      # 칠 수 있는 것이 하늘에만 있습니다. 왜 오지 않는지 말해 줍니다
+			_want = 0.0
+			world.party.refuse()
 	for blade in blades:      # 사람들이 느려져 있는 동안에도 튕겨 나간 무기는 돌며 날아오릅니다
 		if blade.step(maxf(dt, real * Rules.CALL.fly) if _slow > 0.0 else dt):
 			_land(blade)
@@ -106,6 +115,9 @@ func refund() -> void:
 
 ## 동행의 칼집이 foe 의 손목에 닿았습니다. from 은 동행의 자리입니다. 멀리 있던 적은 주인공 쪽으로 밀려나고, 가까이 있던 적은 조금만 밀립니다.
 func wrist(foe: Bandit, from: Vector2) -> void:
+	if foe is Beast:
+		world.party.open_up(foe, from)
+		return
 	var hero := world.hero
 	var to := hero.position - foe.position
 	var gap := Rules.span(to)

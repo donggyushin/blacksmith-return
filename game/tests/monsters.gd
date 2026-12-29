@@ -90,6 +90,22 @@ static func line_up(list: String, from: Vector2) -> Array:
 
 
 func _ready() -> void:
+	_read_args()
+	if _fights.is_empty():
+		_fights.assign(FIGHTS)
+	await _open("slime")
+	if _film != "":
+		await _make_film()
+	elif _around != "":
+		await _pose_around()
+	else:
+		for part in _parts:
+			await call("_part_" + part)
+	print("MONSTERS %s" % ("OK" if _failed == 0 else "FAIL %d" % _failed))
+	get_tree().quit(_failed)
+
+
+func _read_args() -> void:
 	seed(11)
 	for arg in OS.get_cmdline_user_args():
 		var value := arg.get_slice("=", 1)
@@ -121,23 +137,16 @@ func _ready() -> void:
 			_stand = true
 		elif arg == "--near":
 			_near = true
-	if _fights.is_empty():
-		_fights.assign(FIGHTS)
+
+
+## 맵의 이야기를 빼고 빈터를 엽니다. 처음에는 foes 가 서 있습니다.
+func _open(foes: String) -> void:
 	_spot = spot_of(world._data)
 	_real = world._data.fights.duplicate(true)
-	muster(world._data, _film if _film != "" else "slime")
+	muster(world._data, _film if _film != "" else foes)
 	for card: String in Coach.CARDS:      # 처음 보는 예고에서 시간이 느려지는 안내를 끕니다
 		world.coach.done[card] = true
 	await _frames(3)
-	if _film != "":
-		await _make_film()
-	elif _around != "":
-		await _pose_around()
-	else:
-		for part in _parts:
-			await call("_part_" + part)
-	print("MONSTERS %s" % ("OK" if _failed == 0 else "FAIL %d" % _failed))
-	get_tree().quit(_failed)
 
 
 func think(dt: float) -> Vector2:
@@ -562,29 +571,9 @@ func _fight(_dt: float) -> Vector2:
 	var hero := world.hero
 	if not world.fighting or not hero.alive():
 		return Vector2.ZERO
-	for foe in world.foes:      # 예고마다 한 번만 읽을지 놓칠지 정합니다
-		if not foe.warning() and foe.state != "strike":
-			_fate.erase(foe)
-		elif not _fate.has(foe):
-			_fate[foe] = randf() >= _slip
+	_heed()
 	if _in_danger(hero.position, 0.0):
-		var best := Vector2.ZERO
-		var most := -INF
-		for i in 16:
-			var way := Vector2.from_angle(TAU * i / 16.0)
-			var score := 0.0
-			for far: float in [34.0, 68.0, 102.0]:
-				var at := hero.position + way * far
-				if world.settle(at).distance_to(at) > 4.0:
-					score -= 3.0
-				score -= 1.0 if _in_danger(at, 6.0) else 0.0
-			if score > most:
-				most = score
-				best = way
-		if _tap <= 0.0 and _soon(hero.position) < 0.16:      # 걸어서는 늦었으면 구릅니다
-			_tap = 0.3
-			hero.press("roll")
-		return best
+		return _flee()
 	var target: Bandit
 	var least := INF
 	for foe in world.foes:
@@ -593,6 +582,8 @@ func _fight(_dt: float) -> Vector2:
 		var worth := Rules.span(foe.position - hero.position) + (260.0 if foe.kind == "goblin_sling" else 0.0)
 		if foe is Goblin and not (foe as Goblin).stolen.is_empty():
 			worth -= 400.0
+		if foe is Beast and (foe as Beast).gap > 0.0:      # 틈이 난 괴물부터 벱니다
+			worth -= 260.0
 		if worth < least:
 			least = worth
 			target = foe
@@ -614,6 +605,37 @@ func _fight(_dt: float) -> Vector2:
 	return Vector2.ZERO if _in_danger(hero.position + way * 20.0, 14.0) else way      # 예고 안으로 걸어 들어가지 않습니다
 
 
+## 읽은 예고의 안에 서 있을 때 빠져나갈 쪽.
+func _flee() -> Vector2:
+	var hero := world.hero
+	var best := Vector2.ZERO
+	var most := -INF
+	for i in 16:
+		var way := Vector2.from_angle(TAU * i / 16.0)
+		var score := 0.0
+		for far: float in [34.0, 68.0, 102.0]:
+			var at := hero.position + way * far
+			if world.settle(at).distance_to(at) > 4.0:
+				score -= 3.0
+			score -= 1.0 if _in_danger(at, 6.0) else 0.0
+		if score > most:
+			most = score
+			best = way
+	if _tap <= 0.0 and _soon(hero.position) < 0.16:      # 걸어서는 늦었으면 구릅니다
+		_tap = 0.3
+		hero.press("roll")
+	return best
+
+
+## 예고마다 한 번만 읽을지 놓칠지 정합니다.
+func _heed() -> void:
+	for foe in world.foes:
+		if not foe.warning() and foe.state != "strike":
+			_fate.erase(foe)
+		elif not _fate.has(foe):
+			_fate[foe] = randf() >= _slip
+
+
 ## 그 자리가 지금 읽은 예고의 안인지. more 는 넉넉히 두는 여유입니다.
 func _in_danger(at: Vector2, more: float) -> bool:
 	return _soon(at, more) < INF
@@ -626,7 +648,10 @@ func _soon(at: Vector2, more := 0.0) -> float:
 	for foe in world.foes:
 		if not _fate.get(foe, false):
 			continue
-		if foe is WildSlime:
+		if foe is Beast:
+			if (foe as Beast).reaches(at, hero.radius + more):
+				out = minf(out, (foe as Beast).left())
+		elif foe is WildSlime:
 			if Rules.span(at - (foe as WildSlime)._to) < float(foe.rules.land) + hero.radius * 0.5 + 8.0 + more:
 				out = minf(out, foe.rules.warn + foe.rules.fly - foe.t if foe.state == "warn" else foe.rules.fly - foe.t)
 		elif foe.kind == "goblin_knife":

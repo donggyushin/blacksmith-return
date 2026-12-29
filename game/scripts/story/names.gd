@@ -27,6 +27,8 @@ const WHO := {
 	"villager": {"name": "마을 사람", "color": Color("c8bda6"), "left": false},
 	"bandit": {"name": "졸개", "color": Color("c98a62"), "left": false},
 	"pot": {"name": "냄비 쓴 졸개", "color": Color("c98a62"), "left": false},
+	# 북쪽 길의 괴물. 체력 막대에만 나옵니다. 부르는 말은 초안입니다
+	"brute": {"name": "숲에서 나온 괴물", "color": Color("9aa58a"), "left": false},
 }
 const NIGHT := ["fire", "watch", "morning", "gone"]      # 나루터에서 이름을 나눈 뒤의 대목(camp.gd 의 part)
 
@@ -66,8 +68,10 @@ static func known(who: String) -> bool:
 	return heard.has(who) or not WHO[who].has("role")
 
 
-## 우두머리의 체력 막대에 적을 말.
+## 우두머리와 큰 괴물의 체력 막대에 적을 말.
 static func banner(who: String) -> String:
+	if not WHO[who].has("title"):
+		return WHO[who].name
 	return WHO[who].title + (" " + WHO[who].name if known(who) else "")
 
 

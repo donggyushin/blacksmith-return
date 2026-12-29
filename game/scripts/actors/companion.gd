@@ -266,23 +266,7 @@ func step(dt: float) -> void:
 	elif not route.is_empty() and not world.over and not world.cinema.busy and hero.alive():
 		way = _ahead(hero)
 		wish = _pace if way != Vector2.ZERO else 0.0
-	_speed = move_toward(_speed, wish, PUSH * dt)
-	if way != Vector2.ZERO and _speed > 1.0:
-		var before := position
-		position = world.settle(position + way * _speed * dt)
-		var went := position - before
-		if went.length() > 0.2 * _speed * dt:
-			facing = facing.slerp(went.normalized(), 1.0 - exp(-14.0 * dt)).normalized() if facing.dot(went) > -0.9 else went.normalized()
-		_lap = fposmod(_lap + went.length() / (_gait()[1] * stride), 1.0)
-		_still = 0.0
-		# 낮은 물건은 너머가 보여 질러가다가 걸립니다. 제자리에서 달리고 있으면 돌아가는 길을 찾습니다
-		_mired = maxf(0.0, _mired + (dt if went.length() < 0.3 * _speed * dt else -dt))
-		if _mired > LOST and _moving and not _was_fighting and _detour.is_empty():
-			_mired = 0.0
-			_go_round(hero)
-	else:
-		_speed = 0.0
-		_mired = 0.0
+	if not _advance(dt, way, wish):
 		_still += dt
 		if _leg > 0.0:      # 발을 내민 동안에는 돌아서지 않습니다
 			pass
@@ -293,6 +277,28 @@ func step(dt: float) -> void:
 			if to.length() > 20.0:
 				facing = facing.slerp(to.normalized(), 1.0 - exp(-9.0 * dt)).normalized() if facing.dot(to) > -0.9 * to.length() else to.normalized()
 	_show()
+
+
+## way 쪽으로 wish 의 빠르기가 되도록 한 장만큼 걷습니다. 서 있으면 false.
+func _advance(dt: float, way: Vector2, wish: float) -> bool:
+	_speed = move_toward(_speed, wish, PUSH * dt)
+	if way == Vector2.ZERO or _speed <= 1.0:
+		_speed = 0.0
+		_mired = 0.0
+		return false
+	var before := position
+	position = world.settle(position + way * _speed * dt)
+	var went := position - before
+	if went.length() > 0.2 * _speed * dt:
+		facing = facing.slerp(went.normalized(), 1.0 - exp(-14.0 * dt)).normalized() if facing.dot(went) > -0.9 else went.normalized()
+	_lap = fposmod(_lap + went.length() / (_gait()[1] * stride), 1.0)
+	_still = 0.0
+	# 낮은 물건은 너머가 보여 질러가다가 걸립니다. 제자리에서 달리고 있으면 돌아가는 길을 찾습니다
+	_mired = maxf(0.0, _mired + (dt if went.length() < 0.3 * _speed * dt else -dt))
+	if _mired > LOST and _moving and not _was_fighting and _detour.is_empty():
+		_mired = 0.0
+		_go_round(world.hero)
+	return true
 
 
 # --- 싸우는 동안 ---
@@ -345,6 +351,16 @@ func can_strike() -> bool:
 	return following and _blow == "" and _leg <= 0.0 and pull == Vector2.INF and goal == Vector2.INF and _thief() == null
 
 
+## 불렀을 때 칠 수 있는 적인지. 무기를 든 도적입니다. 넷의 싸움에서는 틈을 낼 수 있는 괴물도 들어갑니다(fellow.gd).
+func takes(foe: Bandit) -> bool:
+	return foe.wristy()
+
+
+## 칠 때 적에게서 떨어져 설 거리.
+func _arm(_foe: Bandit) -> float:
+	return Rules.CALL.near
+
+
 ## 달려들어 foe 의 손목을 칩니다.
 func strike(foe: Bandit) -> void:
 	_prey = foe
@@ -367,7 +383,7 @@ func _charge(dt: float) -> void:
 	_blow_t += dt
 	match _blow:
 		"rush":
-			if not is_instance_valid(_prey) or not _prey.wristy():      # 달려가는 사이에 쓰러졌으면 가까운 다른 적을 칩니다
+			if not is_instance_valid(_prey) or not takes(_prey):      # 달려가는 사이에 쓰러졌으면 가까운 다른 적을 칩니다
 				_prey = world.tandem.instead(position)
 			if _prey == null or _blow_t > rules.give_up:
 				_give_up()
@@ -402,7 +418,7 @@ func _charge(dt: float) -> void:
 			_leave_ghost(dt)
 			if x >= 1.0:
 				_enter("hold")
-				if is_instance_valid(_prey) and _prey.wristy() and Rules.span(_prey.position - position) < rules.near + 60.0:
+				if is_instance_valid(_prey) and takes(_prey) and Rules.span(_prey.position - position) < _arm(_prey) + 60.0:
 					world.tandem.wrist(_prey, position)
 				else:
 					world.tandem.refund()      # 닿기 직전에 쓰러져 헛쳤습니다
@@ -442,7 +458,7 @@ func _landing(foe: Bandit) -> Vector2:
 	var most := -INF
 	for i in 16:
 		var way := Vector2.from_angle(TAU * i / 16.0)
-		var off := Rules.screen(way) * float(Rules.CALL.near)
+		var off := Rules.screen(way) * _arm(foe)
 		var at := foe.position + off
 		var worth := -absf(mine.angle_to(way)) * 22.0 - maxf(0.0, way.y - 0.3) * 40.0
 		if lane.length() < 420.0:

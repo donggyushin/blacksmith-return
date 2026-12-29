@@ -143,6 +143,9 @@ func outfit(hero: Hero) -> void:
 		for id: String in thing.get("gains", []):
 			if Items.TABLE.has(id) and id != "ledger":
 				hero.bag.add(id)
+	if order.find(world.place) > order.find("village_morning"):      # 첫 마을의 대장장이에게 받은 것들
+		hero.bag.add("spoon")
+		hero.bag.add("whetstone")
 	world.coach.done["map"] = true      # 지도를 펴는 안내는 지도를 얻은 방에서 나옵니다
 
 

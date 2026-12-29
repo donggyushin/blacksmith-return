@@ -248,6 +248,8 @@ func settled(sec := 400.0) -> bool:
 		if world.dialog.open and world.dialog.full() and not world.dialog.passed:
 			await frames(int(_read * 60.0))
 			shoot("say")
+			if not _present():
+				return end("FAIL 말하는 사람이 곁에 없음: %s \"%s\" (%s)" % [world.dialog.tag(), world.dialog.showing(), where()])
 			await tap(KEY_Q)
 		elif town.ledger.full() and not town.ledger.passed:
 			await frames(int(_read * 60.0))
@@ -262,6 +264,15 @@ func settled(sec := 400.0) -> bool:
 		sec -= get_process_delta_time()
 		await frames(1)
 	return end("FAIL 장면이 끝나지 않음(%s)" % where())
+
+
+## 지금 말하는 사람이 화면 안이나 주인공의 곁에 있는지. 아직 걸어오는 중인데 말만 나오면 걸립니다. 이 맵에 나와 있지 않은 사람의 말(문밖의 목소리)은 보지 않습니다.
+func _present() -> bool:
+	var who: Array = town.folk.keys().filter(func(id: String) -> bool: return Names.key(id) == world.dialog._key).map(func(id: String) -> Node2D: return town.folk[id])
+	if world.guest and world.dialog._key == "reed":
+		who.append(world.guest)
+	who = who.filter(func(one: Node2D) -> bool: return one.visible)
+	return who.is_empty() or who.any(func(one: Node2D) -> bool: return world.shown().has_point(one.position + Vector2(0, -50)) or one.position.distance_to(world.hero.position) < 600.0)
 
 
 ## 이 맵의 가게 창. 없으면 null 입니다.

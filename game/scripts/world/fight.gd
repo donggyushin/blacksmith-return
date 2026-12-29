@@ -52,6 +52,8 @@ var herd := Herd.new()
 var loot := Loot.new()
 ## 동행을 불러 함께 싸우기(맵 json 의 싸움의 mate_strike). 튕겨 나간 무기들도 여기에 있습니다.
 var tandem := Tandem.new()
+## 함께 싸우는 사람들(맵 json 의 party 나 `-- --party`). 적히지 않은 맵에서는 아무 일도 하지 않습니다.
+var party := Party.new()
 ## 숯가마의 장면들과 굴러 내려가는 통나무, 되찾은 칼의 셈(맵 json 의 kiln).
 var kiln := Kiln.new()
 ## 절벽 너머로 멀리 내려다보이는 계곡(맵 json 의 vista). 없으면 null.
@@ -243,7 +245,11 @@ func _ready() -> void:
 		homes.setup(_data.homes)
 	daylight.world = self
 	add_child(daylight)
-	if _data.has("guest"):
+	party.world = self
+	var going := Party.roster(_data)
+	if not going.is_empty():
+		party.setup(going)
+	elif _data.has("guest"):
 		guest = Companion.new()
 		_sorted.add_child(guest)
 		guest.setup(self, _data.guest[0])
@@ -334,7 +340,7 @@ func _ready() -> void:
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--pace"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--pace"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -419,6 +425,8 @@ func restart() -> void:
 	if _first > 0:
 		hero.position = _point(_data.fights[_first].retry)
 		_camera.position = hero.position
+		if party.on():
+			party.gather()
 	passage.tale = {}
 	if Passage.brought.is_empty():
 		passage.outfit(hero)
@@ -462,6 +470,8 @@ func _retry() -> void:
 	_keep_items(left)
 	hero.position = _point(rules.retry) if _camp == Vector2.INF else _camp
 	_camera.position = hero.position
+	if party.on():
+		party.gather()
 	if rules.get("wild", false):      # 덤비던 무리의 곡에서 맵의 곡으로
 		play_map_music()
 	_come_back()      # 마지막 적과 함께 쓰러져 아직 보지 못했으면 여기서 봅니다
@@ -476,6 +486,7 @@ func begin(index: int, going_on := false) -> void:
 	plan.stop()
 	kiln.stop()
 	loot.refund()
+	party.calm()
 	_fallen = 0
 	for foe in foes:
 		foe.queue_free()
@@ -526,7 +537,10 @@ func begin(index: int, going_on := false) -> void:
 	_excused = 0
 	_turn_wait = 0.0
 	_rush_wait = 1.2
-	if guest and not (going_on and guest.following):      # 따라다니던 동행은 이긴 자리에 그대로 있습니다
+	if party.on():
+		if not going_on:
+			party.gather()
+	elif guest and not (going_on and guest.following):      # 따라다니던 동행은 이긴 자리에 그대로 있습니다
 		guest.place(Vector2(_data.guest[1], _data.guest[2]), Vector2.LEFT)
 		guest.following = not _data.has("wake") and not _data.has("lead")
 		guest.lead(_data.get("lead", []), _data.get("pace", Companion.LEAD))
@@ -572,7 +586,7 @@ func begin(index: int, going_on := false) -> void:
 	cinema.stop()
 	speech.clear()
 	hud.title("", 0.0)
-	if (excuses() > 0 or foes.any(func(f: Bandit) -> bool: return f.roams())) and _grid == null:      # 들키거나 쫓는 순간에 화면이 멈칫하지 않게 미리 만들어 둡니다
+	if (excuses() > 0 or party.on() or foes.any(func(f: Bandit) -> bool: return f.roams())) and _grid == null:      # 들키거나 쫓는 순간에 화면이 멈칫하지 않게 미리 만들어 둡니다
 		_make_grid()
 
 
@@ -599,7 +613,7 @@ func blades_in(index: int) -> int:
 	return _data.fights[index].enemies.filter(func(row: Array) -> bool: return row[0] == "sword").size() if gives_up(index) else 0
 
 
-## 맵 json 에 적힌 이름의 적. chief 는 대검을 든 우두머리, chief_flail 은 철퇴를 들고 돌아온 우두머리, slime 과 goblin_knife, goblin_sling 은 길에서 만나는 몬스터입니다.
+## 맵 json 에 적힌 이름의 적. chief 는 대검을 든 우두머리, chief_flail 은 철퇴를 들고 돌아온 우두머리, slime 과 goblin_knife, goblin_sling 은 길에서 만나는 몬스터, brute 와 hornet 은 북쪽 길에서 넷이 함께 싸우는 괴물입니다.
 static func _new_foe(kind: String) -> Bandit:
 	match kind:
 		"chief":
@@ -610,6 +624,10 @@ static func _new_foe(kind: String) -> Bandit:
 			return WildSlime.new()
 		"goblin_knife", "goblin_sling":
 			return Goblin.new()
+		"brute":
+			return Brute.new()
+		"hornet":
+			return Hornet.new()
 	return Bandit.new()
 
 
@@ -704,6 +722,7 @@ func _process(delta: float) -> void:
 		if not kiln.watching():
 			_fly(dt)
 		tandem.step(real, dt)
+		party.step(dt)
 		loot.step(dt)
 		blaze.step(dt)
 		flames.step(dt)
@@ -714,7 +733,10 @@ func _process(delta: float) -> void:
 		kiln.step(dt)
 		if fight >= _data.fights.size() or loose(_data.fights[fight]):      # 몰래 지나가는 굴과 넓은 길은 적을 남기고 떠날 수 있습니다
 			passage.step([] if ferry.shut() else _data.get("exits", []).filter(town.holds) if town.on() else _data.get("exits", []))
-	if guest:
+	if party.on():
+		for mate in party.mates:
+			mate.step(dt)
+	elif guest:
 		guest.step(dt)
 		lure.step(dt)
 	_marks.queue_redraw()
@@ -876,7 +898,11 @@ func door_open() -> bool:
 ## 주인공과 깨어 있는 적, 함께 싸우는 동행을 가리는 물건을 비치게 합니다. 숨어 있는 적은 비추지 않습니다.
 func _see_through(dt: float) -> void:
 	var bodies: Array[Vector2] = [hero.position]
-	if guest != null and guest.fights():
+	if party.on():
+		for mate in party.mates:
+			if mate.fights():
+				bodies.append(mate.position)
+	elif guest != null and guest.fights():
 		bodies.append(guest.position)
 	for foe in foes:
 		if foe.awake and foe.alive():
@@ -982,8 +1008,8 @@ func _hero_view() -> Vector2:
 func _follow(dt: float) -> void:
 	var look := _hero_view()
 	var quick := 7.0
-	var boss := chief()
-	if fighting and boss is FlailChief and boss.alive():
+	var boss := _looming()
+	if boss != null:
 		look = _fit_both(look, boss.position)
 	if ending.look != Vector2.ZERO:
 		look = ending.look
@@ -995,6 +1021,15 @@ func _follow(dt: float) -> void:
 		_camera.zoom = Vector2.ONE * scale_at(cinema.zoom)
 	_shake = maxf(0.0, _shake - dt * (12.0 + _shake * 5.0))
 	_camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
+
+
+## 멀리서도 치는 큰 적(철퇴를 든 우두머리, 바위를 던지는 큰 괴물). 싸우는 동안 카메라가 주인공과 함께 담습니다. 없으면 null.
+func _looming() -> Bandit:
+	if fighting:
+		for foe in foes:
+			if (foe is FlailChief or foe is Brute) and foe.alive():
+				return foe
+	return null
 
 
 ## 멀리서 싸우는 우두머리와 주인공이 함께 보이는 카메라의 자리. 둘 다 이미 보이면 그대로 둡니다.
@@ -1104,6 +1139,14 @@ func _begins(rules: Dictionary) -> bool:
 func chief() -> Chief:
 	for foe in foes:
 		if foe is Chief:
+			return foe
+	return null
+
+
+## 화면 위에 체력 막대를 보일 적: 우두머리나, 깨어난 큰 괴물. 없으면 null.
+func big_foe() -> Bandit:
+	for foe in foes:
+		if foe is Chief or (foe is Brute and foe.awake):
 			return foe
 	return null
 

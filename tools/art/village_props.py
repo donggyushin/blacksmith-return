@@ -70,6 +70,7 @@ GLASS = [(24, 24, 50), (62, 78, 128)]       # 불이 꺼진 창 유리의 짙은
 HUNG = ["sword", "pot", "hoe", "pan", "ring", "chain", "kettle"]      # 대장간의 걸이에 거는 것들(hang_<이름>.png). 거는 것은 게임의 world/hooks.gd 입니다
 
 BELL = 38                                   # 처마에 거는 종의 키
+LOW_LAMP, RAISE = [(87, 539), (95, 539), (97, 548), (106, 561), (106, 612), (97, 623), (86, 623), (76, 612), (76, 561), (85, 548)], 46      # 큰 나무에서 그네 바로 위에 매달린 등불. 그네가 높이 오를 때 앉은 사람의 얼굴을 가려 이만큼 올려 답니다
 
 
 def stand_in(name):
@@ -117,6 +118,17 @@ def lined_up(awake, cold):
     return Image.fromarray(a[:, x])
 
 
+def hung_higher(image):
+    """그네 바로 위의 등불만 오려 내 잎 쪽으로 올려 답니다."""
+    keep, lamp, higher = Image.new("1", image.size), Image.new("RGBA", image.size), Image.new("RGBA", image.size)
+    ImageDraw.Draw(keep).polygon(LOW_LAMP, fill=1)
+    lamp.paste(image, (0, 0), keep)
+    higher.paste(lamp, (0, -RAISE))
+    image.paste((0, 0, 0, 0), (0, 0), keep)
+    image.alpha_composite(higher)
+    return image
+
+
 def picture(name, find):
     """게임에 넣을 그림. find(이름) 은 재료 그림의 파일을 찾아 주는 함수입니다(없으면 None)."""
     one = PROPS[name]
@@ -134,6 +146,8 @@ def picture(name, find):
     image = clean(Image.open(path))
     if name == "smithy_awake" and find("smithy"):
         image = lined_up(image, Image.open(find("smithy")))
+    if name == "oak_big":
+        image = hung_higher(image)
     return image if "foot" in one else journey_props.cut(image)
 
 

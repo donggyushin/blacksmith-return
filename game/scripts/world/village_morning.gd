@@ -1,5 +1,5 @@
 extends Stage
-## 셋째 날 아침의 마을(맵 village_morning)에만 있는 일입니다: 멀리까지 들리는 망치 소리, 살림살이가 걸린 벽, 처마로 돌아온 저녁 종, 다시 흔들리는 그네, 나무 말의 새 귀.
+## 셋째 날 아침의 마을(맵 village_morning)에만 있는 일입니다: 멀리까지 들리는 망치 소리, 살림살이가 걸린 벽, 처마로 돌아온 저녁 종, 다시 흔들리는 그네, 나무 말의 새 귀, 대장장이가 건네는 숫돌.
 ## 사람의 자리와 대사, 장면의 차례는 tools/art/village_morning.py 의 표에 있습니다.
 
 const HIT := 6                       # 망치질(smith_apron/work)에서 망치가 닿는 장
@@ -8,7 +8,7 @@ const BELL := Vector2(756, 346)      # 여관의 그림(inn_house) 안에서, �
 const BELL_TALL := 38                # 종의 키. 고리와 간판 사이에 들어가게 줄입니다
 const SWING := {"beat": 2.7, "reach": 34.0, "rise": 9.0, "link": 46}      # 그네가 한 번 갔다 오는 시간, 앞뒤로 움직이는 만큼, 끝에서 떠오르는 만큼, 사슬 그림이 되풀이되는 길이
 const SEAT := 60.0                   # 앉은 그림(elf/swing)의 발 자리에서 엉덩이까지
-const HORSE := "res://assets/ui/%s.png"
+const ICON := "res://assets/ui/%s.png"
 
 var hooks := Hooks.new()
 var forge := Forge.new()
@@ -17,6 +17,7 @@ var _swing: Prop
 var _bell := Sprite2D.new()
 var _wheel := Vector2.INF
 var _t := 0.0
+var _empty := 0.0                    # 그네가 빈 뒤의 시간
 var _before := -1                    # 대장장이가 앞 프레임에 그린 장
 var _creaked := false
 
@@ -50,15 +51,18 @@ func _exit_tree() -> void:
 
 
 func act(what: String, run: int) -> bool:
-	if what == "ear":
-		return await _mend_ear(run)
+	match what:
+		"ear":
+			return await _mend_ear(run)
+		"stone":
+			return await _give_stone(run)
 	return true
 
 
 func step(dt: float) -> void:
 	_t += dt
 	_work()
-	_rock()
+	_rock(dt)
 	_bell.rotation = 0.16 * exp(-_t * 0.16) * sin(_t * 4.1)      # 아침에 울린 뒤라 아직 흔들립니다
 	if _wheel != Vector2.INF:
 		Sound.level("wheel", -14.0 - 40.0 * smoothstep(160.0, 1300.0, world.eye().distance_to(_wheel)))
@@ -91,17 +95,20 @@ func _lengthen(prop: Prop) -> void:
 		prop.hang(more)
 
 
-## 그네는 보는 쪽으로 다가왔다 멀어집니다. 비스듬히 내려다보므로 화면에서는 아래위로 움직이고, 두 끝에서 조금 떠오릅니다.
-func _rock() -> void:
+## 그네는 보는 쪽으로 다가왔다 멀어집니다. 비스듬히 내려다보므로 화면에서는 아래위로 움직이고, 두 끝에서 조금 떠오릅니다. 에일라가 내려서 떠나면 빈 채로 흔들리다가 멎습니다.
+func _rock(dt: float) -> void:
 	if _swing == null:
 		return
-	var x := sin(_t / SWING.beat * TAU)
+	var elf: Traveler = town.folk.elf
+	var x := sin(_t / SWING.beat * TAU) * exp(-_empty * 0.3)
 	var down := roundf(SWING.reach * x - SWING.rise * x * x)
 	_swing.nudge(Vector2(0, down))
-	var elf: Traveler = town.folk.elf
 	if elf.motion == "swing":
 		elf._air = elf.position.y - _swing.position.y - SEAT + 20.0 - down
 		elf._show()
+	elif _empty == 0.0:      # 막 내려서 땅을 딛습니다
+		elf._air = 0.0
+	_empty = 0.0 if elf.motion == "swing" else _empty + dt
 	if absf(x) > 0.985 and not _creaked:
 		_creaked = true
 		var far := world.eye().distance_to(_swing.position)
@@ -129,7 +136,7 @@ func _mend_ear(run: int) -> bool:
 	var smith: Traveler = town.folk.smith
 	var kid: Traveler = town.folk.kid
 	var horse := Sprite2D.new()
-	horse.texture = load(HORSE % "icon_horse")
+	horse.texture = load(ICON % "icon_horse")
 	horse.z_index = 5
 	var hand := kid.position + Vector2(0, -70)
 	var top := Fight._point(world._data.forge.anvil) + Vector2(-14, -106)
@@ -146,7 +153,7 @@ func _mend_ear(run: int) -> bool:
 	smith.hold = -1
 	if not await town.until(func() -> bool: return _before == HIT, 2.0, run):
 		return false
-	horse.texture = load(HORSE % "icon_horse_ear")
+	horse.texture = load(ICON % "icon_horse_ear")
 	world.sparks(top + Vector2(10, -22), Vector2.UP, 9, 0.45)
 	smith.motion = ""
 	var hop := horse.create_tween()
@@ -159,3 +166,26 @@ func _mend_ear(run: int) -> bool:
 	back.tween_property(horse, "position", hand, 0.4).set_trans(Tween.TRANS_SINE)
 	back.tween_callback(horse.queue_free)
 	return await town.wait(0.45, run, true)
+
+
+# --- 숫돌 ---
+
+## 대장장이가 쓰던 숫돌이 그 손에서 주인공의 손으로 건너가고, 가방에 들어갑니다.
+func _give_stone(run: int) -> bool:
+	var stone := Sprite2D.new()
+	stone.texture = load(ICON % "icon_whetstone")
+	stone.z_index = 5
+	stone.position = town.folk.smith.position + Vector2(0, -66)
+	world.people_layer().add_child(stone)
+	Sound.play("cloth_wipe", -12.0)
+	var way := stone.create_tween()
+	way.tween_interval(0.5)
+	way.tween_property(stone, "position", world.hero.position + Vector2(0, -60), 0.5).set_trans(Tween.TRANS_SINE)
+	var still := await town.wait(1.2, run, true)
+	stone.queue_free()
+	if not still:
+		return false
+	if world.hero.bag.count("whetstone") == 0:
+		world.hero.bag.add("whetstone")
+	world.hud.toast("whetstone", 1)
+	return await town.wait(0.4, run, true)

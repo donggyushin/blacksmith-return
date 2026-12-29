@@ -12,6 +12,7 @@ LINE = {"innkeeper": [2594, 2664], "baker": [2500, 2694], "merchant": [2404, 271
 WALL = [2682, 2536]                     # 빈 걸이(열두 번째) 앞
 SWING = [3850, 2080]                    # 그네(3850, 2060)에 앉은 자리. 몸은 village_morning.gd 가 널에 맞춰 띄웁니다
 NORTH = [5500, 400]
+GATE = {"elf": [5418, 752], "priest": [5566, 790]}      # 북쪽 길목에서 기다리는 자리
 
 # 줄의 맨 앞. 물이 새는 주전자를 세 해 만에 꺼냅니다
 KETTLE = [
@@ -41,18 +42,41 @@ ASH = [
     {"motion": {"smith": "work"}, "wait": 0.9, "firm": True},
     ["pot_line", "……내일 다시 올게요.", "", "bandit_line"],
 ]
+# 숫돌을 받습니다. 들꽃 고개의 첫 저녁에 모루가 리드의 칼을 가는 데로 이어지고(대본 round-2026-12-29-north/SCRIPT.md 의 6), 대장장이가 귓속말로 무엇이라 했는지는 그때 나옵니다. 숫돌을 준 것은 기획자가 정했고, 말은 지음
 LAST = [
-    {"motion": {"smith": ""}, "view": [2690, 2596, 1.25, 1.0], "wait": 0.8},
+    {"motion": {"smith": ""}, "go": {"hero": [2826, 2636, -1, -0.2, 170]}, "view": [2726, 2596, 1.25, 1.0], "still": True},      # 줄 선 사람들에게 가리지 않게 대장장이의 곁으로
+    {"wait": 0.4},
+    ["smith", "가는 거냐.", "", "hero"],
+    ["hero", "네. 북쪽으로요.", "", "smith"],
+    {"do": "stone"},
+    ["smith", "숫돌이다. 가져가.", "", "hero"],
+    ["hero", "어…… 제 칼은 어젯밤에 갈아 주셨잖아요.", "", "smith"],
+    {"wait": 0.5},
+    {"bubble": ["smith", "(소곤소곤)"], "wait": 1.7, "firm": True},
+    {"face": {"hero": "reed"}, "wait": 0.9, "firm": True},
+    ["reed", "……뭐라셔?", "", "hero"],
+    ["hero", "비밀이래.", "", "reed"],
+    {"face": {"hero": "smith"}, "wait": 0.8, "firm": True},
     ["smith", "시끄러웠냐.", "", "hero"],
     ["hero", "아뇨. 하나도요.", "", "smith"],
     {"wait": 1.2, "firm": True},
     {"face": {"smith": [-1, 0]}, "motion": {"smith": "work"}, "wait": 2.75, "firm": True},      # 깡. 깡.
-    {"view": [3150, 1545, 0.262, 10.5], "hour": ["noon", 8.0], "music": ["echoes_of_home", -6.5, 5.6, 4.0], "wait": 10.5, "firm": True},      # 연기 오르는 굴뚝들과 온 마을. 언덕의 풍차까지 들어오는 가장 먼 크기입니다
+    {"go": {"elf": [*GATE["elf"], 0.3, 1, 230], "priest": [*GATE["priest"], -0.3, 1, 230]}, "view": [3150, 1545, 0.262, 10.5], "hour": ["noon", 8.0], "music": ["echoes_of_home", -6.5, 5.6, 4.0], "wait": 10.5, "firm": True},      # 연기 오르는 굴뚝들과 온 마을. 언덕의 풍차까지 들어오는 가장 먼 크기입니다. 그동안 에일라와 토비가 북쪽 길목으로 갑니다
     {"wait": 3.2},
+]
+# 북쪽 길목에서 넷이 모여 떠납니다(지음). 말을 마치면 에일라와 토비가 먼저 길을 오르고, 주인공은 뒤따라 나갑니다
+AHEAD = {"elf": [[5452, 560], [5450, 372, 9999]], "priest": [[5520, 560], [5556, 384, 9999]]}
+START = [
+    {"go": {"hero": [5486, 888, 0, -1, 170], "reed": [5362, 890, 0.7, -1, 170]}, "view": [5474, 800, 1.2, 1.0], "wait": 0.7},
+    ["priest", "이번엔 제가 먼저 왔어요!", {"leap": ["priest"]}, "hero"],
+    ["elf", "제가 깨웠어요.", "", "hero"],
+    ["priest", "……에일라 님.", "", "elf"],
+    ["reed", "다 모였네. 가자.", "", "hero"],
+    ["hero", "응. 호수까지!", "", [0, -1]],
 ]
 GONE = [[*LINE["bandit_line"], 0.4], [1980, 2420], [1990, 1800], [2700, 1700], [3700, 1800], [4400, 2500], [5450, 2700, 9999]]      # 재를 도로 지고 숯가마로 돌아가는 길
 
-MORNING = {"trade": TRADE, "exits": [{"at": NORTH, "near": 90, "to": "", "after": "last"}], "town": {
+MORNING = {"trade": TRADE, "exits": [{"at": NORTH, "near": 90, "to": "", "after": "gate"}], "town": {
     "chapter": "village", "bare": True, "stage": "village_morning",
     "states": [{"after": "chimney", "hour": ["morning"]}, {"after": "kettle", "hour": ["morning"]}, {"after": "last", "hour": ["noon"], "music": ["echoes_of_home", -6.5, 5.6]}],
     "folk": [
@@ -74,7 +98,11 @@ MORNING = {"trade": TRADE, "exits": [{"at": NORTH, "near": 90, "to": "", "after"
         {"id": "kid", "who": "kid_horse", "at": [2806, 2724], "face": [-1, 0], "motion": "play", "after": "ear", "again": "번개, 이제 제 말 다 들려요!"},            # 지음
         {"id": "granny", "who": "granny_comb", "at": [2010, 2500], "face": [1, 0.3], "again": "시끄러워서 좋네."},
         {"id": "elf", "at": SWING, "face": [0, 1], "motion": "swing", "still": True, "reach": 140, "again": "다시 움직여요. 그냥 앉아 있는 것보다 훨씬 좋네요."},
+        {"id": "elf", "at": GATE["elf"], "face": [0.3, 1], "after": "last"},
+        {"id": "elf", "stroll": [[*GATE["elf"], 0.1]] + AHEAD["elf"], "pace": 150, "after": "gate", "again": "북쪽은 이쪽이에요."},                                    # 지음
         {"id": "priest", "at": [3372, 1632], "face": [0.4, 1], "again": "침대가…… 저를 놓아주지 않았습니다."},
+        {"id": "priest", "at": GATE["priest"], "face": [-0.3, 1], "after": "last"},
+        {"id": "priest", "stroll": [[*GATE["priest"], 0.5]] + AHEAD["priest"], "pace": 150, "after": "gate", "again": "저…… 정말 걸어서 가는 거죠?"},                 # 지음
         {"id": "villager_well", "who": "villager_a", "at": [4610, 2090], "face": [-1, 0], "again": "고리, 새로 달았어요. 이제 막 올려도 돼요!"},                    # 지음
     ],
     "scenes": [
@@ -86,6 +114,7 @@ MORNING = {"trade": TRADE, "exits": [{"at": NORTH, "near": 90, "to": "", "after"
             {"go": {"reed": [*WALL, 0, -1, 200]}, "view": [2640, 2462, 1.35, 0.9], "still": True},
             ["reed", "저기 하나 비었네. ……보기 좋다.", "", [0, -1]]]},
         {"id": "last", "with": "smith", "after": ["kettle", "ear"], "talk": LAST},
+        {"id": "gate", "in": [5230, 700, 5760, 960], "after": "last", "talk": START},
     ],
     "bounds": [
         {"edge": [5480, 640, 330], "until": "last", "say": [["reed", "영감님한테 인사는 하고 가야지."]]},                                                          # 지음
