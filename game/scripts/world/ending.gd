@@ -258,6 +258,7 @@ func _reset() -> void:
 	_sparkle.visible = false
 	for node: Control in [_black, _white, _title, _again] + _cuts.values():
 		node.modulate.a = 0.0
+	_title.hide()      # 큰 글자는 처음 그리는 데 50ms 가 걸립니다. 보이지 않게만 두면, 제목과 상관없는 장면이 처음 어두워지는 순간에 그리느라 멈칫합니다
 	if world and world.hero:
 		world.dialog.close()
 		world.cinema.stop()
@@ -377,6 +378,7 @@ func play() -> void:
 	if not await _wait(1.3, run):
 		return
 	beat = "title"
+	_title.show()
 	_fade(_title, 1.0, 1.4)
 	if not await _wait(2.0, run):
 		return
@@ -879,6 +881,7 @@ func overpower(chief: Chief, talk: Dictionary) -> void:
 		return
 	last = not talk.has("to")
 	beat = "title"
+	_title.show()
 	_fade(_title, 1.0, 1.4)
 	if not await _wait(2.0 if last else 4.0, run):
 		return
