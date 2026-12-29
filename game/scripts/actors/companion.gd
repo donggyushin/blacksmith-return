@@ -21,13 +21,14 @@ const LOST := 0.3        # 발자취로 곧장 갈 수 없게 된 뒤, 길을 �
 const JUMP := 900.0     # 이보다 멀어지면 걸어서 따라잡지 않고 곁으로 옮깁니다
 const BESIDE := 88.0    # 연출에서 주인공의 곁에 서는 거리
 const OUTSIDE := 90.0   # 연출에 불려 올 때 멀리 있었으면 화면 밖 이만큼에서 달려 들어옵니다
+const TALL := 80.0      # 자리는 발이라, 화면의 아래쪽에서는 이만큼 더 내려가야 머리까지 화면 밖입니다
 const LINES := {        # 초안. 뒤의 것은 그 싸움에서 두 번째로 할 때의 말입니다
 	"call": ["이쪽으로 몰아!", "여기야, 여기!"],      # 발을 걸 채비를 하고
 	"trip": ["어딜!", "또 걸렸네?"],                  # 발을 걸며
 	"strike": ["손목 조심!", "여기!", "담 결린 거 다 나았네."],      # 불려 와 칼집으로 치며(tandem.gd)
 }
 const EAGER := 150.0    # 달아나는 고블린이 이만큼 다가오면 발을 내밀고 기다립니다
-const SEEN := Vector2(560, 285)      # 화면의 가운데에서 이 안이면 온몸이 보입니다
+const EDGE := Vector2(80, 75)      # 화면의 끝에서 이만큼 안쪽이면 온몸이 보입니다
 const SHOWN: Array[Vector2] = [Vector2(0, -8), Vector2(-44, -6), Vector2(44, -6), Vector2(0, -60), Vector2(0, -120)]      # 서 있을 때 가려지지 않아야 하는 점(발 기준): 발밑, 고리의 양쪽, 무릎, 가슴
 const SHOWN_BOX := Rect2(-45, -121, 90, 116)      # SHOWN 의 점이 모두 드는 자리
 const SOON := 0.4       # 주인공이 이만큼 뒤에 있을 자리를 보고 비켜섭니다
@@ -181,7 +182,7 @@ func fetch() -> void:
 ## 싸움이 끝나 주인공이 설 자리(at)의 곁으로 달려옵니다(연출). 멀리 물러나 있었으면 화면 바로 밖에서부터 달려옵니다.
 func join(at: Vector2, hurry: float) -> void:
 	var side := _beside(at)
-	var seen := Rect2(world.view(), Vector2.ZERO).grow_individual(640.0, 360.0, 640.0, 360.0).grow(OUTSIDE)
+	var seen := world.shown().grow_individual(OUTSIDE, OUTSIDE, OUTSIDE, OUTSIDE + TALL)
 	if not seen.has_point(position):
 		var road := world.way_to(position, side)
 		for i in range(road.size() - 1, -1, -1):
@@ -606,13 +607,14 @@ func _cut_off(thief: Goblin, hero: Hero) -> Vector2:
 	var best := Vector2.INF
 	var most := -INF
 	var near := _props_near()
+	var seen := world.shown()
 	for far: float in [1.0, 0.76]:
 		if most > -1.0:      # 멀찍이 설 자리가 마땅찮을 때만 가까이 섭니다
 			break
 		var spots := []      # [나은 정도, 자리]
 		for turn: float in [0.0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.5, -1.5, 2.0, -2.0]:      # 막다른 데서는 옆으로 빠져나옵니다
 			var at := stop + Rules.screen(away.rotated(turn)) * float(Rules.MATE.ahead) * far
-			at = at.clamp(world.view() - SEEN, world.view() + SEEN)      # 화면 밖에서 기다리면 어디로 몰지 알 수 없습니다
+			at = at.clamp(seen.position + EDGE, seen.end - EDGE)      # 화면 밖에서 기다리면 어디로 몰지 알 수 없습니다
 			if Rules.span(at - stop) < 125.0 or Rules.span(at - thief.position) < 125.0 or not world.free_line(thief.position, at):
 				continue
 			var worth := absf(turn) * -0.5 - spots.size() * 0.0001
@@ -652,7 +654,8 @@ func _props_near() -> Array[Prop]:
 	var middle := world.view()
 	if _near_from == Vector2.INF or _near_from.distance_to(middle) > 100.0:
 		_near_from = middle
-		_near.assign(world.props.filter(func(prop: Prop) -> bool: return absf(prop.position.x - middle.x) < 1000.0 and absf(prop.position.y - middle.y - 200.0) < 800.0))
+		var room := world.shown().size * 0.5 + Vector2(360, 440)
+		_near.assign(world.props.filter(func(prop: Prop) -> bool: return absf(prop.position.x - middle.x) < room.x and absf(prop.position.y - middle.y - 200.0) < room.y))
 	return _near
 
 

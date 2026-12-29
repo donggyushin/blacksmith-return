@@ -104,8 +104,9 @@ func place(line: Dictionary) -> Rect2:
 	var tip := _tip(line)
 	var at := tip + Vector2(-size.x * 0.5, -size.y - 12.0)
 	if is_instance_valid(line.beside):
-		var feet: Vector2 = line.beside.get_global_transform_with_canvas().origin
-		var body := Rect2(feet + Vector2(-46, -line.beside.head), Vector2(92, line.beside.head))
+		var view: Transform2D = line.beside.get_global_transform_with_canvas()
+		var feet := view.origin
+		var body := Rect2(feet + Vector2(-46, -line.beside.head) * view.get_scale().y, Vector2(92, line.beside.head) * view.get_scale().y)
 		if body.intersects(Rect2(at, size)):      # 꼬리가 머리 위에 남는 데까지 비킵니다
 			at.x = maxf(body.position.x - size.x - 4.0, tip.x - size.x + 26.0) if feet.x >= tip.x else minf(body.end.x + 4.0, tip.x - 26.0)
 	var edge := EDGE + (ARROW if _away(line) != 0.0 else 0.0)

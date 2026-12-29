@@ -610,7 +610,7 @@ func _step_boss(dt: float) -> void:
 	if _boss == null:
 		return
 	_boss.step(dt)
-	if beat == "" and (_boss.errand.is_empty() or Rules.span(_boss.position - world.hero.position) > 900.0):
+	if beat == "" and (_boss.errand.is_empty() or not world.shown().grow(200.0).has_point(_boss.position)):      # 온몸이 화면을 벗어났습니다
 		_boss.queue_free()
 		_boss = null
 

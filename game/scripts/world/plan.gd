@@ -174,9 +174,9 @@ func _process(_delta: float) -> void:
 		_road.remove_at(0)
 	world.ending.walk = (_road[0] - hero.position).normalized() * RUSH / Rules.HERO.speed if not _road.is_empty() else Vector2.ZERO
 	if _light.visible:
-		var seen := get_viewport().get_visible_rect().size / world.ending.zoom
-		_morning.material.set_shader_parameter("from", world.view() - seen * 0.5)
-		_morning.material.set_shader_parameter("span", seen)
+		var seen := world.shown()
+		_morning.material.set_shader_parameter("from", seen.position)
+		_morning.material.set_shader_parameter("span", seen.size)
 
 
 ## 신이 나서 제자리에서 두 번 뜁니다.
@@ -209,7 +209,7 @@ func _dawn(at: Vector2) -> void:
 	_motes.lifetime = 7.0
 	_motes.preprocess = 7.0
 	_motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	_motes.emission_rect_extents = Vector2(620, 340)
+	_motes.emission_rect_extents = get_viewport().get_visible_rect().size * 0.5 / world.scale_at(FAR)
 	_motes.direction = Vector2(1.0, 0.25)
 	_motes.spread = 40.0
 	_motes.gravity = Vector2.ZERO
@@ -230,11 +230,11 @@ func covered() -> float:
 	return map.size.y - world.dialog.place().position.y + 20.0
 
 
-## 두 사람의 머리부터 발까지가 검은 띠와 대화 창 사이에 들어오는 카메라의 자리.
+## 두 사람의 머리부터 발까지가 검은 띠와 대화 창 사이에 들어오는, 다 물러났을 때(FAR)의 카메라의 자리.
 func _between(one: Vector2, two: Vector2) -> Vector2:
 	var body := (one + two) * 0.5 + Vector2(0, -world.hero.head * 0.5)
 	var clear := (Cinema.BAR + world.dialog.place().position.y - 20.0) * 0.5      # 이름표가 창 위로 20px 나와 있습니다
-	return body + Vector2(0, get_viewport().get_visible_rect().size.y * 0.5 - clear)
+	return body + Vector2(0, (get_viewport().get_visible_rect().size.y * 0.5 - clear) / world.scale_at(FAR))
 
 
 ## 멈춤 화면에서는 흐르지 않는, 한 프레임의 시간.
