@@ -816,7 +816,8 @@ def streams(land):
 
 def seal(m, folder):
     """사람 하나가 넉넉히 지나가지 못하는 틈 너머의 구석을 걸을 자리에서 뺍니다.
-    그런 틈은 억지로 비집고 들어갈 수는 있는데 길 찾기의 칸(fight.gd 의 _make_grid)으로는 막혀 있어, 들어간 동행이나 졸개가 나올 길을 찾지 못합니다. 칸의 크기와 몸의 너비는 게임과 같습니다."""
+    그런 틈은 억지로 비집고 들어갈 수는 있는데 길 찾기의 칸(fight.gd 의 _make_grid)으로는 막혀 있어, 들어간 동행이나 졸개가 나올 길을 찾지 못합니다.
+    칸의 크기와 몸의 너비, 막힌 칸을 가르는 규칙(prop.gd 의 push_out 이 화면에서 1px 넘게 밀어내는 칸)은 게임과 같아야 합니다. 조금만 달라도 한 칸짜리 구석을 놓칩니다."""
     from PIL import Image
     folder, cell, body, flat = Path(folder), 20, 14, 0.6
     table = json.loads((Path(__file__).parents[2] / "game/assets/props/props.json").read_text())
@@ -828,7 +829,10 @@ def seal(m, folder):
     for name, px, py, *_ in json.loads((folder / f"{m.NAME}.json").read_text())["props"]:
         need = table[name].get("radius", 0) + body
         if need > body:
-            free &= need - np.hypot(x - px, (y - py) / flat) <= 1
+            dx, dy = x - px, (y - py) / flat
+            far = np.hypot(dx, dy)
+            out = np.maximum(need - far, 0) / np.maximum(far, 1e-6)
+            free &= (far > 0) & (np.hypot(dx * out, dy * flat * out) <= 1)
     many, label = cv2.connectedComponents(free.astype(np.uint8), connectivity=4)
     size = np.bincount(label.ravel())
     size[0] = 0
@@ -890,6 +894,8 @@ def run(m):
         plan(m, sys.argv[sys.argv.index("--plan") + 1])
     elif "--tell" in sys.argv:
         tell(m, sys.argv[sys.argv.index("--tell") + 1])
+    elif "--seal" in sys.argv:      # 땅은 그대로 두고, 이미 그려 둔 걸을 자리에서 구석만 뺍니다
+        seal(m, sys.argv[sys.argv.index("--seal") + 1])
     else:
         make(m, sys.argv[1], sys.argv[2])
         if getattr(m, "SEAL", False):

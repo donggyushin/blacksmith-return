@@ -9,8 +9,10 @@ extends Node
 ## again: 세 싸움에서 저마다 도중에 쓰러져 봅니다. 그 싸움의 앞에서 다시 하는지, 칼의 셈과 적과 통나무가 처음으로 돌아가는지, 장면이 또 나오지 않는지 봅니다.
 ## measure: 세 싸움의 난이도를 봇으로 잽니다. --tries=10 --slip=0.35 --alone(부르지 않음) --arm=sword(great) --keep --pick=1(그 싸움만) --tell(판마다 적음) --first=17(그 판부터)
 ## nook: 어느 맵이든(--map=...), 길 찾기의 칸으로는 막혔지만 사람은 비집고 드나드는 물건 사이의 구석을 찾아, 길 찾기(Fight.way_to)가 준 길을 따라 걸어 나오고 들어갈 수 있는지 봅니다. 동행이 있으면 거기서 주인공을 따라 나오는지도 봅니다.
-##   숯가마에는 그런 구석이 없어야 합니다(tools/art/kiln.py 의 seal 이 뺍니다). 부르면 달려드는 동행이 거기 남습니다.
-## follow: 어느 맵이든, 주인공과 동행을 아무 데나 떨어뜨려 놓고(--tries=200 쌍) 동행이 물건에 걸리지 않고 곁으로 오는지 봅니다.
+##   숯가마, 들꽃 고개, 첫 마을에는 그런 구석이 없어야 합니다(tools/art/journey_ground.py 의 seal 이 걸을 자리에서 뺍니다). 부르면 달려드는 동행이 거기 남습니다.
+##   첫 마을의 밤(village_night)은 보지 않습니다. 옮겨 놓은 풀무 곁에 한 칸짜리 구석이 있지만, 거기 닿기 전에 장면이 시작되고 그 뒤로는 걸을 일이 없습니다.
+## follow: 어느 맵이든, 주인공과 동행을 아무 데나 떨어뜨려 놓고(--tries=200 쌍) 동행이 물건에 걸리지 않고 곁으로 오는지 봅니다. 여럿이 따라다니면 한 사람씩 돌아가며 봅니다.
+##   걸을 자리의 모서리에 걸리는 일은 한 장에 조금씩 가는 빠른 화면에서 더 잦습니다. `--` 앞에 --fixed-fps 120 을 적으면 1초에 120장으로 봅니다.
 ## climb: 숯가마의 두 비탈을, 위와 옆을 함께 누른 채 벽을 타고 끝까지 오를 수 있는지 봅니다. 땅의 가장자리는 들쭉날쭉해서 벽에 턱이 생기면 거기 걸립니다(kiln.py 의 BLOCKS 가 다듬습니다).
 ##   그렇게 올라도 뒤에서 덮치는 장면을 지나치지 않는지도 봅니다. 싸움을 비우는 다른 시험(follow, tour)과 함께 적을 때는 맨 앞에 적습니다.
 ## tour: 숯가마(--map=kiln)의 세 층을, 싸움을 비우고 처음부터 끝까지 걸어 봅니다. --at=x,y;x,y 는 걷지 않고 그 자리들의 풍경만 찍습니다.
@@ -813,6 +815,33 @@ func _bare() -> void:
 		world._data.get("town", {}).erase(part)
 	world.begin(0)
 	await _frames(3)
+	for one: Companion in _walkers():      # 일부러 뒤에서 걷는 사람도 곁까지 오게 합니다
+		one.behind = 0.0
+
+
+## 지금 주인공을 따라다니는 사람들. 넷이 함께 걸을 때는 셋, 마을에서는 그때 함께 온 사람들입니다.
+func _walkers() -> Array:
+	if world.party.on():
+		return world.party.mates
+	var out: Array = world.town.folk.values().filter(func(one: Companion) -> bool: return one.following) if world.town.on() else []
+	return out if not out.is_empty() or world.guest == null else [world.guest]
+
+
+## one 을 there 에 떨어뜨려 놓습니다. sec 초 안에 주인공의 곁까지 오면 true. 넷이 함께 걸을 때는 곁이 아니라 저마다의 자리(Rules.PARTY.walk)에 섭니다.
+func _comes(one: Companion, there: Vector2, sec: float) -> bool:
+	var near := 134.0
+	if one is Fellow:
+		var walk: Array = Rules.PARTY.walk[one.id]
+		near = float(walk[0]) + absf(walk[1]) + 60.0
+	one.place(there, Vector2.DOWN)
+	one.following = true
+	one._met = true
+	var from := world.clock
+	while Rules.span(one.position - world.hero.position) >= near:
+		if world.clock - from > sec:
+			return false
+		await _frames(1)
+	return true
 
 
 func _part_nook() -> void:
@@ -832,24 +861,21 @@ func _part_nook() -> void:
 				bad.append("%s 에서 나오지 못함" % at)
 			if not _follow(home, at):
 				bad.append("%s 로 들어가지 못함" % at)
-			if world.guest:
-				world.hero.position = home
-				world.guest.place(world.settle(at), Vector2.DOWN)
-				world.guest.following = true
-				world.guest._met = true
-				if not await _until(func() -> bool: return world.guest.position.distance_to(home) < 130.0, 12.0):
-					bad.append("%s 에서 동행이 따라오지 못함(%s)" % [at, world.guest.position.round()])
+			world.hero.position = home
+			for one: Companion in _walkers():
+				if not await _comes(one, world.settle(at), 12.0):
+					bad.append("%s 에서 동행이 따라오지 못함(%s)" % [at, one.position.round()])
 	_check("구석 %d곳의 %d자리에서 길을 찾아 드나든다 %s" % [lands.size() - 1, tried, bad], bad.is_empty())
 
 
 func _part_follow() -> void:
-	if world.guest == null:
+	if _walkers().is_empty():
 		return
 	seed(100 + _first)      # 늘 같은 자리들을 봅니다. 걸리면 그 자리를 다시 볼 수 있습니다. 다른 자리들은 --first=1
 	world._data.exits = []
 	await _bare()
 	world.way_to(world.hero.position, world.hero.position)
-	var near := 170.0 if world.party.on() else 134.0      # 넷이 함께 걸을 때는 주인공의 곁이 아니라 저마다의 자리(Party.spot)에 섭니다
+	var walkers := _walkers()
 	var land: Array = _lands()[0]
 	var bad := []
 	for i in _tries:
@@ -858,12 +884,10 @@ func _part_follow() -> void:
 		while there.distance_to(here) < 160.0 or there.distance_to(here) > 420.0 or _way_round(there, here) > 1500.0:      # 벼랑의 위와 아래처럼, 가까워 보여도 멀리 돌아가야 하는 짝은 뺍니다
 			there = world._grid.get_point_position(land[randi() % land.size()])
 		world.hero.position = here
-		world.guest.place(there, Vector2.DOWN)
-		world.guest.following = true
-		world.guest._met = true
-		if not await _until(func() -> bool: return Rules.span(world.guest.position - here) < near, 9.0):
-			bad.append("%s → %s (%s 에 섬)" % [there, here, world.guest.position.round()])
-	_check("동행이 %d번 가운데 %d번 걸림 %s" % [_tries, bad.size(), bad.slice(0, 6)], bad.is_empty())
+		var one: Companion = walkers[i % walkers.size()]
+		if not await _comes(one, there, 9.0):
+			bad.append("%s → %s (%s 에 섬)" % [there, here, one.position.round()])
+	_check("동행 %d명이 %d번 가운데 %d번 걸림 %s" % [walkers.size(), _tries, bad.size(), bad.slice(0, 6)], bad.is_empty())
 
 
 ## 걸어서 가는 거리.
