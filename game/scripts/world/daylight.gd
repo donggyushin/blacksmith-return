@@ -2,6 +2,9 @@ class_name Daylight
 extends Node
 ## 하루의 때: 늦은 오후의 금빛, 저녁, 밤, 아침 안개. 맵 json 의 "hour" 가 처음의 때이고, 이야기가 turn("때", 초) 로 넘깁니다. json 에 hour 가 없으면 아무 일도 하지 않습니다.
 ## 하늘빛, 물빛, 떠다니는 것(breeze.gd 의 night 와 dawn)을 한 번에 바꿉니다. 창의 불은 집마다 켜는 차례가 이야기라서 여기서 켜지 않고 homes.gd 로 켭니다. 다만 lamps 가 1 인 때에는 길의 등불이 켜집니다.
+##
+## 걷는 자리를 따라 하루가 흐르는 맵은 hour 대신 "hours": [["때", 초, [[x, y, 너비, 높이], ...]], ...] 를 적습니다. 적은 차례가 하루의 차례이고, 첫 줄이 처음의 때입니다.
+## 주인공이 그 자리에 들어서면 그 초에 걸쳐 넘어가고, 되돌아 나와도 거꾸로 흐르지 않습니다. 맵을 열거나 이어 할 때는 선 자리의 때로 바로 시작합니다. 이야기가 turn 을 부르면 그때부터는 걷는 자리를 보지 않습니다.
 
 ## 때 → [하늘빛, 밤의 정도, 아침 안개, 길의 등불]
 const HOURS := {
@@ -21,10 +24,17 @@ var _from: Array = []
 var _to: Array = []
 var _gone := 1.0
 var _sec := 0.0
+var _told := false      # 이야기가 때를 정했는지
+var _walked := -1       # 걸어서 닿은 때의 차례
 
 
 ## 그 때로 sec 초에 걸쳐 넘어갑니다.
 func turn(to: String, sec := 0.0) -> void:
+	_told = true
+	_begin(to, sec)
+
+
+func _begin(to: String, sec: float) -> void:
 	_from = _now()
 	_to = HOURS[to]
 	hour = to
@@ -39,7 +49,29 @@ func turning() -> bool:
 	return hour != "" and _gone < 1.0
 
 
+## 지금의 때로 얼마나 넘어왔는지 0~1(horizon.gd).
+func part() -> float:
+	return _gone
+
+
+## 주인공이 선 자리의 때. 이미 지난 때로는 돌아가지 않습니다.
+func _walk() -> void:
+	var hours: Array = world._data.get("hours", [])
+	var to := _walked
+	for i in range(_walked + 1, hours.size()):
+		if hours[i][2].any(func(area: Array) -> bool: return Rect2(area[0], area[1], area[2], area[3]).has_point(world.hero.position)):
+			to = i
+	if _walked < 0 and not hours.is_empty():
+		_walked = maxi(to, 0)
+		_begin(hours[_walked][0], 0.0)
+	elif to > _walked:
+		_walked = to
+		_begin(hours[to][0], hours[to][1])
+
+
 func step(dt: float) -> void:
+	if not _told:
+		_walk()
 	if hour == "" or _gone >= 1.0:
 		return
 	_gone = minf(_gone + dt / _sec, 1.0) if _sec > 0.0 else 1.0
@@ -58,7 +90,8 @@ func _paint(now: Array) -> void:
 	if world.breeze:
 		world.breeze.night = now[1]
 		world.breeze.dawn = now[2]
-	world.wet(1.0 if world.sky.color.get_luminance() > 0.97 else 0.0)
+	var bright := world.sky.color.get_luminance()
+	world.wet(smoothstep(0.80, 0.955, bright) if _walked >= 0 else 1.0 if bright > 0.97 else 0.0)
 	if world.homes:
 		for id: String in world.homes.names():
 			if id.begins_with("lamp"):

@@ -88,6 +88,10 @@ uv run -q --no-project --with pillow --with numpy python -I tools/art/ferry_prop
 uv run -q --no-project --with pillow --with numpy python tools/art/kiln_props.py "$village/kit" "$to/props"
 # 그날 밤의 대장간: 벽에 걸리는 리드의 칼, 밟힌 풀무, 박자를 짚는 망치 표시
 uv run -q --no-project --with pillow --with numpy python -I tools/art/night_props.py "$village/kit" "$to"
+# 들꽃 고개의 물건과 멀리 보이는 풍경. 야영지의 통나무 자리를 함께 쓰므로 camp_props.py 보다 뒤입니다. 땅은 마을처럼 따로 그립니다(flower_pass.py)
+north="$art/round-2026-12-29-north"
+uv run -q --no-project --with pillow --with numpy --with scipy python tools/art/pass_props.py "$north/land/kit" "$to/props"
+uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/pass_views.py "$north/land/kit" "$to"
 cuts="$art/round-2026-12-22-memory-cuts"
 cp "$cuts/fix/5_smile.png" "$to/ending/cut_smile.png"
 # 우두머리의 컷은 새 생김새(C1)로 다시 그린 것입니다. 대검에 아직 불이 붙지 않은 쪽(A)을 씁니다.
