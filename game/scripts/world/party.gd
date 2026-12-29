@@ -8,6 +8,7 @@ extends RefCounted
 const ALL := ["reed", "elf", "priest"]
 ## 포효에 놀란 왕말벌이 날아들 때 하는 말의 초안. 서 있는 사람 가운데 앞에 적힌 사람이 합니다.
 const ROUSED := {"elf": ["벌집을 깨웠어요!"], "priest": ["버, 벌집을 깨웠어요!"], "reed": ["벌집을 깨웠잖아!"]}
+const MORE := {"priest": ["또, 또 나와요!"], "elf": ["벌집에 더 있어요!"], "reed": ["아직 더 있어!"]}      # 벌집에 남아 있던 것들이 나올 때. 초안
 const ROUSE := [0.7, 1.3]      # 울부짖은 뒤 붕 소리가 들리기까지, 날아들기 시작하기까지
 const HUM := -12.0       # 맴도는 왕말벌의 낮은 소리의 크기(dB)
 const CRUMB := 22.0      # 주인공의 발자취를 남기는 간격
@@ -34,6 +35,7 @@ var _hero_was := Vector2.INF
 var _lifting: Fellow         # 주인공이 지금 일으켜 세우는 동료
 var _bees := 0               # 곧 숲에서 날아들 왕말벌의 수와, 울부짖은 뒤의 시간
 var _bees_t := 0.0
+var _sent := false           # 벌집에 남아 있던 것들(맵 json 의 싸움의 more)이 이미 나섰는지
 var _humming := false
 var _said := {}
 
@@ -79,6 +81,12 @@ func mate_of(id: String) -> Fellow:
 ## 리드를 부를 수 있는 싸움인지(화면의 E 칸).
 func calls() -> bool:
 	return mate_of("reed") != null and world.fight < world._data.fights.size()
+
+
+## 리드가 아직 칼을 뽑지 않고 칼집째로 치는 싸움인지(맵 json 의 싸움의 sheathed).
+func sheathed() -> bool:
+	var fights: Array = world._data.fights
+	return world.fight < fights.size() and fights[world.fight].get("sheathed", false)
 
 
 ## 불려 온 리드의 칼이 foe 에게 닿았습니다. 크게 휘청이며 틈이 납니다. from 은 리드의 자리입니다.
@@ -128,9 +136,32 @@ func calm() -> void:
 	_lifting = null
 	_hero_foe = 0
 	_bees = 0
+	_sent = false
 
 
 # --- 숲에서 날아드는 왕말벌 ---
+
+## 벌집에 남아 있던 것들이 날아오는 중인지. 그 사이에 먼저 나온 것을 다 쓰러뜨려도 싸움은 끝나지 않습니다.
+func coming() -> bool:
+	return _sent and _bees > 0
+
+
+## 이미 이긴 싸움으로 되돌아왔을 때(core/save.gd). 벌집에서 다시 나오지 않습니다.
+func empty_nest() -> void:
+	_sent = true
+	_bees = 0
+
+
+## 남은 적이 적어지면 벌집에 있던 것들이 마저 나옵니다(맵 json 의 싸움의 more: [이만큼 남으면, 나올 수]). 싸움마다 한 번입니다.
+func _send_more() -> void:
+	if _sent or not world.fighting or world.fight >= world._data.fights.size():
+		return
+	var more: Array = world._data.fights[world.fight].get("more", [])
+	if more.is_empty() or world.foes.filter(func(foe: Bandit) -> bool: return foe.alive()).size() > more[0]:
+		return
+	_sent = true
+	rouse(more[1])
+
 
 ## 큰 괴물의 포효에 count 마리가 놀랍니다. 붕 소리가 먼저 나고, 조금 뒤에 싸움터의 바깥에서 날아듭니다.
 func rouse(count: int) -> void:
@@ -146,9 +177,10 @@ func _bring_bees(dt: float) -> void:
 	_bees_t += dt
 	if was < ROUSE[0] and _bees_t >= ROUSE[0]:
 		Sound.play("hornet_buzz", -2.0, 0.0)
-		for id: String in ROUSED:
+		var cries: Dictionary = MORE if _sent else ROUSED
+		for id: String in cries:
 			if up(mate_of(id)):
-				shout(mate_of(id), "roused", ROUSED[id], 0.0)
+				shout(mate_of(id), "roused", cries[id], 0.0)
 				break
 	if _bees_t < ROUSE[1]:
 		return
@@ -157,7 +189,7 @@ func _bring_bees(dt: float) -> void:
 	world.splash(from + Vector2(0, -float(nest[2])), Vector2.DOWN, 14, 0.6, [Color("7fb24a"), Color("4e7f35"), Color("c9d86a")])      # 흔들린 잎이 떨어집니다
 	for i in _bees:
 		var bee := world.join("hornet", from + Vector2(-26 + 52 * (i % 2), -8 * i)) as Hornet
-		bee.come(world.settle(world.hero.position + Vector2(-130 + 260 * (i % 2), -70)), nest[2])
+		bee.come(world.settle(world.hero.position + Vector2(-130 + 260 * (i % 2), -70 - 90 * floori(i / 2.0))), nest[2])
 	_bees = 0
 
 
@@ -450,6 +482,7 @@ func step(dt: float) -> void:
 			shot.queue_free()
 	if not ills.is_empty():
 		_ail(dt)
+	_send_more()
 	if _bees > 0:
 		_bring_bees(dt)
 	_hum()

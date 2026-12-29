@@ -69,7 +69,7 @@ func step_body(dt: float) -> void:
 
 
 func can_be_hit() -> bool:
-	return alive() and _high < REACHED
+	return alive() and _high < REACHED and staged == ""
 
 
 ## 하늘에 떠 있는지. 에일라가 먼저 노립니다.

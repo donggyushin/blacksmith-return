@@ -5,8 +5,11 @@ extends Node2D
 ## 바닥에서 튀는 돌 조각의 빛깔(굴 바닥의 그림에서 고름).
 const STONES := [Color("5b5468"), Color("453f52"), Color("7a7286"), Color("342f3f")]
 
+const LEAF := [["..##", "###o", "oo.."], [".##.", "####", ".oo#"], ["#...", "###.", ".oo#"], ["....", "####", "...o"]]      # 바람에 뒤집히는 잎 한 장(o 는 그늘진 쪽)
+
 var _bits: Array[Dictionary] = []
 var _puddles: Array[Dictionary] = []
+var _waves: Array[Dictionary] = []
 var _shards := Shards.new()
 var _world: Fight         # 조각을 놓을 맵. 처음 부서질 때 받습니다
 
@@ -52,6 +55,20 @@ func splash(at: Vector2, way: Vector2, count: int, power: float, colors: Array) 
 		var out := Vector2.from_angle(randf() * TAU)
 		_bits.append({"at": at + Vector2(out.x * 14.0, out.y * 10.0), "v": (Vector2(out.x * randf_range(40, 300), -randf_range(60, 420)) + way.normalized() * randf_range(40, 260)) * power,
 			"t": 0.0, "life": randf_range(0.34, 0.62), "size": randf_range(4.0, 11.0), "color": colors[0] if i % 4 < 2 else colors[1 + i % 2], "spark": false, "falls": true})
+
+
+## 세찬 바람에 휩쓸려 way 쪽으로 뒤집히며 날아가는 잎이나 꽃잎과, 바람의 줄기 하나(큰 괴물의 포효).
+func blow(at: Vector2, way: Vector2, count: int, colors: Array) -> void:
+	for i in count:
+		_bits.append({"at": at + Vector2(randf_range(-26, 26), randf_range(-18, 18)), "v": way.normalized() * randf_range(700, 1700) + Vector2(0, randf_range(-260, 130)),
+			"t": 0.0, "life": randf_range(0.6, 1.1), "size": 3.0 if randf() < 0.6 else 4.0, "color": colors.pick_random(), "spark": false, "leaf": randf() * LEAF.size()})
+	_bits.append({"at": at + Vector2(randf_range(-60, 60), randf_range(-60, 60)), "v": way.normalized() * randf_range(1700, 2300), "t": 0.0, "life": randf_range(0.18, 0.34),
+		"size": randf_range(70.0, 170.0), "color": Color(1.0, 1.0, 0.95), "spark": false, "wind": true})
+
+
+## 울부짖는 소리가 퍼지는 물결 하나. at 은 입, way 는 울부짖는 쪽입니다.
+func howl(at: Vector2, way: Vector2) -> void:
+	_waves.append({"at": at, "way": way.angle(), "t": 0.0, "life": 0.55})
 
 
 ## 펑 하고 부푸는 둥근 연기. 둘레로 동그랗게 퍼집니다.
@@ -113,6 +130,7 @@ func shards() -> int:
 func step(dt: float, slow: float) -> void:
 	_age(_bits, dt * slow)
 	_age(_puddles, dt * slow)
+	_age(_waves, dt * slow)
 	if _world:
 		_shards.step(dt * slow, _world)
 	for bit in _bits:
@@ -121,6 +139,8 @@ func step(dt: float, slow: float) -> void:
 			bit.v.y += 1100.0 * dt * slow
 		elif bit.get("ember", false):
 			bit.v = Vector2(bit.v.x * exp(-2.5 * dt * slow) + randf_range(-140, 140) * dt * slow, bit.v.y * exp(-0.9 * dt * slow))
+		elif bit.has("leaf"):
+			bit.v = Vector2(bit.v.x * exp(-2.2 * dt * slow), bit.v.y * exp(-2.0 * dt * slow) + 260.0 * dt * slow)
 		else:
 			bit.v *= exp(-5.0 * dt * slow)
 	queue_redraw()
@@ -134,6 +154,15 @@ func _age(list: Array[Dictionary], dt: float) -> void:
 
 
 func _draw() -> void:
+	for wave in _waves:
+		var x: float = wave.t / wave.life
+		var far := lerpf(26.0, 640.0, 1.0 - pow(1.0 - x, 1.7))
+		var thick := 2.0 * roundf(lerpf(3.0, 1.0, x))
+		var many := int(far * 0.31) + 2
+		for i in many:      # 네모를 이어 붙인 활. 가운데가 가장 짙고 두 끝은 스러집니다
+			var side := lerpf(-1.0, 1.0, i / float(many - 1))
+			var spot: Vector2 = wave.at + Vector2.from_angle(wave.way + side * 0.62) * far
+			draw_rect(Rect2((spot / 2.0).floor() * 2.0, Vector2(thick, thick + 2.0)), Color(1.0, 1.0, 0.94, 0.85 * (1.0 - x) * (1.0 - side * side)))
 	for bit in _bits:
 		var left: float = 1.0 - bit.t / bit.life
 		var color: Color = bit.color
@@ -143,6 +172,19 @@ func _draw() -> void:
 			cool.a = minf(1.0, left * 3.0)
 			var small: float = bit.size if left > 0.4 else 2.0
 			draw_rect(Rect2((bit.at / 2.0).floor() * 2.0, Vector2(small, small)), cool)
+		elif bit.has("leaf"):
+			color.a = minf(1.0, left * 4.0)
+			var shade := Color(color.darkened(0.3), color.a)
+			var spot: Vector2 = (bit.at / 2.0).floor() * 2.0
+			var rows: Array = LEAF[int(bit.leaf + bit.t * 15.0) % LEAF.size()]
+			for y in rows.size():
+				for x in rows[y].length():
+					if rows[y][x] != ".":
+						draw_rect(Rect2(spot + Vector2(x, y) * bit.size, Vector2(bit.size, bit.size)), color if rows[y][x] == "#" else shade)
+		elif bit.has("wind"):
+			color.a = 0.5 * left
+			draw_rect(Rect2((bit.at / 2.0).floor() * 2.0, Vector2(bit.size, 2.0)), color)
+			draw_rect(Rect2(((bit.at + Vector2(bit.size * 0.45, 2.0)) / 2.0).floor() * 2.0, Vector2(bit.size * 0.8, 2.0)), Color(color, color.a * 0.6))
 		elif bit.spark:
 			color.a = left
 			draw_line(bit.at, bit.at - bit.v * 0.035, color, bit.size * left + 1.0)

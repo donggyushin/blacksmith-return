@@ -67,7 +67,8 @@ func save_levels() -> void:
 		push_warning("설정을 저장하지 못했습니다: " + path)
 
 
-func play(id: String, volume_db := 0.0, vary := 0.06) -> void:
+## from 은 소리의 앞을 이만큼(초) 건너뛰고 틉니다. 우지끈하다가 쿵 하는 소리에서 쿵만 쓸 때처럼 적습니다.
+func play(id: String, volume_db := 0.0, vary := 0.06, from := 0.0) -> void:
 	if not _streams.has(id):
 		_streams[id] = load(DIR % id)
 	var voice := _voices[_next]
@@ -75,7 +76,7 @@ func play(id: String, volume_db := 0.0, vary := 0.06) -> void:
 	voice.stream = _streams[id]
 	voice.volume_db = volume_db
 	voice.pitch_scale = randf_range(1.0 - vary, 1.0 + vary)
-	voice.play()
+	voice.play(from)
 
 
 var _loops := {}             # 갈래의 이름 → 되풀이하는 재생기

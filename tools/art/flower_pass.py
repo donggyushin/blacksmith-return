@@ -17,6 +17,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import journey_ground
+import pass_fights
 import pass_props
 from journey_ground import smooth
 
@@ -312,6 +313,8 @@ HOURS = [["morning", 0, []], ["noon", 26, [[1760, 3480, 4940, 1020]]], ["gold", 
 BREEZE = [{"kind": "petal", "in": [0, 3000, 6700, 2400]}, {"kind": "spore", "in": [4960, 4040, 1500, 700]}, {"kind": "spore", "in": [1300, 1640, 5400, 1700]}, {"kind": "pollen", "in": [2300, 1640, 2300, 1180]}, {"kind": "pollen", "in": [0, 0, 6700, 1640]}, {"kind": "sky", "in": [2000, -200, 3400, 1185]}, {"kind": "sky", "in": [4320, 0, 1080, 1160]}]
 DATA = {"vista": VISTA, "hours": HOURS, "breeze": BREEZE, "music": ["whistling_winds", -12.5, 0.0], "start": [2570, 5230], "face": [0, -1], "great": True, "guest": ["reed", 2650, 5270], "route": ROUTE, "side": SIDE, "fights": [], "camps": CAMPS, "items": [], "exits": EXITS, "remarks": [],
         "later": {"arena": ARENA, "bed": list(BED), "hornet": {"nest": [3764, 4000], "field": [2900, 3700, 1500, 620]}, "camp": CAMP}}
+
+DATA |= pass_fights.DATA      # 싸움 둘과 그 앞뒤의 장면
 
 
 def sunny(land):

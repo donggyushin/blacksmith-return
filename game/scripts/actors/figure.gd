@@ -193,8 +193,8 @@ func dye(hue: float, rich: float, bright: float) -> void:
 
 ## 몸 둘레에 2px 의 선을 두릅니다. 해를 받는 왼쪽 위는 밝고 반대쪽은 어둡습니다(뒤집어 그려도 그대로).
 ## 풀과 꽃도 검은 윤곽으로 그려져 있어, 작고 풀빛인 고블린은 이 선이 없으면 풀숲에 묻힙니다.
-func outline() -> void:
-	(_sprite.material as ShaderMaterial).set_shader_parameter("line", true)
+func outline(on := true) -> void:
+	(_sprite.material as ShaderMaterial).set_shader_parameter("line", on)
 
 
 ## 앞쪽(화면 위)의 불빛을 받는 정도. 윤곽 위쪽이 주황으로 밝아집니다.
