@@ -1,11 +1,17 @@
 #!/bin/bash
-# 자동 시험을 모두 동시에 돌립니다(창 없음, 소리 없음).  ./game/tests/run.sh
+# 자동 시험을 모두 돌립니다(창 없음, 소리 없음).  ./game/tests/run.sh
+# 한꺼번에 여섯 개까지만 돕니다. 일흔 개를 함께 띄우면 컴퓨터의 부하가 190 까지 올라, 옆에서 도는 다른 세션의 시험이 멈추다시피 합니다(2026-12-29). 바꾸려면 AT_ONCE=4 ./game/tests/run.sh
+# 적은 차례대로 자리를 받습니다. 오래 걸리는 것을 앞에 적습니다.
 # 시험마다 프레임 상한(--quit-after)을 걸어, 오류로 멈춰도 끝나게 합니다.
 cd "$(dirname "$0")/../.." || exit 2
 out="$(mktemp -d)"
+mkfifo "$out/turn"; exec 3<>"$out/turn"      # 자리표. 시험마다 한 장을 받아야 시작하고, 끝나면 돌려줍니다
+for ((i = 0; i < ${AT_ONCE:-6}; i++)); do echo >&3; done
 one() {
   local name="$1" want="$2" frames="$3"; shift 3
-  ./game/tests/godot.sh --headless --path game --fixed-fps 60 --quit-after "$frames" "$@" >"$out/$name" 2>&1
+  read -r -u 3
+  ./game/tests/godot.sh --headless --path game --fixed-fps 60 --quit-after "$frames" "$@" >"$out/$name" 2>&1 3>&-
+  echo >&3
   if grep -q "$want" "$out/$name" && ! grep -q "SCRIPT ERROR" "$out/$name"; then
     echo "통과 $name: $(grep "$want" "$out/$name")"
   else
@@ -14,6 +20,8 @@ one() {
 }
 godot --headless --path game --import >/dev/null 2>&1
 pids=()
+one "첫 마을의 첫날부터 북쪽 길의 끝까지 한 판으로" "JOURNEY OK" 200000 -- --journey --part=village & pids+=($!)
+one "굴 어귀부터 첫 마을에 닿기까지 한 판으로" "JOURNEY OK" 60000 -- --journey --to=village & pids+=($!)
 one "키와 마우스 입력" "INPUT OK" 2400 -- --map=hideout --keys & pids+=($!)
 one "능숙한 봇" "BOT OK" 9600 -- --map=hideout --bot & pids+=($!)
 one "서툰 봇" "BOT OK" 9600 -- --map=hideout --bot --lazy & pids+=($!)
@@ -77,8 +85,6 @@ one "첫 마을의 셋째 날 아침" "VILLAGE OK" 20000 -- --map=village_mornin
 one "세계의 지도" "WORLD_MAP OK" 2000 res://tests/world_map.tscn & pids+=($!)
 one "시작 화면" "TITLE OK" 1200 -- --title & pids+=($!)
 one "로딩 화면" "LOADING OK" 20000 -- --loading & pids+=($!)
-one "굴 어귀부터 첫 마을에 닿기까지 한 판으로" "JOURNEY OK" 60000 -- --journey --to=village & pids+=($!)
-one "첫 마을의 첫날부터 북쪽 길의 끝까지 한 판으로" "JOURNEY OK" 200000 -- --journey --part=village & pids+=($!)
 one "저장과 이어하기(감옥까지)" "SAVE OK" 12000 -- --save --part=first & pids+=($!)
 one "저장과 이어하기(돌아온 공터부터)" "SAVE OK" 12000 -- --save --part=back & pids+=($!)
 one "저장과 이어하기(나루터의 하룻밤)" "SAVE OK" 12000 -- --save --part=night & pids+=($!)
