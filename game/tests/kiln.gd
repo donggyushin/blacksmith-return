@@ -11,6 +11,8 @@ extends Node
 ## nook: 어느 맵이든(--map=...), 길 찾기의 칸으로는 막혔지만 사람은 비집고 드나드는 물건 사이의 구석을 찾아, 길 찾기(Fight.way_to)가 준 길을 따라 걸어 나오고 들어갈 수 있는지 봅니다. 동행이 있으면 거기서 주인공을 따라 나오는지도 봅니다.
 ##   숯가마에는 그런 구석이 없어야 합니다(tools/art/kiln.py 의 seal 이 뺍니다). 부르면 달려드는 동행이 거기 남습니다.
 ## follow: 어느 맵이든, 주인공과 동행을 아무 데나 떨어뜨려 놓고(--tries=200 쌍) 동행이 물건에 걸리지 않고 곁으로 오는지 봅니다.
+## climb: 숯가마의 두 비탈을, 위와 옆을 함께 누른 채 벽을 타고 끝까지 오를 수 있는지 봅니다. 땅의 가장자리는 들쭉날쭉해서 벽에 턱이 생기면 거기 걸립니다(kiln.py 의 BLOCKS 가 다듬습니다).
+##   그렇게 올라도 뒤에서 덮치는 장면을 지나치지 않는지도 봅니다. 싸움을 비우는 다른 시험(follow, tour)과 함께 적을 때는 맨 앞에 적습니다.
 ## tour: 숯가마(--map=kiln)의 세 층을, 싸움을 비우고 처음부터 끝까지 걸어 봅니다. --at=x,y;x,y 는 걷지 않고 그 자리들의 풍경만 찍습니다.
 ##   --film=sword,sword,bow    그 적들과 봇이 싸우는 것을 찍습니다(--shots 와 함께). --every=0.1 은 찍는 간격, --sec=8 은 길이, --near 는 사람 둘레만 오려 찍음, --alone 은 부르지 않음, --calm 은 휘청이는 적만 벰
 ## 손으로 해 보기: godot --path game -- --map=frontier --foes=sword,sword,bow --spot=2416,2792 --mate --both
@@ -18,8 +20,15 @@ extends Node
 ## 다른 시험(tests/journey.gd)이 손만 빌려 쓸 때는 lent 를 켜고 world 를 넣어 준 뒤 go_through() 를 부릅니다: 지금 있는 자리에서 숯가마의 끝까지 갑니다.
 
 const Monsters := preload("res://tests/monsters.gd")
-const TOUR := {"숲길": [1340, 3400], "오르는 길": [1680, 2780], "아랫마당": [2400, 2800], "아랫마당의 가마 앞": [2360, 2480], "동쪽 비탈 밑": [3060, 2540], "동쪽 비탈 위": [3060, 1880], "가운데 마당": [2310, 1880], "가마 사이": [2320, 1620], "서쪽 비탈 밑": [1565, 1750],
-	"서쪽 비탈 위": [1565, 960], "윗마당": [2340, 900], "숯 굽는 오두막 앞": [2700, 860], "다시 아래로": [2560, 3480]}
+const TOUR := {"숲길": [900, 3000], "마당으로 드는 길": [2080, 2780], "아랫마당": [2800, 2800], "아랫마당의 가마 앞": [2760, 2480], "첫 비탈 밑": [3460, 2540], "첫 비탈 위": [3460, 1880], "가운데 마당": [4210, 1880], "가마 사이": [4200, 1620], "통나무 비탈 밑": [4955, 1750],
+	"통나무 비탈 위": [4955, 960], "윗마당": [5730, 900], "숯 굽는 오두막 앞": [6090, 860], "산등성이 길": [3900, 1108], "산등성이 길의 끝": [2790, 1610], "다시 아래로": [300, 3080]}
+## 처음부터 끝까지 걸을 때 지나는 자리입니다. 다른 시험(journey.gd, save.gd)도 이 표를 쓰므로, 땅(tools/art/kiln.py)을 옮기면 여기와 TOUR 만 고칩니다.
+const WAY := {
+	"woods": Vector2(900, 3000), "edge": Vector2(1500, 2930), "camp": Vector2(2510, 2760), "camp_out": Vector2(3000, 2740),      # 숲길, 엿듣는 모닥불, 아랫마당을 나서는 곳
+	"up_a": Vector2(3460, 2500), "up_b": Vector2(3460, 1880), "yard": Vector2(3820, 1850), "yard_mid": Vector2(4200, 1840), "snore": Vector2(4460, 1830), "yard_out": Vector2(4880, 1800),      # 첫 비탈, 가운데 마당, 코 고는 가마
+	"log_a": Vector2(4955, 1780), "log_b": Vector2(4955, 930), "log_mid": Vector2(4955, 1000), "top": Vector2(5080, 960), "top_mid": Vector2(5770, 940),      # 통나무 비탈과 윗마당
+}
+const DOWN: Array[Vector2] = [Vector2(4830, 1006), Vector2(4250, 1070), Vector2(3560, 1140), Vector2(3080, 1285), Vector2(2790, 1610)]      # 꾸러미를 안고 내려가는 산등성이 길
 const EDGE: Array[Vector2] = [Vector2(4380, 948), Vector2(4044, 1116)]      # 여정의 길(frontier)의 절벽 위와 아래
 
 var world: Fight
@@ -132,6 +141,7 @@ func _ready() -> void:
 	if _parts.has("tour") or (not _views.is_empty() and not _parts.has("pocket")):
 		world.kiln._rules = {}
 		world._data.fights = []
+		world._data.exits = []      # 싸움이 없으면 나가는 자리를 밟는 순간 다음 맵으로 넘어갑니다
 		world.begin(0)
 	await _frames(3)
 	if _film != "":
@@ -274,6 +284,33 @@ func _part_tour() -> void:
 
 
 # --- 부르기 ---
+
+func _part_climb() -> void:
+	var walls := [["통나무 비탈을 왼쪽", Vector2(4900, 1425), -1, 1060.0], ["통나무 비탈을 오른쪽", Vector2(4955, 1640), 1, 1060.0], ["첫 비탈을 왼쪽", WAY.up_a, -1, 1960.0], ["첫 비탈을 오른쪽", WAY.up_a, 1, 1960.0]]
+	for row: Array in walls.slice(0, 2):
+		world._seen.erase(2)
+		world.begin(2)
+		await _frames(3)
+		var met := await _hug(row, func() -> bool: return world.kiln.beat == "trap")
+		_check("%s 벽을 타고 올라도 뒤에서 덮치는 장면이 나온다 %s" % [row[0], world.hero.position.round()], met)
+	world.kiln._rules = {}
+	world._data.fights = []
+	world._data.exits = []
+	world.begin(0)
+	await _frames(3)
+	for row: Array in walls:
+		var up := await _hug(row, func() -> bool: return world.hero.position.y < row[3])
+		_check("%s 벽을 타고 끝까지 오른다 %s" % [row[0], world.hero.position.round()], up)
+
+
+## 위와 옆을 함께 누르고 벽을 탑니다. done 이 참이 되면 그칩니다.
+func _hug(row: Array, done: Callable) -> bool:
+	world.hero.position = row[1]
+	_move = Vector2(row[2], -1).normalized()
+	var ok := await _until(done, 5.0)
+	_move = Vector2.ZERO
+	return ok
+
 
 func _part_call() -> void:
 	var hero := world.hero
@@ -459,7 +496,7 @@ func _part_whole() -> void:
 	_rolling = _every > 0.0 and _shots != "" and Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--every"))
 	if _from > 0:
 		world.begin(_from)
-		hero.position = Fight._point(world._data.fights[_from - 1].retry if _from == 1 else [1640, 1800])
+		hero.position = Fight._point(world._data.fights[0].retry) if _from == 1 else WAY.yard_out
 		world.guest.place(world.settle(hero.position + Vector2(-70, 40)), Vector2.UP)
 		world.guest.following = true
 		world.cut_to(world._hero_view())
@@ -468,7 +505,7 @@ func _part_whole() -> void:
 	await go_through()
 
 
-## 지금 있는 싸움의 앞에서부터, 꾸러미를 안고 비탈을 내려가 다음 맵으로 넘어갈 때까지.
+## 지금 있는 싸움의 앞에서부터, 꾸러미를 안고 산등성이 길을 내려가 다음 맵으로 넘어갈 때까지.
 func go_through() -> void:
 	var kiln := world.kiln
 	var hero := world.hero
@@ -480,10 +517,10 @@ func go_through() -> void:
 		return
 	if _from == 0 and not world._seen.has(0):
 		# 숲길을 걸어 올라 엿듣기
-		await _walk_to(Vector2(1340, 3400))
+		await _walk_to(WAY.woods)
 		_check("오르며 나눈 말이 나온다", world.remarks.said.has(0))
-		await _walk_to(Vector2(1330, 2940))
-		await _walk_to(Vector2(2110, 2760))
+		await _walk_to(WAY.edge)
+		await _walk_to(WAY.camp)
 		_check("졸개들의 말을 엿듣는 장면이 시작된다", kiln.beat == "hear" and world.over)
 		_check("아직 칼의 셈은 보이지 않는다", not kiln.tally.open)
 		var said := await _watch_scene("hear")
@@ -499,23 +536,23 @@ func go_through() -> void:
 		await _until(func() -> bool: return world.remarks.said.has(1), 6.0)
 		_check("왜 칼을 뽑지 않는지 묻는다", world.remarks.said.has(1))
 		await _frames(260)
-		await _walk_to(Vector2(3060, 2500))
+		await _walk_to(WAY.up_a)
 	if _from <= 1:
-		await _walk_to(Vector2(3060, 1880))
-		await _walk_to(Vector2(2700, 1850))
+		await _walk_to(WAY.up_b)
+		await _walk_to(WAY.yard)
 		_check("가운데 마당의 싸움이 시작된다", world.fighting and world.fight == 1)
 		hero.safe = 99.0
 		_check("둘째 싸움을 이긴다", await _win_fight(1))
 		_check("칼 여섯을 되찾았다 %d" % world.tandem.swords(), await _until(func() -> bool: return world.tandem.swords() == 6, 5.0) and kiln.tally.count == 6)
 		_shoot("won_b")
 		await _frames(200)
-		await _walk_to(Vector2(2060, 1830))
+		await _walk_to(WAY.snore)
 		_check("가마가 코를 곤다", await _until(func() -> bool: return world.remarks.said.has(2), 16.0) and world.foes.filter(func(f: Bandit) -> bool: return f.away).size() == 3)
 		await _frames(300)
 		_shoot("snore")
 	# 뒤에서 덮치기
-	await _walk_to(Vector2(1565, 1780))
-	await _walk_to(Vector2(1565, 930))
+	await _walk_to(WAY.log_a)
+	await _walk_to(WAY.log_b)
 	_check("윗마당에 닿으면 뒤에서 덮치는 장면이 나온다", kiln.beat == "trap" and world.over)
 	await _watch_scene("trap")
 	await _frames(2)
@@ -554,13 +591,10 @@ func _go_down() -> void:
 	_shoot("down")
 	await _frames(150)
 	_check("리드가 앞장서 내려간다", world.guest.position.x < hero.position.x - 200.0)
-	await _walk_to(Vector2(1690, 960))
-	_shoot("down_top")
-	await _walk_to(Vector2(1565, 1100))
-	await _walk_to(Vector2(1565, 1500))
-	_shoot("down_mid")
-	await _walk_to(Vector2(1565, 1850))
-	_check("비탈을 내려가면 밤의 마을로 넘어간다", await _until(func() -> bool: return world.passage.busy, 3.0))
+	for i in DOWN.size():
+		await _walk_to(DOWN[i])
+		_shoot("down_%d" % i)
+	_check("산등성이 길을 다 내려가면 밤의 마을로 넘어간다", await _until(func() -> bool: return world.passage.busy, 3.0))
 	_check("하늘이 저물었다 %.2f" % kiln._late, kiln._late > 3.5)
 
 
@@ -671,9 +705,9 @@ func _part_measure() -> void:
 		_by.clear()
 
 
-## 첫 적에게 곧장 다가갑니다.
+## 첫 적에게 다가갑니다. 곧장 갈 수 없으면 돌아갑니다.
 func _approach(_dt: float) -> Vector2:
-	return (world.foes[0].position - world.hero.position).normalized()
+	return _toward(world.foes[0].position)
 
 
 func _cut_rope(dt: float) -> Vector2:
@@ -812,7 +846,7 @@ func _part_follow() -> void:
 	for i in _tries:
 		var here := world._grid.get_point_position(land[randi() % land.size()])
 		var there := here
-		while there.distance_to(here) < 160.0 or there.distance_to(here) > 420.0:
+		while there.distance_to(here) < 160.0 or there.distance_to(here) > 420.0 or _way_round(there, here) > 1500.0:      # 벼랑의 위와 아래처럼, 가까워 보여도 멀리 돌아가야 하는 짝은 뺍니다
 			there = world._grid.get_point_position(land[randi() % land.size()])
 		world.hero.position = here
 		world.guest.place(there, Vector2.DOWN)
@@ -821,6 +855,15 @@ func _part_follow() -> void:
 		if not await _until(func() -> bool: return Rules.span(world.guest.position - here) < 134.0, 9.0):
 			bad.append("%s → %s (%s 에 섬)" % [there, here, world.guest.position.round()])
 	_check("동행이 %d번 가운데 %d번 걸림 %s" % [_tries, bad.size(), bad.slice(0, 6)], bad.is_empty())
+
+
+## 걸어서 가는 거리.
+func _way_round(from: Vector2, to: Vector2) -> float:
+	var sum := 0.0
+	for at in world.way_to(from, to):
+		sum += from.distance_to(at)
+		from = at
+	return sum
 
 
 ## 길 찾기의 칸을 서로 이어진 것끼리 묶어, 너른 것부터.
@@ -878,7 +921,7 @@ func _part_pocket() -> void:
 	world.begin(2)
 	await _frames(3)
 	for from in _views:
-		var goal := Vector2(2380, 940) if from.y < 1200.0 else (Vector2(2060, 1830) if from.y < 2100.0 else Vector2(2280, 2800))
+		var goal := WAY.top_mid if from.y < 1200.0 else (WAY.snore if from.y < 2100.0 else WAY.camp)
 		print("POCKET %s → %s, 길 %s" % [from, "나올 수 있음" if _can_leave(from, goal) else "갇힘", world.way_to(from, goal).slice(0, 4)])
 
 
