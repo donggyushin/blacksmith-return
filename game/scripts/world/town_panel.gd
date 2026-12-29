@@ -37,7 +37,7 @@ func _draw() -> void:
 		if town.news(row):
 			_waiting(one, 32.0 if called else 22.0)
 			if row.has("glint"):
-				_glint(town.world.get_viewport_transform() * Fight._point(row.glint), row.glint[0])
+				_glint(_on_screen(Fight._point(row.glint)), row.glint[0])
 	for row: Dictionary in town._rules.get("looks", []):
 		if row.get("glint", false) and town.holds(row) and town.news(row):
 			_glint(_at(row) + Vector2(0, 14), row.at[0])
@@ -51,7 +51,12 @@ func _above(one: Node2D) -> Vector2:
 
 
 func _at(row: Dictionary) -> Vector2:
-	return town.world.get_viewport_transform() * (Fight._point(row.at) - Vector2(0, row.get("up", 60.0)))
+	return _on_screen(Fight._point(row.at) - Vector2(0, row.get("up", 60.0)))
+
+
+## 맵의 자리가 이 화면 틀에서 어디인지. get_viewport_transform 은 창을 키운 만큼까지 곱해져 있어, 창이 1280x720 이 아니면 자리가 어긋납니다.
+func _on_screen(at: Vector2) -> Vector2:
+	return town.world.get_global_transform_with_canvas() * at
 
 
 func _off(at: Vector2, room: float) -> bool:
