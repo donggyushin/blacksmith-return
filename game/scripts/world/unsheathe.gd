@@ -476,6 +476,7 @@ func _blade() -> void:
 	# 토비가 발밑을 헛디디고 폴짝 물러섭니다. 웅덩이가 아니라 발자국입니다
 	moment = "print"
 	Sound.stop_music(1.2)
+	Sound.loop("wind_hush", -24.0, LANE)      # 새소리도 곡도 그친 정적에 옅은 바람만 깔립니다. 아무것도 없으면 소리가 끊긴 것처럼 들립니다
 	_walk_to(_at(at.stand.hero), WALK)
 	for row: Array in [["reed", at.stand.reed], ["elf", at.stand.elf], ["priest", at.slip]]:
 		_near_by(_mate(row[0]), _at(row[1]), 380.0)
@@ -514,7 +515,7 @@ func _blade() -> void:
 	world.speech.clear()
 	for who: Node2D in [hero, reed, priest, elf]:
 		_looks[who] = Vector2(-1.0, 0.25)
-	if not await _pass(0.6, run):            # 아무 소리도 나지 않습니다
+	if not await _pass(0.6, run):            # 바람 소리뿐입니다
 		return
 
 	# 쿵, 쿵. 땅이 울립니다
@@ -528,6 +529,7 @@ func _blade() -> void:
 
 	# 남서쪽 숲에서 나무 한 그루가 성큼성큼 걸어오고, 떠밀린 나무가 우지끈 쓰러집니다
 	moment = "trees"
+	Sound.stop_loop(1.6, LANE)
 	Sound.music(TENSE[0], TENSE[1], TENSE[2], 1.6)
 	for who: Node2D in [hero, reed, priest, elf]:
 		_looks[who] = Vector2(-1.0, 0.8)
