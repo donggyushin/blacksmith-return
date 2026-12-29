@@ -174,6 +174,14 @@ def onto(stand, a):
     return int(x - a.shape[1] + 1), int(y - a.shape[0] + 1)
 
 
+def opened(f, patch):
+    """장 하나. patch 가 (x0, y0, x1, y1, 다른 장의 번호)이면 그 네모를 같은 방향의 다른 장에서 옮겨 와, 이 장에만 있는 것(몸에 겹친 채 날아가는 약병)을 지웁니다."""
+    image = Image.open(f).convert("RGBA")
+    if patch:
+        image.paste(Image.open(f.with_name(f"frame_{patch[4]:03d}.png")).convert("RGBA").crop(patch[:4]), patch[:2])
+    return image
+
+
 def root_of(name):
     return next((ART / name).glob("*/rotations")).parent
 
@@ -214,7 +222,8 @@ def pack(who, motion, how):
     most = max(1, max(len(files) for files, _ in rows))
     sheet, cut = np.zeros((CELL * 8, CELL * most, 4), np.uint8), 0
     for j, (d, (files, source)) in enumerate(zip(DIRS, rows)):
-        pages = [shrink(clean(Image.open(f), how.get("alone", False)), by) for f in files] or ([] if "only" in how else [stands[d]] * most)
+        patch = {k: box for (one, k), box in how.get("patch", {}).items() if one == source}
+        pages = [shrink(clean(opened(f, patch.get(int(f.stem[-3:]))), how.get("alone", False)), by) for f in files] or ([] if "only" in how else [stands[d]] * most)
         x0, y0 = spots.get(source, (0, 0))
         high, wide = stands[source].shape[:2]
         for i, a in enumerate(pages):

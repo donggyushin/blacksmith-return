@@ -9,6 +9,7 @@
   남쪽의 네 공격은 mk9.py 가 다시 바꿈(mk7 뒤에 돌림)
   python -I mk8.py body  (구르기, 맞기, 쓰러지기. 칼 든 그림과 같은 장에 칼만 바꿔 그림)
   python -I carry.py 1.9 19 carry19  (서 있기, 달리기)
+  python -I help.py 1.9 19 carry19  (쓰러진 동료에게 손을 내밀기)
 대검이 길어 칸이 448 입니다(다른 인물은 256). 발은 칸의 (224, 296) 이고, 줄은 S SE E NE N NW W SW 입니다. figure.gd 의 CELLS 와 같은 값이어야 합니다.
 칸마다 손잡이와 칼끝이 놓인 자리는 blade.json 에 적습니다([손잡이 x, y, 칼끝 x, y]. hot_blade.gd 가 달아오른 칼날과 불티를 그릴 때 씀).
 대검의 색(BLADE, GUARD)은 assets/shaders/hot_blade.gdshader 가 칼날을 알아보는 값이라, 바꾸면 그 파일도 함께 고칩니다.
@@ -67,6 +68,8 @@ SHOULDER, SWORD = "shoulder/Sword_on_shoulder", "raw/Longsword"
 build("idle", SHOULDER, {d: [f"carry19/idle_shoulder_{d}_{i:02d}.png" for i in range(8)] for d in DIRS})
 build("run", SHOULDER, {d: [f"carry19/run_shoulder{'_east_b' if d == 'east' else ''}_{d}_{a + (first - a + i) % n:02d}.png" for i in range(n)]
                         for d, (a, n, first) in RUN.items()})
+# 여섯 장: 허리를 굽히며 왼손을 내밂(0, 1), 붙잡고 기다림(2, 3, 되풀이), 일으켜 세움(4, 5). 칼 든 그림은 party_sheets.py 의 hero/help 이고 장의 차례가 같습니다
+build("help", SHOULDER, {d: [f"carry19/helpup_{d}_{i:02d}.png" for i in (2, 3, 5, 7, 10, 11)] for d in DIRS})
 # PixelLab 이 몸을 엉뚱한 쪽으로 돌려 그린 방향은 맞은편을 뒤집어 씁니다
 def turned(folder: str, count: int, flip: dict) -> dict:
     return {d: [f"{folder}/{flip.get(d, d)}_{i}.png" for i in range(count)] for d in DIRS}
