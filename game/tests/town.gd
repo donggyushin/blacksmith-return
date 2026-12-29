@@ -52,6 +52,10 @@ func _ready() -> void:
 	town = world.town
 	await frames(1)
 	_maps.append(world.place)
+	var bag := world.hero.bag
+	if _maps.size() == 1 and (bag.gold != 50 or bag.count("map") != 1 or bag.count("order") != 1):
+		end("FAIL %s 부터 바로 열었는데 우두머리의 방에서 얻은 것이 없음(금화 %d, 지도 %d, 명령서 %d)" % [world.place, bag.gold, bag.count("map"), bag.count("order")])
+		return
 	run()
 
 

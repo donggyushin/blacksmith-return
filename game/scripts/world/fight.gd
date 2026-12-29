@@ -413,6 +413,8 @@ func restart() -> void:
 		hero.position = _point(_data.fights[_first].retry)
 		_camera.position = hero.position
 	passage.tale = {}
+	if Passage.brought.is_empty():
+		passage.outfit(hero)
 	passage.unpack(hero, Save.opened.get("goods", Passage.brought))      # 이어하기로 막 열었으면 저장한 때의 짐입니다
 	if _data.has("wake"):
 		ending.wake(_data.wake)

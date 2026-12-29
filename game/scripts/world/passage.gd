@@ -7,6 +7,7 @@ const DARK := 0.55
 const UNMADE := "(얼어붙은 호수로 가는 길은 아직 만드는 중입니다)"      # exits 의 to 가 비어 있으면 어두워진 채 이 한 줄로 끝납니다. 지금은 셋째 날 아침 마을의 북쪽 끝뿐입니다
 const UNMADE_KEY := "Esc 를 누르면 끝내거나, 이 맵을 처음부터 다시 할 수 있습니다"
 const LIGHT := 0.88        # 새 맵이 어둠에서 다 밝아지는 시간
+const HOARD := "lair"      # 금화와 지도를 얻는 맵(우두머리의 방)
 
 ## 지난 맵에서 들고 온 것. 게임을 막 켰으면 비어 있습니다.
 static var brought := {}
@@ -129,6 +130,20 @@ func unpack(hero: Hero, goods := brought) -> void:
 			hero.wield(goods.held)
 	hero.bag.changed.emit()
 	world.coach.done = goods.get("done", world.coach.done)
+
+
+## 앞의 맵을 지나지 않고 바로 연 맵(`-- --map=ferry`)이 우두머리의 방보다 뒤면, 그 방에서 얻었을 금화와 물건을 지니게 합니다. 무기는 Fight._first_weapons 가 정합니다.
+## 장부는 첫 마을에 이를 때까지만 지니는 것이라 넣지 않습니다. 그 마을의 표가 스스로 넣습니다(village_story.py 의 states 의 gain).
+func outfit(hero: Hero) -> void:
+	var order := Places.OF.keys()
+	if order.find(world.place) <= order.find(HOARD):
+		return
+	for thing: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(Fight.MAP % HOARD)).finds.things:
+		hero.bag.gold += int(thing.get("gold", 0))
+		for id: String in thing.get("gains", []):
+			if Items.TABLE.has(id) and id != "ledger":
+				hero.bag.add(id)
+	world.coach.done["map"] = true      # 지도를 펴는 안내는 지도를 얻은 방에서 나옵니다
 
 
 ## 맵이 열리거나 닫히느라 화면이 어두운지.

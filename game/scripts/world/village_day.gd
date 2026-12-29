@@ -6,7 +6,6 @@ extends Stage
 
 const WAYS := [["praise", "칭찬한다"], ["plea", "사정을 말한다"], ["leave", "돌아선다"]]
 const PURSE := [["reed", "……모자라? 하아. 이건 내 비상금인데."]]
-const GOLD := 50                    # 이 맵부터 바로 열어 볼 때 지닌 금화(소굴의 금고에서 얻은 만큼)
 const MARKS := ["villager_well", "kid", "innkeeper"]      # 망치 표시를 살펴보는 세 이야기
 const PROP := "res://assets/props/%s.png"
 const CART := Vector2(6, -3)        # 끄는 사람에게서 잰 수레의 자리(끌채의 끝)
@@ -45,8 +44,6 @@ func setup() -> void:
 
 
 func enter() -> void:
-	if world.passage.brought.is_empty() and Save.opened.is_empty() and world.hero.bag.gold == 0:
-		world.hero.bag.earn(GOLD)
 	shop.close(true)
 	_calls = {}
 	_motes.clear()
