@@ -10,14 +10,19 @@ func _draw() -> void:
 		_draw_puddle(spot)
 	if world.guest and world.guest.ready_to_trip > 0.0:
 		_draw_catch(world.guest)
+	for mate in world.party.mates:
+		if mate.mode == "down":
+			_draw_help(mate)
 	for foe in world.foes:
 		if foe.dizzy() > 0.0:
-			_draw_dizzy(foe)
+			_draw_left(foe, foe.dizzy() / float(Rules.CALL.reel), 46.0)
+		if foe is Beast:
+			_draw_beast(foe)
 		if foe.sneaky and not foe.awake and foe.alive() and not world.cinema.busy:
 			_draw_sight(foe)
 		if not foe.warning():
 			continue
-		if foe is Chief or not foe.marks().is_empty():
+		if foe is Chief or foe is Beast or not foe.marks().is_empty():
 			_draw_marks(foe)
 			continue
 		var ripe := foe.ripe()
@@ -64,11 +69,46 @@ func _draw_catch(mate: Companion) -> void:
 		draw_polyline(points, Color(1.0, 0.98, 0.88, 0.75 * (1.0 - wave)), 3.0)
 
 
-## 손목을 맞아 휘청이는 적의 발밑. 지금 베면 무기를 놓칩니다. 남은 시간만큼 고리가 줄어들고, 적의 예고(붉은빛)와 헷갈리지 않게 금빛입니다.
-func _draw_dizzy(foe: Bandit) -> void:
-	var part := foe.dizzy() / float(Rules.CALL.reel)
-	var pop := clampf(foe.t * 6.0, 0.0, 1.0)
-	var far := 46.0 + 26.0 * (1.0 - pop)
+## 틈이 난 괴물의 발밑에는 금빛 고리를, 괴물이 지금 치려고 벼르는 사람의 발밑에는 붉은 고리를 그립니다. 혼자 싸울 때는 노릴 사람이 하나뿐이라 붉은 고리를 그리지 않습니다.
+func _draw_beast(foe: Beast) -> void:
+	if foe.gap > 0.0 and foe.alive():
+		_draw_left(foe, foe.gap / foe.gap_full, foe.radius + 26.0)
+	if world.party.on() and foe.alive() and foe.warning() and world.party.up(foe.prey):
+		var beat := 0.5 + 0.5 * sin(world.clock * 16.0)
+		for layer: Array in [[Color(0.20, 0.03, 0.02, 0.6), 6.0], [Color(1.0, 0.36, 0.22, 0.65 + 0.35 * beat), 3.0]]:
+			for i in 4:
+				var points := PackedVector2Array()
+				for k in 6:
+					points.append(foe.prey.position + Rules.screen(Vector2.from_angle(TAU * (i + 0.14 + k * 0.144) / 4.0)) * (36.0 + 3.0 * beat))
+				draw_polyline(points, layer[0], layer[1])
+
+
+## 주저앉은 동료의 발밑. 이 고리 안에 멈춰 서 있으면 일으켜 세웁니다. 차오른 만큼 초록으로 이어집니다.
+func _draw_help(mate: Fellow) -> void:
+	var far: float = Rules.PARTY.near
+	var beat := 0.5 + 0.5 * sin(world.clock * 5.0)
+	var disc := PackedVector2Array()
+	for i in 32:
+		disc.append(mate.position + Rules.screen(Vector2.from_angle(TAU * i / 32.0)) * far)
+	draw_colored_polygon(disc, Color(0.30, 0.75, 0.55, 0.10 + 0.06 * beat))
+	for layer: Array in [[Color(0.04, 0.10, 0.08, 0.7), 8.0], [Color(0.80, 1.0, 0.90, 0.75 + 0.25 * beat), 4.0]]:
+		for i in 10:
+			var points := PackedVector2Array()
+			for k in 5:
+				points.append(mate.position + Rules.screen(Vector2.from_angle(TAU * (i + k * 0.13) / 10.0 + world.clock * 0.5)) * far)
+			draw_polyline(points, layer[0], layer[1])
+	if mate.lift > 0.0:
+		for layer: Array in [[Color(0.04, 0.10, 0.08, 0.8), 12.0], [Color("7df0b4"), 7.0]]:
+			var points := PackedVector2Array()
+			for i in 33:
+				points.append(mate.position + Rules.screen(Vector2.from_angle(-PI * 0.5 + TAU * minf(mate.lift, 1.0) * i / 32.0)) * far)
+			draw_polyline(points, layer[0], layer[1])
+
+
+## 지금 베면 크게 드는 적의 발밑(손목을 맞아 휘청이는 졸개, 틈이 난 괴물). 남은 시간(part)만큼 고리가 줄어들고, 적의 예고(붉은빛)와 헷갈리지 않게 금빛입니다.
+func _draw_left(foe: Bandit, part: float, wide: float) -> void:
+	var pop := clampf((foe.t if foe.dizzy() > 0.0 else (1.0 - part) * 3.0) * 6.0, 0.0, 1.0)
+	var far := wide + 26.0 * (1.0 - pop)
 	var disc := PackedVector2Array()
 	for i in 28:
 		disc.append(foe.position + Rules.screen(Vector2.from_angle(TAU * i / 28.0)) * far)
@@ -140,9 +180,13 @@ func _draw_marks(foe: Bandit) -> void:
 			whole.append(whole[0])
 			draw_polyline(whole, Color(1.0, 0.62, 0.2, 0.5 + 0.3 * ripe), 2.0)
 			continue
-		draw_colored_polygon(whole, Color(0.95, 0.22, 0.12, 0.2))
-		draw_colored_polygon(_shape(mark, maxf(ripe, 0.05)), Color(0.95, 0.22, 0.12, 0.3))
+		# 북쪽 길의 괴물은 꽃과 풀이 우거진 밝은 땅에서 여럿이 한꺼번에 덤빕니다. 풀빛에 묻히지 않게 더 진하게 칠하고 어두운 테를 두릅니다
+		var loud := foe is Beast
+		draw_colored_polygon(whole, Color(0.92, 0.10, 0.08, 0.40) if loud else Color(0.95, 0.22, 0.12, 0.2))
+		draw_colored_polygon(_shape(mark, maxf(ripe, 0.05)), Color(1.0, 0.16, 0.08, 0.42) if loud else Color(0.95, 0.22, 0.12, 0.3))
 		whole.append(whole[0])
+		if loud:
+			draw_polyline(whole, Color(0.20, 0.02, 0.03, 0.70), 7.0)
 		draw_polyline(whole, Color(1.0, 0.8, 0.6, 0.95) if foe.locked else Color(1.0, 0.45, 0.3, 0.6), 3.0 if foe.locked else 2.0)
 
 

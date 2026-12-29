@@ -8,13 +8,14 @@ const SIZE := 23
 const PAPER := Color("f7efdf")
 const INK := Color("2a1c18")
 const EDGE := 14.0
-const HEALTH := Vector2(300, 118)      # 체력 칸이 차지하는 왼쪽 위의 자리
 const ARROW := 22.0       # 화면 밖의 사람을 가리키는 화살촉의 자리
 
 ## 연출의 검은 띠가 덮은 높이(cinema.gd 가 적습니다). 말풍선은 띠 안쪽에만 놓입니다.
 var bar := 0.0
 ## 화면 위에 늘 떠 있는 것(되찾은 칼의 셈. ui/tally.gd)의 자리. 말풍선이 겹치면 그 아래로 내려옵니다.
 var above := Rect2()
+## 체력 칸이 차지하는 왼쪽 위의 자리. 함께 싸우는 동료가 많으면 칸도 늘어나 아래로 길어집니다(hud.gd).
+var corner := Vector2(300, 118)
 ## 화면 틀. 숨어 있는 동안에는 체력 칸의 자리에도 말풍선을 놓습니다.
 var hud: Hud
 var _face := Control.new()
@@ -112,8 +113,8 @@ func place(line: Dictionary) -> Rect2:
 	var edge := EDGE + (ARROW if _away(line) != 0.0 else 0.0)
 	at.x = clampf(at.x, edge, _face.size.x - size.x - edge)
 	at.y = clampf(at.y, bar + EDGE, _face.size.y - bar - size.y - EDGE)
-	if bar <= 0.0 and hud.visible and at.x < HEALTH.x and at.y < HEALTH.y:
-		at.y = HEALTH.y       # 연출 중에는 화면 틀이 숨어 있어 피하지 않아도 됩니다
+	if bar <= 0.0 and hud.visible and at.x < corner.x and at.y < corner.y:
+		at.y = corner.y       # 연출 중에는 화면 틀이 숨어 있어 피하지 않아도 됩니다
 	if above.intersects(Rect2(at, size)):
 		at.y = above.end.y + 8.0
 	return Rect2(at, size)

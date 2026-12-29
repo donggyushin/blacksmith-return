@@ -8,7 +8,7 @@ const DIR := "res://assets/characters/%s/%s.png"
 const CELL := 256
 const FOOT := Vector2(128, 200)
 ## 칸이 256 이 아닌 시트. 256 칸을 사방으로 똑같이 넓히거나 자른 것이라 발의 자리는 그만큼 옮겨집니다(tools/art/hero_great_sheets.py, chief_flail_sheets.py, monster_sheets.py).
-const CELLS := {"hero_great": 448, "chief_flail": 192, "slime": 160, "slime_small": 160, "goblin_knife": 192, "goblin_sling": 208, "orc_boss": 352, "orc_boss_bare": 352, "orc_axe": 352, "orc_club": 320}
+const CELLS := {"hero_great": 448, "chief_flail": 192, "slime": 160, "slime_small": 160, "goblin_knife": 192, "goblin_sling": 208, "orc_boss": 352, "orc_boss_bare": 352, "orc_axe": 352, "orc_club": 320, "hornet": 192}
 ## 줄의 방향. 여덟 줄이면 뒤집지 않습니다(주인공은 장갑이 오른손에만 있음). 그보다 적으면 왼쪽을 뒤집어 씁니다.
 const ROWS_ALL := ["S", "SE", "E", "NE", "N", "NW", "W", "SW"]
 const ROWS_8 := ["S", "SE", "E", "NE", "N"]

@@ -1,0 +1,178 @@
+class_name Beast
+extends Bandit
+## 북쪽 길에서 만나는 괴물들의 공통(큰 괴물 brute.gd, 왕말벌 hornet.gd). 도적이나 슬라임과 다른 점은 셋입니다.
+## 1. 주인공만 보지 않고, 함께 싸우는 사람들 가운데 하나(prey)를 노립니다. 고르는 것은 Party.pick 입니다.
+## 2. 예고한 자리에 있는 사람은 누구든 맞습니다(bite).
+## 3. 단단한 괴물은 틈(gap)이 났을 때에만 칼이 크게 들어갑니다. 틈은 리드가 냅니다(open_up).
+## 혼자 다니는 맵에 세우면 노릴 사람이 주인공뿐입니다. 새 괴물은 _live(하는 일), marks(예고), left(맞기까지), soak(얼마나 다치는지), flinch, fall 을 적습니다.
+
+## 지금 노리는 사람(주인공이나 동료). 아직 고르지 않았으면 null.
+var prey: Node2D
+## 틈이 나 있는 남은 시간과, 그 틈이 처음 났을 때의 길이(바닥의 고리가 줄어드는 정도).
+var gap := 0.0
+var gap_full := 1.0
+## 나를 때린 사람 → 얼마나 아팠는지. 천천히 잊습니다.
+var grudge := {}
+## 마지막으로 노려서 친 사람과, 그 사람을 잇달아 노린 횟수.
+var hunted: Node2D
+var hunts := 0
+
+
+func ambushable() -> bool:
+	return false
+
+
+## 도적의 차례(Fight.my_turn)에 들지 않습니다. 몇이 함께 덤빌지는 괴물마다 정합니다.
+func queues() -> bool:
+	return false
+
+
+func roams() -> bool:
+	return true
+
+
+## 휘청이는 동안 베어도 졸개처럼 무기를 놓고 항복하지 않습니다(tandem.gd). 대신 틈이 나 있어 칼이 크게 들어갑니다.
+func dizzy() -> float:
+	return 0.0
+
+
+## 칼이 잘 들어가지 않는 단단한 가죽인지. 틈이 나 있거나 불이 붙어 있으면 무릅니다.
+func tough() -> bool:
+	return false
+
+
+## 리드가 지금 틈을 낼 수 있는지. 하늘에 떠 있거나 이미 크게 휘청이는 괴물에게는 내지 못합니다.
+func opens() -> bool:
+	return alive() and awake and not away and can_be_hit() and state != "reel"
+
+
+## 예고한 공격이 닿기까지 남은 시간. 봇과 동료가 봅니다.
+func left() -> float:
+	return 0.0
+
+
+## 벼르고 있는 공격이 who 에게 닿기까지 남은 시간. 먼 데서 달려오는 공격은 오는 시간까지 셉니다.
+func lands(_who: Node2D) -> float:
+	return left()
+
+
+## 예고한 자리에 at 에 선 몸(반지름 body)이 닿는지.
+func reaches(at: Vector2, body: float) -> bool:
+	return marks().any(func(mark: Dictionary) -> bool: return covers(mark, at, body))
+
+
+## 바닥의 표시 하나(marks)의 안에 at 에 선 몸이 닿는지. 판정도 이것으로 합니다.
+static func covers(mark: Dictionary, at: Vector2, body: float) -> bool:
+	if mark.shape == "lane":
+		return Rules.in_lane(mark.from, mark.facing, at, body, mark.near, mark.far, mark.wide)
+	return Rules.in_arc(mark.from, mark.facing, at, body, mark.reach, mark.arc)
+
+
+func step(dt: float) -> void:
+	if away:
+		return
+	step_body(dt)
+	rested += dt
+	_breath += dt
+	gap = maxf(0.0, gap - dt)
+	for who: Node2D in grudge.keys():
+		grudge[who] *= pow(0.5, dt / Rules.PARTY.forget)
+	if awake and alive() and not world.party.up(prey):
+		prey = world.party.pick(self)
+	var before := position
+	_live(dt)
+	if is_queued_for_deletion():
+		return
+	_show(before.distance_to(position))
+
+
+## 괴물마다의 할 일. 상태(state)와 시간(t)은 Actor 의 것입니다.
+func _live(_dt: float) -> void:
+	pass
+
+
+## 노리는 사람을 겨누고 벼르기 시작합니다.
+func aim() -> void:
+	locked = false
+	enter("warn")
+	hunts = hunts + 1 if prey == hunted else 1
+	hunted = prey
+	world.party.note(world.party.aimed, world.party.name_of(prey))
+
+
+## 예고한 자리(mark)에 있는 사람을 모두 다치게 합니다. from 에서 밀려나고, but 에 든 사람은 건너뜁니다. 맞은 사람들을 돌려줍니다.
+func bite(mark: Dictionary, damage: float, push: float, from: Vector2, but := {}) -> Array[Node2D]:
+	var out := world.party.bite(func(at: Vector2, body: float) -> bool: return covers(mark, at, body * 0.5), damage, push, from, facing, but)
+	if out.has(world.hero):
+		world.party.note(world.party.struck, deed())
+	return out
+
+
+## 지금 하는 공격의 이름. 시험이 주인공이 무엇에 맞았는지 셀 때 씁니다.
+func deed() -> String:
+	return kind
+
+
+## 실제로 다치는 만큼. 단단한 가죽과 틈을 여기서 셈합니다.
+func soak(damage: float) -> float:
+	return damage
+
+
+func take(damage: float, way: Vector2, push: float, heavy: bool) -> void:
+	var real := minf(hp, soak(damage))
+	hp -= real
+	rested = 0.0
+	awake = true
+	flash()
+	world.party.blame(self, real)
+	if alive():
+		flinch(way, push, heavy)
+	else:
+		fall(way, push)
+
+
+## 불에 덴 만큼은 가죽과 상관없이 다칩니다.
+func sear(damage: float) -> void:
+	var real := minf(hp, damage)
+	hp -= real
+	_seared = 1.0
+	world.party.blame(self, real)
+	if not alive():
+		fall(-facing, 0.0)
+
+
+## 맞고 나서의 몸짓.
+func flinch(_way: Vector2, _push: float, _heavy: bool) -> void:
+	pass
+
+
+func fall(_way: Vector2, _push: float) -> void:
+	afire = 0.0
+	gap = 0.0
+	locked = false
+	enter("dead")
+
+
+## 틈이 납니다. sec 초 동안 칼이 크게 들어갑니다. stun 이면 그동안 휘청이며 아무것도 하지 못합니다. way 는 찔린 쪽입니다.
+func open_up(sec: float, stun: bool, way: Vector2) -> void:
+	awake = true
+	rested = 0.0
+	flash()
+	gap = maxf(gap, sec)
+	gap_full = gap
+	if stun:
+		locked = false
+		if way != Vector2.ZERO:
+			shove(way, 20.0)
+		enter("reel")
+		if _dizzy == null:
+			_dizzy = Dizzy.new()
+			add_child(_dizzy)
+
+
+## 바닥에서 잰 각도로 way 쪽을 향해 조금씩 돌아섭니다. most 는 이번에 돌 수 있는 각도(라디안)입니다.
+func _turn_to(way: Vector2, most: float) -> void:
+	if way == Vector2.ZERO:
+		return
+	var next := rotate_toward(Rules.ground(facing).angle(), Rules.ground(way).angle(), most)
+	facing = Rules.screen(Vector2.from_angle(next)).normalized()

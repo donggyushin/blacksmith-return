@@ -44,6 +44,8 @@ var held := "sword"
 var sheathed := ""
 ## 칼 꾸러미를 두 팔에 안고 있는지. 무기를 넣은(sheathe) 뒤에만 켭니다. 안은 채로는 느리게 걷기만 합니다.
 var burden := false
+## 주저앉은 동료를 일으켜 세우는 동안의 시간. 다 일으켜 몸을 펴는 동안은 음수이고, 0 이면 아닙니다(world/party.gd).
+var tending := 0.0
 ## 싸우고 있지 않던 때에 마지막으로 든 무기. 쓰러져 그 싸움을 다시 할 때 이것부터 듭니다.
 var drawn := "sword"
 
@@ -407,6 +409,9 @@ func _show(move: Vector2) -> void:
 			else:
 				figure.squeeze = 1.0 + 0.008 * sin(Time.get_ticks_msec() * 0.004)
 				_lap = 0.0
+				if tending != 0.0:
+					figure.show_frame("help", (int(minf(tending, 0.23) / 0.12) if tending < 0.24 else 2 + int(tending * 3.0) % 2) if tending > 0.0 else 5 - int(-tending / 0.13), facing)
+					return
 				var breath := maxi(figure.row_frames("idle", facing), 1)
 				figure.show_frame("idle", int(t * BREATH) % breath, facing)
 
