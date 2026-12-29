@@ -513,12 +513,33 @@ func _walk(at: Vector2, there := Callable(), sec := 24.0) -> bool:
 			return true
 		if road.is_empty():
 			road = world.way_to(world.hero.position, at)
-		while road.size() > 1 and world.hero.position.distance_to(road[0]) < STEP:
+		while road.size() > 1 and (world.hero.position.distance_to(road[0]) < STEP or _sat_on(road[0])):
 			road.pop_front()
-		_steer_to(road[0])
+		_steer_to(_beside(road[0]))
 		sec -= get_process_delta_time()
 		await _frames(1)
 	return _end("FAIL %s 까지 가지 못함(%s)" % [at, _where()])
+
+
+## 항복해 주저앉은 졸개는 밀리지 않습니다(Fight._keep_apart). 그 몸이 덮은 자리는 밟을 수 없습니다.
+func _sat_on(at: Vector2) -> bool:
+	return world.foes.any(func(foe: Bandit) -> bool: return foe.beaten() and foe.position.distance_to(at) < 34.0 + STEP)
+
+
+## at 으로 가는 길을 주저앉은 졸개가 막고 있으면, 사람처럼 돌아갈 그 옆의 자리.
+func _beside(at: Vector2) -> Vector2:
+	var here := world.hero.position
+	var way := (at - here).normalized()
+	for foe in world.foes:
+		if not foe.beaten() or here.distance_to(foe.position) > 90.0:
+			continue
+		var near := Geometry2D.get_closest_point_to_segment(foe.position, here, at)
+		if near.distance_to(foe.position) > 40.0 or near.distance_to(here) < 1.0:
+			continue
+		var side := way.orthogonal() * (1.0 if (here - foe.position).dot(way.orthogonal()) >= 0.0 else -1.0)
+		var spot := foe.position + side * 60.0 + way * 40.0
+		return spot if world.settle(spot).distance_to(spot) < 2.0 else foe.position - side * 60.0 + way * 40.0
+	return at
 
 
 ## 싸움이 끝날 때까지 가까운 적에게 다가가 벱니다. 예고가 보이면 옆으로 구르지만 가끔 놓칩니다. 체력이 낮으면 회복약을 마십니다.
