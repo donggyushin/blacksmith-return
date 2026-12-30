@@ -1,18 +1,18 @@
 extends "res://tests/drama.gd"
 ## 붉은 안개 숲의 감자 자루 이야기(scripts/world/sack.gd)의 시험.  ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=red_forest --sack [--shots=폴더]
-## whole: 첫 빈터에서 자루를 빼앗기고 늑대와 싸우고, 감자를 주우며 골짜기로 가서 미끼에 걸리고, 다시 싸워 이긴 뒤 웃음이 뚝 끊기기까지. 장면마다 걸린 시간을 적습니다
+## whole: 첫 빈터에서 자루를 빼앗기고 늑대와 싸우고, 감자를 주우며 골짜기로 가서 미끼에 걸리고, 다시 싸워 이긴 뒤 웃음이 뚝 끊기고, 거울 못에 닿기까지. 장면마다 걸린 시간을 적습니다
 ## again: 늑대에게 쓰러지면 둘러싸인 한가운데에서 장면 없이 다시 싸우는지, 도중에 처음부터 하면 처음의 모습인지
 ## skip:  말을 모두 바로 넘겨도 넷과 고블린과 늑대가 제자리에 서고 싸움이 시작되는지
 ## edge:  빈터나 골짜기의 가장자리에 붙어 지나가도 장면을 지나치지 않는지
-##   --from, --until 에 적는 장면은 snatch, gone, bait, hushed 입니다. 그 밖의 인자는 drama.gd 에 있습니다
+##   --from, --until 에 적는 장면은 snatch, gone, bait, hushed, pond 입니다. 그 밖의 인자는 drama.gd 에 있습니다
 
-const DOORS := {"snatch": Vector2(4800, 4840), "gone": Vector2(3760, 4700), "bait": Vector2(1830, 4080), "hushed": Vector2(1700, 3400)}      # 장면마다 시작하는 자리
-const GOALS := {"snatch": Vector2(4300, 4560), "bait": Vector2(1700, 3440)}      # 싸움 앞의 장면을 만나러 걸어가는 쪽
+const DOORS := {"snatch": Vector2(4800, 4840), "gone": Vector2(3760, 4700), "bait": Vector2(1830, 4080), "hushed": Vector2(1700, 3400), "pond": Vector2(3060, 2950)}      # 장면마다 시작하는 자리
+const GOALS := {"snatch": Vector2(4300, 4560), "bait": Vector2(1700, 3440), "pond": Vector2(3700, 3330)}      # 장면을 만나러 걸어가는 쪽
 const LANE: Array[Vector2] = [Vector2(3480, 4560), Vector2(2990, 4510), Vector2(2690, 4406), Vector2(2420, 4280), Vector2(2230, 4260), Vector2(1840, 4180), Vector2(1790, 3906), Vector2(1700, 3440)]      # 빈터에서 골짜기로 가는 길
-const BEATS := ["snatch", "gone", "bait", "hushed"]
-const LONG := {"snatch": [26.0, 42.0], "gone": [11.0, 24.0], "bait": [22.0, 36.0], "hushed": [15.0, 32.0]}
+const BEATS := ["snatch", "gone", "bait", "hushed", "pond"]
+const LONG := {"snatch": [26.0, 42.0], "gone": [11.0, 24.0], "bait": [22.0, 36.0], "hushed": [15.0, 32.0], "pond": [3.6, 5.4]}
 const SNAP := {"supper": 1.7, "snatch": 0.42, "chase": 1.0, "laugh": 0.8, "hush": 0.5, "eyes": 2.7, "hide": 1.6, "draw": 0.7, "howl": 1.1, "still": 0.5, "turn": 0.7, "trail": 1.5,
-	"enter": 0.5, "wave": 1.7, "spot": 1.2, "stop": 1.2, "shot": 1.02, "knock": 0.5, "lair": 2.4, "said": 0.9, "pour": 1.5, "share": 1.5, "fair": 0.8, "unfair": 0.7, "run": 1.5, "after": 1.1, "cut": 0.5}
+	"enter": 0.5, "wave": 1.7, "spot": 1.2, "stop": 1.2, "shot": 1.02, "knock": 0.5, "lair": 2.4, "said": 0.9, "pour": 1.5, "share": 1.5, "fair": 0.8, "unfair": 0.7, "run": 1.5, "after": 1.1, "cut": 0.5, "sweep": 3.4}
 
 
 func _ready() -> void:
@@ -61,8 +61,13 @@ func _stand_before(beat: String) -> void:
 		world._seen[1] = true
 		for foe in world.foes:
 			foe.take(9999.0, Vector2.RIGHT, 0.0, true)
+	if past.has("hushed"):      # 웃음이 끊긴 뒤, 아직 조용한 숲입니다
+		(world.passage.tale[world.place].done[world.place] as Array).append("hushed")
+		await _until(func() -> bool: return world.fight == 2, 3.0)
+		Sound.stop_music(0.0)
+		world.drama._hush = true
 	world.hero.position = world.settle(DOORS[beat])
-	world.hero.facing = Vector2.LEFT if beat in ["snatch", "gone"] else Vector2.UP
+	world.hero.facing = {"snatch": Vector2.LEFT, "gone": Vector2.LEFT, "pond": Vector2.RIGHT}.get(beat, Vector2.UP)
 	world.party.gather()
 	world.cut_to(world._hero_view())
 	world.hero.wield(_arms[0])
@@ -203,11 +208,34 @@ func _whole_hushed(_fresh: bool) -> void:
 	_check("숲은 아직 조용하다", stage._hush and not Sound.music_playing())
 	await _until(func() -> bool: return is_equal_approx(world.breeze.pace, 1.0), 5.0)
 	_check("잎은 다시 떨어진다", is_equal_approx(world.breeze.pace, 1.0))
-	world.hero.position = world.settle(Vector2(3420, 3080))
-	world.party.gather()
-	await _frames(4)
-	_check("멀어지면 맵의 곡이 돌아온다", not stage._hush and Sound.music_id == world._data.music[0])
 	_check("한 번만 나온다", stage.beat == "")
+
+
+func _whole_pond(fresh: bool) -> void:
+	var stage := world.drama
+	var hero := world.hero
+	if not fresh:      # 골짜기에서 못까지의 길은 건너뜁니다
+		hero.position = world.settle(DOORS.pond)
+		world.party.gather()
+		await _frames(10)
+	_check("못에 닿기 전에는 숲이 조용하다", stage._hush and not Sound.music_playing() and not stage.did("pond"))
+	await _until_near(GOALS.pond)
+	_check("못에 닿으면 걸음을 멈추고 카메라가 못을 훑는다", stage.beat == "pond" and world.over)
+	_check("맵의 곡이 돌아온다", not stage._hush and Sound.music_id == world._data.music[0])
+	var least := INF
+	var from := world.clock
+	while stage.beat == "pond" and world.clock - from < 10.0:
+		await _frames(1)
+		var pool: Array = world._data.mirror["in"]
+		if world.shown().grow(1.0).encloses(Rect2(pool[0], pool[1], pool[2], pool[3])):
+			least = minf(least, world.clock - from)
+	_check("%.1f초 만에 못이 한눈에 들어오고, %.1f초 만에 조작이 돌아온다" % [least, world.clock - from], least < 3.4 and stage.did("pond") and _fits("pond", world.clock - from))
+	_check_clean("못을 본 장면")
+	_check("돌아온 카메라는 주인공 곁에 있다 %.0fpx" % world.view().distance_to(world._hero_view()), world.view().distance_to(world._hero_view()) < 90.0)
+	hero.position = world.settle(DOORS.pond)
+	await _frames(4)
+	await _until_near(GOALS.pond)
+	_check("한 번만 나온다", stage.beat == "" and hero.position.distance_to(GOALS.pond) < 30.0)
 
 
 # --- 다시 하기 ---
@@ -230,7 +258,7 @@ func _part_again() -> void:
 		_check("고블린은 %s" % ["없다", "턱 위에 있다"][index], stage._gang.values().all(func(one: Node2D) -> bool: return one.visible == (index == 1 and not real)) and (not real or stage._holder is Goblin and stage._sack.visible))
 		_shoot("again_" + beat)
 	for beat: String in BEATS:      # 장면의 도중에 처음부터
-		for wait: int in {"snatch": [100, 260, 520, 900], "gone": [140], "bait": [90, 300, 520, 640, 800, 1000], "hushed": [120, 300, 520, 700]}[beat]:
+		for wait: int in {"snatch": [100, 260, 520, 900], "gone": [140], "bait": [90, 300, 520, 640, 800, 1000], "hushed": [120, 300, 520, 700], "pond": [60, 240]}[beat]:
 			_read = -1.0
 			await _stand_before(beat)
 			if GOALS.has(beat):
@@ -265,6 +293,25 @@ func _part_skip() -> void:
 		_check("%s 장면을 넘기면 %.1f초이다" % [beat, sec], world.drama.did(beat))
 		_check_clean("넘긴 %s" % beat)
 	_read = -1.0
+	await _stand_before("pond")
+	await _until_near(GOALS.pond)
+	await _frames(30)
+	_key(true)      # 걸어오며 누르고 있던 키
+	await _frames(12)
+	_check("누르고 있던 키로는 못을 보는 장면이 끝나지 않는다", world.drama.beat == "pond")
+	_key(false)
+	await _frames(3)
+	_check("새로 누르면 바로 끝나고 걸을 수 있다", world.drama.beat == "" and not world.over and world.drama.did("pond"))
+
+
+## 싸움과 상관없는 키 하나를 누릅니다. held 면 누르고 있어 되풀이되는 것입니다.
+func _key(held: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = KEY_K
+	event.physical_keycode = KEY_K
+	event.pressed = true
+	event.echo = held
+	Input.parse_input_event(event)
 
 
 # --- 가장자리로 지나가기 ---

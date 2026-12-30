@@ -8,6 +8,7 @@ extends Drama
 ## bait   늑대굴의 골짜기: 바위턱 위의 고블린이 감자 자루를 흔듭니다. 달려 나가는 모루를 리드가 막아서는데, 그 등 뒤에서 새총이 늑대굴을 쏩니다. 딱. 어둠 속에 눈이 하나, 둘, 우르르 켜집니다.
 ##        늑대가 쏟아져 나와 넷을 둘러싸고, 고블린들은 공평하다고 합니다. 그대로 싸움이 이어집니다.
 ## hushed 이긴 뒤: 고블린들이 낄낄대며 북쪽 숲으로 달아납니다. 보이지 않게 된 뒤에도 들리던 웃음이 뚝 끊깁니다. 떨어지던 잎도 멈춥니다. 곡은 그 자리에서 멀어진 뒤에야 돌아옵니다.
+## pond   거울 못에 처음 닿으면 걸음을 멈추고, 카메라가 말없이 못을 한 번 훑습니다. 무엇이든 새로 누르면 바로 끝납니다. 조용하던 숲에 맵의 곡도 여기서 돌아옵니다.
 ## 고블린은 싸우는 적이 아니라(Rascal) 벨 수 없습니다. 첫 빈터에서는 싸움이 벌어진 틈에 저희끼리 빠져나갑니다.
 ## 골짜기의 싸움에서는 표(FIGHTS)에 고블린이 적으로 적혀 있으면, 같은 자리에 선 진짜 적으로 바뀌었다가 이긴 뒤에 이야기 속의 고블린으로 돌아옵니다(_perch, _take_over). 없으면 턱 위에 남아 구경합니다.
 ## 걷고, 말하고, 카메라를 옮기는 것은 바탕(drama.gd)에 있습니다.
@@ -28,7 +29,7 @@ const EACH := 0.2               # 한 마리가 나온 뒤 다음 마리가 나�
 const WIDE := 240.0             # 늑대가 둘러서러 갈 때 넷에게서 떨어져 도는 거리
 const GAWK := 140.0             # 싸우는 동안 턱 위의 고블린 둘레에서 걷혀 있는 안개
 const EYE := [[[0, 3], [0, 5], [0, 7], [1, 7], [3, 4]], [[0, 2], [0, 4], [1, 4]]]      # 굴 속의 눈 하나의 줄마다 [시작하는 자리, 길이]. 바깥쪽 눈꼬리가 0 이고 안쪽이 처집니다. 가까운 것과 먼 것
-const LULL := 1500.0            # 웃음이 끊긴 자리에서 이만큼 멀어지면 맵의 곡이 돌아옵니다
+const LULL := 2000.0            # 웃음이 끊긴 뒤 거울 못에 들르지 않았더라도, 이만큼 멀어지면 맵의 곡이 돌아옵니다
 const SHEETS := [["goblin_knife", "sneak"], ["goblin_knife", "snatch"], ["priest", "panic"], ["goblin_knife", "run"], ["goblin_knife", "tease"], ["goblin_sling", "laugh"], ["goblin_sling", "hurt"], ["goblin_knife", "hurt"],
 	["goblin_sling", "run"], ["wolf", "idle"], ["reed", "draw"], ["reed", "ready"], ["elf", "ready"], ["wolf", "howl"], ["wolf", "prowl"],
 	["goblin_sling", "hop"], ["goblin_sling", "aim"], ["goblin_knife", "hop"], ["reed", "stop"], ["wolf", "run"]]      # 처음 쓰는 순간에 멈칫하지 않게 미리 읽어 둘 그림
@@ -150,6 +151,8 @@ func _after() -> void:
 			_hushed()
 		else:
 			_mark("hushed")
+	elif not did("pond") and Rect2(_at(_rules.pond.on), _at((_rules.pond.on as Array).slice(2))).has_point(world.hero.position):
+		_behold()
 
 
 ## 늑대는 장면을 보기 전에는 눈을 감고 숨어 있고(Wolf.shut), 골짜기의 고블린은 아직 나오지 않았습니다(away).
@@ -180,10 +183,8 @@ func _mind(dt: float) -> void:
 		_pour_out(dt)
 	if _laughing:
 		Sound.level(LANE, -5.0 - clampf((_gang.thief.position.distance_to(world.view()) - 320.0) / 60.0, 0.0, 9.0))
-	if _hush and beat == "" and world.hero.position.distance_to(_at(_rules.vale)) > LULL:
-		_hush = false
-		Sound.stop_loop(5.0, LANE)
-		world.play_map_music()
+	if beat == "" and world.hero.position.distance_to(_at(_rules.vale)) > LULL:
+		_unhush()
 	if beat == "" and _slipping >= 0.0:
 		_slipping += dt
 		var turn := 0
@@ -1147,6 +1148,14 @@ func _flee(one: Rascal, late: int) -> void:
 	Sound.play("goblin_hop", -9.0)
 
 
+## 조용하던 숲에 맵의 곡이 돌아옵니다.
+func _unhush() -> void:
+	if _hush:
+		_hush = false
+		Sound.stop_loop(5.0, LANE)
+		world.play_map_music()
+
+
 ## 바람에 떠다니는 것들을 sec 초에 걸쳐 다시 움직이게 합니다. to 가 0 이면 그 자리에 멈춥니다.
 func _breathe(sec: float, to := 1.0) -> void:
 	if _stir:
@@ -1158,3 +1167,33 @@ func _breathe(sec: float, to := 1.0) -> void:
 		return
 	_stir = create_tween()
 	_stir.tween_property(world.breeze, "pace", to, sec)
+
+
+# --- 6. 거울 못 ---
+
+func _behold() -> void:
+	var run := _start("pond", false, false)
+	afar = true
+	var at: Dictionary = _rules.pond
+	var here := world.view()
+	world.ending.open()
+	for id: String in ["hero", "reed", "elf", "priest"]:
+		_looks[_who(id)] = _at(at.see) - _who(id).position
+	_unhush()
+	moment = "sweep"
+	_look_to(at.see, at.sweep)
+	if not await _pass(at.sweep + at.rest, run):
+		return
+	if not _skip:      # 다 봤으면 천천히 돌아옵니다. 눌러서 끝냈으면 바로 걸을 수 있게 합니다
+		moment = "back"
+		_view(here, 1.0, at.back)
+		if not await _pass(at.back, run):
+			return
+	_mark("pond")
+	_close()
+
+
+## 못을 보는 동안에는 공격이 아닌 아무 키나 듣습니다. 걸어오며 누르고 있던 키는 치지 않습니다.
+func _input(event: InputEvent) -> void:
+	if beat == "pond" and event.is_pressed() and not event.is_echo():
+		press()

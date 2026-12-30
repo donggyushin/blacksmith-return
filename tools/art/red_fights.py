@@ -102,4 +102,7 @@ FIGHTS = [
     {"name": "den", "apart": True, "enemies": around(VALE, 440, [36, 74, 4, 114, 156, 278, 204]), "scene": {"act": "bait", "in": [640, 2960, 2020, 700]},
      "wake_near": 620, "retry": VALE, "mist": 1.0, "mist_in": [640, 2820, 2020, 1000], "music": ["juggernaut", -9.0, 6.0]},
 ]
-DATA = {"fights": FIGHTS, "remarks": REMARKS, "sack": {"middle": MIDDLE, "vale": VALE, "leave": [3200, 4590], "snatch": SNATCH, "gone": GONE, "bait": BAIT, "hushed": HUSHED}}
+# 거울 못에 처음 닿으면 카메라가 말없이 못을 한 번 훑습니다(sack.gd 의 _behold). on 은 서쪽 물가의 네모 [x, y, 너비, 높이], see 는 다 훑은 카메라의 자리와 크기(걸을 때가 1. 못이 모두 보임), 초는 훑는 데 sweep, 머무는 데 rest, 돌아오는 데 back
+POND = {"on": [3330, 2440, 300, 1160], "see": [4540, 3000, 0.9], "sweep": 3.0, "rest": 0.7, "back": 1.2}
+
+DATA = {"fights": FIGHTS, "remarks": REMARKS, "sack": {"middle": MIDDLE, "vale": VALE, "leave": [3200, 4590], "snatch": SNATCH, "gone": GONE, "bait": BAIT, "hushed": HUSHED, "pond": POND}}

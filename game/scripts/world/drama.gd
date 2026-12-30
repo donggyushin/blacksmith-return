@@ -13,6 +13,8 @@ var world: Fight
 var beat := ""
 ## 장면 안의 대목. 시험이 읽고 사진을 찍습니다.
 var moment := ""
+## 켜 두면 이 장면은 걸을 때의 거리에서 봅니다(말없이 풍경만 보는 장면). 장면이 시작될 때마다 꺼집니다.
+var afar := false
 var _rules := {}
 var _run := 0
 var _skip := false
@@ -58,6 +60,7 @@ func stop() -> void:
 	_run += 1
 	beat = ""
 	moment = ""
+	afar = false
 	_road.clear()
 	_glides.clear()
 	_looks.clear()
@@ -153,6 +156,7 @@ func _start(id: String, bars := true, hush := true) -> int:
 	_run += 1
 	beat = id
 	moment = ""
+	afar = false
 	world.over = true
 	world.hero._want = ""
 	if hush:
@@ -179,6 +183,7 @@ func _close() -> void:
 	_held.visible = false
 	beat = ""
 	moment = ""
+	afar = false
 	world.ending.walk = Vector2.ZERO
 	world.ending.finish()
 	world.over = false
