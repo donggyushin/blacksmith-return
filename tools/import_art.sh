@@ -92,11 +92,16 @@ uv run -q --no-project --with pillow --with numpy python -I tools/art/night_prop
 north="$art/round-2026-12-29-north"
 uv run -q --no-project --with pillow --with numpy --with scipy python tools/art/pass_props.py "$north/land/kit" "$to/props"
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/pass_views.py "$north/land/kit" "$to"
+# 고개의 첫 저녁: 냄비를 젓고 꿀단지를 안는 토비, 그릇을 들고 먹는 세 사람, 칼을 갈다 말고 고개를 드는 주인공
+uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/supper_sheets.py
+# 붉은 안개 숲의 늑대와 거미, 둘째 저녁의 몸짓과 물건(꽂힌 대검, 걸린 냄비, 그릇)과 안개에 비치는 그림자. 에일라의 먹는 시트에 한 줄을 더하므로 supper_sheets.py 보다 뒤입니다
+uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/forest_sheets.py
+uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/tale_sheets.py
 # 붉은 안개 숲의 물건, 떨어지는 잎, 물에 뜬 낙엽과 벼랑 너머의 안개 바다. 땅은 따로 그립니다(red_forest.py)
 uv run -q --no-project --with pillow --with numpy --with scipy python tools/art/forest_props.py "$north/forest/kit" "$to/props"
 uv run -q --no-project --with pillow --with numpy --with opencv-python-headless python tools/art/forest_views.py "$to"
-# 고개의 첫 저녁: 냄비를 젓고 꿀단지를 안는 토비, 그릇을 들고 먹는 세 사람, 칼을 갈다 말고 고개를 드는 주인공
-uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/supper_sheets.py
+uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/tale_props.py
+cp "$north/evening/codex/table.png" "$to/ending/cut_table.png"
 cuts="$art/round-2026-12-22-memory-cuts"
 cp "$cuts/fix/5_smile.png" "$to/ending/cut_smile.png"
 # 우두머리의 컷은 새 생김새(C1)로 다시 그린 것입니다. 대검에 아직 불이 붙지 않은 쪽(A)을 씁니다.

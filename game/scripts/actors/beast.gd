@@ -56,6 +56,16 @@ func opens() -> bool:
 	return alive() and awake and not away and can_be_hit() and state != "reel"
 
 
+## 노릴 사람을 고를 때(Party.pick) who 를 더 멀거나 가까운 것으로 치는 몫(px). 떼로 다니는 늑대만 적습니다.
+func taste(_who: Node2D) -> float:
+	return 0.0
+
+
+## 나 말고 who 를 노리고 있는 괴물의 수.
+func rivals(who: Node2D) -> int:
+	return world.foes.filter(func(foe: Bandit) -> bool: return foe != self and foe is Beast and foe.alive() and foe.awake and (foe as Beast).prey == who).size()
+
+
 ## 예고한 공격이 닿기까지 남은 시간. 봇과 동료가 봅니다.
 func left() -> float:
 	return 0.0

@@ -100,6 +100,8 @@ func _plan(dt: float) -> Array:
 		return STILL
 	if not _mark.can_be_hit():      # 하늘에 떠 있는 것은 그것이 노리는 사람의 앞을 막아서며 기다립니다
 		return _guard(dt)
+	if Pack.lurks(_mark) and _gap(_mark) > 110.0:      # 멀리서 맴도는 늑대는 쫓아 나가지 않고 일행의 앞을 막아섭니다
+		return _hold_front(dt)
 	_side_in -= dt
 	if _side_in <= 0.0:
 		_side_in = 0.3
@@ -146,7 +148,8 @@ func _choose() -> Bandit:
 		var cost := Rules.span(foe.position - position)
 		if not foe.can_be_hit():
 			cost += 260.0
-		if foe is Beast and (foe as Beast).prey is Fellow and (foe as Beast).prey != self and Rules.span((foe as Beast).prey.position - foe.position) < 220.0:
+		cost += Pack.urgency(foe)
+		if foe is Beast and not Pack.lurks(foe) and (foe as Beast).prey is Fellow and (foe as Beast).prey != self and Rules.span((foe as Beast).prey.position - foe.position) < 220.0:
 			cost -= rules.guard
 		if _probes(foe):      # 틈을 낼 때가 됐으면 누가 치고 있든 단단한 것부터 찌르고 옵니다
 			cost -= rules.pry
@@ -169,6 +172,13 @@ func _guard(dt: float) -> Array:
 	if position.distance_to(at) < 34.0:
 		return STILL
 	return [_toward(at, dt), float(rules.speed) * 0.85]
+
+
+func _hold_front(dt: float) -> Array:
+	var at := world.party.pack.front(_mark)
+	if position.distance_to(at) < 40.0:
+		return STILL
+	return [_toward(at, dt), float(rules.speed) * clampf(position.distance_to(at) / 120.0, 0.55, 1.0)]
 
 
 func _act(dt: float) -> void:

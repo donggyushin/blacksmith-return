@@ -647,7 +647,7 @@ func blades_in(index: int) -> int:
 	return _data.fights[index].enemies.filter(func(row: Array) -> bool: return row[0] == "sword").size() if gives_up(index) else 0
 
 
-## 맵 json 에 적힌 이름의 적. chief 는 대검을 든 우두머리, chief_flail 은 철퇴를 들고 돌아온 우두머리, slime 과 goblin_knife, goblin_sling 은 길에서 만나는 몬스터, brute 와 hornet 은 북쪽 길에서 넷이 함께 싸우는 괴물입니다.
+## 맵 json 에 적힌 이름의 적. chief 는 대검을 든 우두머리, chief_flail 은 철퇴를 들고 돌아온 우두머리, slime 과 goblin_knife, goblin_sling 은 길에서 만나는 몬스터, brute 와 hornet, wolf 는 북쪽 길에서 넷이 함께 싸우는 괴물입니다.
 static func _new_foe(kind: String) -> Bandit:
 	match kind:
 		"chief":
@@ -662,6 +662,8 @@ static func _new_foe(kind: String) -> Bandit:
 			return Brute.new()
 		"hornet":
 			return Hornet.new()
+		"wolf":
+			return Wolf.new()
 	return Bandit.new()
 
 

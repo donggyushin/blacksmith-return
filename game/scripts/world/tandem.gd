@@ -61,6 +61,7 @@ func _nearest(from: Vector2, reach: float, toward: Vector2, skip: Array) -> Band
 			continue
 		if toward != Vector2.ZERO:
 			cost += absf(toward.angle_to(to)) * float(Rules.CALL.turn)
+		cost += Pack.urgency(foe, true)      # 동료를 끌고 가거나 우는 늑대에게 먼저 보냅니다
 		if cost < least:
 			least = cost
 			best = foe

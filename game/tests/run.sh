@@ -75,6 +75,8 @@ one "리드를 불러 함께 싸우기" "KILN OK" 12000 -- --map=frontier --spot
 one "넷이 함께: 걷기, 동료들의 싸움, 일으켜 세우기, 안내, 왕말벌" "ALLIES OK" 40000 -- --map=den --allies --party --spot=1300,1150 --part=walk,reed,elf,priest,help,hints,hornet & pids+=($!)
 one "넷이 함께: 리드와 에일라의 이어 치기와 회피" "ALLIES OK" 40000 -- --map=den --allies --party --spot=1300,1150 --part=chain,dodge & pids+=($!)
 one "넷이 함께: 큰 괴물" "ALLIES OK" 40000 -- --map=den --allies --party --spot=1300,1150 --part=brute & pids+=($!)
+one "넷이 함께: 늑대와 떼의 규칙" "ALLIES OK" 40000 -- --map=den --allies --party --spot=1300,1150 --part=wolf,pack & pids+=($!)
+one "안개 속에서 늑대 떼와 싸우는 봇" "ALLIES OK" 60000 -- --map=den --allies --party --spot=1300,1150 --mist=1 --foes=wolf,wolf,wolf,wolf --part=bot --tries=3 --slip=0.2 & pids+=($!)
 one "넷이 함께 싸우는 봇(칼)" "ALLIES OK" 60000 -- --map=den --allies --party --spot=1300,1150 --part=bot --tries=2 --slip=0 & pids+=($!)
 one "리드와 토비, 셋이서 싸우는 봇(대검)" "ALLIES OK" 60000 -- --map=den --allies --party=reed,priest --spot=1300,1150 --part=bot --arm=great --tries=2 --slip=0 & pids+=($!)
 one "숲에 흐르는 안개" "FOG OK" 9000 -- --map=den --fog --mist=1 --party --spot=1300,1150 & pids+=($!)

@@ -8,7 +8,7 @@ const DIR := "res://assets/characters/%s/%s.png"
 const CELL := 256
 const FOOT := Vector2(128, 200)
 ## 칸이 256 이 아닌 시트. 256 칸을 사방으로 똑같이 넓히거나 자른 것이라 발의 자리는 그만큼 옮겨집니다(tools/art/hero_great_sheets.py, chief_flail_sheets.py, monster_sheets.py).
-const CELLS := {"hero_great": 448, "chief_flail": 192, "slime": 160, "slime_small": 160, "goblin_knife": 192, "goblin_sling": 208, "orc_boss": 352, "orc_boss_bare": 352, "orc_axe": 352, "orc_club": 320, "hornet": 192}
+const CELLS := {"hero_great": 448, "chief_flail": 192, "slime": 160, "slime_small": 160, "goblin_knife": 192, "goblin_sling": 208, "orc_boss": 352, "orc_boss_bare": 352, "orc_axe": 352, "orc_club": 320, "hornet": 192, "spider": 192}
 ## 줄의 방향. 여덟 줄이면 뒤집지 않습니다(주인공은 장갑이 오른손에만 있음). 그보다 적으면 왼쪽을 뒤집어 씁니다.
 const ROWS_ALL := ["S", "SE", "E", "NE", "N", "NW", "W", "SW"]
 const ROWS_8 := ["S", "SE", "E", "NE", "N"]
@@ -22,6 +22,7 @@ uniform vec3 dye = vec3(-1.0, 1.0, 1.0);
 uniform bool line = false;
 uniform vec4 veil = vec4(0.0);
 uniform float gone = 0.0;
+uniform float hoar = 0.0;
 const vec2 BESIDE[12] = vec2[](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0), vec2(2.0, 0.0), vec2(-2.0, 0.0), vec2(0.0, 2.0), vec2(0.0, -2.0), vec2(1.0, 1.0), vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(-1.0, -1.0));
 vec3 to_hsv(vec3 c) { vec4 p = mix(vec4(c.bg, -1.0, 2.0 / 3.0), vec4(c.gb, 0.0, -1.0 / 3.0), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
 	float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-6)), d / (q.x + 1e-6), q.x); }
@@ -30,6 +31,10 @@ varying vec4 tint;
 void vertex() { tint = COLOR; }
 void fragment() { if (dye.x >= 0.0) { vec3 hsv = to_hsv(texture(TEXTURE, UV).rgb);
 		if (hsv.x > 0.472 && hsv.x < 0.695) COLOR.rgb = to_rgb(vec3(fract(hsv.x + dye.x), min(hsv.y * dye.y, 1.0), min(hsv.z * dye.z, 1.0))) * tint.rgb; }
+	if (hoar > 0.0) { vec3 c = texture(TEXTURE, UV).rgb; float hi = max(c.r, max(c.g, c.b)); float grey = dot(c, vec3(0.30, 0.59, 0.11));
+		float eye = step(0.10, c.b - c.r) * step(0.35, grey); float up = pow(clamp((grey - 0.09) / 0.62, 0.0, 1.0), 0.62);
+		float fur = clamp((0.42 - (hi - min(c.r, min(c.g, c.b))) / max(hi, 0.001)) / 0.12, 0.0, 1.0) * clamp((grey - 0.10) / 0.10, 0.0, 1.0);
+		COLOR.rgb = mix(mix(c, mix(vec3(0.30, 0.33, 0.42), vec3(0.96, 0.98, 0.99), up), fur * hoar), mix(vec3(0.78, 0.36, 0.06), vec3(1.0, 0.86, 0.38), up), eye * hoar) * tint.rgb; }
 	COLOR.rgb = COLOR.rgb * (1.0 + 1.6 * flash) + vec3(0.42, 0.36, 0.28) * flash;
 	float rim = (1.0 - texture(TEXTURE, UV + vec2(0.0, -3.0) * TEXTURE_PIXEL_SIZE).a) + 0.4 * (1.0 - texture(TEXTURE, UV + vec2(0.0, -7.0) * TEXTURE_PIXEL_SIZE).a);
 	COLOR.rgb = COLOR.rgb * (1.0 + 0.9 * lit * vec3(1.0, 0.55, 0.3)) + vec3(2.4, 1.1, 0.35) * min(rim, 1.0) * lit;
@@ -255,9 +260,19 @@ func outline(on := true) -> void:
 	(_sprite.material as ShaderMaterial).set_shader_parameter("line", on)
 
 
+## 하얗게 센 털의 정도 0~1. 채도가 낮은 점(털)만 서리처럼 하얗게 바꾸고, 푸른 눈은 호박색으로 바꿉니다. 붉은 입과 검은 윤곽은 그대로입니다(늙은 늑대. 시트를 따로 두지 않음).
+func hoar(amount: float) -> void:
+	(_sprite.material as ShaderMaterial).set_shader_parameter("hoar", amount)
+
+
 ## 앞쪽(화면 위)의 불빛을 받는 정도. 윤곽 위쪽이 주황으로 밝아집니다.
 func light(amount: float) -> void:
 	(_sprite.material as ShaderMaterial).set_shader_parameter("lit", amount)
+
+
+## 지금 좌우를 뒤집어 그리고 있는지. 그림 안의 자리(눈)를 찾을 때 씁니다.
+func flipped() -> bool:
+	return _sprite.flip_h
 
 
 ## 지금 그린 모습과 똑같은 칸을 똑같은 자리에 그리게 합니다(달아오른 칼날처럼 위에 겹쳐 그리는 그림).
