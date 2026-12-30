@@ -96,6 +96,8 @@ uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/a
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/supper_sheets.py
 # 붉은 안개 숲의 늑대와 거미, 둘째 저녁의 몸짓과 물건(꽂힌 대검, 걸린 냄비, 그릇)과 안개에 비치는 그림자. 에일라의 먹는 시트에 한 줄을 더하므로 supper_sheets.py 보다 뒤입니다
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/forest_sheets.py
+# 그 숲에서 늑대에게 끌려가는 두 사람과 거미줄에 감긴 네 사람. 늑대의 입이 있는 자리(wolf/jaws.json)도 함께 적습니다
+uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/caught_sheets.py
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/tale_sheets.py
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/tale_props.py
 cp "$north/evening/codex/table.png" "$to/ending/cut_table.png"
