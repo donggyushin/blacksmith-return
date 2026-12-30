@@ -1,6 +1,6 @@
 # 북쪽 길 (첫 마을 → 얼어붙은 호수)
 
-북쪽 길의 해 보기, 짜임, 만드는 방법을 모은 문서입니다. 무엇을 만드는지와 정한 것은 `GAME_DESIGN.md` 4.7.5 와 14장의 77번부터에 있습니다. 북쪽 길을 고칠 때만 읽으면 됩니다.
+북쪽 길의 첫날과, 넷이 함께 싸우는 법의 해 보기, 짜임, 만드는 방법을 모은 문서입니다. 둘째 날은 `docs/north_road_day2.md` 입니다. 무엇을 만드는지와 정한 것은 `GAME_DESIGN.md` 4.7.5 와 14장의 77번부터에 있습니다. 북쪽 길을 고칠 때만 읽으면 됩니다.
 
 그림 폴더의 `round-2026-12-29-north/` 에 첫날의 모든 것이 있습니다: 대본 `SCRIPT.md`(★ 이 기획자가 보고 좋다고 한 줄), 장면의 짜임 `DOC_scenes.md`, 땅 `DOC_land.md`, 싸움 `DOC_party.md`, 고른 괴물 `CHOSEN.md`, 그림을 뽑은 방법 `pixellab/NOTES.md`.
 
@@ -99,7 +99,7 @@
 - 왕말벌은 넷이 함께 싸우는 법을 익히는 쉬운 싸움입니다. 넷 가운데 둘만 남으면 벌집에서 셋이 더 나옵니다(`more`). 넷뿐이면 봇이 8초쯤에 끝내서, 내리꽂힐 때 치는 것과 쏘인 독을 익힐 새가 없었습니다.
 - 칼을 뽑는 장면이 끝나면 바로 조작이 돌아오고 3.2초(`GAP`) 동안 틈이 열려 있습니다. 그 틈에 들어간 플레이어의 첫 칼은 한 번만 네 배(`FIRST`)로 들어갑니다. 동료들은 그동안 1.1초 기다립니다(`STAND_BACK`).
 - 리드는 이 장면 뒤로 싸움이 시작되면 칼을 뽑습니다. 이미 뽑은 모습으로 두는 것은 `FellowReed.bare(true)` 입니다.
-- 장면을 고칠 때 쓰는 도구(`unsheathe.gd`): `_view(가운데, 크기, 초)` 카메라, `_pose(사람, 동작, 첫 장, 장 수, 빠르기, 되돌아갈 장)` 몸짓, `_glide` 미끄러지듯 옮기기, `_put` 그 자리에 세우기, `_send` 와 `_walk_to` 걸려 보내기, `_pass(초, run, 넘기지 못하게)` 기다리기. 기다리는 줄은 늘 `if not await ...: return` 으로 씁니다. 그러지 않으면 "처음부터"를 고른 뒤에 앞의 장면이 끼어듭니다. 눌러서 넘기면 사람이 아직 오는 중일 수 있으므로, 다음 대목을 시작할 때 `_put` 으로 자리를 맞춥니다(`--part=skip` 이 봄).
+- 장면을 고칠 때 쓰는 도구(`drama.gd`. `unsheathe.gd` 가 이어받고, 둘째 날의 `sack.gd` 와 함께 씀): `_view(가운데, 크기, 초)` 카메라, `_pose(사람, 동작, 첫 장, 장 수, 빠르기, 되돌아갈 장)` 몸짓, `_glide` 미끄러지듯 옮기기, `_put` 그 자리에 세우기, `_send` 와 `_walk_to` 걸려 보내기, `_pass(초, run, 넘기지 못하게)` 기다리기. 기다리는 줄은 늘 `if not await ...: return` 으로 씁니다. 그러지 않으면 "처음부터"를 고른 뒤에 앞의 장면이 끼어듭니다. 눌러서 넘기면 사람이 아직 오는 중일 수 있으므로, 다음 대목을 시작할 때 `_put` 으로 자리를 맞춥니다(`--part=skip` 이 봄).
 - 함께 쓰는 것: `world.howl(입의 자리, 쪽)` 은 울부짖는 소리의 물결, `world.blow` 는 바람에 날리는 잎, `Prop.tilt` 는 나무 기울이기, `cast_shadow.gdshader` 는 몸의 모습 그대로 눕는 그림자입니다. `Sound.play` 의 넷째 값은 소리의 앞을 건너뛰는 초입니다(나무가 땅에 닿는 순간에 맞출 때).
 
 ### 걸으며 나누는 말과 야영
@@ -133,11 +133,6 @@
 - 둘째 저녁(전설을 들려주는 토비, 밥을 짓는 모루)의 몸짓은 `tale_sheets.py`, 그 물건은 `tale_props.py` 입니다. 장작에 꽂힌 대검(`stuck_great`)과 걸린 냄비(`hung_pot`)는 발이 모두 모닥불의 자리라, 셋을 같은 자리에 놓으면 맞습니다. 대검은 주인공의 대검과 같은 여덟 색이라 `hot_blade.gdshader` 를 그대로 입혀 달아오르게 합니다(손잡이 (24,32), 칼끝 (93,127)). 안개에 비치는 그림자는 `assets/shades/` 이고 codex 가 그린 것(그림 폴더의 `round-2026-12-29-north/evening/codex/`)을 절반으로 줄인 것입니다.
 - 이미 있는 두 자세를 처음과 끝 그림으로 주고 사이를 채워 뽑으면(`animate_image_pixminimax`) 앞뒤 동작과 그대로 이어지고 몸이 돌지 않습니다(리드의 칼 뽑기, 북쪽 찌르기). 다른 자세로 되풀이하는 동작은 그 자세의 상태(`create_character_state`)를 하나 만들어 거기서 뽑습니다.
 
-## 6. 둘째 날 「붉은 안개 숲」 (`red_forest`. 만드는 중)
+## 6. 둘째 날 「붉은 안개 숲」 (`red_forest`)
 
-첫날의 북쪽 끝과는 아직 잇지 않았습니다. 숲만 해 보기: `godot --path game -- --map=red_forest --both`
-
-- 땅의 표는 `tools/art/red_forest.py`, 물건은 `forest_props.py`, 절벽 너머의 안개의 바다는 `forest_views.py` 입니다. 표만 고쳤으면 `red_forest.py x y --tell game/assets/map` 으로 1초 만에 끝납니다. 앞으로 싸우고 이야기할 자리는 그 파일의 `LATER` 에 있습니다.
-- 안개는 `scripts/world/mist.gd` 입니다(쓰는 방법은 그 파일의 맨 위). 맵의 짙기는 맵 json 의 `mist`, 싸우는 동안의 짙기는 싸움의 `mist` 이고, `mist_in` 을 적은 자리에 들어서면 싸움이 시작되기 전부터 짙어집니다. 눈이 빛나는 적(`eyes`)은 아주 묻혀도 옅은 그림자가 남습니다(`SHADOW`).
-- 싸움의 표는 `tools/art/red_fights.py` 입니다. 지금은 첫 빈터의 늑대 넷(하나는 늙은 우두머리)뿐입니다. 난이도 재기: `./game/tests/godot.sh --headless --path game --fixed-fps 60 -- --map=red_forest --party --both --allies --part=bot --tries=6 --slip=0.35 --arm=sword --foes=wolf,wolf,wolf,wolf:old --spot=4300,4560`
-- 모닥불이 안개에 비추는 그림자 인형극(둘째 저녁의 전설)은 `scripts/world/shade_play.gd` 의 `ShadePlay` 입니다. 맵을 열 때 `setup(world, 모닥불의 자리)` 를 부르고 `teller` 에 이야기꾼을 적은 뒤, 대목마다 `cue("rise")` 처럼 부릅니다(대목의 목록은 그 파일의 맨 위). 카메라는 모닥불에서 (30, -260), 크기 0.9 에 두어야 위의 검은 띠에 걸리지 않습니다. 인형은 모두 380px 보다 작아야 합니다.
+`docs/north_road_day2.md` 에 있습니다. 거기에서 만들었지만 첫날과 다른 맵에서도 쓰는 것: 장면의 바탕 `drama.gd`(싸움의 앞뒤에 나오는 장면), 안개 `mist.gd`, 사람이 비치는 거울 못 `mirror.gd`, 이야기의 틀에 더한 칸(`town.gd` 의 `blend`, `words`, `mist`, `profile`), 연출의 코드를 옮긴 뒤 견주는 `tests/same_play.sh`.

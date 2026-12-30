@@ -188,6 +188,7 @@ func _health() -> void:
 	_text(where + Vector2(_strong.get_string_size(now, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 5.0, 0).round(), "/ %d" % int(Rules.HERO.hp), 13, Color(INK, 0.72))
 	if world.party.on():
 		_mates()
+		_astray()
 	elif world.guest:
 		_mate()
 
@@ -249,6 +250,32 @@ func _mates() -> void:
 		_face.draw_rect(bar.grow(1.0), Color(0.05, 0.03, 0.05, 0.78))
 		_face.draw_rect(Rect2(bar.position, Vector2(roundf(bar.size.x * part), bar.size.y)), color)
 		_face.draw_rect(Rect2(bar.position, Vector2(roundf(bar.size.x * part), 1)), Color(1, 1, 1, 0.35))
+
+
+## 끌려가거나, 거미줄에 감기거나, 주저앉은 동료가 화면 밖에 있으면 그쪽 가장자리에 그 사람의 초상화를 띄웁니다. 붉은 세모가 있는 쪽을 가리킵니다.
+func _astray() -> void:
+	var size := _face.size
+	var seen := _face.get_global_transform_with_canvas().affine_inverse() * world.get_global_transform_with_canvas()
+	for mate in world.party.mates:
+		if mate.mode not in ["dragged", "down"] and not world.party.bound(mate):
+			continue
+		var at: Vector2 = seen * (mate.position + Vector2(0, -48))
+		if Rect2(Vector2.ZERO, size).grow(-10.0).has_point(at):
+			continue
+		var edge := at.clamp(Vector2(40, 40), size - Vector2(40, 40))
+		if edge.x < 290.0 and edge.y < 214.0:      # 왼쪽 위의 체력 칸과 오른쪽 아래의 단축 칸을 비켜 갑니다
+			edge = Vector2(290, edge.y) if at.y < 40.0 else Vector2(edge.x, 214)
+		elif edge.x > size.x - 330.0 and edge.y > size.y - 270.0:
+			edge = Vector2(size.x - 330.0, edge.y) if at.y > size.y - 40.0 else Vector2(edge.x, size.y - 270.0)
+		edge = edge.round()
+		var beat := 0.5 + 0.5 * sin(world.clock * 9.0)
+		var red := Color("e8483a").lerp(Color("ffb09a"), beat * 0.6)
+		var way := (at - edge).normalized() if at != edge else Vector2.UP
+		var tip := edge + way * (34.0 + 3.0 * beat)
+		_face.draw_circle(edge, 25.0, Color(0.05, 0.03, 0.05, 0.62), true, -1.0, true)
+		_face.draw_arc(edge, 24.0, 0.0, TAU, 32, red, 2.0, true)
+		_face.draw_colored_polygon(PackedVector2Array([tip, tip - way * 10.0 + way.orthogonal() * 8.0, tip - way * 10.0 - way.orthogonal() * 8.0]), red)
+		_middle("plate_" + mate.id, edge, Color.WHITE)
 
 
 ## 우두머리나 큰 괴물의 체력. 싸우는 동안 화면 위 가운데에 보입니다. 아직 임시 그림이라 네모로 그립니다.

@@ -13,7 +13,6 @@ const GLOW := {false: Color("4fb8ff"), true: Color("ffab2e")}      # 눈빛. 늙
 const LAPS := {"run": 210.0, "prowl": 116.0}      # 한 바퀴에 가는 거리
 const BITES := "res://assets/characters/wolf/jaws.json"      # 끌고 가는 장마다의 이빨의 자리(tug)와, 끌려가는 그림의 줄마다 물린 발목의 자리(ankle). tools/art/caught_sheets.py
 const LEAP_HIGH := 24.0
-const SPREAD := 0.75     # 맴도는 늑대끼리 이만큼은 떨어져 섭니다(라디안)
 ## 쓰러지고, 누워 있고, 일어나고, 달아나며 사라지는 시간.
 const BEATEN := {"fall": 0.62, "lie": 0.8, "rise": 0.5, "run": 1.2}
 
@@ -33,9 +32,9 @@ var shut := false:
 			_show(0.0)
 ## 함께 뛰는 무리(Pack._surround 의 표). 혼자면 비어 있습니다.
 var gang := {}
-var _spin := 1.0          # 맴도는 쪽
-var _far_in := 0.0
-var _ring := 330.0        # 지금 맴도는 자리까지의 거리
+## 떨어져 있는 사람을 끌고 가려고 나섰는지(Pack._snatch). 조금만 떨어져 있어도 물고 가고, 동료가 잘 읽지 못합니다.
+var greedy := false
+var _met := false         # 맴돌기 시작했는지
 var _hurry := false       # 맴도는 자리로 달려가는 중인지
 var _stare := 0.0         # 멈춰 서서 노려보는 남은 시간(음수면 다음에 멈출 때까지)
 var _feints := false      # 이번에는 속일 셈인지
@@ -86,7 +85,6 @@ func setup(world_: Fight, kind_: String) -> void:
 	if old:
 		figure.hoar(1.0)
 	var luck := fmod(position.x * 0.37 + position.y * 0.61, 1.0)
-	_spin = 1.0 if luck < 0.5 else -1.0
 	_breath = luck * 3.0
 	_stare = -1.0 - luck * 2.0
 	_howl_in = rules.old.first
@@ -137,6 +135,10 @@ static func ankle(row: int) -> Vector2:
 ## 일행에게서 떨어진 사람일수록 가까운 것으로 칩니다. 무리의 앞에 선 주인공도 조금 더 봅니다.
 func taste(who: Node2D) -> float:
 	return -(float(rules.hero) if who == world.hero else 0.0) - clampf(world.party.pack.alone(who) - float(rules.flock), 0.0, 420.0) * float(rules.stray)
+
+
+func sly() -> float:
+	return rules.sly if greedy else 1.0
 
 
 ## 맴도는 늑대는 아직 아무도 노리지 않습니다.
@@ -233,12 +235,17 @@ func _live(dt: float) -> void:
 		"low":
 			if t >= _rest:
 				_leave()
+			elif not _snapping and t > float(rules.blind) and _bolt_in <= 0.0 and _sees_heavy():      # 느린 대검은 보고 피합니다. 내려앉을 자리에 미리 휘둘러 두면 맞습니다
+				_bolt(world.hero.position)
 		"hop":
 			var x := clampf(t / float(rules.hop_time), 0.0, 1.0)
 			position = _from.lerp(_to, x * (2.0 - x))
 			air = 20.0 * 4.0 * x * (1.0 - x)
 			if x >= 1.0:
-				_leave()
+				if world.party.pack.holds(gang) and world.party.up(prey):      # 차례를 기다리다가 물러났으면 도로 제자리에 섭니다
+					enter("stalk")
+				else:
+					_leave()
 		"drag":
 			_tow(dt)
 		"howl":
@@ -265,6 +272,7 @@ func _live(dt: float) -> void:
 ## 하던 것을 마치고 물러나 다시 맴돕니다.
 func _leave() -> void:
 	gang = {}
+	greedy = false
 	_feints = false
 	_twice = false
 	_snapping = false
@@ -272,11 +280,11 @@ func _leave() -> void:
 	locked = false
 	_hits = 0
 	_hurry = true
-	seat = Rules.ground(position - world.party.pack.hub()).angle()
+	seat = Pack.side(world.party.pack.hub(), position)
 	enter("idle")
 
 
-## 사람들의 둘레를 맴돕니다. 서로 고르게 떨어져 돌고, 이따금 멈춰 서서 노려보며, 다가오는 사람은 물거나 피합니다.
+## 사람들의 둘레를 맴돕니다. 떼가 나눠 준 자리(Pack.post)로 벌려 서서 함께 돌고, 이따금 멈춰 서서 노려보며, 다가오는 사람은 물거나 피합니다.
 func _circle(dt: float) -> void:
 	var pack := world.party.pack
 	var near := _nearest()
@@ -289,33 +297,27 @@ func _circle(dt: float) -> void:
 			Sound.play("wolf_howl" if Sound.has("wolf_howl") else "brute_groan", 0.0, 0.0)
 			return
 	var hub := pack.hub()
+	if not _met:
+		_met = true
+		seat = Pack.side(hub, position)
+	var off := angle_difference(seat, pack.post(self))
 	_stare -= dt
 	if _stare < -2.6:
 		_stare = randf_range(0.5, 1.1)
-	if not _hurry and _stare > 0.0:
+	if not _hurry and _stare > 0.0 and absf(off) < 0.4:
 		_turn_to(near.position - position, 7.0 * dt)
 		return
-	for other in pack.wolves():
-		if other != self and other.lurking():
-			var gap_ := angle_difference(seat, other.seat)
-			if absf(gap_) < SPREAD:
-				seat -= signf(gap_ if gap_ != 0.0 else _spin) * (SPREAD - absf(gap_)) * 1.6 * dt
-	seat += dt * _spin * float(rules.speed) * float(rules.prowl) / maxf(_ring, 200.0)
-	var way := Vector2.from_angle(seat)
-	_far_in -= dt
-	if _far_in <= 0.0:
-		_far_in = 0.15
-		_ring = pack.ring(hub, way)
-		var ahead := hub + Rules.screen(Vector2.from_angle(seat + _spin * 0.35)) * _ring
-		if world.settle(ahead).distance_to(ahead) > 90.0 or not world.open_line(hub, ahead):      # 벽이 가까우면 트인 쪽으로 되돌아 돕니다
-			_spin *= -1.0
-	var spot := world.settle(hub + Rules.screen(way) * _ring)
-	var off := position.distance_to(spot)
-	if off > 150.0:
+	var far := pack.room(seat)
+	var lap := float(rules.speed) / maxf(far, 200.0) * dt      # 달려서 이 프레임에 돌 수 있는 각도
+	var slow: float = lap * rules.prowl
+	seat += clampf(off, -lap if off < -0.3 else -slow, lap if off > 0.3 else slow)
+	var spot := world.settle(hub + Rules.screen(Vector2.from_angle(seat)) * far)
+	var gone := position.distance_to(spot)
+	if gone > 150.0:
 		_hurry = true
-	elif off < 40.0:
+	elif gone < 40.0:
 		_hurry = false
-	_go(dt, spot, 1.0 if _hurry else rules.prowl)
+	_go(dt, spot, 1.0 if _hurry else maxf(rules.prowl, minf(gone / 90.0, 1.0)))
 
 
 ## 가장 가까이 선 사람. 없으면 null.
@@ -409,11 +411,14 @@ func hunt(gang_: Variant, feints: bool) -> void:
 
 ## 뛸 자리로 다가갑니다. 무리로 나섰으면 모두 제자리에 설 때까지 기다렸다가 함께 웅크립니다.
 func _close_in(dt: float) -> void:
-	if not world.party.up(prey) or t > 2.6:
+	if not world.party.up(prey) or t > (2.6 if not gang.get("turns", false) else float(rules.siege) + 1.0):
 		_leave()
 		return
 	gang.t = float(gang.get("t", 0.0))
 	var angle := Rules.ground(position - prey.position).angle()
+	if gang.get("turns", false):
+		_wait_turn(dt)
+		return
 	var together: bool = gang.has("wolves")
 	if together:
 		angle = float(gang.base) + TAU * (gang.wolves as Array).find(self) / (gang.wolves as Array).size()
@@ -442,6 +447,31 @@ func _close_in(dt: float) -> void:
 		_go(dt, spot, 1.0)
 	else:
 		_turn_to(prey.position - position, 9.0 * dt)
+
+
+## 한 사람을 에워싸고 돌며 차례를 기다립니다(차례는 Pack._conduct 가 정함). 차례가 되면 뛰고, 코앞까지 온 사람은 그 자리에서 물며, 대검을 치켜드는 것을 보면 깡충 물러났다가 돌아옵니다.
+func _wait_turn(dt: float) -> void:
+	if _bolt_in <= 0.0 and _sees_heavy():
+		_bolt(world.hero.position)
+		return
+	var angle := float(gang.base) + TAU * (gang.wolves as Array).find(self) / (gang.wolves as Array).size()
+	var spot := world.settle(Pack.stand(prey, angle, true))
+	var gone := position.distance_to(spot)
+	var d := Rules.span(prey.position - position)
+	if gone < 60.0:
+		gang.ready[self] = true
+	if gang.next == self:
+		if d > rules.near and d < rules.reach and world.open_line(position, prey.position) and world.party.clear_of(self, prey, float(rules.warn) + float(rules.dive) * 0.6):
+			gang.from = prey.position
+			_brace()
+			return
+		if d <= rules.near and _snap_in <= 0.0 and world.party.clear_of(self, prey, rules.snap.warn):
+			_snapping = true
+			_snap_in = randf_range(rules.snap.every[0], rules.snap.every[1])
+			gang.from = prey.position
+			_brace()
+			return
+	_go(dt, spot, 1.0 if gone > 70.0 else rules.prowl)
 
 
 ## 겨누며 웅크립니다.
@@ -545,7 +575,7 @@ func _fly() -> void:
 	if x >= 1.0:
 		locked = false
 		world.dust(position, 5)
-		if _twice and world.party.up(prey) and Rules.span(prey.position - position) < rules.reach:      # 내려앉자마자 돌아서서 한 번 더 뜁니다
+		if _twice and world.party.up(prey) and Rules.span(prey.position - position) < rules.reach and world.party.clear_of(self, prey, float(rules.warn) + float(rules.dive) * 0.6):      # 내려앉자마자 돌아서서 한 번 더 뜁니다
 			_twice = false
 			facing = (prey.position - position).normalized() if prey.position != position else facing
 			_brace()
@@ -602,7 +632,7 @@ func _grab(who: Fellow) -> void:
 
 ## 문 사람을 끌고 갈지: 일행에게서 떨어져 있는 토비나 에일라이고, 다른 늑대가 끌고 가는 중이 아닐 때만입니다. 리드는 제 칼로 뿌리칩니다.
 func _carries_off(who: Node2D) -> bool:
-	return (who is Fellow and (who as Fellow).id != "reed" and (who as Fellow).standing() and world.party.pack.alone(who) > float(rules.alone)
+	return (who is Fellow and (who as Fellow).id != "reed" and (who as Fellow).standing() and world.party.pack.alone(who) > float(rules.pluck if greedy else rules.alone)
 			and not world.party.pack.wolves().any(func(one: Wolf) -> bool: return one != self and (one.state == "drag" or one._catch != null)))
 
 
