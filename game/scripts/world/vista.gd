@@ -12,7 +12,7 @@ extends Node2D
 ##            풍경은 한 번에 바뀌므로, 경계는 절벽 너머가 화면에 하나도 보이지 않는 곳에 둡니다.
 ##   picture  그림의 이름. 강물은 <이름>_river.png 이고, 적지 않으면 valley 입니다
 ##   mill     [x, y] 그림 속 풍차의 축. 날개(<이름>_sails.png)가 돕니다          smoke    [[x, y, 크기], ...] 그림 속에서 연기가 오르는 굴뚝의 끝
-##   mist     안개의 진하기. 1 이 보통
+##   mist     안개의 진하기. 1 이 보통                  dry      true 이면 강물 그림이 없는 풍경입니다(안개의 바다)
 ##   north    아래로 내려다보는 그림 대신 지평선까지 트인 북쪽의 풍경을 보입니다(horizon.gd 의 표)
 
 const PICTURE := "res://assets/map/%s.webp"
@@ -65,7 +65,9 @@ static func files(rules: Dictionary) -> PackedStringArray:
 		if view.has("north"):
 			out.append_array(Horizon.files())
 		else:
-			out.append_array([PICTURE % view.picture, RIVER % view.picture])
+			out.append(PICTURE % view.picture)
+			if not view.get("dry", false):
+				out.append(RIVER % view.picture)
 			if view.has("mill"):
 				out.append(SAILS % view.picture)
 	return out
@@ -141,7 +143,9 @@ func _show(view: Dictionary) -> void:
 	var far: Variant = view.get("far", FAR)
 	_far = Vector2(far[0], far[1]) if far is Array else Vector2(far, far)
 	_land.texture = load(PICTURE % name_)
-	_river.texture = load(RIVER % name_)
+	_river.visible = not view.get("dry", false)
+	if _river.visible:
+		_river.texture = load(RIVER % name_)
 	_homes.visible = name_ == "valley"
 	_mill.visible = view.has("mill")
 	if _mill.visible:

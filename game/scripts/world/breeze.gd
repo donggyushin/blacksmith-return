@@ -3,7 +3,8 @@ extends Node2D
 ## 바람에 실려 떠다니는 것들(맵 json 의 breeze)과, 그 위로 지나가는 구름 그림자·햇살. 여행길을 살아 있게 하는 장식이고 놀이에는 닿지 않습니다.
 ##
 ## 맵 json: "breeze": [{"kind": "spore", "in": [x, y, 너비, 높이]}, ...]. 뒤에 적은 자리가 앞의 것을 덮습니다. 종류:
-##   spore 버섯에서 피어오르는 빛나는 홀씨, petal 꽃잎, pollen 볕에 반짝이는 꽃가루, sky 절벽 너머로 하늘이 보이는 자리(아무것도 떠다니지 않음).
+##   spore 버섯에서 피어오르는 빛나는 홀씨, petal 꽃잎, pollen 볕에 반짝이는 꽃가루, sky 절벽 너머로 하늘이 보이는 자리(아무것도 떠다니지 않음),
+##   leaf 우듬지에서 팔랑이며 떨어져 땅에 눕는 붉은 잎, shine 그 잎에 비스듬한 햇살까지 드는 자리(거울 못), snag 거미줄에 걸려 허공에 멈춘 잎(거미의 숲).
 ## 나비는 petal 과 pollen 의 자리에, 비스듬한 햇살은 spore 의 자리(숲)에만 있습니다. 저마다 정해진 넓이마다 되풀이되는 무늬이고 화면에 보이는 것만 그리므로(_spots), 맵이 넓거나 카메라가 물러나도 됩니다.
 ## 밤에는(night) 모두 쉬고 반딧불이가 날아다니며, 이른 아침에는(dawn) 어디에나 비스듬한 햇살이 들고 옅은 안개가 낍니다(world/camp.gd).
 
@@ -22,6 +23,11 @@ const HAZE := 6           # 아침 안개
 const SPORE := [Color("ffdf9a"), Color("a6f2e4"), Color("ffc9b0")]
 const PETAL := [Color("ffd3e0"), Color("ffb7cd"), Color("fff3f6")]
 const POLLEN := [Color("fff2b8"), Color("ffffff")]
+const LEAFY := ["leaf", "shine"]
+const LEAF := 24          # 잎의 시트(assets/map/leaves.png. tools/art/forest_props.py)의 한 칸. 줄은 잎의 종류, 칸은 뒤집히는 차례입니다
+const FALLING := 54       # 떨어지는 잎
+const SNAGGED := 30       # 허공에 멈춘 잎
+const LAND := 0.76        # 한 바퀴 가운데 땅에 닿는 때. 그 뒤에는 누워 있다가 흐려집니다
 const COATS := [[Color("ffb347"), Color("fff0c9")], [Color("8fd3ff"), Color("eaf8ff")], [Color("ffffff"), Color("ffe6f0")], [Color("f58fb1"), Color("ffe0ea")]]
 
 var _zones: Array = []
@@ -50,6 +56,9 @@ var _flies: Array[Dictionary] = []
 var _glows := Node2D.new()
 var _haze: Array[Dictionary] = []
 var _mist := Node2D.new()
+var _leaves: Array[Dictionary] = []
+var _snags: Array[Dictionary] = []
+var _sheet: Texture2D      # 잎의 시트. 잎이 지는 맵에서만 읽습니다
 var _seen := Rect2()
 var _t := 0.0
 
@@ -81,6 +90,13 @@ func setup(zones: Array) -> void:
 		_haze.append({"seat": Vector2(dice.randf() * BANK.x, 260.0 * i + dice.randf() * 120.0), "picture": load("res://assets/map/mist_%s.png" % ["b", "c", "a"][i % 3]), "flip": i % 2 == 1})
 	_mist.draw.connect(_morning_mist)
 	add_child(_mist)
+	if zones.any(func(zone: Dictionary) -> bool: return zone.kind in LEAFY or zone.kind == "snag"):
+		_sheet = load("res://assets/map/leaves.png")
+		var kinds := _sheet.get_height() / LEAF
+		for i in FALLING:
+			_leaves.append({"seat": Vector2(dice.randf(), dice.randf()) * TILE, "sec": dice.randf_range(9.0, 15.0), "turn": dice.randf(), "tall": dice.randf_range(300.0, 520.0), "row": dice.randi() % kinds, "sway": dice.randf_range(16.0, 38.0), "beat": dice.randf_range(1.5, 2.9), "done": -1})
+		for i in SNAGGED:
+			_snags.append({"seat": Vector2(dice.randf(), dice.randf()) * TILE, "tall": dice.randf_range(46.0, 230.0), "turn": dice.randf() * TAU, "row": dice.randi() % kinds, "cell": dice.randi() % 8})
 
 
 ## seen 은 지금 화면에 보이는 맵의 자리(Fight.shown).
@@ -142,6 +158,52 @@ func _draw() -> void:
 		for at in _spots(wing.seat + way):
 			if kind_at(at - way) in ["petal", "pollen"]:
 				_butterfly(at, wing.coat, fposmod(_t * 9.0 * wing.pace + wing.turn, 2.0) < 1.0)
+	if _sheet:
+		_fall()
+		_hang()
+
+
+## 우듬지에서 떨어지는 잎. 좌우로 흔들리며 내려와 제 그림자에 닿고, 잠깐 누워 있다가 흐려집니다. 바퀴마다 다른 자리에 떨어집니다.
+func _fall() -> void:
+	var pond: Mirror = get_parent().mirror
+	for leaf in _leaves:
+		var gone: float = _t / leaf.sec + leaf.turn
+		var turn := floori(gone)
+		var part := gone - turn
+		var air := 1.0 - minf(part / LAND, 1.0)
+		var wave := sin(part * leaf.beat * TAU + leaf.turn * 9.0)
+		var off := Vector2(wave * leaf.sway * (0.3 + 0.7 * air) - 80.0 * air, -leaf.tall * air - absf(wave) * 7.0 * air)
+		var much := smoothstep(0.0, 0.07, part) * (1.0 - smoothstep(0.90, 1.0, part))
+		var cell := 0 if air <= 0.0 else int(fposmod(part * leaf.beat * 6.0 + leaf.turn * 8.0, 8.0))
+		var landed: bool = air <= 0.0 and leaf.done != turn
+		if landed:
+			leaf.done = turn
+		for at in _spots(leaf.seat + Vector2(turn * 0.618034, turn * 0.754877) * TILE, Vector2(90.0, leaf.tall + 40.0)):
+			if not kind_at(at) in LEAFY:
+				continue
+			if landed and pond:
+				pond.ring(at)
+			if air > 0.0:
+				draw_rect(Rect2((at + Vector2(off.x * 0.4 - 4.0, -1.0)).round(), Vector2(8, 3)), Color(0.05, 0.02, 0.05, 0.26 * (1.0 - air) * much))
+			_leaf(at + off, leaf.row, cell, much)
+
+
+## 거미줄에 걸려 허공에 멈춘 잎. 가는 실에 매달려 아주 조금씩 흔들립니다.
+func _hang() -> void:
+	for leaf in _snags:
+		var sway := sin(_t * 0.8 + leaf.turn) * 2.0
+		for at in _spots(leaf.seat, Vector2(30.0, 380.0)):
+			if kind_at(at) != "snag":
+				continue
+			var spot: Vector2 = (at + Vector2(sway, -leaf.tall)).round()
+			for k in 5:
+				draw_rect(Rect2(spot + Vector2(-sway * k * 0.2, -26.0 * (k + 1)).round(), Vector2(1, 26)), Color(1.0, 0.98, 0.96, 0.30 - 0.055 * k))
+			draw_rect(Rect2((at - Vector2(4, 1)).round(), Vector2(8, 3)), Color(0.05, 0.02, 0.05, 0.12))
+			_leaf(spot, leaf.row, leaf.cell, 1.0)
+
+
+func _leaf(at: Vector2, row: int, cell: int, much: float) -> void:
+	draw_texture_rect_region(_sheet, Rect2((at - Vector2(LEAF, LEAF) * 0.5).round(), Vector2(LEAF, LEAF)), Rect2(cell * LEAF, row * LEAF, LEAF, LEAF), Color(1.0, 1.0, 1.0, much))
 
 
 func _mote(kind: String, at: Vector2, mote: Dictionary) -> void:
@@ -217,7 +279,7 @@ func _butterfly(at: Vector2, coat: Array, open: bool) -> void:
 		draw_rect(Rect2(at + Vector2(2, -4), Vector2(2, 8)), coat[0].darkened(0.12))
 
 
-## 숲에 비스듬히 드는 햇살. 낮에는 그늘진 숲에만 있고, 이른 아침에는 어디에나 듭니다. 화면의 위쪽 끝에서 들어와 아래로 옅어지고, 카메라가 물러나면 그만큼 길어집니다.
+## 숲에 비스듬히 드는 햇살. 낮에는 그늘진 숲과 거울 못에만 있고, 이른 아침에는 어디에나 듭니다. 화면의 위쪽 끝에서 들어와 아래로 옅어지고, 카메라가 물러나면 그만큼 길어집니다.
 func _sunbeams() -> void:
 	if aloft:
 		return
@@ -227,7 +289,7 @@ func _sunbeams() -> void:
 		var luck := fposmod(sin(k * 91.7) * 437.5, 1.0)
 		var x := k * 330.0 + luck * 190.0
 		var top := Vector2(x, _seen.position.y - 20.0)
-		var woods := kind_at(Vector2(clampf(x - 200.0, 0.0, INF), _seen.get_center().y)) == "spore"
+		var woods := kind_at(Vector2(clampf(x - 200.0, 0.0, INF), _seen.get_center().y)) in ["spore", "shine"]
 		if luck < 0.28 or not (woods or dawn > 0.0):
 			continue
 		var power := ((0.5 + 0.5 * sin(_t * 0.35 + k * 1.9)) * 0.075 + 0.05) * (1.0 - night if woods else 1.5 * dawn)

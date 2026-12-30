@@ -21,13 +21,14 @@
 | `amberlight.ogg` | [Amberlight](https://www.scottbuckley.com.au/library/amberlight/) | Scott Buckley | 첫 마을의 첫날 저녁, 장부로 오해가 풀린 뒤. **제안, 듣지 않음** | CC BY 4.0 | 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0 끝 278 겹침 4.8) |
 | `the_long_way_home.ogg` | [The Long Way Home](https://www.scottbuckley.com.au/library/the-long-way-home/) | Scott Buckley | 첫 마을의 밤, 되찾은 칼을 한 자루씩 벽에 거는 장면. **제안, 듣지 않음** | CC BY 4.0 | 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0 끝 161.5 겹침 8) |
 | `childhood.ogg` | [Childhood](https://www.scottbuckley.com.au/library/childhood/) | Scott Buckley | 들꽃 고개의 첫날 밤, 모닥불 곁에서 칼을 가는 장면. **제안, 듣지 않음** | CC BY 4.0 | 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0 끝 128 겹침 6) |
+| `midvinter.ogg` | [Midvinter](https://www.scottbuckley.com.au/library/midvinter/) | Scott Buckley | 붉은 안개 숲(북쪽 길의 둘째 날). **제안, 듣지 않음** | CC BY 4.0 | 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0 끝 265 겹침 8) |
 
 "겹침"의 초가 맵 json 의 `music` 에 적을 되돌아갈 자리입니다. 표의 아래쪽 다섯 곡(`with_these_hands` 부터)은 2026-12-29 에 이야기 쇼츠를 만들며 받은 것이고, 기획자가 아직 듣지 않았습니다. 들어 보기: `./tools/listen.sh with_these_hands`. 같은 날 함께 받은 나머지 일곱 곡은 그림 폴더의 `round-2026-12-29-story-bgm/SOURCES.md` 에 있습니다.
 
 ## 크레딧 문구
 
 ```
-'Juggernaut', 'Goliath', 'The Summoning', 'A Dragon's Lullaby', 'Echoes of Home', 'Amberlight', 'With These Hands', 'The Long Way Home', 'Childhood' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (edited to loop)
+'Juggernaut', 'Goliath', 'The Summoning', 'A Dragon's Lullaby', 'Echoes of Home', 'Amberlight', 'With These Hands', 'The Long Way Home', 'Childhood', 'Midvinter' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (edited to loop)
 ```
 
 ```
