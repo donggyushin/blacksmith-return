@@ -148,20 +148,24 @@ func can_release() -> bool:
 
 ## 누른 것은 화면이 멈춘 동안에도 받아 둡니다.
 func press(action: String) -> void:
-	if action == "swap":
+	if action == "swap" and state != "bound":
 		_swap_left = Rules.HERO.buffer
 		return
 	if action == "attack" and _want in ["roll", "skill_1"]:
 		return       # 미리 누른 구르기나 기술을 뒤이은 공격이 지우지 않게 합니다
 	if action == "skill_1" and not can_release():
 		return       # 아직 달아오르지 않았습니다. 미리 누른 공격을 지우지 않습니다
+	if state == "bound" and action != "skill_1":      # 거미줄에 묶인 동안에는 누를 때마다 몸부림칩니다. 불은 그대로 풀 수 있습니다
+		if action != "swap":
+			world.party.webs.tug()
+		return
 	_want = action
 	_want_left = Rules.HERO.buffer + (_strike_wait if action == "attack" else 0.0)
 
 
 ## 공격을 누르고 있으면 다음 단으로 계속 잇습니다. 먼저 누른 구르기를 지우지 않습니다.
 func hold_attack() -> void:
-	if _want == "":
+	if _want == "" and state != "bound":      # 누르고만 있어서는 거미줄이 끊어지지 않습니다
 		press("attack")
 
 
@@ -195,7 +199,7 @@ func step(dt: float, move: Vector2, aim: Vector2) -> void:
 	# 구르기는 공격 도중 언제든 끊고 나갑니다.
 	if _want == "roll" and _roll_wait <= 0.0 and state in ["idle", "attack"]:
 		_start_roll(move)
-	elif _want == "skill_1" and can_release() and state in ["idle", "attack"]:      # 불을 푸는 것도 휘두르던 것을 끊고 바로 나갑니다
+	elif _want == "skill_1" and can_release() and state in ["idle", "attack", "bound"]:      # 불을 푸는 것도 휘두르던 것을 끊고 바로 나갑니다. 묶고 있던 거미줄은 타 버립니다
 		_start_release(move)
 	elif _want == "attack" and _strike_wait <= 0.0 and (state == "idle" or (state == "attack" and t >= blows[stage].next)):
 		_start_attack(move, aim)
@@ -203,7 +207,7 @@ func step(dt: float, move: Vector2, aim: Vector2) -> void:
 		"idle":
 			if move != Vector2.ZERO:
 				facing = move.normalized()
-				position = world.settle(position + move * Rules.HERO.speed * (HUG_PACE if burden else 1.0) * dt)
+				position = world.settle(position + move * Rules.HERO.speed * (HUG_PACE if burden else 1.0) * world.party.webs.drag(position) * dt)
 				world.coach.did("walk")
 		"attack":
 			var now: Dictionary = blows[stage]
@@ -262,6 +266,8 @@ func _swap() -> void:
 
 ## 대검을 낮게 끌어모았다가 머리 위로 치켜들며 불을 풉니다.
 func _start_release(move: Vector2) -> void:
+	if state == "bound":
+		world.party.cure(self)
 	_want = ""
 	_struck = false
 	world.coach.did("release")
@@ -339,12 +345,32 @@ func use_quick(slot: int) -> void:
 
 ## 썼으면 true. 없거나 쓸 필요가 없으면 줄어들지 않습니다.
 func use(id: String) -> bool:
-	if not alive() or hp >= Rules.HERO.hp or not bag.take(id):
+	if not alive() or hp >= Rules.HERO.hp or state == "bound" or not bag.take(id):
 		return false
 	hp = minf(Rules.HERO.hp, hp + Items.TABLE[id].heal)
 	Sound.play("potion", -4.0)
 	world.glow(position)
 	return true
+
+
+## 거미줄에 묶였습니다(Party.sicken). 걷지도 구르지도 치지도 못하고, 누를 때마다 조금씩 끊어집니다(world/webs.gd).
+func wrap() -> void:
+	_want = ""
+	_swap_left = 0.0
+	_grace = 0.0
+	slide = Vector2.ZERO
+	air = 0.0
+	air_speed = 0.0
+	figure.who = "hero_bare"      # 온몸이 감겨 있어, 든 무기는 보이지 않습니다
+	enter("bound")
+
+
+func unwrap() -> void:
+	if held != "":
+		figure.who = WEAPONS[held][1]
+	figure.position.x = 0.0
+	if state == "bound":
+		enter("idle")
 
 
 ## 맞으면 true, 피했으면 false. push 는 밀려나는 거리입니다.
@@ -371,7 +397,7 @@ func _show(move: Vector2) -> void:
 	figure.lean = 0.0
 	figure.squeeze = 1.0
 	figure.blade = 0.9
-	figure.modulate.a = 0.55 if safe > 0.0 and world.fighting and not state in ["roll", "release"] and fmod(safe, 0.14) > 0.07 else 1.0
+	figure.modulate.a = 0.55 if safe > 0.0 and world.fighting and not state in ["roll", "release", "bound"] and fmod(safe, 0.14) > 0.07 else 1.0
 	match state:
 		"attack":
 			var now: Dictionary = blows[stage]
@@ -387,6 +413,9 @@ func _show(move: Vector2) -> void:
 				figure.show_frame("slam", figure.columns("slam") - 1, facing)
 			else:
 				figure.show_frame("overhead", figure.columns("overhead") - 2 + int(t * 7.0) % 2, facing)
+		"bound":
+			figure.position.x = world.party.webs.shiver(self)
+			figure.show_frame("webbed", int(world.party.webs.writhing(t) * Webs.WRITHE) % maxi(figure.columns("webbed"), 1), Vector2.DOWN)
 		"hurt":
 			figure.lean = -0.22
 			figure.show_frame("hurt", 0, facing)

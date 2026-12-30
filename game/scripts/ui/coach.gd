@@ -17,6 +17,7 @@ const CARDS := {
 	"mate": ["함께 싸우기", ["리드를 부르시려면", {"action": "skill_2"}, "를 누르세요"], "리드가 칼집으로 적의 손을 치면, 그때 베어서 칼을 떨어뜨릴 수 있습니다"],
 	"opening": ["함께 싸우기", ["리드를 부르시려면", {"action": "skill_2"}, "를 누르세요"], "리드가 단단한 괴물을 찔러 비틀거리게 하면, 그때 더 깊이 벨 수 있습니다"],
 	"raise": ["주저앉은 동료", ["동료를 일으키시려면 곁에 잠깐 멈춰 서 계세요"], "동료는 죽지 않습니다. 싸움이 끝나면 저절로 일어납니다"],
+	"web": ["거미줄", ["거미줄에 묶이면", {"key": "Q"}, "나", {"key": "Shift"}, "를 여러 번 누르세요"]],
 	"beat": ["망치질", ["대장장이가 짚은 박자대로", {"action": "attack"}, "를 누르세요"]],
 	"release": ["대검의 불", ["달아오른 불을 푸시려면", {"key": "W"}, "를 누르세요"]],
 }
@@ -27,7 +28,7 @@ const FIRST := 1.2        # 동행을 부르는 안내는 싸움이 시작되고
 const READ := 2.5         # 이만큼 떠 있었으면 읽은 것으로 봅니다
 const SLOW := 0.12        # 회피를 알려 줄 때의 시간의 빠르기. 적의 칼이 오는 동안 읽을 수 있게 합니다
 const SLOW_FOR := 4.0
-const HOT := ["roll", "mate", "opening", "raise"]      # 싸우는 동안에 나오는 안내. 이때만 시간이 느려집니다
+const HOT := ["roll", "mate", "opening", "raise", "web"]      # 싸우는 동안에 나오는 안내. 이때만 시간이 느려집니다
 const GOLD := Color("e8c27a")
 const INK := Color("f7efdf")
 const FONT := "res://assets/fonts/Hahmlet-Variable.ttf"
@@ -112,6 +113,8 @@ func step(dt: float) -> void:
 		now = ""
 	if now == "raise" and not _someone_down():      # 일으켜 세웠거나, 그새 토비가 일으켰습니다
 		now = ""
+	if now == "web" and not world.party.bound(world.hero):      # 토비의 약병이나 불에 풀렸습니다
+		now = ""
 	if world.fighting and now != "" and not now in HOT:      # 싸움에 필요 없는 안내는 거둡니다. 읽을 틈이 없었으면 싸움이 끝난 뒤에 다시 보입니다
 		if _age < READ:
 			done.erase(now)
@@ -131,6 +134,8 @@ func _need() -> String:
 	var hero := world.hero
 	if not done.has("roll") and world.foes.any(func(f: Bandit) -> bool: return f.alive() and f.warning() and (f.kind == "bow" or Rules.span(f.position - hero.position) < 190.0)):
 		return "roll"
+	if not done.has("web") and world.fighting and world.party.bound(hero):
+		return "web"
 	if not done.has("raise") and world.fighting and _someone_down():
 		return "raise"
 	if world.fighting and _fought > FIRST and world.tandem.on() and world.tandem.wait <= 0.0 and world.tandem.prey() != null:

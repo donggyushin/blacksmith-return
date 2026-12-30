@@ -16,6 +16,8 @@ var grudge := {}
 ## 마지막으로 노려서 친 사람과, 그 사람을 잇달아 노린 횟수.
 var hunted: Node2D
 var hunts := 0
+## 하늘에 떠 있는 동안 화살에 다친 만큼(왕말벌, 매달린 거미). 표의 sturdy 만큼이 되면 떨어집니다.
+var shaken := 0.0
 ## 연출이 정해 주는 동작과 장(world/unsheathe.gd). "" 이면 스스로 합니다. 그동안에는 덤비지도 맞지도 않습니다.
 var staged := ""
 var staged_frame := 0
@@ -56,7 +58,27 @@ func opens() -> bool:
 	return alive() and awake and not away and can_be_hit() and state != "reel"
 
 
-## 노릴 사람을 고를 때(Party.pick) who 를 더 멀거나 가까운 것으로 치는 몫(px). 떼로 다니는 늑대만 적습니다.
+## 칼이 닿지 않는 하늘에 떠 있는지. 에일라가 먼저 노립니다.
+func aloft() -> bool:
+	return false
+
+
+## 하늘에서 화살에 damage 만큼 다쳤습니다. 그래서 떨어졌으면 true.
+func shoot_down(_damage: float, _way: Vector2) -> bool:
+	return false
+
+
+## 하늘에 떠 있는 동안 화살에 얼마나 다치면 떨어지는지.
+func sturdy() -> float:
+	return rules.get("sturdy", INF)
+
+
+## 동료가 지금의 예고를 읽는 비율에 곱하는 값. 1 보다 작으면 동료가 잘 속아, 주인공이 구해 줄 일이 생깁니다.
+func sly() -> float:
+	return 1.0
+
+
+## 노릴 사람을 고를 때(Party.pick) who 를 더 멀거나 가까운 것으로 치는 몫(px). 떼로 다니는 늑대와 거미만 적습니다.
 func taste(_who: Node2D) -> float:
 	return 0.0
 

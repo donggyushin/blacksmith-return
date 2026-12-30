@@ -18,10 +18,13 @@ var world: Fight:
 	set(value):
 		world = value
 		pack.world = value
+		webs.world = value
 var mates: Array[Fellow] = []
 ## 늑대 떼의 규칙(둘째 날). 늑대가 없는 싸움에서는 아무 일도 하지 않습니다.
 var pack := Pack.new()
-## 몸에 든 탈. 사람 → {"id": Rules.ILLS 의 이름, "left": 남은 시간, "tick": 다음에 다치기까지}.
+## 거미줄: 날아가는 것, 바닥에 깔린 것, 묶인 사람. 거미가 없는 싸움에서는 아무 일도 하지 않습니다.
+var webs := Webs.new()
+## 몸에 든 탈. 사람 → {"id": Rules.ILLS 의 이름, "left": 남은 시간, "tick": 다음에 다치기까지, "at": 든 때(world.clock)}.
 var ills := {}
 ## 이 싸움에서 저마다 준 피해, 받은 피해, 노려진 횟수, 주저앉은 횟수, 일으켜 준 횟수("hero", "reed", …). 시험이 봅니다.
 var dealt := {}
@@ -117,7 +120,7 @@ func open_up(foe: Beast, from: Vector2) -> void:
 
 ## 불렀지만 칠 수 있는 것이 없습니다(모두 하늘에 떠 있음).
 func refuse() -> void:
-	if world.foes.any(func(foe: Bandit) -> bool: return foe is Hornet and (foe as Hornet).aloft()):
+	if world.foes.any(func(foe: Bandit) -> bool: return foe is Beast and (foe as Beast).aloft()):
 		shout(mate_of("reed"), "high", FellowReed.CRIES.high, 2.5)
 
 
@@ -149,6 +152,7 @@ func calm() -> void:
 	_bees = 0
 	_sent = false
 	pack.reset()
+	webs.clear()
 
 
 # --- 숲에서 날아드는 왕말벌 ---
@@ -318,6 +322,8 @@ func free_to_dive(foe: Beast) -> bool:
 
 ## foe 가 지금 벼르기 시작해 sec 뒤에 who 에게 닿아도 되는지. 이미 who 에게 가고 있는 다른 공격과 구르기 한 번으로도 두 번으로도 피할 수 없게 겹치면(PARTY.clash) false 입니다.
 func clear_of(foe: Beast, who: Node2D, sec: float) -> bool:
+	if bound(who) and world.clock - float(ills[who].at) + sec < float(Rules.ILLS.web.grace if who == world.hero else Rules.ILLS.web.spare):      # 막 묶인 사람에게는 빠져나오거나 구해 줄 시간을 줍니다
+		return false
 	for other in world.foes:
 		var beast := other as Beast
 		if beast == null or beast == foe or not beast.alive() or not beast.warning() or (beast.prey != who and not beast.reaches(who.position, 40.0)):
@@ -338,6 +344,8 @@ func bite(touch: Callable, damage: float, push: float, from: Vector2, facing: Ve
 		if world.hero_hit(damage, way, push) if who == world.hero else (who as Fellow).take(damage, way, push):
 			note(suffered, name_of(who), damage)
 			out.append(who)
+			if bound(who):      # 맞으면 거미줄이 끊어집니다. 묶인 채 잇달아 맞지 않습니다
+				cure(who)
 	return out
 
 
@@ -380,17 +388,29 @@ func note(table: Dictionary, id: String, amount := 1.0) -> void:
 	table[id] = float(table.get(id, 0.0)) + amount
 
 
-# --- 독과 약 ---
+# --- 독과 거미줄과 약 ---
 
 ## who 의 몸에 탈(Rules.ILLS)이 듭니다. 이미 들었으면 처음부터 다시 셉니다.
 func sicken(who: Node2D, id: String) -> void:
-	ills[who] = {"id": id, "left": Rules.ILLS[id].time, "tick": Rules.ILLS[id].tick}
-	_tint(who, Color.WHITE.lerp(Rules.ILLS[id].color, 0.45))
+	var rules: Dictionary = Rules.ILLS[id]
+	ills[who] = {"id": id, "left": rules.time if who == world.hero else rules.get("mate", rules.time), "tick": rules.get("tick", INF), "at": world.clock}
+	_tint(who, Color.WHITE.lerp(rules.get("color", Color.WHITE), 0.45))
+	if id == "web":
+		who.call("wrap")
 
 
 func cure(who: Node2D) -> void:
+	var free := bound(who)
 	ills.erase(who)
 	_tint(who, Color.WHITE)
+	if free:
+		webs.snap(who.position + Vector2(0, -58))
+		who.call("unwrap")
+
+
+## who 가 거미줄에 묶여 있는지.
+func bound(who: Node2D) -> bool:
+	return ills.has(who) and ills[who].id == "web"
 
 
 func _tint(who: Node2D, color: Color) -> void:
@@ -500,6 +520,7 @@ func step(dt: float) -> void:
 	if not ills.is_empty():
 		_ail(dt)
 	pack.step(dt)
+	webs.step(dt)
 	_send_more()
 	if _bees > 0:
 		_bring_bees(dt)

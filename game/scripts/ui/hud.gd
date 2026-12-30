@@ -227,7 +227,7 @@ func _mate() -> void:
 		_face.draw_rect(Rect2(bar.position, Vector2(roundf(bar.size.x * part), 1)), Color(1, 1, 1, 0.35))
 
 
-## 함께 싸우는 동료들의 작은 칸: 초상화, 이름, 가는 체력 막대. 독에 쏘이면 막대가 풀빛이 되고, 주저앉으면 칸이 어두워지며 일으켜 세워지는 만큼 막대가 차오릅니다.
+## 함께 싸우는 동료들의 작은 칸: 초상화, 이름, 가는 체력 막대. 독에 쏘이면 막대가 풀빛이, 거미줄에 묶이면 흰빛이 되고, 주저앉으면 칸이 어두워지며 일으켜 세워지는 만큼 막대가 차오릅니다.
 func _mates() -> void:
 	world.speech.corner.y = MATE_AT.y + MATE_STEP * world.party.mates.size() + 8.0
 	for i in world.party.mates.size():
@@ -241,7 +241,7 @@ func _mates() -> void:
 		_text(at + Vector2(TEXT_X, 24), Names.tag(mate.id), 14, INK if not down else Color("f0a08a"))
 		var bar := Rect2(at + MATE_HP.position, MATE_HP.size)
 		var part := clampf(mate.lift, 0.0, 1.0) if down else world.party.health(mate)
-		var color := Color("e0584a") if not world.party.ills.has(mate) else Color("8fc94a")
+		var color := Color("e0584a") if not world.party.ills.has(mate) else (Color("dfe6ea") if world.party.bound(mate) else Color("8fc94a"))
 		if down:
 			color = Color("7df0b4")
 		elif part < 0.35:      # 위태로우면 깜빡입니다

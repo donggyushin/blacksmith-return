@@ -656,6 +656,10 @@ static func _new_foe(kind: String) -> Bandit:
 			return Hornet.new()
 		"wolf":
 			return Wolf.new()
+		"spider":
+			return Spider.new()
+		"spiderling":
+			return Spiderling.new()
 	return Bandit.new()
 
 
@@ -1064,7 +1068,7 @@ func _follow(dt: float) -> void:
 func _looming() -> Bandit:
 	if fighting:
 		for foe in foes:
-			if (foe is FlailChief or foe is Brute) and foe.alive():
+			if (foe is FlailChief or foe is Brute or foe is Spider) and foe.alive():
 				return foe
 	return null
 
@@ -1786,6 +1790,7 @@ func hero_strike(rules: Dictionary) -> void:
 	finds.struck(rules)
 	herd.struck(rules)
 	kiln.struck(rules)
+	party.webs.cut(hero.position, hero.facing, rules.reach, rules.arc)
 	if burning:
 		_leave_fire(rules.get("fire", ""))
 
@@ -1825,6 +1830,7 @@ func hero_release() -> void:
 	finds.struck({"reach": heat.reach, "arc": 360.0})
 	herd.struck({"reach": heat.reach, "arc": 360.0})
 	kiln.struck({"reach": heat.reach, "arc": 360.0})
+	party.webs.burn(hero.position, heat.reach)
 
 
 ## 치켜든 대검에서 불이 터지는 모습. 아무도 다치지 않아 연출(comeback.gd)에서도 씁니다.

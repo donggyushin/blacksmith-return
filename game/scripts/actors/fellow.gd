@@ -26,15 +26,16 @@ const RISE := 0.5         # 일어서는 시간
 const ROOM := 48.0        # 주인공과 이보다 가까우면 비켜섭니다
 const WIDE := 42.0        # 다른 동료와 이만큼은 떨어집니다
 const STILL := [Vector2.ZERO, 0.0]
-const STUCK := ["hurt", "down", "rise", "evade", "back", "hop", "dragged"]      # 이 동안에는 몸을 던져 피하지 못합니다
+const STUCK := ["hurt", "down", "rise", "evade", "back", "hop", "dragged", "webbed"]      # 이 동안에는 몸을 던져 피하지 못합니다
 const SETTLE := 0.14      # 내려앉은 자세에서 일어서는 시간
+const LYING := 78.0       # 끌려가는 몸의 한가운데까지, 물린 발목에서 잰 거리
 const STAY := [3.2, 5.2]      # 멀찍이 서는 두 사람이 한자리에 머무는 시간. 지나면 조금 못한 자리라도 옮겨 섭니다
 
 var id := ""
 var rules: Dictionary
 var hp := 1.0
 var radius := 20.0
-## 지금 하는 동작. "" 이면 걷거나 서 있습니다. hurt 움찔함, down 주저앉음, rise 일어섬, chain 이어 치는 중, evade 몸을 던져 피함, back 다 이은 뒤 한 걸음 물러남, settle 그 뒤에 일어섬. 나머지는 사람마다의 것입니다.
+## 지금 하는 동작. "" 이면 걷거나 서 있습니다. hurt 움찔함, down 주저앉음, rise 일어섬, chain 이어 치는 중, evade 몸을 던져 피함, back 다 이은 뒤 한 걸음 물러남, settle 그 뒤에 일어섬, dragged 늑대에게 끌려감, webbed 거미줄에 묶임. 나머지는 사람마다의 것입니다.
 var mode := ""
 var t := 0.0
 ## 나를 물고 끌고 가는 늑대(mode 가 dragged 인 동안). 없으면 null.
@@ -62,6 +63,8 @@ var _hits := 0            # 이번 단에서 친 횟수
 var _closing := false     # 더 잇지 않고 거두는 중인지
 var _menace: Beast        # 지금 몸을 던져 피하는(막 피한) 공격의 주인
 var _evade_in := 0.0      # 다시 몸을 던져 피할 수 있을 때까지
+var _lying := Vector2.ZERO      # 끌려가는 동안 몸이 누운 자리. 늑대의 뒤에 그려지도록 position 은 조금 위에 둡니다
+var _heart := Node2D.new()      # 그동안 안개를 걷는 자리
 
 
 func setup(world_: Fight, who: String) -> void:
@@ -69,6 +72,7 @@ func setup(world_: Fight, who: String) -> void:
 	id = who
 	rules = {"reed": Rules.REED, "elf": Rules.ELF, "priest": Rules.PRIEST}[who]
 	hp = rules.hp
+	add_child(_heart)
 
 
 func place(at: Vector2, face: Vector2) -> void:
@@ -84,10 +88,13 @@ func place(at: Vector2, face: Vector2) -> void:
 	_refuge = Vector2.INF
 	_mark = null
 	_menace = null
+	if captor != null:      # 끌려가던 도중에 싸움을 처음부터 다시 합니다
+		_part_mist(0.0)
 	captor = null
 	_evade_in = 0.0
 	_flash = 0.0
 	figure.flash(0.0)
+	figure.position = Vector2.ZERO
 	super(at, face)
 
 
@@ -102,7 +109,7 @@ func standing() -> bool:
 
 
 func can_strike() -> bool:
-	return standing() and mode not in ["hurt", "dragged"] and super()
+	return standing() and mode not in ["hurt", "dragged", "webbed"] and super()
 
 
 func strike(foe: Bandit) -> void:
@@ -131,7 +138,7 @@ func _thief() -> Goblin:
 func take(damage: float, way: Vector2, push: float) -> bool:
 	if not standing() or safe > 0.0 or _blow != "" or mode == "dragged" or (mode == "evade" and t < rules.evade.safe):      # 불려 와 틈을 내는 동안과 몸을 던져 피하는 동안에는 맞지 않습니다
 		return false
-	hp = maxf(0.0, hp - damage)
+	hp = maxf(0.0, hp - damage * (float(Rules.ILLS.web.bare) if mode == "webbed" else 1.0))      # 묶여 있으면 막지도 비키지도 못합니다
 	safe = Rules.PARTY.safe
 	_flash = 1.0
 	slide = way.normalized() * push * Actor.SLIDE_DRAG
@@ -168,16 +175,19 @@ func seize(by: Wolf) -> bool:
 	slide = Vector2.ZERO
 	air = 0.0
 	_begin("dragged")
+	hauled(by.jaws(), by.position - position)
 	_part_mist(Rules.WOLF.murk)
 	world.party.note(world.party.dragged, id)
 	world.party.shout(self, id + "seized", _lines("seized"), 0.0)
 	return true
 
 
-## 끌려가 이제 at 에 있습니다. way 는 끌려가는 쪽입니다.
-func hauled(at: Vector2, way: Vector2) -> void:
-	position = at
+## 이빨이 jaws 에 있는 늑대(captor)에게 way 쪽으로 끌려갑니다. 몸은 물린 발목에 매달려 그 반대쪽으로 눕습니다.
+func hauled(jaws: Vector2, way: Vector2) -> void:
 	facing = -way.normalized() if way != Vector2.ZERO else facing
+	_lying = world.settle(jaws + Vector2(0, 14) + Rules.screen(Rules.ground(facing).normalized()) * LYING, true)
+	position = Vector2(_lying.x, minf(_lying.y, captor.position.y - 1.0))      # 늑대가 사람 위에 그려져야 문 것으로 보입니다
+	_heart.position = _lying - position
 
 
 ## 물린 채 조금씩 다칩니다.
@@ -190,16 +200,24 @@ func bleed(damage: float) -> void:
 		give_in()
 
 
-## 끌려가는 동안에는 둘레의 안개가 바짝 다가와, 몸부림치는 자리만 작게 보입니다.
+## 끌려가는 동안에는 둘레의 안개가 바짝 다가와, 몸부림치는 자리만 작게 보입니다. 0 이면 걷힌 자리를 도로 사람에게 둡니다.
 func _part_mist(radius: float) -> void:
 	if world.mist != null:
-		world.mist.lamp(self, radius)
+		world.mist.lamp(_heart, radius)
+		world.mist.lamp(self, Mist.NEAR if radius <= 0.0 else 0.0)
+
+
+## 누워 있던 자리에 도로 섭니다.
+func _loosen() -> void:
+	captor = null
+	position = world.settle(_lying, true)
+	figure.position = Vector2.ZERO
+	_part_mist(0.0)
 
 
 ## 놓여났습니다.
 func let_go() -> void:
-	captor = null
-	_part_mist(Mist.NEAR)
+	_loosen()
 	if mode == "dragged":
 		safe = 1.2
 		_free()
@@ -208,10 +226,24 @@ func let_go() -> void:
 
 ## 아무도 구해 주지 않아 끝내 주저앉습니다.
 func give_in() -> void:
-	captor = null
+	_loosen()
 	hp = 0.0
-	_part_mist(Mist.NEAR)
 	_collapse()
+
+
+## 거미줄에 묶였습니다(Party.sicken). 스스로 풀리기(Rules.ILLS.web)까지 걷지도 치지도 피하지도 못합니다.
+func wrap() -> void:
+	slide = Vector2.ZERO
+	air = 0.0
+	_begin("webbed")
+	world.party.shout(self, id + "webbed", _lines("webbed"), 0.0)
+
+
+func unwrap() -> void:
+	figure.position = Vector2.ZERO
+	if mode == "webbed":
+		safe = maxf(safe, 0.5)
+		_free()
 
 
 ## 일어섭니다. thanks 는 주인공이 일으켜 준 것이라 고맙다고 합니다.
@@ -285,6 +317,11 @@ func step(dt: float) -> void:
 	_show()
 
 
+## 바닥의 거미줄을 밟으면 느려집니다.
+func _advance(dt: float, way: Vector2, wish: float) -> bool:
+	return super(dt, way, wish * world.party.webs.drag(position))
+
+
 ## 싸움이 시작되거나(on) 끝났습니다. 무기를 뽑거나 거두는 사람만 적습니다.
 func _arms(_on: bool) -> void:
 	pass
@@ -336,7 +373,7 @@ func _toward(at: Vector2, dt: float) -> Vector2:
 
 ## 겹치지 않게 비켜섭니다. 주인공의 걸음을 막지 않게 동료가 비키고, 큰 괴물의 몸 안으로는 들어가지 않습니다.
 func _elbow(dt: float) -> void:
-	if mode in ["down", "dragged"] or air > 0.0:
+	if mode in ["down", "dragged", "webbed"] or air > 0.0:
 		return
 	var push := Vector2.ZERO
 	var off := Rules.ground(position - world.hero.position)
@@ -364,7 +401,7 @@ func _watch_out(dt: float) -> void:
 	for foe in world.foes:
 		if foe is Beast and foe.alive() and foe.warning():
 			var key := foe.get_instance_id()
-			now[key] = _read.get(key, {"foe": foe, "yes": randf() < rules.get("read", Rules.PARTY.read), "in": randf_range(Rules.PARTY.react[0], Rules.PARTY.react[1]),
+			now[key] = _read.get(key, {"foe": foe, "yes": randf() < float(rules.get("read", Rules.PARTY.read)) * (foe as Beast).sly(), "in": randf_range(Rules.PARTY.react[0], Rules.PARTY.react[1]),
 					"late": randf_range(Rules.PARTY.late[0], Rules.PARTY.late[1]), "nerve": rules.has("evade") and randf() < Rules.PARTY.nerve})
 			now[key].in -= dt
 	_read = now
@@ -771,7 +808,7 @@ func _armed(motion: String, plain: String) -> String:
 
 
 func _show() -> void:
-	figure.modulate.a = 0.55 if safe > 0.0 and hp > 0.0 and mode != "rise" and fmod(safe, 0.14) > 0.07 else 1.0
+	figure.modulate.a = 0.55 if safe > 0.0 and hp > 0.0 and mode not in ["rise", "webbed", "dragged"] and fmod(safe, 0.14) > 0.07 else 1.0
 	if _blow != "" and _blow != "rush":
 		var spans := {"raise": Rules.CALL.windup, "hold": Rules.CALL.hold, "back": Rules.CALL.back}
 		var part := "hit" if _blow == "hold" and _blow_t < 0.05 else _blow
@@ -784,8 +821,13 @@ func _show() -> void:
 		figure.show_frame("rise", int(t / RISE * figure.columns("rise")), facing)
 	elif mode == "hurt":
 		figure.show_frame("hurt", int(t / Rules.PARTY.hurt * figure.columns("hurt")), facing)
-	elif mode == "dragged":      # 엉덩방아를 찧은 채 끌려가며 버둥거립니다. 따로 뽑은 그림이 없어 주저앉는 그림의 앞부분을 씁니다
-		figure.show_frame("down", [2, 3][int(t * 7.0) % 2], facing)
+	elif mode == "dragged":      # 줄은 발이 향하는 쪽, 곧 늑대가 있는 쪽입니다. 물린 발목을 늑대의 이빨에 놓아, 이빨이 움직이는 대로 홱홱 끌려갑니다
+		figure.show_frame("dragged", int(t * 10.0) % maxi(figure.columns("dragged"), 1), -facing)
+		if captor != null:
+			figure.position = (captor.jaws() - Wolf.ankle(figure.shown[1]) + figure.foot - position).round()
+	elif mode == "webbed":      # 묶이면 누구든 화면 쪽을 봅니다
+		figure.show_frame("webbed", int(t * Webs.WRITHE) % maxi(figure.columns("webbed"), 1), Vector2.DOWN)
+		figure.position.x = world.party.webs.shiver(self)
 	elif mode == "chain":
 		_show_chain()
 	elif mode in ["evade", "back", "settle"]:
@@ -811,5 +853,11 @@ func _show_act() -> void:
 
 
 func _draw() -> void:
+	if mode == "dragged":      # 누운 몸을 따라 긴 그림자
+		var along := Rules.screen(Rules.ground(facing).normalized()) * 34.0
+		for part: float in [-1.0, 0.0, 1.0]:
+			draw_set_transform(_lying - position + along * part, 0.0, Vector2(1.0, 0.46))
+			draw_circle(Vector2.ZERO, 26.0, Color(0.03, 0.02, 0.05, 0.20))
+		return
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.42))
 	draw_circle(Vector2.ZERO, 28.0 * clampf(1.0 - air / 200.0, 0.5, 1.0), Color(0.03, 0.02, 0.05, 0.38))

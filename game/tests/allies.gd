@@ -13,9 +13,12 @@ extends "res://tests/monsters.gd"
 ## 9. dodge: 하던 공격을 끊고 닿기 직전에 빠져나와 맞지 않고, 바로 되받아친다. 읽지 못한 것은 맞는다
 ## 10. wolf: 늑대 한 마리. 예고 없이 물지 않고, 서 있으면 물리고 비켜서면 물리지 않으며, 물고 난 뒤 내려앉은 동안 벨 수 있다. 속일 때는 다시 온전히 예고한다. 다치면 한 번은 달아났다가 돌아오고, 쓰러지면 일어나 숲으로 달아난다
 ## 11. pack: 늑대 떼. 몇 마리만 나서고, 둘이 함께 뛴 것을 피하면 저희끼리 부딪히며, 떨어진 토비를 물고 끌고 가다가 한 대 맞으면 놓는다. 우두머리의 울음은 끊을 수 있고, 마지막 하나는 달아난다
-## 12. bot: 다 읽고 피하는 봇은 한 대도 맞지 않는다
+## 12. spider: 붉은 숲의 거미. 공격마다 예고가 있고, 서 있으면 맞고 피하면 맞지 않는다. 마지막 찍기를 피하면 다리가 박히고, 불러온 리드와 등에 붙은 불에 주저앉고, 매달린 것을 화살로 떨어뜨리면 뒤집힌다
+## 13. web: 거미줄에 묶이면 걷지도 치지도 못하고, 빠르게 누를수록 일찍 풀린다. 묶인 동안 한동안은 다른 공격이 오지 않는다. 바닥의 것은 밟으면 느려지고 칼과 불에 없어진다. 묶인 동료는 한 번 베거나 토비의 약병으로 푼다
+## 14. litter: 체력이 절반이면 울어 새끼 넷을 부른다. 새끼는 토비와 에일라부터 물고, 한두 대면 쓰러지고, 어미가 쓰러지면 흩어진다
+## 15. bot: 다 읽고 피하는 봇은 한 대도 맞지 않는다
 ##   --party=reed,priest    데려갈 사람을 고릅니다. --party 를 빼면 혼자입니다.
-##   --part=walk,reed,elf,priest,help,hints,brute,hornet,chain,dodge,wolf,pack,bot    그것만 봅니다.
+##   --part=walk,reed,elf,priest,help,hints,brute,hornet,chain,dodge,wolf,pack,spider,web,litter,bot    그것만 봅니다.
 ##   --stages=reed    이어 치는 단과 회피를 하나씩 여덟 방향으로 찍습니다(--shots 와 함께). 단마다 그림 한 장이고, 줄은 방향, 칸은 때입니다. reed:sheathed 는 칼집째, elf 는 활. --cells=12 는 한 줄의 칸 수입니다.
 ##   --part=tally --sec=60 --foes=brute    아무도 막지 않을 때 동료들이 1초에 얼마나 치는지와, 단마다 친 횟수, 피하고 맞은 횟수를 셉니다. 값을 고칠 때 봅니다.
 ##   --film=brute,hornet    그 괴물들과 봇이 싸우는 것을 찍습니다(--shots 와 함께). --every, --sec, --stand, --near 는 monsters.gd 와 같고, --near=reed(elf, priest)는 그 사람의 둘레만 오려 찍습니다. 파일 이름의 끝이 그때 하던 동작입니다.
@@ -35,7 +38,7 @@ var _beside := ""        # 그 사람의 둘레만 찍음(--near=reed)
 
 
 func _ready() -> void:
-	_parts = ["walk", "reed", "elf", "priest", "help", "hints", "brute", "hornet", "chain", "dodge", "wolf", "pack", "bot"]
+	_parts = ["walk", "reed", "elf", "priest", "help", "hints", "brute", "hornet", "chain", "dodge", "wolf", "pack", "spider", "web", "litter", "bot"]
 	_tries = 2
 	_read_args()
 	for arg in OS.get_cmdline_user_args():
@@ -92,6 +95,10 @@ func _hold(foe: Beast) -> void:
 	elif foe is Wolf:
 		world.party.pack._lull = 999.0
 		(foe as Wolf)._howl_in = 999.0
+	elif foe is Spider:
+		(foe as Spider)._pause = 999.0
+	elif foe is Spiderling:
+		(foe as Spiderling)._again = 999.0
 	else:
 		(foe as Hornet)._again = 999.0
 
@@ -114,7 +121,8 @@ func _crop(image: Image) -> Image:
 func _doing() -> String:
 	var mate := _mate(_beside)
 	if mate == null:
-		return ""
+		var spider := _spider()
+		return "_%s_%s" % [spider.move, spider.state] if spider != null else ""
 	return "_" + (mate._row().motion if mate.mode == "chain" else (mate.mode if mate.mode != "" else ("run" if mate._speed > 12.0 else "stand")))
 
 
@@ -1056,7 +1064,332 @@ func _part_pack() -> void:
 	_check("모두 물러가면 싸움이 끝난다", await _until(func() -> bool: return not world.fighting, 6.0))
 
 
-# --- 12. 봇 ---
+# --- 12. 거미 ---
+
+func _spider() -> Spider:
+	for foe in world.foes:
+		if foe is Spider:
+			return foe
+	return null
+
+
+## 거미 하나를 세우고 id 만 하게 합니다. "" 이면 아무것도 하지 않고 곁을 맴돕니다. 동료는 ids 만 남습니다.
+func _set_spider(id: String, where: Vector2, ids: Array = []) -> Spider:
+	await _set_up("spider", "sword", [where])
+	_only(ids)
+	var spider := _spider()
+	spider.only = id
+	spider.next = id
+	spider.prey = world.hero
+	if id == "":
+		_hold(spider)
+		spider._trail = 999.0
+	return spider
+
+
+## 읽은 예고에서 걷거나 굴러 빠져나갑니다. 치지는 않습니다.
+func _shun(_dt: float) -> Vector2:
+	_heed()
+	return _flee() if _in_danger(world.hero.position, 0.0) else Vector2.ZERO
+
+
+func _part_spider() -> void:
+	var hero := world.hero
+	for id: String in ["stab", "spit", "pounce", "drop"]:
+		for dodge: bool in [false, true]:
+			var spider: Spider = await _set_spider(id, Vector2(170 if id == "stab" else 380, 0))
+			hero.safe = 0.0
+			await _until(func() -> bool: return spider.warning(), 6.0)
+			var from := world.clock
+			if dodge:
+				_mind = _shun
+			else:
+				await _until(func() -> bool: return spider.locked or spider.state != "warn", 2.0)
+				await _shoot("spider_" + id)
+			var hit: bool = await _until(func() -> bool: return hero.hp < Rules.HERO.hp, 1.6)
+			var sec := world.clock - from
+			if dodge:
+				_check("%s: 읽고 피하면 맞지 않는다" % id, not hit and hero.state != "bound")
+				if id == "stab":      # 남은 찍기까지 모두 피하면 다리가 박힙니다
+					var stuck: bool = await _until(func() -> bool: return spider.state == "rest", 5.0)
+					_mind = Callable()
+					await _frames(6)
+					await _shoot("spider_stuck")
+					var hp := spider.hp
+					await _cut(spider)
+					_check("마지막 찍기까지 피하면 다리가 박혀 칼이 더 들어간다 %.0f" % (hp - spider.hp), stuck and spider.gap > 0.0 and is_equal_approx(hp - spider.hp, Rules.SWORD[0].damage * float(Rules.SPIDER.gap)))
+				_mind = Callable()
+			else:
+				await _frames(4)
+				await _shoot("spider_%s_hit" % id)
+				_check("%s: 서 있으면 맞는다 %d. 붉은 자리가 보인 뒤 %.2f초" % [id, Rules.HERO.hp - hero.hp, sec], hit and is_equal_approx(Rules.HERO.hp - hero.hp, Rules.SPIDER_MOVES[id].damage) and sec > 0.6)
+				if id == "spit":
+					_check("거미줄에 맞으면 묶인다", world.party.bound(hero) and hero.state == "bound")
+	# 뒤로 돌아가기: 다치게 하지 않고, 지나간 자리에 거미줄이 깔립니다
+	var round_: Spider = await _set_spider("scuttle", Vector2(190, 0))
+	hero.safe = 0.0
+	await _until(func() -> bool: return round_.state == "scuttle", 3.0)
+	round_.only = "stab"
+	var began := Rules.ground(round_.position - hero.position).angle()
+	await _until(func() -> bool: return round_.state != "scuttle", 2.0)
+	var swept := absf(angle_difference(began, Rules.ground(round_.position - hero.position).angle()))
+	_check("옆으로 돌아 뒤로 간다 %d도. 지나간 자리에 거미줄이 %d개 깔린다" % [rad_to_deg(swept), world.party.webs.count()], swept > 1.4 and world.party.webs.count() >= 1 and hero.hp == Rules.HERO.hp)
+	# 등의 마른 잎에 불이 붙으면 날뜁니다
+	var dry: Spider = await _set_spider("", Vector2(260, 0))
+	hero.safe = 99.0
+	dry.catch_fire(2.0)
+	await _frames(20)
+	await _shoot("spider_fire")
+	var wild := dry.state == "reel" and dry.gap > 0.0
+	await _until(func() -> bool: return dry.state != "reel", 3.0)
+	dry.catch_fire(2.0)
+	_check("등의 마른 잎에 불이 붙으면 날뛰고, 잇달아서는 되지 않는다", wild and dry.state != "reel")
+	# 불러온 리드
+	if _mate("reed") != null:
+		var struck: Spider = await _set_spider("", Vector2(240, 0), ["reed"])
+		hero.safe = 99.0
+		await _frames(20)
+		world.tandem.press()
+		var open: bool = await _until(func() -> bool: return struck.state == "reel", 3.0)
+		await _frames(10)
+		await _shoot("spider_reed")
+		_check("부르면 리드가 앞다리를 쳐 주저앉힌다 틈 %.1f초" % struck.gap, open and struck.gap > float(Rules.REED.open) * float(Rules.SPIDER.sober) - 0.4)
+	# 매달린 것을 에일라가 떨어뜨립니다
+	var elf := _mate("elf")
+	if elf != null:
+		var hung: Spider = await _set_spider("drop", Vector2(300, 0), ["elf"])
+		hero.safe = 99.0
+		elf._again = 9.0
+		await _until(func() -> bool: return hung.state == "hang", 3.0)
+		await _frames(24)
+		await _shoot("spider_hang")
+		_check("매달려 있는 동안에는 칼이 닿지 않고, 에일라가 그것을 겨눈다", not hung.can_be_hit() and hung.aloft() and elf._mark == hung)
+		hung.shaken = float(Rules.SPIDER.sturdy) - 1.0      # 다음 화살에 떨어집니다
+		var down: bool = await _until(func() -> bool: return hung.state == "flip", 4.0)
+		await _frames(16)
+		await _shoot("spider_flip")
+		var hp := hung.hp
+		_quiet(elf)
+		await _cut(hung)
+		_check("화살에 떨어지면 뒤집혀 배를 드러낸다 틈 %.1f초, 칼이 두 배 %.0f" % [hung.gap, hp - hung.hp], down and hung.gap > 2.0 and hp - hung.hp >= Rules.SWORD[0].damage * float(Rules.SPIDER.belly) - 0.1)
+		await _until(func() -> bool: return hung.state == "idle", 5.0)
+		_check("그러고는 도로 일어선다", hung.state == "idle" and hung.position.distance_to(world.settle(hung.position)) < 1.0)
+	# 누구를 노리는지
+	var toby := _mate("priest")
+	if toby != null:
+		var sly: Spider = await _set_spider("", Vector2(260, 0), ["reed", "priest"])
+		hero.safe = 99.0
+		toby.position = world.settle(_spot + Vector2(-300, 0))
+		await _frames(2)
+		var lone := 0
+		for i in 20:
+			lone += int(sly._whom("pounce") == toby)
+		_check("일행에게서 떨어져 있는 사람을 노린다 %d/20" % lone, lone >= 15)
+		world.party.sicken(hero, "web")
+		var tied := 0
+		toby.position = world.settle(hero.position + Vector2(-70, 0))
+		for i in 20:
+			tied += int(sly._whom("pounce") == hero)
+		_check("묶인 사람이 있으면 그 사람부터 노린다 %d/20" % tied, tied >= 18)
+	# 매달린 채 쓰러지기
+	var last: Spider = await _set_spider("drop", Vector2(300, 0))
+	hero.safe = 99.0
+	await _until(func() -> bool: return last.state == "hang", 3.0)
+	last.take(99999.0, Vector2.LEFT, 0.0, true)
+	await _frames(8)
+	await _shoot("spider_die_fall")
+	var fell := last._high > 10.0
+	await _frames(60)
+	await _shoot("spider_die")
+	_check("매달린 채 쓰러지면 떨어져서 눕고, 싸움이 끝난다", fell and last._high == 0.0 and await _until(func() -> bool: return not world.fighting, 5.0))
+
+
+# --- 13. 거미줄 ---
+
+func _part_web() -> void:
+	var hero := world.hero
+	var webs := world.party.webs
+	var took := {}
+	for how: String in ["still", "tap", "hold"]:
+		await _set_spider("", Vector2(460, 0))
+		hero.safe = 0.0
+		await _frames(3)
+		world.party.sicken(hero, "web")
+		var from := world.clock
+		var at := hero.position
+		_move = Vector2.LEFT
+		var next := world.clock + 0.2
+		while world.party.bound(hero) and world.clock - from < 5.0:
+			if how == "tap" and world.clock >= next:      # 1초에 여섯 번쯤
+				next += 0.16
+				hero.press("attack" if randf() < 0.5 else "roll")
+			elif how == "hold":
+				hero.hold_attack()
+			if world.clock - from > 0.5 and world.clock - from < 0.52:
+				_check("묶이면 걷지 못한다", hero.position.distance_to(at) < 1.0 and hero.state == "bound")
+				await _shoot("web_bound_" + how)
+			await _frames(1)
+		took[how] = world.clock - from
+		_move = Vector2.ZERO
+		await _frames(2)
+		await _shoot("web_free_" + how)
+		_check("풀리면 든 무기가 돌아온다", hero.state in ["idle", "attack", "roll"] and hero.figure.who == Hero.WEAPONS.sword[1])
+	_check("가만히 있으면 %.1f초, 빠르게 누르면 %.1f초, 누르고만 있으면 %.1f초에 풀린다" % [took.still, took.tap, took.hold], took.still > 2.3 and took.tap < 1.4 and took.tap > 0.8 and took.hold > 2.3)
+	# 불로 태우기
+	await _set_spider("", Vector2(460, 0))
+	hero.wield("great")
+	hero.heat = 1.0
+	world.party.sicken(hero, "web")
+	await _frames(6)
+	hero.press("skill_1")
+	await _frames(3)
+	_check("달아올라 있으면 W 로 바로 태운다 (%s)" % hero.state, hero.state == "release" and not world.party.bound(hero) and hero.figure.who == Hero.WEAPONS.great[1])
+	# 묶인 채 맞으면 끊어집니다
+	var foe: Spider = await _set_spider("", Vector2(300, 0))
+	hero.safe = 0.0
+	world.party.sicken(hero, "web")
+	await _frames(4)
+	_check("막 묶인 사람에게는 곧바로 닿을 공격을 하지 않는다", not world.party.clear_of(foe, hero, 0.6) and world.party.clear_of(foe, hero, float(Rules.ILLS.web.grace) + 0.1))
+	foe.bite({"shape": "fan", "from": hero.position, "facing": Vector2.RIGHT, "reach": 60.0, "arc": 360.0}, 10.0, 40.0, foe.position)
+	await _frames(2)
+	_check("맞으면 거미줄도 끊어진다 (%s)" % hero.state, not world.party.bound(hero) and hero.state == "hurt")
+	# 바닥에 깔린 것
+	await _set_spider("", Vector2(460, 0))
+	hero.safe = 99.0
+	var paces := []
+	for on: bool in [false, true]:
+		hero.position = world.settle(_spot)
+		if on:
+			webs.lay(_spot)
+		await _frames(20)
+		var was := hero.position
+		_move = Vector2.DOWN
+		await _frames(6)
+		paces.append(hero.position.distance_to(was))
+		_move = Vector2.ZERO
+	await _shoot("web_floor")
+	_check("거미줄을 밟으면 느려진다 %.0f → %.0f" % paces, paces[1] < paces[0] * 0.75 and webs.count() == 1)
+	hero.position = world.settle(_spot + Vector2(-60, 0))
+	hero.facing = Vector2.RIGHT
+	hero.press("attack")
+	await _until(func() -> bool: return webs.count() == 0, 1.0)
+	_check("칼이 닿으면 없어진다", webs.count() == 0)
+	webs.lay(_spot + Vector2(0, 40))
+	webs.burn(hero.position, 150.0)
+	await _frames(8)
+	await _shoot("web_burn")
+	_check("불에 타 없어진다", webs.count() == 0)
+	# 묶고 나면 바로 덮치러 옵니다. 구해 줄 시간은 남기고, 그동안 붉은 줄이 보입니다
+	var toby := _mate("priest")
+	if toby != null:
+		for save: bool in [false, true]:
+			var hunter: Spider = await _set_spider("", Vector2(260, 0), ["priest"])
+			hero.safe = 99.0
+			toby._again = 99.0
+			toby.position = world.settle(_spot + Vector2(-60, 170))
+			toby.safe = 0.0
+			await _frames(2)
+			world.party.sicken(toby, "web")
+			hunter._pause = 0.0
+			hunter.only = ""
+			hunter.caught(toby)
+			var from := world.clock
+			var seen: bool = await _until(func() -> bool: return hunter.move == "pounce" and hunter.state == "warn" and hunter.reaches(toby.position, 10.0), 1.5)
+			var shown := world.clock - from
+			await _frames(30)
+			await _shoot("web_hunt_%s" % save)
+			if save:
+				hero.position = world.settle(toby.position + Vector2(-70, 0))
+				hero.facing = Vector2.RIGHT
+				hero.press("attack")
+				await _until(func() -> bool: return not world.party.bound(toby), 0.6)
+				_check("곁에서 한 번 베면 풀려난다", not world.party.bound(toby) and toby.mode != "webbed" and toby.hp == float(toby.rules.hp))
+			else:
+				var bitten: bool = await _until(func() -> bool: return toby.hp < float(toby.rules.hp), 3.0)
+				var sec := world.clock - from
+				_check("묶은 사람을 바로 덮친다. 붉은 줄은 %.1f초 만에 보이고, 닿기까지 %.1f초" % [shown, sec], seen and shown < 0.7 and bitten and sec >= float(Rules.ILLS.web.spare) - 0.05 and sec < float(Rules.ILLS.web.mate))
+				_check("구하지 못하면 곱절로 다친다 %d" % (float(toby.rules.hp) - toby.hp), is_equal_approx(float(toby.rules.hp) - toby.hp, minf(Rules.SPIDER_MOVES.pounce.damage * float(Rules.ILLS.web.bare), toby.rules.hp)))
+	# 묶인 동료
+	var reed := _mate("reed")
+	if reed != null:
+		await _set_spider("", Vector2(460, 0), ["reed"])
+		hero.safe = 99.0
+		reed.position = world.settle(_spot + Vector2(80, 0))
+		world.party.sicken(reed, "web")
+		await _frames(30)
+		await _shoot("web_reed")
+		_check("묶인 동료는 치지도 피하지도 못한다", reed.mode == "webbed" and not reed.can_strike())
+		hero.position = world.settle(reed.position + Vector2(-70, 0))
+		hero.facing = Vector2.RIGHT
+		hero.press("attack")
+		await _until(func() -> bool: return not world.party.bound(reed), 0.6)
+		_check("곁에서 한 번 베면 풀려난다", not world.party.bound(reed) and reed.mode != "webbed" and reed.hp == float(reed.rules.hp))
+	var priest := _mate("priest")
+	if priest != null:
+		await _set_spider("", Vector2(460, 0), ["reed", "priest"])
+		hero.safe = 99.0
+		world.party.sicken(hero, "web")
+		world.party.ills[hero].left = 9.0
+		priest._again = 0.0
+		var from := world.clock
+		var freed: bool = await _until(func() -> bool: return not world.party.bound(hero), 6.0)
+		_check("토비의 약병이 닿으면 풀린다 %.1f초" % (world.clock - from), freed and world.clock - from < 5.0)
+	# 안내는 처음 묶였을 때 한 번만
+	await _set_spider("", Vector2(460, 0))
+	hero.safe = 99.0
+	world.coach.done.erase("web")
+	await _frames(4)
+	world.party.sicken(hero, "web")
+	await _until(func() -> bool: return world.coach.now == "web", 1.0)
+	await _frames(20)
+	await _shoot("hint_web")
+	var told := world.coach.now == "web"
+	for i in 30:
+		if world.party.bound(hero):
+			hero.press("roll")
+			await _frames(10)
+	_check("처음 묶이면 푸는 방법이 나오고, 풀리면 닫힌다", told and world.coach.now == "" and world.coach.done.has("web"))
+
+
+# --- 14. 새끼 거미 ---
+
+func _part_litter() -> void:
+	var hero := world.hero
+	var ids := world.party.mates.map(func(m: Fellow) -> String: return m.id)
+	var mother: Spider = await _set_spider("", Vector2(330, 0), ids)
+	hero.safe = 99.0
+	for mate in world.party.mates:
+		_quiet(mate)
+	mother.take(float(Rules.SPIDER.hp) * 0.52, Vector2.RIGHT, 0.0, false)
+	mother._pause = 0.4
+	var cried: bool = await _until(func() -> bool: return mother.state == "roar", 3.0)
+	await _frames(24)
+	await _shoot("litter_roar")
+	await _until(func() -> bool: return _beasts("spiderling").size() == int(Rules.SPIDER.litter), 2.0)
+	await _frames(24)
+	await _shoot("litter_come")
+	var brood := _beasts("spiderling")
+	_check("체력이 절반이면 울어 새끼 %d마리를 부른다. 내려오는 동안에는 덤비지 않는다" % brood.size(), cried and mother.angry and brood.size() == int(Rules.SPIDER.litter) and brood.all(func(one: Beast) -> bool: return not one.awake and not one.can_be_hit()))
+	_hold(mother)
+	await _until(func() -> bool: return brood.all(func(one: Beast) -> bool: return one.awake), 3.0)
+	await _frames(40)
+	await _shoot("litter_prowl")
+	if "priest" in ids and "elf" in ids:
+		var weak := brood.filter(func(one: Beast) -> bool: return one.prey is FellowPriest or one.prey is FellowElf).size()
+		_check("새끼는 토비와 에일라부터 노린다 %d/4" % weak, weak >= 2)
+	var bitten: bool = await _until(func() -> bool: return world.party.mates.any(func(m: Fellow) -> bool: return m.hp < float(m.rules.hp)) or brood.any(func(one: Beast) -> bool: return one.state == "strike"), 8.0)
+	_check("새끼는 웅크렸다가 뛰어 문다", bitten)
+	hero.wield("great")
+	await _cut(brood[0])
+	_check("대검 한 번이면 쓰러진다", not brood[0].alive())
+	await _shoot("litter_cut")
+	mother.take(99999.0, Vector2.RIGHT, 0.0, true)
+	await _frames(10)
+	await _shoot("litter_scatter")
+	_check("어미가 쓰러지면 흩어지고, 싸움이 끝난다", _beasts("spiderling").is_empty() and await _until(func() -> bool: return not world.fighting, 5.0))
+
+
+# --- 15. 봇 ---
 
 ## 봇의 한 장. 동료가 주저앉았으면 가서 일으키고, 큰 괴물이 가까우면 리드를 부릅니다. 나머지는 몬스터의 시험과 같습니다.
 func _fight(dt: float) -> Vector2:
@@ -1064,10 +1397,18 @@ func _fight(dt: float) -> Vector2:
 	_call_in -= dt
 	if world.party.on() and world.fighting and hero.alive():
 		_heed()
+		if hero.state == "bound":      # 거미줄에 묶였으면 불을 풀거나, 사람의 빠르기로 눌러 댑니다
+			if hero.can_release():
+				hero.press("skill_1")
+			elif _tap <= 0.0:
+				_tap = 0.15
+				hero.press("attack")
+			return Vector2.ZERO
 		if world.tandem.on() and world.tandem.wait <= 0.0 and _call_in <= 0.0:
 			for foe in world.foes:
 				var urgent := foe is Wolf and ((foe as Wolf).dragging() != null or (foe as Wolf).howling())
-				if foe is Beast and ((foe as Beast).tough() or urgent) and (foe as Beast).opens() and Rules.span(foe.position - hero.position) < (520.0 if urgent else 260.0):
+				var worth: bool = foe is Beast and ((foe as Beast).tough() or (foe is Spider and foe.gap <= 0.0))
+				if foe is Beast and (worth or urgent) and (foe as Beast).opens() and Rules.span(foe.position - hero.position) < (520.0 if urgent else 260.0):
 					_call_in = 1.0
 					world.tandem.press()
 					break

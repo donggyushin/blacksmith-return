@@ -26,7 +26,6 @@ var _far := 0.0
 var _fell := 0.0         # 떨어지기 시작한 높이
 var _stung := {}
 var _low_left := 0.0
-var shaken := 0.0        # 하늘에서 화살에 다친 만큼
 var _jolt := 0.0         # 휘청이는 남은 시간과, 튕겨 나가는 쪽
 var _jolt_way := Vector2.ZERO
 

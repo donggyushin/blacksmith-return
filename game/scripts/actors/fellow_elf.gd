@@ -5,9 +5,12 @@ extends Fellow
 
 const CRIES := {      # 모두 초안
 	"drop": ["떨어뜨렸어요!", "지금이에요!", "하나 내려가요!"],
+	"above": ["위예요! 그림자를 보세요!", "또 매달렸어요!"],      # 거미가 실을 타고 오를 때와, 화살에 떨어져 뒤집혔을 때
+	"flip": ["뒤집혔어요! 지금이에요!", "배가 드러났어요!"],
 	"down": ["아야……. 저, 못 일어나겠어요."],
 	"thanks": ["고마워요!"],
 	"seized": ["꺅! 놔, 놔요!"],
+	"webbed": ["거미줄이……! 안 풀려요!"],
 }
 const FAN := [Vector2(0, 5), Vector2(46, 26), Vector2(-46, 26)]      # 한꺼번에 쏜 화살마다: 옆으로 휘는 폭, 솟는 높이
 ## 화살을 놓는 장에서 활을 쥔 자리: 발에서 [옆, 위] px. 시트의 줄(남, 남동, 동, 북동, 북, 북서, 서, 남서)의 차례입니다. 북쪽은 활이 몸에 가려 있어 머리 위로 내보냅니다. 그림을 바꾸면 함께 고칩니다.
@@ -44,6 +47,9 @@ func take(damage: float, way: Vector2, push: float) -> bool:
 func _plan(dt: float) -> Array:
 	_again -= dt
 	_hop_in -= dt
+	if _again > 0.0 and world.foes.any(func(foe: Bandit) -> bool: return foe is Spider and (foe as Spider).aloft()):      # 거미가 매달려 있는 동안이 에일라의 몫입니다. 쉬던 것을 줄이고 바로 겨눕니다
+		_again = minf(_again, 0.3)
+		world.party.shout(self, "above", CRIES.above, 14.0)
 	if _hop_in <= 0.0 and _crowded():
 		return STILL
 	if _again <= 0.0:
@@ -96,7 +102,7 @@ func _choose() -> Bandit:
 		if cost > rules.reach or not _mine(foe):
 			continue
 		if _still_up(foe):
-			cost -= 570.0 if (foe as Hornet).shaken + _sent(foe) > 0.0 else 420.0
+			cost -= 570.0 if (foe as Beast).shaken + _sent(foe) > 0.0 else 420.0
 		if foe.warning():
 			cost -= 240.0
 		cost += Pack.urgency(foe)
@@ -117,10 +123,10 @@ func _mine(foe) -> bool:
 	return not foe.aloft() and not world.foes.any(_still_up) and (foe == _menace or not world.hero.alive() or Rules.span(foe.position - world.hero.position) > rules.leave)
 
 
-## 화살이 더 닿아야 떨어질, 하늘의 벌인지.
+## 화살이 더 닿아야 떨어질, 하늘의 벌이나 매달린 거미인지.
 func _still_up(foe: Bandit) -> bool:
-	var hornet := foe as Hornet
-	return hornet != null and hornet.aloft() and _counts(hornet) and hornet.shaken + _sent(hornet) < Rules.HORNET.sturdy
+	var beast := foe as Beast
+	return beast != null and beast.aloft() and _counts(beast) and beast.shaken + _sent(beast) < beast.sturdy()
 
 
 ## foe 에게 날아가고 있는 화살들의 피해.
@@ -211,8 +217,8 @@ func _loose(foe: Bandit, row: Dictionary, bow: Vector2, late := 0.0) -> void:
 			return
 		var way := (there.position - from).normalized()
 		world.party.hit(self, there, row.damage, way, 20.0)
-		if there is Hornet and there.alive() and (there as Hornet).shoot_down(row.damage, way):
-			world.party.shout(self, "drop", CRIES.drop, 7.0)
+		if there is Beast and there.alive() and (there as Beast).shoot_down(row.damage, way):
+			world.party.shout(self, "drop", CRIES.flip if there is Spider else CRIES.drop, 7.0)
 
 
 func _follow_up() -> int:

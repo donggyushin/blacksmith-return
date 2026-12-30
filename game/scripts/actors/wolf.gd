@@ -11,13 +11,14 @@ const FOOT := Vector2(128, 196)
 const EYES := "res://assets/characters/wolf/eyes.json"
 const GLOW := {false: Color("4fb8ff"), true: Color("ffab2e")}      # 눈빛. 늙은 우두머리는 호박색입니다
 const LAPS := {"run": 210.0, "prowl": 116.0}      # 한 바퀴에 가는 거리
-const JAWS := 64.0       # 입이 닿는 자리. 끌려가는 사람이 여기에 매달립니다
+const BITES := "res://assets/characters/wolf/jaws.json"      # 끌고 가는 장마다의 이빨의 자리(tug)와, 끌려가는 그림의 줄마다 물린 발목의 자리(ankle). tools/art/caught_sheets.py
 const LEAP_HIGH := 24.0
 const SPREAD := 0.75     # 맴도는 늑대끼리 이만큼은 떨어져 섭니다(라디안)
 ## 쓰러지고, 누워 있고, 일어나고, 달아나며 사라지는 시간.
 const BEATEN := {"fall": 0.62, "lie": 0.8, "rise": 0.5, "run": 1.2}
 
 static var _eyes := {}
+static var _bites := {}
 
 ## 늙은 우두머리인지(적의 줄의 {"old": true}).
 var old := false
@@ -82,6 +83,8 @@ func setup(world_: Fight, kind_: String) -> void:
 	_howl_in = rules.old.first
 	if _eyes.is_empty() and FileAccess.file_exists(EYES):
 		_eyes = JSON.parse_string(FileAccess.get_file_as_string(EYES))
+	if _bites.is_empty():
+		_bites = JSON.parse_string(FileAccess.get_file_as_string(BITES))
 
 
 # --- 밖에서 묻는 것 ---
@@ -108,6 +111,18 @@ func dragging() -> Fellow:
 
 func howling() -> bool:
 	return state == "howl"
+
+
+## 끌고 가는 사람의 발목을 문 이빨이 지금 그려진 자리(맵의 px).
+func jaws() -> Vector2:
+	var on: bool = figure.shown[0] == "tug"      # 막 문 순간에는 아직 끄는 그림이 아닙니다
+	var at: Array = _bites.tug[figure.shown[1] if on else figure.row("tug", facing)][figure.shown[2] if on else 0]
+	return position + figure.position + Vector2(at[0], at[1]) - FOOT
+
+
+## 끌려가는 그림의 row 째 줄에서, 물린 발목의 자리(칸의 px).
+static func ankle(row: int) -> Vector2:
+	return Vector2(_bites.ankle[row][0], _bites.ankle[row][1])
 
 
 ## 일행에게서 떨어진 사람일수록 가까운 것으로 칩니다. 무리의 앞에 선 주인공도 조금 더 봅니다.
@@ -502,24 +517,19 @@ func _fly() -> void:
 	for who in bite({"shape": "lane", "from": position, "facing": facing, "near": 0.0, "far": float(rules.wide) * 0.5, "wide": rules.wide}, rules.damage, rules.push, position - facing * 40.0, _stung):      # 바닥에 보이는 길의 안에서만 물립니다
 		_stung[who] = true
 		Sound.play("wolf_bite" if Sound.has("wolf_bite") else "hit", -4.0, 0.1)
-		if _carries_off(who):
-			_catch = who
+		if _carries_off(who) and (who as Fellow).standing():
+			_grab(who)
+			return
 	if _bumps():
 		return
 	if x >= 1.0:
 		locked = false
 		world.dust(position, 5)
-		if _twice and _catch == null and world.party.up(prey) and Rules.span(prey.position - position) < rules.reach:      # 내려앉자마자 돌아서서 한 번 더 뜁니다
+		if _twice and world.party.up(prey) and Rules.span(prey.position - position) < rules.reach:      # 내려앉자마자 돌아서서 한 번 더 뜁니다
 			_twice = false
 			facing = (prey.position - position).normalized() if prey.position != position else facing
 			_brace()
 			return
-		if _catch != null and _catch.seize(self):
-			_chew_in = rules.chew
-			_tow_in = 0.0
-			enter("drag")
-			return
-		_catch = null
 		_rest = rules.low
 		enter("low")
 
@@ -557,6 +567,19 @@ func _bite_down() -> void:
 
 # --- 끌고 가기 ---
 
+## 뛰어든 채 who 의 발목을 물고, 그 자리에서 바로 끌기 시작합니다. 문 사람은 늑대의 반대쪽으로 넘어집니다.
+func _grab(who: Fellow) -> void:
+	locked = false
+	_catch = who
+	_twice = false
+	position = world.settle(who.position - Vector2(0, 16) - (jaws() - position - figure.position), true)
+	_chew_in = rules.chew
+	_tow_in = 0.0
+	enter("drag")
+	world.dust(position, 5)
+	who.seize(self)
+
+
 ## 문 사람을 끌고 갈지: 일행에게서 떨어져 있는 토비나 에일라이고, 다른 늑대가 끌고 가는 중이 아닐 때만입니다. 리드는 제 칼로 뿌리칩니다.
 func _carries_off(who: Node2D) -> bool:
 	return (who is Fellow and (who as Fellow).id != "reed" and (who as Fellow).standing() and world.party.pack.alone(who) > float(rules.alone)
@@ -591,9 +614,10 @@ func _tow(dt: float) -> void:
 				most = worth
 				_tow_way = way
 	var before := position
+	air = move_toward(air, 0.0, 420.0 * dt)      # 뛰어든 높이에서 내려섭니다
 	position = world.settle(position + _tow_way * float(rules.tow) * dt, true)
 	_turn_to(-_tow_way, 6.0 * dt)
-	_catch.hauled(world.settle(position + Rules.screen(Rules.ground(facing).normalized()) * JAWS, true), -facing)
+	_catch.hauled(jaws(), -facing)
 	_lap += before.distance_to(position)
 	_chew_in -= dt
 	if _chew_in <= 0.0:

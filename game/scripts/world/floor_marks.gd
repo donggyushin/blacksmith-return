@@ -8,11 +8,15 @@ var world: Fight
 func _draw() -> void:
 	for spot: Dictionary in world.puddles():
 		_draw_puddle(spot)
+	world.party.webs.paint(self)
 	if world.guest and world.guest.ready_to_trip > 0.0:
 		_draw_catch(world.guest)
 	for mate in world.party.mates:
 		if mate.mode == "down":
 			_draw_help(mate)
+	for who: Node2D in world.party.ills:
+		if world.party.bound(who):
+			_draw_bound(who)
 	for foe in world.foes:
 		if foe.dizzy() > 0.0:
 			_draw_left(foe, foe.dizzy() / float(Rules.CALL.reel), 46.0)
@@ -103,6 +107,16 @@ func _draw_help(mate: Fellow) -> void:
 			for i in 33:
 				points.append(mate.position + Rules.screen(Vector2.from_angle(-PI * 0.5 + TAU * minf(mate.lift, 1.0) * i / 32.0)) * far)
 			draw_polyline(points, layer[0], layer[1])
+
+
+## 거미줄에 묶인 사람의 발밑. 끊어질 때까지 남은 만큼 하얀 고리가 줄어듭니다. 누를 때마다 뚝뚝 줄어, 빠르게 누를수록 빨리 풀리는 것이 보입니다.
+func _draw_bound(who: Node2D) -> void:
+	var part := clampf(float(world.party.ills[who].left) / float(Rules.ILLS.web.time if who == world.hero else Rules.ILLS.web.mate), 0.0, 1.0)
+	for layer: Array in [[Color(0.08, 0.07, 0.12, 0.8), 9.0, 1.0], [Color(0.55, 0.62, 0.70, 0.55), 5.0, 1.0], [Color("f4f7f8"), 5.0, part]]:
+		var points := PackedVector2Array()
+		for i in 33:
+			points.append(who.position + Rules.screen(Vector2.from_angle(-PI * 0.5 + TAU * float(layer[2]) * i / 32.0)) * 46.0)
+		draw_polyline(points, layer[0], layer[1])
 
 
 ## 지금 베면 크게 드는 적의 발밑(손목을 맞아 휘청이는 졸개, 틈이 난 괴물). 남은 시간(part)만큼 고리가 줄어들고, 적의 예고(붉은빛)와 헷갈리지 않게 금빛입니다.
