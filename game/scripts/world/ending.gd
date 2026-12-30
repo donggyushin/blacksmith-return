@@ -13,7 +13,7 @@ const RING := preload("res://assets/shaders/shock_ring.gdshader")
 const GLOW := preload("res://assets/shaders/fire_glow.gdshader")
 const LIT := preload("res://assets/shaders/firelit.gdshader")
 ## 일러스트 컷(assets/ending/cut_*.png). 그리는 순서대로 적습니다. 한 장을 읽는 데 0.05초쯤 걸려, 맵을 열 때는 그 맵에 적힌 것(needs)만 읽습니다.
-const CUTS := ["smile", "chief", "that_night", "child", "now", "hand", "grip", "lock"]
+const CUTS := ["smile", "chief", "that_night", "child", "now", "hand", "grip", "lock", "table"]
 ## 마당의 끝 장면(play)이 보여 주는 컷들. 맵 json 에 적혀 있지 않아 장면을 시작하며 뒤에서 읽습니다.
 const PLAYED := ["smile", "chief", "that_night", "child", "now"]
 ## 아이와 지금의 주인공의 두 눈 사이(화면에서 0~1).
