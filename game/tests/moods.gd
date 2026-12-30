@@ -3,7 +3,7 @@ extends Node
 ##   ./game/tests/godot.sh --headless --path game --fixed-fps 60 -- --map=den --moods
 ## - 표에 적은 말이 모두 맵 json 에 있는 말인지. 대사를 고치고 표를 그대로 두면, 그 말은 조용히 평소의 얼굴로 나옵니다
 ## - 한 말에 표정을 둘 적지 않았는지
-## - 사람마다, 차림마다 표정의 그림이 다 있고 크기가 같은지
+## - 사람마다, 차림마다 표정의 그림이 다 있고, 크기가 같고, 밉맵이 있는지. 밉맵이 없으면 줄여 그릴 때 선이 자글거립니다(.import 의 mipmaps/generate)
 
 var world: Fight
 
@@ -34,8 +34,10 @@ func _ready() -> void:
 			var art: Texture2D = load(at) if ResourceLoader.exists(at) else null
 			if art == null:
 				wrong.append("그림이 없습니다: %s" % at)
-			elif Vector2i(art.get_size()) != Vector2i(120, 94):
+			elif Vector2i(art.get_size()) != Faces.SIZE:
 				wrong.append("그림의 크기가 다릅니다: %s %s" % [at, art.get_size()])
+			elif not art.get_image().has_mipmaps():
+				wrong.append("그림에 밉맵이 없습니다: %s" % at)
 			else:
 				pictures += 1
 	for one: String in wrong:

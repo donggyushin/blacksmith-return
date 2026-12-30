@@ -212,7 +212,7 @@ func _light(run: int) -> bool:
 		hero.wield("great")
 		fade_in(hero)
 	town.send("hero", Fight._point(_rules.stab), Vector2.RIGHT)
-	town.look(town.camp.position + Vector2(-20, -74), 1.3, 1.5)
+	town.look(town.camp.position + Vector2(76, -74), 1.3, 1.5)      # 놀란 토비가 말할 때, 불 건너편의 리드가 그 초상화에 가리지 않는 자리
 	if not await town.until(town.arrived, 3.0, run):
 		return false
 	hero.warm(1.0)

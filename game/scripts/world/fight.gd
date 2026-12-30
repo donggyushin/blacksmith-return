@@ -326,6 +326,7 @@ func _ready() -> void:
 	dialog.veiled = ending.veiling
 	dialog.wearing = town.wearing
 	dialog.papered = func() -> bool: return plan.map.visible
+	Faces.hold(_data)
 	add_child(dialog)
 	cinema.world = self
 	add_child(cinema)

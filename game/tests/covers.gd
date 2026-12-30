@@ -3,7 +3,7 @@ extends Node
 ##   ./game/tests/godot.sh --headless --path game --fixed-fps 60 -- --map=village --village --covers
 ##   ./game/tests/godot.sh --headless --path game --fixed-fps 60 -- --journey --covers        (여러 맵을 이어서)
 ## 말하는 사람, 주인공, 그 장면에서 말한 사람의 몸이 절반(--over=0.5) 넘게 가려진 말마다 "COVER!" 한 줄이 나오고, 그러면 그 시험은 실패한 것입니다(run.sh).
-## 구경만 하는 사람은 가려져도 됩니다. 그런 말까지 보려면 --all 을 더합니다("COVER " 한 줄).
+## 구경만 하는 사람은 가려져도 됩니다. 그런 말까지 보려면 --all 을 더합니다("COVER " 한 줄). 그러면 사람들이 화면(1280x720)의 어디에 섰는지도 적어, 카메라를 얼마나 옮길지 셈할 수 있습니다.
 ## 고치는 방법: 카메라를 그 말에서 조금 옮기거나(view), 카메라가 더 갈 수 없는 구석이면 표의 그 이야기에 sides 를 적습니다(world/town.gd).
 
 const BODY := Rect2(-18, -100, 36, 100)      # 발에서 잰 한 사람의 몸
@@ -38,8 +38,8 @@ func _process(delta: float) -> void:
 		_since = 0.0
 		_seen = false
 	_since += delta
-	if _scene != world.town.playing:
-		_scene = world.town.playing
+	if _scene != _part():
+		_scene = _part()
 		_spoke.clear()
 	if now == "" or _seen or (_since < SETTLED and not world.dialog.passed):
 		return
@@ -53,6 +53,7 @@ func _process(delta: float) -> void:
 	if _papered():
 		return
 	var hidden := []
+	var seats := []
 	var matters := false
 	for one: Node2D in world._sorted.get_children().filter(func(node: Node) -> bool: return node is Hero or node is Companion or node is Traveler or node is Bandit or node is Captive):
 		if not one.is_visible_in_tree() or one.modulate.a < 0.3:
@@ -60,6 +61,7 @@ func _process(delta: float) -> void:
 		var seat := one.get_global_transform_with_canvas()
 		var body := Rect2(seat.origin + BODY.position * seat.get_scale(), BODY.size * seat.get_scale())
 		var part := _hidden(body, box) if body.intersects(box) else 0.0
+		seats.append("%s %d,%d" % [_name(one), seat.origin.x, seat.origin.y])
 		if part > _over:
 			var who := _name(one)
 			hidden.append("%s %d%%" % [who, roundi(part * 100.0)])
@@ -69,6 +71,16 @@ func _process(delta: float) -> void:
 	_bad += int(matters)
 	if matters or _all:
 		print("COVER%s %s %s %s 가림 %s '%s'" % ["!" if matters else "", world.place, _scene if _scene != "" else "-", world.dialog._key, hidden, now.left(24)])
+		if _all:
+			print("      화면에서 선 자리 %s, 화면의 맵 %s" % [seats, world.shown()])
+
+
+## 지금 나오는 장면의 이름. 바뀌면 말한 사람을 새로 셉니다. 한 맵에 장면이 하나뿐인 데서는 비어 있습니다.
+func _part() -> String:
+	for part: String in [world.town.playing, world.drama.beat, world.ferry.camp.part, world.ferry.beat]:
+		if part != "":
+			return part
+	return ""
 
 
 ## 사람들이 선 맵을 다른 그림이 덮고 있는지: 세계의 지도와, 여관의 다락방과 꿈(world/inn.gd 의 _scene).
@@ -107,9 +119,10 @@ func _name(one: Node2D) -> String:
 		return "hero"
 	if one is Fellow:      # 넷이 함께 싸우는 맵의 동료는 town 의 표에 없습니다
 		return Names.key((one as Fellow).id)
-	for id: String in world.town.folk:
-		if world.town.folk[id] == one:
-			return Names.key(id)
+	for folk: Dictionary in [world.town.folk, world.ferry.folk]:
+		for id: String in folk:
+			if folk[id] == one:
+				return Names.key(id)
 	if one == world.guest:
 		return "reed"
 	return one.get_script().get_global_name()

@@ -366,7 +366,7 @@ func _draw_sword(run: int) -> bool:
 		return false
 	hooks.take(11)
 	Sound.play("sword_hang", -8.0)
-	town.look(at + Vector2(-4, -92), 1.2, 2.1)
+	town.look(at + Vector2(56, -92), 1.2, 2.1)      # 곁의 리드가 대장장이의 초상화에 가리지 않는 자리
 	fade_out(smith, 0.35)
 	_stand(smith, at + Vector2(0, 8), Vector2.DOWN)
 	smith.motion = "look"
@@ -816,6 +816,7 @@ func _finish_turn(turn: int, run: int) -> bool:
 	if wake.has("talk"):
 		if not await town.tell(wake.talk, run):
 			return false
+		town.look(Vector2(YARD[0], YARD[1]), 0.9, YARD[2])      # 말하는 동안 비켜섰던 카메라가 돌아옵니다
 	return await town.wait(0.45, run, true)
 
 

@@ -455,7 +455,7 @@ func _act(what: String, line: Array, run: int) -> bool:
 		"ease":      # 치켜든 것들이 내려오고, 졸개 오크는 뚜껑을 주우러 갑니다
 			_free = true
 			Sound.stop_loop(1.4)
-			_see([scene.look[0], scene.look[1] + TALK / world.scale_at(1.0)], 1.0, 0.7)
+			_see(scene.calm, 1.0, 0.7)
 			for id: String in ORCS + ["priest"]:
 				_folk[id].held_still = []
 			hero.staged = GUARD[0]
@@ -577,7 +577,7 @@ func _burst(run: int) -> bool:
 	world.splash(hero.position + Vector2(-36, -4), Vector2.LEFT, 14, 0.8, DIRT)
 	Sound.play("great_land", -2.0)
 	world.shake(9.0)
-	_see([scene.close[0], scene.close[1] + TALK / world.scale_at(scene.size)], scene.size, 0.2)
+	_see(scene.held, scene.size, 0.2)
 	return await ferry._wait(0.3, run)
 
 
