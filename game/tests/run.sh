@@ -69,6 +69,7 @@ one "길에서 만나는 몬스터" "MONSTERS OK" 24000 -- --map=mountain_back -
 one "싸울 때의 동행" "MONSTERS OK" 24000 -- --map=frontier --monsters --part=mate --spot=2820,1780 & pids+=($!)
 one "리드를 불러 함께 싸우기" "KILN OK" 12000 -- --map=frontier --spot=2416,2792 --kiln --part=call & pids+=($!)
 one "넷이 함께: 걷기, 동료들의 싸움, 일으켜 세우기, 안내, 왕말벌" "ALLIES OK" 40000 -- --map=den --allies --party --spot=1300,1150 --part=walk,reed,elf,priest,help,hints,hornet & pids+=($!)
+one "넷이 함께: 리드와 에일라의 이어 치기와 회피" "ALLIES OK" 40000 -- --map=den --allies --party --spot=1300,1150 --part=chain,dodge & pids+=($!)
 one "넷이 함께: 큰 괴물" "ALLIES OK" 40000 -- --map=den --allies --party --spot=1300,1150 --part=brute & pids+=($!)
 one "넷이 함께 싸우는 봇(칼)" "ALLIES OK" 60000 -- --map=den --allies --party --spot=1300,1150 --part=bot --tries=2 --slip=0 & pids+=($!)
 one "리드와 토비, 셋이서 싸우는 봇(대검)" "ALLIES OK" 60000 -- --map=den --allies --party=reed,priest --spot=1300,1150 --part=bot --arm=great --tries=2 --slip=0 & pids+=($!)

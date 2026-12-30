@@ -38,6 +38,7 @@ var _bees_t := 0.0
 var _sent := false           # 벌집에 남아 있던 것들(맵 json 의 싸움의 more)이 이미 나섰는지
 var _humming := false
 var _said := {}
+var _cold := []              # 아직 읽지 않은 싸움의 그림 [사람, 동작](Fellow.motions)
 
 
 ## 이 맵에 함께 가는 사람들. 비어 있으면 예전처럼 동행(맵 json 의 guest) 하나입니다.
@@ -65,6 +66,10 @@ func setup(ids: Array) -> void:
 		mate.setup(world, id)
 		mates.append(mate)
 	world.guest = mate_of("reed") if mate_of("reed") else mates[0]
+	if not world._data.get("fights", []).is_empty():
+		for mate in mates:
+			for motion: String in mate.motions():
+				_cold.append([mate.id, motion])
 
 
 func on() -> bool:
@@ -329,14 +334,14 @@ func bite(touch: Callable, damage: float, push: float, from: Vector2, facing: Ve
 	return out
 
 
-## 동료 mate 가 foe 를 때립니다. 주인공이 때릴 때와 달리 화면이 멈추지 않고 소리도 작아, 주인공의 손맛이 남습니다.
-func hit(mate: Fellow, foe: Bandit, damage: float, way: Vector2, push: float) -> void:
+## 동료 mate 가 foe 를 때립니다. 주인공이 때릴 때와 달리 화면이 멈추지 않고 소리도 작아, 주인공의 손맛이 남습니다. 이어 친 마지막 단(last)만 조금 더 셉니다.
+func hit(mate: Fellow, foe: Bandit, damage: float, way: Vector2, push: float, last := false) -> void:
 	_by = mate
 	foe.wound = "cut"
 	foe.take(damage, way, push, false)
-	foe.spatter(way, 6, 0.8)
+	foe.spatter(way, 14 if last else 6, 1.2 if last else 0.8)
 	_by = null
-	Sound.play("hit", -10.0, 0.1)
+	Sound.play("hit", -6.0 if last else -10.0, 0.1)
 
 
 ## foe 가 real 만큼 다쳤습니다. 누가 그랬는지 적고, 그 괴물은 그 사람을 기억합니다.
@@ -488,6 +493,8 @@ func step(dt: float) -> void:
 	_hum()
 	if mates.is_empty():
 		return
+	if not _cold.is_empty() and Figure.warm(_cold[0][0], _cold[0][1]):
+		_cold.pop_front()
 	if _trail.is_empty() or _trail[-1].distance_to(world.hero.position) > CRUMB:
 		_trail.append(world.hero.position)
 		if _trail.size() > CRUMBS:

@@ -17,14 +17,15 @@ var _whom: Node2D            # 날아가는 동안에도 따라갈 사람이나 
 var _low := 0.0
 var _top := 0.0
 var _arc := 0.0
+var _bend := 0.0
 var _sec := 0.5
 var _t := 0.0
 var _high := 0.0
 var _way := Vector2.RIGHT    # 화면에서 날아가는 쪽(높이까지)
 
 
-## from 의 높이 low 에서, whom(없으면 to 의 자리)의 높이 top 까지 sec 초 동안 날아갑니다. arc 는 가운데가 더 솟는 높이입니다.
-func fling(kind_: String, from: Vector2, low: float, whom: Node2D, to: Vector2, top: float, sec: float, arc: float) -> void:
+## from 의 높이 low 에서, whom(없으면 to 의 자리)의 높이 top 까지 sec 초 동안 날아갑니다. arc 는 가운데가 더 솟는 높이이고, bend 는 가운데가 옆으로 휘는 폭(바닥에서 잰 것)입니다.
+func fling(kind_: String, from: Vector2, low: float, whom: Node2D, to: Vector2, top: float, sec: float, arc: float, bend := 0.0) -> void:
 	kind = kind_
 	_from = from
 	_low = low
@@ -33,6 +34,7 @@ func fling(kind_: String, from: Vector2, low: float, whom: Node2D, to: Vector2, 
 	_top = top
 	_sec = maxf(sec, 0.02)
 	_arc = arc
+	_bend = bend
 	position = from
 	_high = low
 
@@ -55,7 +57,7 @@ func step(dt: float) -> bool:
 		_to = _whom.position
 	var x := clampf(_t / _sec, 0.0, 1.0)
 	var was := position + Vector2(0, -_high)
-	position = _from.lerp(_to, x)
+	position = _from.lerp(_to, x) + Rules.screen(Rules.ground(_to - _from).normalized().orthogonal()) * _bend * 4.0 * x * (1.0 - x)
 	_high = lerpf(_low, _top, x) + _arc * 4.0 * x * (1.0 - x)
 	var now := position + Vector2(0, -_high)
 	if now.distance_to(was) > 0.5:

@@ -947,7 +947,7 @@ func _mind_first() -> void:
 func _loose(elf: Fellow, foe: Brute) -> void:
 	var shot := Shot.new()
 	world.party.send(shot)
-	shot.fling("arrow", elf.position + Vector2(-30, 0), FellowElf.BOW, foe, foe.position, 176.0, elf.position.distance_to(foe.position) / 1500.0, 10.0)
+	shot.fling("arrow", elf.position + Vector2(-30, 0), Rules.ELF.bow[0].high, foe, foe.position, 176.0, elf.position.distance_to(foe.position) / 1500.0, 10.0)
 	shot.landed = func() -> void:
 		world.chips(foe.position + Vector2(30, -176), 7, 0.7, Vector2.RIGHT)
 		Sound.play("stone_hit", -5.0, 0.15)

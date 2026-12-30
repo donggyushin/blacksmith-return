@@ -167,6 +167,7 @@ func _part_measure() -> void:
 			var hits := []
 			var left := []
 			var shares := {}
+			var tables := {"노려짐": {}, "받은 피해": {}, "주저앉음": {}, "일으킴": {}}
 			for i in _tries:
 				await _stand_before("draw" if index == 1 else "flower")
 				for scene: String in ["honey", "won"]:
@@ -191,7 +192,12 @@ func _part_measure() -> void:
 				left.append(int(world.hero.hp) if won else 0)
 				for id: String in world.party.dealt:
 					shares[id] = float(shares.get(id, 0.0)) + float(world.party.dealt[id])
+				var now := {"노려짐": world.party.aimed, "받은 피해": world.party.suffered, "주저앉음": world.party.downs, "일으킴": world.party.raised}
+				for what: String in now:
+					for id: String in now[what]:
+						tables[what][id] = float(tables[what].get(id, 0.0)) + float(now[what][id])
 			print("  준 피해 %s" % _shares(shares))
+			print("  %s" % "  ".join(tables.keys().map(func(what: String) -> String: return "%s %s" % [what, _counts(tables[what])])))
 			print("%s  %s  slip %.2f  진 판 %d/%d  걸린 시간 %s  맞은 횟수 %s  남은 체력 %s" % [arm, world._data.fights[index].name, _slip, lost, _tries, times, hits, left])
 
 

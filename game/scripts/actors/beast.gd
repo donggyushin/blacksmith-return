@@ -66,6 +66,11 @@ func lands(_who: Node2D) -> float:
 	return left()
 
 
+## 그 공격이 who 의 몸에 처음 닿기까지 남은 시간. 동료가 몸을 던져 피할 때를 이것으로 잽니다. 이미 스쳐 지나갔으면 INF 입니다.
+func nears(who: Node2D) -> float:
+	return lands(who)
+
+
 ## 예고한 자리에 at 에 선 몸(반지름 body)이 닿는지.
 func reaches(at: Vector2, body: float) -> bool:
 	return marks().any(func(mark: Dictionary) -> bool: return covers(mark, at, body))
