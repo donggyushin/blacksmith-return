@@ -84,7 +84,7 @@ class Fight:
 
     def told(self):
         """언제 무엇을 했는지 [(초, 무엇, 자세히), ...]."""
-        out, last, far = [], {}, {}
+        out, far = [], {}
         was = self.rows[0]
         for row in self.rows[1:]:
             t = row["t"]
