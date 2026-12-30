@@ -117,7 +117,7 @@ LANDMARKS = [
 RING = [("shroom_small_" + "abc"[k % 3], int(6340 + 205 * np.cos(a)), int(4775 + 118 * np.sin(a)), k % 2 == 1) for k, a in enumerate(np.linspace(0, 2 * np.pi, 22, endpoint=False)) if k not in (5, 6)]
 LANDMARKS += RING
 # 땅과 한 몸인 것: (이름, x, 그림의 아래 끝 y). 바위턱은 물건으로 두면 위에 앉은 고블린을 가리고, 바닥의 거미줄은 밟고 선 사람의 발을 가립니다
-BAKED = [("ledge_rock", 2170, 3200), ("web_floor", 4330, 1330), ("web_floor", 5640, 1420), ("web_floor", 4180, 1720), ("web_floor", 5700, 1930)]
+BAKED = [("ledge_rock", 2170, 3200), ("web_floor", 4330, 1330), ("web_floor", 5640, 1420), ("web_floor", 4180, 1720), ("web_floor", 5700, 1930), ("den_campfire", FIRE[0], FIRE[1] + 27)]
 # 싸움터와 이야기의 자리(화면). 게임은 읽지 않고, 싸움과 저녁의 표가 씁니다(맵 json 의 later).
 #   in 걸을 수 있는 네모 [왼쪽, 위, 너비, 높이], door 들어서는 자리, next 이긴 뒤 나가는 자리
 #   ledge 고블린이 올라앉는 바위턱 [x, y, 가로 반지름, 세로 반지름](골짜기보다 200 높음), climb 거기로 올라가는 비탈의 밑과 위, den 늑대굴의 입구

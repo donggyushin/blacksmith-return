@@ -53,9 +53,9 @@ GROWTH = [
 BLOOM = [("flower_pink_a", "flower_pink_b"), ("flower_white_a", "flower_white_a"), ("flower_lavender_a", "flower_lavender_b"), ("flower_yellow_a", "flower_yellow_a"), ("flower_blue_a", "flower_blue_b")]
 
 
-# 카메라에 들어올 수 있는 거리: 걸을 자리에서 (가로, 세로) 이만큼까지 그리고, 그 밖은 비워 파일을 줄입니다. 화면의 반과 주인공을 비켜 보는 만큼(가로 26, 위로 76)을 더한 값 이상이어야 합니다(scripts/world/fight.gd 의 AWAY).
+# 카메라에 들어올 수 있는 거리: 걸을 자리에서 (가로, 세로) 이만큼까지 그리고, 그 밖은 비워 파일을 줄입니다. 화면의 반과 주인공을 비켜 보는 만큼(가로 26, 위로 76)을 더한 값 이상이어야 합니다(scripts/world/fight.gd 의 ROAM. 마지막 둘레면 16:10 화면에서 0.667 까지 물러날 수 있습니다).
 # 카메라를 물러나게 하면서 뒤의 둘레를 더했습니다. 한꺼번에 넓히면 이미 있던 나무와 꽃까지 모두 자리가 바뀌므로, 적힌 차례대로 따로 심습니다
-SIGHTS = [(720, 480), (848, 592)]
+SIGHTS = [(720, 480), (848, 592), (992, 688)]
 
 
 def smooth(a, lo, hi):

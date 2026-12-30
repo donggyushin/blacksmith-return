@@ -282,16 +282,16 @@ func _on_flower_pass() -> bool:
 		if Rect2(camp[0], camp[1], camp[2] - camp[0], camp[3] - camp[1]).has_point(Fight._point(spot)):      # 이야기의 표의 네모는 [왼쪽 위 x, y, 오른쪽 아래 x, y] 입니다
 			break
 		while Rules.span(world.hero.position - Fight._point(spot)) > STEP * 2.0:
-			var there := func() -> bool: return world.unsheathe.beat != "" or Rules.span(world.hero.position - Fight._point(spot)) <= STEP * 2.0
+			var there := func() -> bool: return world.drama.beat != "" or Rules.span(world.hero.position - Fight._point(spot)) <= STEP * 2.0
 			if not await _walk(Fight._point(spot), there, 40.0):
 				return false
-			var beat: String = world.unsheathe.beat
+			var beat: String = world.drama.beat
 			if beat == "":
 				continue
 			seen.append(beat)
 			if not await _story(150.0):
 				return false
-			if world.unsheathe.did(beat):      # 이긴 뒤의 장면을 다 봤습니다
+			if world.drama.did(beat):      # 이긴 뒤의 장면을 다 봤습니다
 				await _frames(40)
 				await _resume("들꽃 고개의 %d번째 싸움을 이긴 뒤" % world.fight)
 	_check("장면 넷이 차례대로 나온다 %s" % [seen], seen == ["flower", "honey", "draw", "won"])

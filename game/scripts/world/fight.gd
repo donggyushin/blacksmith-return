@@ -56,8 +56,8 @@ var tandem := Tandem.new()
 var party := Party.new()
 ## 숯가마의 장면들과 굴러 내려가는 통나무, 되찾은 칼의 셈(맵 json 의 kiln).
 var kiln := Kiln.new()
-## 들꽃 고개의 두 싸움과 그 앞뒤의 장면(맵 json 의 unsheathe).
-var unsheathe := Unsheathe.new()
+## 싸움의 앞뒤에 나오는 장면(drama.gd). 들꽃 고개(맵 json 의 unsheathe)와 붉은 안개 숲(sack)에 있고, 다른 맵에서는 아무 일도 하지 않습니다.
+var drama := Drama.new()
 ## 절벽 너머로 멀리 내려다보이는 계곡(맵 json 의 vista). 없으면 null.
 var vista: Vista
 ## 바람에 실려 떠다니는 꽃잎과 홀씨, 구름 그림자(맵 json 의 breeze). 없으면 null.
@@ -121,11 +121,16 @@ var _pickups: Array[Pickup] = []
 var sky := CanvasModulate.new()
 ## 이 맵의 하늘빛. 맵 json 의 sky 가 없으면 DUSK 입니다.
 var dusk := DUSK
-## 카메라가 물러나 있는 정도. 장면마다 적은 크기(Ending.zoom, Cinema.zoom)에 모두 똑같이 곱해지므로, 멀고 가까움은 여기서만 고칩니다.
-## 8/9 이면 맥북을 가득 채운 화면(2880x1800)에서 그림의 한 점이 꼭 2px 이라 고르게 보입니다. 다른 값으로 해 보기: `-- --map=<맵> --away=0.8`
+## 걸어 다니고 싸우는 동안 카메라가 물러나 있는 정도. 작을수록 멉니다. 다른 값으로 해 보기: `-- --map=<맵> --away=0.7`
+## 0.667 까지 물러나도 땅이 모자라지 않습니다(tools/art/journey_ground.py 의 SIGHTS). 더 멀리 두려면 땅부터 다시 그립니다.
+const ROAM := 0.75
+## 말을 나누는 장면에서 물러나 있는 정도. 장면마다 적은 크기(Ending.zoom, Cinema.zoom)에 모두 똑같이 곱해집니다. 표정과 몸짓이 보이게 걸어 다닐 때보다 가깝습니다.
 const AWAY := 8.0 / 9.0
+const FARTHEST := 2.0 / 3.0      # 둘러보는 자리(gaze)에서도 이보다 더 물러나지는 않습니다
+const LEAN := 1.9          # 장면이 시작되고 끝날 때 두 거리 사이를 오가는 빠르기
 const GAZE := 1.5          # 둘러보는 자리에서 카메라가 비켜서는 빠르기
-var _away := AWAY
+var _roam := ROAM
+var _loose := 1.0          # 1 이면 걸어 다니는 거리, 0 이면 장면의 거리
 var _camera := Camera2D.new()
 var _ground := Ground.new()
 var _marks := FloorMarks.new()
@@ -173,7 +178,7 @@ func _ready() -> void:
 		if arg.begins_with("--map=") and given == "":
 			map = arg.trim_prefix("--map=")
 		elif arg.begins_with("--away="):
-			_away = float(arg.trim_prefix("--away="))
+			_roam = float(arg.trim_prefix("--away="))
 	place = map
 	_data = JSON.parse_string(FileAccess.get_file_as_string(MAP % map))
 	passage.world = self
@@ -296,7 +301,7 @@ func _ready() -> void:
 	_camera.limit_top = 0
 	_camera.limit_right = int(map_size.x)
 	_camera.limit_bottom = int(map_size.y)
-	_camera.zoom = Vector2.ONE * scale_at(1.0)
+	_camera.zoom = Vector2.ONE * _fit(_roam)
 	ferry.world = self
 	add_child(ferry)
 	if _data.has("ferry"):
@@ -353,10 +358,13 @@ func _ready() -> void:
 	add_child(kiln)
 	if _data.has("kiln"):
 		kiln.setup(_data.kiln)
-	unsheathe.world = self
-	add_child(unsheathe)
 	if _data.has("unsheathe"):
-		unsheathe.setup(_data.unsheathe)
+		drama = Unsheathe.new()
+	elif _data.has("sack"):
+		drama = Sack.new()
+	drama.world = self
+	add_child(drama)
+	drama.setup(_data.get("unsheathe", _data.get("sack", {})))
 	menu.restart.connect(restart)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--fight=") and given == "":      # 길을 지나 넘어온 맵에는 쓰지 않습니다
@@ -366,7 +374,7 @@ func _ready() -> void:
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--fog", "--mirror", "--pace", "--hitch"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--sack", "--rim", "--fog", "--mirror", "--pace", "--hitch"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -514,7 +522,7 @@ func begin(index: int, going_on := false) -> void:
 	lockup.stop()
 	plan.stop()
 	kiln.stop()
-	unsheathe.stop()
+	drama.stop()
 	loot.refund()
 	party.calm()
 	_fallen = 0
@@ -555,7 +563,7 @@ func begin(index: int, going_on := false) -> void:
 			mist.reset()
 	herd.reset()
 	kiln.reset()
-	unsheathe.reset()
+	drama.reset()
 	hero.slide = Vector2.ZERO
 	hero.safe = 0.5
 	hero.facing = _point(_data.face).normalized() if index == 0 and _data.has("face") else Vector2.UP      # 맵 json 의 face 는 들어서서 갈 쪽입니다. 적지 않으면 북쪽을 봅니다
@@ -696,9 +704,9 @@ func _process(delta: float) -> void:
 		if dialog.open:
 			if Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("roll"):
 				dialog.press()
-		elif unsheathe.beat != "":      # 장면의 말풍선을 넘깁니다
+		elif drama.beat != "":      # 장면의 말풍선을 넘깁니다
 			if Input.is_action_just_pressed("attack"):
-				unsheathe.press()
+				drama.press()
 		elif ferry.on():      # 나루터에는 싸움이 없어, 공격 키로 태우고 내리고 사슬을 풉니다
 			if Input.is_action_just_pressed("attack"):
 				ferry.press()
@@ -777,7 +785,7 @@ func _process(delta: float) -> void:
 		_keep_apart()
 		_check()
 		kiln.step(dt)
-		unsheathe.step(dt)
+		drama.step(dt)
 		if fight >= _data.fights.size() or loose(_data.fights[fight]):      # 몰래 지나가는 굴과 넓은 길은 적을 남기고 떠날 수 있습니다
 			passage.step([] if ferry.shut() else _data.get("exits", []).filter(town.holds) if town.on() else _data.get("exits", []))
 	if party.on():
@@ -1080,12 +1088,18 @@ func _follow(dt: float) -> void:
 		look = ending.look
 		quick = 2.6
 	_camera.position = _camera.position.lerp(look, 1.0 - exp(-quick * dt))
-	_camera.zoom = Vector2.ONE * scale_at(ending.zoom * (_gaze.z if ending.look == Vector2.ZERO else 1.0))
 	if cinema.busy:
 		_camera.position = cinema.eye
-		_camera.zoom = Vector2.ONE * scale_at(cinema.zoom)
+	_camera.zoom = Vector2.ONE * _fit(_step_back(dt) * (cinema.zoom if cinema.busy else ending.zoom))
 	_shake = maxf(0.0, _shake - dt * (12.0 + _shake * 5.0))
 	_camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
+
+
+## 지금 물러나 있을 정도. 장면이 시작되면 천천히 다가가고, 조작이 돌아오면 다시 물러납니다. 화면이 다 어두운 동안에는 바로 옮깁니다.
+func _step_back(dt: float) -> float:
+	var free := not (over or cinema.busy or ending.look != Vector2.ZERO)
+	_loose = lerpf(_loose, float(free), 1.0 if ending.covered() or passage.dark() else 1.0 - exp(-LEAN * dt))
+	return lerpf(AWAY, maxf(_roam * _gaze.z, minf(FARTHEST, _roam)), _loose)
 
 
 ## 멀리서도 치는 큰 적(철퇴를 든 우두머리, 바위를 던지는 큰 괴물). 싸우는 동안 카메라가 주인공과 함께 담습니다. 없으면 null.
@@ -1172,7 +1186,7 @@ func _check() -> void:
 			play_map_music()
 		if armed and guest:      # 물러나 있을 자리까지 달려갑니다
 			guest.dash(_point(_data.fights[fight].guest), Rules.HERO.speed)
-		if not unsheathe.on():
+		if not drama.on():
 			Sound.play("gate")
 	elif not _data.has("gate"):
 		var beaten: Dictionary = _data.fights[fight]
@@ -1510,8 +1524,8 @@ func _present(rules: Dictionary) -> void:
 	hero._want = ""
 	hero.slide = Vector2.ZERO
 	if rules.scene.has("act"):
-		if unsheathe.on():
-			unsheathe.play(rules.scene)
+		if drama.on():
+			drama.play(rules.scene)
 		else:
 			kiln.play(rules.scene)
 		return
@@ -2094,11 +2108,16 @@ func shown() -> Rect2:
 	return Rect2((_camera.position - room * 0.5).clamp(Vector2.ZERO, (map_size - room).max(Vector2.ZERO)), room)
 
 
-## 장면에 적은 크기 size 가 실제로 화면에서 되는 크기. 맵이 화면보다 작아 보일 만큼은 물러나지 않습니다.
+## 장면에 적은 크기 size 가 실제로 화면에서 되는 크기.
 ## 대화 창의 높이처럼 화면에서 잰 길이를 맵의 길이로 바꿀 때는 size 가 아니라 이것으로 나눕니다.
 func scale_at(size: float) -> float:
+	return _fit(size * AWAY)
+
+
+## 맵이 화면보다 작아 보일 만큼은 물러나지 않게 합니다.
+func _fit(size: float) -> float:
 	var least := get_viewport_rect().size / map_size
-	return maxf(size * _away, maxf(least.x, least.y))
+	return maxf(size, maxf(least.x, least.y))
 
 
 ## 카메라를 그 자리로 바로 옮깁니다(장면이 바뀔 때).

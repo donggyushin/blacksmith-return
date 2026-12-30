@@ -15,6 +15,7 @@ const PAINT := preload("res://assets/shaders/north.gdshader")
 const SKY := preload("res://assets/shaders/north_sky.gdshader")
 const SIDE := 360.0        # 그림의 양옆에 뒤집어 이은 만큼과, 앞의 언덕이 시작하는 줄(pass_views.py 의 SIDE 와 NEAR_TOP 에 SHRINK 를 곱한 것)
 const NEAR_TOP := 198.0
+const FOG := Vector2(230, 426)               # 앞의 언덕의 그림에서 안개가 시작하는 줄과 가장 짙어지는 줄
 const SLIDE := [0.05, 0.07]                  # 카메라가 옆으로 간 만큼에 대한, 산과 언덕이 따라 움직이는 몫
 const OPEN := 0.14         # 카메라가 북쪽으로 간 만큼 풍경이 아래로 내려가는 몫
 const SHUT := -26.0        # 남쪽으로 물러날 때 풍경이 올라가는 한도
@@ -94,7 +95,7 @@ func setup(rules: Dictionary, world_: Fight) -> void:
 		add_child(layer)
 	_far.material.set_shader_parameter("lake", _corners(LAKE))
 	_far.material.set_shader_parameter("beam", _corners(BEAM))
-	_near.material.set_shader_parameter("fog", Vector2(0.40, 0.74))
+	_near.material.set_shader_parameter("fog", FOG / _near.texture.get_height())
 	_spark.material = CanvasItemMaterial.new()
 	_spark.material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	_spark.draw.connect(_twinkle)

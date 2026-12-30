@@ -19,10 +19,11 @@ from PIL import Image, ImageOps
 from scipy import ndimage
 
 TOP, RIGHT, LOW = 160, 700, 100                       # vale_home 의 위, 오른쪽, 아래에 뒤집어 이은 만큼
-AWAY, ROOM = 0.6, (1500, 1300)                        # vale_away 의 배율과 크기
+AWAY, ROOM, LEFT = 0.6, (2000, 1300), 500             # vale_away 의 배율과 크기, 왼쪽에 뒤집어 이은 만큼. 카메라가 가장 멀 때(fight.gd 의 FARTHEST) 화면의 너비가 1920 입니다
 HAZE = np.array([146, 186, 200], np.float32)          # 멀리 있는 땅을 덮는 옅은 안개의 빛깔
 SHRINK = 0.72                                         # 북쪽 풍경을 줄이는 배율
 SIDE = 500                                            # 북쪽 풍경의 양옆에 뒤집어 이은 만큼(원래 그림의 px. 줄이면 360 이고 horizon.gd 의 SIDE 와 같아야 합니다)
+DEEP = 250                                            # 앞의 언덕의 아래에 뒤집어 이은 만큼. 안개에 잠기는 자리라 보이지 않지만, 카메라가 멀리 물러나면 여기까지 화면에 들어옵니다
 FAR_TALL, NEAR_TOP, NEAR_LOW = 450, 275, 1075         # 산은 여기까지만(그 아래는 앞의 언덕에 가립니다), 앞의 언덕은 여기부터 여기까지 담습니다(줄이면 198 부터. horizon.gd 의 NEAR_TOP)
 # 하늘과 맞닿은 능선을 눈으로 짚은 점들. crest 가 그 둘레에서 경계가 가장 뚜렷한 자리로 다듬습니다
 CREST = [(0, 118), (18, 115), (30, 110), (45, 113), (55, 108), (70, 108), (82, 100), (91, 95), (100, 101), (112, 108), (122, 113), (135, 104), (150, 103), (165, 95), (175, 90), (185, 97), (195, 97), (205, 88), (217, 82), (230, 92), (240, 98), (250, 98), (262, 106), (275, 107), (282, 104), (290, 100), (302, 94), (312, 101), (325, 104), (337, 108), (352, 110), (365, 109), (372, 102), (380, 95), (390, 85),
@@ -72,7 +73,7 @@ def away(image):
         turn += 1
         y -= strip.height
         tall.paste(ImageOps.flip(strip) if turn % 2 else strip, (0, y))
-    wide = widen(tall, 0, 0, ROOM[0] - small.width, 0)
+    wide = widen(tall, LEFT, 0, ROOM[0] - LEFT - small.width, 0)
     a = np.array(wide).astype(np.float32)
     k = 0.10 + 0.42 * np.clip(1 - np.arange(ROOM[1]) / (ROOM[1] * 0.75), 0, 1)[:, None, None]
     return Image.fromarray((a * (1 - k) + HAZE * k).astype(np.uint8))
@@ -106,7 +107,6 @@ def crest(a):
     rows = np.clip(np.round(line)[None].astype(int) + np.arange(-reach, reach + 1)[:, None], 1, 197)
     cost = -np.minimum(edge[rows, np.arange(wide)], 160) + 2.2 * np.abs(rows - line[None])
     best, back = cost.copy(), np.zeros(cost.shape, int)
-    jump = np.arange(-reach, reach + 1)
     for x in range(1, wide):
         step = np.abs(rows[:, x][:, None] - rows[:, x - 1][None])
         way = best[:, x - 1][None] + np.where(step > 5, 400, 0) + 9.0 * step
@@ -179,7 +179,7 @@ def main():
     print("마을", whole.size)
     far = away(home)
     print(f"멀어진 강 {river(far, out / 'vale_away_river.png') * 100:.1f}%")
-    far = clear(far, (450, 986), (170, 110), (0.14, 0.30))
+    far = clear(far, (LEFT + 450, 986), (170, 110), (0.14, 0.30))
     far.save(out / "vale_away.webp", quality=91, method=4)
     print("멀어진 마을", far.size)
     blades = Image.open(assets / "props/sails.png").convert("RGBA")
@@ -193,7 +193,7 @@ def main():
     peaks = shrink(np.array(peaks))
     Image.fromarray(peaks).save(out / "north_far.webp", quality=93, method=4, alpha_quality=100)
     near = mend(np.array(Image.open(kit / "north_near.png").convert("RGBA")))[NEAR_TOP:NEAR_LOW]
-    near = shrink(np.array(widen(Image.fromarray(near), SIDE, 0, SIDE, 0)))
+    near = shrink(np.array(widen(Image.fromarray(near), SIDE, 0, SIDE, DEEP)))
     Image.fromarray(near).save(out / "north_near.webp", quality=93, method=4, alpha_quality=100)
     print("산", peaks.shape, "앞의 언덕", near.shape, "언덕의 윤곽이 시작하는 줄", int((near[..., 3] > 127).any(1).argmax()))
 

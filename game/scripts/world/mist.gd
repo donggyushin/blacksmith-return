@@ -190,6 +190,18 @@ func eyes(node: Node2D, spots: Array, color := Color("4fb8ff")) -> void:
 		_stares[node] = [spots, color, _stares[node][2] if _stares.has(node) else randf() * 4.0]
 
 
+## who(그림 figure 를 지닌 사람)를 발이 놓인 자리의 짙기만큼 안개에 묻습니다. 먼저 안개 빛깔의 형체가 되고, 더 묻히면 사라집니다. 적은 저절로 묻히고, 이야기 속의 고블린처럼 적이 아닌 사람은 걸음마다 부릅니다.
+func sink(who: Node2D) -> void:
+	var hid := 1.0 - seen(who.position)
+	var gone := smoothstep(0.50, 0.96, hid)
+	var figure: Figure = who.get("figure")
+	if _stares.has(who):      # 눈이 빛나는 것은 아주 묻혀도 옅은 그림자가 남습니다. 눈만 떠 있으면 날리는 낙엽과 섞여 알아보기 어렵습니다
+		figure.veil(DEEP.darkened(SHADOW[0]), minf(hid * 1.2, 0.94), gone * SHADOW[1])
+	else:
+		figure.veil(DEEP.lerp(PALE, 0.55), minf(hid * 1.2, 0.94), gone)
+	who.self_modulate.a = 1.0 - hid
+
+
 # --- 안에서 하는 일 ---
 
 func _glide(to: float, sec: float) -> void:
@@ -245,7 +257,7 @@ func step(dt: float, view: Rect2) -> void:
 		for prop: Prop in world.props:
 			prop.sink(_bends[Ground.SWAY.get(prop.kind.get_slice("_", 0), 0.0) if world._data.has("turf") else 0.0])
 	for foe in world.foes:
-		_veil(foe)
+		sink(foe)
 	queue_redraw()
 	_eyes.queue_redraw()
 
@@ -287,17 +299,6 @@ func _full() -> PackedVector4Array:
 	var out := _spots.slice(0, MOST)
 	out.resize(MOST)
 	return out
-
-
-## 적 하나를 안개에 묻습니다. 먼저 안개 빛깔의 형체가 되고, 더 묻히면 사라집니다.
-func _veil(foe: Bandit) -> void:
-	var hid := 1.0 - seen(foe.position)
-	var gone := smoothstep(0.50, 0.96, hid)
-	if _stares.has(foe):      # 눈이 빛나는 것은 아주 묻혀도 옅은 그림자가 남습니다. 눈만 떠 있으면 날리는 낙엽과 섞여 알아보기 어렵습니다
-		foe.figure.veil(DEEP.darkened(SHADOW[0]), minf(hid * 1.2, 0.94), gone * SHADOW[1])
-	else:
-		foe.figure.veil(DEEP.lerp(PALE, 0.55), minf(hid * 1.2, 0.94), gone)
-	foe.self_modulate.a = 1.0 - hid
 
 
 func _draw() -> void:
