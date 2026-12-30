@@ -46,6 +46,7 @@ func turned(world: Fight) -> bool:
 	if hero.t < float(blow.hit) - float(Rules.GOBLIN_GUEST.swat[0]) or hero.t > float(blow.hit) + float(Rules.GOBLIN_GUEST.swat[1]) or not Rules.in_arc(hero.position, hero.facing, position, 12.0, blow.reach, blow.arc):
 		return false
 	_back = true
+	world.coach.did("bat")
 	way = (by.position - position).normalized()
 	speed *= float(Rules.GOBLIN_GUEST.back)
 	over = INF
@@ -83,6 +84,7 @@ func spent(world: Fight) -> bool:
 func hit(world: Fight, hurt: bool) -> void:
 	if hurt and _stray():      # 휘청이는 틈에 늑대가 덮칠 수 있습니다
 		world.hero.safe = minf(world.hero.safe, Rules.GOBLIN_GUEST.mercy)
+		world.party.pelted()
 	world.chips(position + Vector2(0, -TALL), 5, 0.6, way)
 	Sound.play("pebble_hit", -3.0 if hurt else -9.0, 0.1)
 	if hurt and is_instance_valid(by) and by is Goblin:

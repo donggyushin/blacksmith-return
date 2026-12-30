@@ -12,6 +12,9 @@ const MORE := {"priest": ["또, 또 나와요!"], "elf": ["벌집에 더 있어�
 const ROUSE := [0.7, 1.3]      # 울부짖은 뒤 붕 소리가 들리기까지, 날아들기 시작하기까지
 const PACKED := {"elf": ["굴에서 더 나와요!"], "priest": ["느, 늑대가 또 나옵니다!"], "reed": ["굴이 아직 안 비었어!"]}      # 굴에 남아 있던 늑대들이 나올 때. 초안
 const DEN := [0.15, 0.45, 190.0, 2.6]      # 그 첫째가 나오기까지와 하나마다의 사이(초), 그때 굴의 둘레에서 걷히는 안개(px)와 도로 차기까지(초)
+const BAT := {"reed": "돌멩이는 칼로 쳐 내!", "elf": "돌멩이를 칼로 쳐 내 보세요!"}      # 바위턱에서 쏜 돌멩이를 쳐 낼 줄 모르고 맞을 때. 말할 수 있는 사람 가운데 앞에 적힌 사람이 합니다. 초안
+const BAT_AT := [1, 3]   # 그 말을 하기까지 맞는 횟수: 첫째 말, 그러고도 쳐 내지 못했을 때의 둘째 말. 한 싸움에 이만큼만 합니다
+const BAT_IN := 1.0      # 맞은 뒤 그 말이 나오기까지(초)
 const HUM := -12.0       # 맴도는 왕말벌의 낮은 소리의 크기(dB)
 const CRUMB := 22.0      # 주인공의 발자취를 남기는 간격
 const CRUMBS := 30
@@ -48,6 +51,9 @@ var _bees := 0               # 곧 숲에서 날아들 왕말벌의 수와, 울�
 var _bees_t := 0.0
 var _sent := false           # 벌집에 남아 있던 것들(맵 json 의 싸움의 more)이 이미 나섰는지
 var _humming := false
+var _pelted := 0             # 돌멩이를 쳐 내라는 말을 하고 나서 돌멩이에 맞은 횟수와, 이 싸움에서 그 말을 한 횟수, 다음 그 말이 나오기까지의 시간
+var _taught := 0
+var _teach_in := 0.0
 var _said := {}
 var _cold := []              # 아직 읽지 않은 싸움의 그림 [사람, 동작](Fellow.motions)
 
@@ -153,6 +159,9 @@ func calm() -> void:
 	_hero_foe = 0
 	_bees = 0
 	_sent = false
+	_pelted = 0
+	_taught = 0
+	_teach_in = 0.0
 	pack.reset()
 	webs.clear()
 
@@ -534,14 +543,36 @@ func lifting() -> Fellow:
 
 # --- 말 ---
 
-## 싸우며 하는 짧은 외침. 같은 갈래(key)의 말은 every 초에 한 번만 합니다. 했으면 true.
-func shout(mate: Fellow, key: String, lines: Array, every: float) -> bool:
+## 바위턱에서 쏜 돌멩이에 주인공이 맞았습니다(pebble.gd). 돌멩이를 쳐 낸 적이 한 번도 없으면 조금 뒤에 동료가 일러 줍니다. 쳐 낸 것은 안내 창(coach.gd)이 기억하므로, 껐다 켜도 다시 말하지 않습니다.
+func pelted() -> void:
+	_pelted += 1
+	if _teach_in <= 0.0 and _taught < BAT_AT.size() and _pelted >= BAT_AT[_taught]:
+		_teach_in = BAT_IN
+
+
+func _teach(dt: float) -> void:
+	if _teach_in <= 0.0:
+		return
+	_teach_in -= dt
+	if _teach_in > 0.0 or world.coach.done.has("bat") or not world.fighting or not world.hero.alive():
+		return
+	for id: String in BAT:
+		var mate := mate_of(id)
+		if up(mate) and mate.mode not in ["webbed", "dragged"]:
+			shout(mate, "bat", [BAT[id]], 0.0, Speech.reading(BAT[id]))
+			_pelted = 0
+			_taught += 1
+			return
+
+
+## 싸우며 하는 짧은 외침. 같은 갈래(key)의 말은 every 초에 한 번만 하고, 말풍선은 stay 초 동안 머뭅니다. 했으면 true.
+func shout(mate: Fellow, key: String, lines: Array, every: float, stay := 1.3) -> bool:
 	if world.clock - float(_said.get(key, -99.0)) < every:
 		return false
 	_said[key] = world.clock
 	var turn := int(_said.get(key + "#", 0))
 	_said[key + "#"] = turn + 1
-	world.speech.say(mate, lines[turn % lines.size()], 0.0, 1.3)
+	world.speech.say(mate, lines[turn % lines.size()], 0.0, stay)
 	return true
 
 
@@ -566,4 +597,5 @@ func step(dt: float) -> void:
 		_trail.append(world.hero.position)
 		if _trail.size() > CRUMBS:
 			_trail.remove_at(0)
+	_teach(dt)
 	_help(dt)

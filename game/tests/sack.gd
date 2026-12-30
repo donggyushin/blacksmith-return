@@ -5,6 +5,7 @@ extends "res://tests/drama.gd"
 ## skip:  말을 모두 바로 넘겨도 넷과 고블린과 늑대가 제자리에 서고 싸움이 시작되는지
 ## edge:  빈터나 골짜기, 거미의 숲의 가장자리에 붙어 지나가도 장면을 지나치지 않는지
 ## pods:  고치를 베면 고블린이 나와 거드는지: 몇 번 베어야 열리는지, 돌멩이가 거미를 휘청이게 하는지, 단검 고블린이 자루를 안고 토비의 뒤에 숨는지
+## stones: 늑대굴의 바위턱에서 날아온 돌멩이를 쳐 내지 못하고 맞으면, 쳐 내라고 동료가 일러 주는지. 한 싸움에 두 번까지이고, 쳐 낸 뒤에는 말하지 않습니다
 ## stray: 싸우다가 장면의 자리에서 아주 멀리 벗어나 이겨도, 이긴 뒤의 장면이 빠지지 않는지
 ##   --from, --until 에 적는 장면은 snatch, gone, bait, hushed, pond, cocoon, fair 입니다. 그 밖의 인자는 drama.gd 에 있습니다
 
@@ -20,7 +21,7 @@ const SNAP := {"supper": 1.7, "snatch": 0.42, "chase": 1.0, "laugh": 0.8, "hush"
 
 
 func _ready() -> void:
-	_parts = ["whole", "again", "skip", "edge", "pods", "stray"]
+	_parts = ["whole", "again", "skip", "edge", "stones", "pods", "stray"]
 	_arms = ["sword"]
 	_beats = BEATS
 	_long = LONG
@@ -488,6 +489,155 @@ func _part_stray() -> void:
 		_check("%s: 그 뒤로 %.1f초, 끝까지 흐른다" % [beat, sec], stage.did(beat) and sec > 8.0)
 		_check_clean("멀리서 이긴 %s" % beat)
 		_check("%s: 장면이 끝난 뒤에는 어둡지 않다" % beat, world.ending._black.modulate.a == 0.0)
+
+
+# --- 돌멩이를 쳐 내라는 귀띔 ---
+
+const UNDER := Vector2(1960, 3290)      # 바위턱의 아래
+
+
+## 늑대굴의 싸움을 열고 바위턱의 아래에 섭니다. 새총 고블린 둘을 돌려줍니다.
+func _under_ledge(ids: Array, calm := true) -> Array:
+	await _stand_before("bait")
+	world._seen[1] = true
+	world.begin(1, true)
+	world.hero.position = world.settle(Fight._point(world._data.fights[1].retry))
+	world.party.gather()
+	await _until(func() -> bool: return world.fighting, 3.0)
+	return await _stand_under(ids, calm)
+
+
+## 늑대는 맴돌기만 하고 쓰러지지 않으며, 동료는 ids 만 서 있습니다. calm 이면 고블린이 저절로 쏘지 않습니다.
+func _stand_under(ids: Array, calm := true) -> Array:
+	for foe in world.foes:
+		if foe is Wolf:
+			_hold(foe)
+			(foe as Wolf)._snap_in = 999.0
+			foe.hp = 99999.0
+		elif calm or (foe as Goblin).knife():
+			foe._wait = 999.0
+	_spot = world.hero.position
+	_only(ids)
+	world.hero.position = UNDER
+	world.cut_to(world._hero_view())
+	await _frames(3)
+	return world.foes.filter(func(foe: Bandit) -> bool: return foe.kind == "goblin_sling")
+
+
+## 지금 떠 있는 귀띔 [말하는 사람, 말]. 없으면 빈 것.
+func _tip() -> Array:
+	for line: Dictionary in world.speech._said:
+		if line.t >= 0.0 and line.text in Party.BAT.values():
+			return [(line.who as Fellow).id, line.text]
+	return []
+
+
+func _pelts() -> int:
+	return int(world.party.struck.get("stone", 0.0))
+
+
+## from 이 쏜 돌멩이가 코앞까지 날아온 것으로 합니다.
+func _throw(from: Goblin, near := 90.0) -> void:
+	var way := (world.hero.position - from.position).normalized()
+	world.launch(Pebble.new(), from, way)
+	world._arrows[-1].over = INF
+	world._arrows[-1].position = world.hero.position - way * near
+
+
+## 돌멩이에 many 번 맞고, sec 초 동안 나온 귀띔을 모읍니다. 앞의 귀띔이 사라진 뒤에 부릅니다.
+func _pelt(from: Goblin, many: int, sec := 1.6) -> Array:
+	var out := []
+	for i in many:
+		var was := _pelts()
+		world.hero.hp = Rules.HERO.hp
+		world.hero.safe = 0.0
+		_throw(from)
+		await _until(func() -> bool: return _pelts() > was, 1.0)
+		var till := world.clock + (sec if i == many - 1 else 0.45)
+		while world.clock < till:
+			await _frames(1)
+			if not _tip().is_empty() and not out.has(_tip()):
+				out.append(_tip())
+	await _until(func() -> bool: return _tip().is_empty(), 4.0)
+	return out
+
+
+func _part_stones() -> void:
+	var hero := world.hero
+	var reed := ["reed", Party.BAT.reed]
+	var elf := ["elf", Party.BAT.elf]
+	# 고블린 둘이 저절로 쏘는 대로 맞고 서 있습니다
+	world.coach.done.erase("bat")
+	await _under_ledge(["reed"], false)
+	var hits := []
+	var tips := []
+	var on := false
+	var from := world.clock
+	while hits.size() < 9 and world.clock - from < 90.0:
+		hero.hp = Rules.HERO.hp
+		var was := _pelts()
+		await _frames(1)
+		if _pelts() > was:
+			hits.append(world.clock)
+		if not _tip().is_empty() and not on:
+			tips.append([world.clock, hits.size()] + _tip())
+			_shoot("stones_tip%d" % tips.size())
+		on = not _tip().is_empty()
+	print("  맞은 때 %s, 귀띔 %s" % [hits.map(func(at: float) -> String: return "%.1f" % (at - from)), tips.map(func(tip: Array) -> String: return "%.1f %s" % [tip[0] - from, tip[3]])])
+	_check("돌멩이에 처음 맞고 1초쯤 뒤에 리드가 쳐 내라고 외친다", tips.size() > 0 and tips[0].slice(2) == reed and tips[0][0] - hits[0] > 0.95 and tips[0][0] - hits[0] < 1.3)      # 맞을 때마다 화면이 잠깐 멎는 만큼 늦어집니다
+	var more: int = hits.filter(func(at: float) -> bool: return tips.size() > 1 and at > tips[0][0] and at < tips[1][0] - 0.9).size()
+	_check("그 뒤로 세 번 더 맞으면 한 번 더 말한다 (%d번)" % more, tips.size() > 1 and more == 3 and tips[1].slice(2) == reed)
+	_check("아홉 번을 맞아도 두 번까지만 말한다", hits.size() == 9 and tips.size() == 2)
+	# 쓰러져 다시 하면 새 싸움입니다
+	await _fall()
+	await _until(func() -> bool: return world.fighting, 4.0)
+	var sling: Goblin = (await _stand_under(["reed"]))[0]
+	_check("쓰러져 다시 할 때도 아직 쳐 낼 줄 모르면 일러 준다", await _pelt(sling, 1) == [reed])
+	# 말하는 사람
+	sling = (await _under_ledge(["elf"]))[0]
+	_quiet(_mate("elf"))
+	_check("리드가 주저앉아 있으면 에일라가 존댓말로 한다", await _pelt(sling, 1) == [elf])
+	sling = (await _under_ledge(["elf"]))[0]
+	var wolf := world.foes.filter(func(foe: Bandit) -> bool: return foe is Wolf)[0] as Wolf
+	wolf._grab(_mate("elf"))
+	_check("늑대에게 끌려가는 동안에는 하지 못한다", await _pelt(sling, 1, 1.3) == [] and _mate("elf").mode == "dragged")
+	wolf.take(1.0, Vector2.RIGHT, 0.0, false)
+	await _until(func() -> bool: return _mate("elf").mode == "", 2.0)
+	_quiet(_mate("elf"))
+	_check("놓여난 뒤에 또 맞으면 그때 한다", await _pelt(sling, 1) == [elf])
+	sling = (await _under_ledge(["reed", "elf"]))[0]
+	_quiet(_mate("elf"))
+	world.party.sicken(_mate("reed"), "web")
+	_check("리드가 묶여 있어도 에일라가 한다", await _pelt(sling, 1) == [elf] and world.party.bound(_mate("reed")))
+	sling = (await _under_ledge([]))[0]
+	_check("둘 다 쓰러져 있으면 아무도 말하지 않는다", await _pelt(sling, 4) == [])
+	_mate("reed").rise()
+	await _until(func() -> bool: return _mate("reed").mode == "", 3.0)
+	_quiet(_mate("reed"))
+	_check("일어난 뒤에 또 맞으면 그때 말한다", await _pelt(sling, 1) == [reed])
+	# 여정의 길에서 만나는 고블린의 돌멩이는 쳐 낼 수 없습니다
+	sling = (await _under_ledge(["reed"]))[0]
+	var other := world.join("goblin_sling", sling.position) as Goblin
+	other._wait = 999.0
+	_check("늑대굴의 구경꾼이 아닌 고블린의 돌멩이에는 말하지 않는다", await _pelt(other, 5) == [])
+	# 쳐 내기
+	for arm: String in ["sword", "great"]:
+		world.coach.done.erase("bat")
+		sling = (await _under_ledge(["reed"]))[0]
+		hero.wield(arm)
+		hero.hp = Rules.HERO.hp
+		hero.safe = 0.0
+		_throw(sling)
+		await _until(func() -> bool: return _pelts() == 1, 1.0)
+		await _until(func() -> bool: return hero.state == "idle", 1.0)      # 휘청임이 끝나자마자, 말이 나오기 전에 쳐 냅니다
+		hero.safe = 0.0
+		hero.facing = (sling.position - hero.position).normalized()
+		hero.press("attack")
+		await _until(func() -> bool: return hero.state == "attack" and hero.t >= float(hero.blows[0].hit) - 0.06, 1.0)
+		_throw(sling, 60.0)
+		var batted := await _until(func() -> bool: return sling.state == "topple", 2.0)
+		_check("%s: 쳐 낸 돌멩이에 고블린이 나자빠지고, 하려던 귀띔은 하지 않는다" % arm, batted and world.coach.done.has("bat") and await _pelt((await _under_ledge(["reed"]))[0], 5) == [])
+	world.coach.done.erase("bat")
 
 
 # --- 싸우며 고치를 베기 ---
