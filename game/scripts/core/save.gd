@@ -35,6 +35,7 @@ const FIELDS := {
 	"burnt": false,      # 길을 막은 더미가 타서 트였는지(Barricade.open)
 	"fallen": [],        # 몰래 지나가는 굴이나 넓은 길에서 이미 쓰러뜨린 적의 차례
 	"said": [],          # 걷다가 이미 나눈 말의 차례(Remarks.heard). 이것만 바뀌었을 때는 저장했다는 표시를 띄우지 않습니다
+	"hour": 0,           # 걸어서 닿은 하루의 때(Daylight.reached). 쉼터는 싸움터보다 앞에 있어, 적지 않으면 해가 되돌아갑니다. 이것도 바뀌었다고 저장했다는 표시를 띄우지는 않습니다
 	"tale": {},          # 여정에서 벌어진 일(Passage.tale). 짐(goods)에도 들어 있고 그것으로 이어 합니다. 여기에는 바뀐 것을 알아채고 저장하려고 적습니다
 }
 
@@ -49,6 +50,7 @@ var _met := false
 var _begun := false
 var _fallen := []
 var _said := []
+var _hour := 0
 
 
 ## 저장할 파일. 조각만 열어 해 보는 판(-- --map=... 등)과 시험은 플레이어의 기록을 읽지도 쓰지도 않으므로 "" 입니다.
@@ -119,6 +121,7 @@ func _enter() -> void:
 	_begun = not (world.over or world.cinema.busy)
 	_fallen = []
 	_said = world.remarks.heard()
+	_hour = 0
 	_kept = {}
 	_keep()
 
@@ -137,6 +140,8 @@ func _process(_delta: float) -> void:
 		if not world.fighting:      # 무리 하나를 다 이긴 뒤에 한 번만 저장합니다. 싸우는 동안에는 짐을 빼앗겨 있을 수도 있습니다
 			_fallen = _count()
 			_said = world.remarks.heard()
+	if not world.fighting:      # 이긴 바로 그 순간의 기록에도 적히게, 장면이 나오는 동안에도 살핍니다. 싸우다 말고 저장하지는 않습니다
+		_hour = world.daylight.reached
 	var place := _place()
 	if (calm or place.won) and place != _kept:
 		_keep()
@@ -167,6 +172,7 @@ func _place() -> Dictionary:
 		"seen": _seen,
 		"fallen": _fallen,
 		"said": _said,
+		"hour": _hour,
 		"tale": world.passage.tale.duplicate(true),
 	}
 
@@ -191,7 +197,7 @@ func _keep() -> void:
 		"goods": world.passage.belongings(),
 		"taken": world._data.get("items", []).map(func(row: Array) -> Vector2: return Vector2(row[1], row[2])).filter(func(at: Vector2) -> bool: return not laid.has(at)),
 	})
-	if _write(what) and _kept.keys().any(func(id: String) -> bool: return id != "said" and _kept[id] != was.get(id)):
+	if _write(what) and _kept.keys().any(func(id: String) -> bool: return not id in ["said", "hour"] and _kept[id] != was.get(id)):
 		world.hud.saved()
 
 
@@ -246,6 +252,8 @@ func _resume(saved: Dictionary) -> void:
 	_begun = saved.begun
 	_fallen = saved.fallen.duplicate()
 	_said = saved.said.duplicate()
+	_hour = saved.hour
+	world.daylight.reached = _hour
 	for i: int in _said:
 		world.remarks.said[i] = true
 	for id: String in _place():      # 이어하기만 했을 때는 다시 저장하지 않습니다

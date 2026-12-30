@@ -695,7 +695,7 @@ func _sack() -> void:
 			_check("싸우다가 고치를 하나 열었다 %s" % [things.call()], things.call() == [true, 3, true])
 		await _same("%s 뒤의 싸움이 시작된 뒤" % before)
 		await _frames(2)
-		_check("그 싸움의 앞에 서 있고, 적은 숨지 않고 기다린다 %s %s" % [world.hero.position.round(), things.call()], _at_retry(i) and world.foes.all(func(foe: Bandit) -> bool: return not foe.away and foe.staged == "" and not (foe is Wolf and (foe as Wolf).shut)) and things.call()[1] == hung)
+		_check("그 싸움의 앞에 서 있고, 적은 숨지 않고 기다린다 %s %s" % [world.hero.position.round(), things.call()], _at_retry(i) and world.foes.all(func(foe: Bandit) -> bool: return not foe.away and (not foe is Beast or (foe as Beast).staged == "") and not (foe is Wolf and (foe as Wolf).shut)) and things.call()[1] == hung)
 		world.hero.position = inside
 		await _until(func() -> bool: return world.fighting)
 		_check("장면 없이 싸움만 한다", world.drama.beat == "")
