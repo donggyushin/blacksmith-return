@@ -34,10 +34,7 @@ TURNED = {DIRS[i]: DIRS[i - 1] for i in range(8)}
 STOOL = {"south": (128, 205), "south-east": (111, 205), "east": (102, 205), "north-east": (110, 207), "north": (129, 205), "north-west": (144, 207), "west": (154, 205), "south-west": (145, 205)}
 SEATED = ["south", "south-east", "south-west"]
 SHEETS = {
-    # 칼집째로 손목 치기. 여덟 장: 들어 올리기 셋(0~2), 치기(3), 친 뒤(4, 5), 거두기(6, 7)
-    ("reed", "strike"): {"from": "reed_strike", "clip": "strike", "like": ("reed", "idle"), "turn": TURNED, "pick": {
-        "south-east": [3, 4, 6, 7, 8, 9, 12, 14], "east": [1, 2, 3, 4, 5, 6, 10, 14], "north-east": [2, 3, 4, 5, 6, 7, 10, 14], "north": [2, 3, 4, 5, 6, 7, 10, 14],
-        "north-west": [2, 3, 5, 7, 8, 9, 12, 14], "west": [2, 3, 5, 6, 7, 9, 11, 14], "south-west": [2, 3, 4, 5, 6, 7, 10, 13], "south": [1, 2, 3, 4, 5, 6, 10, 13]}},
+    # 리드가 칼집째로 손목을 치는 그림(reed/strike)은 온몸을 쓰는 것으로 다시 뽑아 party_sheets.py 가 묶습니다
     # 칼 꾸러미를 안고 걷기. 방향마다 두 걸음(한 바퀴)이고, 이음매가 고운 자리는 그림 폴더의 pixellab/loop.py 로 찾았습니다
     ("hero_bare", "carry"): {"from": "hero_carry", "clip": "walk", "like": ("hero_bare", "idle"), "pick": {
         "south": range(2, 11), "south-east": range(2, 14), "east": range(4, 15), "north-east": range(7, 16), "north": range(1, 12), "north-west": range(1, 14),

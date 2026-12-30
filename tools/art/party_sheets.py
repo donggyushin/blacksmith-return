@@ -37,6 +37,11 @@ def rise(down):
     return {d: [row[4], row[3], row[2], row[1], row[0], "stand"] for d, row in down.items()}
 
 
+def combo(name, picks, again={}):
+    """앞 동작의 끝 장에서 이어 뽑은 폴더(raw/reed_<이름>_<방향>)의 장. again 은 다시 뽑은 방향의 폴더 이름 끝에 붙는 글자입니다."""
+    return {d: [f"=reed_{name}_{d}{again.get(d, '')}:{k}" for k in row] for d, row in picks.items()}
+
+
 # 주저앉는 여덟 장. 앞의 다섯이 무너지는 장, 뒤의 셋이 앉아서 숨을 몰아쉬는 장입니다(머리가 가장 높은 장, 가운데, 가장 낮은 장)
 DOWN = {
     "reed": {"south": [1, 2, 3, 4, 7, 8, 10, 13], "south-east": [1, 2, 3, 4, 6, 10, 12, 15], "east": [1, 2, 3, 4, 6, 10, 11, 12], "north-east": [1, 2, 3, 4, 6, 18, 20, 23],
@@ -59,6 +64,12 @@ DOWN = {
 #   level  떨어지며 떠오른 장을 내려, 몸의 맨 아래가 그림의 가운데에서 이만큼 밑에 오게 함(높이는 게임이 정함)
 #   glass  날개의 막을 비치게 함(테두리와 맥은 그대로)
 #   pale   칼자국과 칼날의 빛깔을 옅은 회색 하나로 맞춤(PixelLab 이 방향마다 초록이나 분홍을 섞음)
+#   haze   칼집으로 친 자국의 빛깔을 옅은 회색 하나로 맞춤(살구빛, 분홍, 풀빛이 섞여 나옴)
+#   trim   {(폴더, 장): 네모} 안의 밝은 점을 지움(몸 뒤로 길게 삐져나온 찌른 자국의 꼬리)
+#   ash    {(폴더, 장): [x0, y0, x1, y1, 폭]} 두 점을 잇는 선 가까이의 누런 점을 옅은 회색으로(외투의 빛깔로 잘못 그려진 자국)
+#   tan    {(폴더, 장): 네모들} 안의 푸른 회색을 갈색으로(바지와 소매가 잘못 칠해진 것)
+#   calm   뒷모습 세 줄의 새빨간 점(목도리와 조끼가 잘못 칠해진 것)을 갈색으로 가라앉힘
+#   "=폴더:3|x0,y0,x1,y1" 처럼 적으면 그 장에 두 점을 잇는 가는 찌른 자국을 그려 넣음(PixelLab 이 자국을 너무 두껍게 그렸거나 그리지 않은 방향)
 SHEETS = {
     # 리드. 베기와 찌르기는 여덟 장: 젖히기 셋(0~2), 맞는 순간(3), 버티기 둘(4, 5), 거두기 둘(6, 7)
     ("reed", "slash"): {**REED, "clip": "slash", "pale": True, "swap": MIRROR, "pick": {
@@ -70,6 +81,32 @@ SHEETS = {
         "north": [f"@reed_north_thrust:{k}" for k in (4, 7, 9, 11, 12, 12, 10, 2)],
         "north-west": [1, 2, 4, 5, 6, 8, 13, 15], "west": [2, 3, 4, 8, 9, 10, 13, 14], "south-west": [3, 4, 4, 8, 9, 10, 13, 15]}},
     ("reed", "dash"): {**REED, "clip": "dash", "alone": True},
+    # 이어 치기(그림 폴더의 COMBO.md). 앞 동작의 끝 장을 시작 그림으로 주고 뽑아 자세와 자리가 이어집니다. 짜임은 베기와 같은 여덟 장이고, 왼쪽 세 방향은 오른쪽을 뒤집은 것입니다
+    ("reed", "slash2"): {**REED, "clip": "ready", "calm": True, "pale": True, "swap": MIRROR, "pick": combo("slash2", {
+        "south": [2, 4, 5, 6, 7, 9, 14, 15], "south-east": [2, 4, 6, 7, 8, 10, 15, 16], "east": [2, 4, 5, 6, 7, 9, 15, 16], "north-east": [2, 3, 5, 6, 7, 9, 14, 15], "north": [4, 6, 8, 9, 10, 12, 14, 15]})},
+    # 연달아 찌르기: 당김(0, 1), 찌름(2), 반쯤 당김(3), 찌름(4), 당김(5), 거두기(6, 7). 게임이 2, 4, 2 의 차례로 세 번 찌릅니다. 북쪽은 돌진 찌르기의 장을 섞었습니다
+    ("reed", "flurry"): {**REED, "clip": "ready", "calm": True, "pale": True, "alone": True, "swap": MIRROR, "pick": {**combo("flurry", {
+        "south": [1, 1, 2, 6, 7, 11, 14, 15], "south-east": [4, 6, 7, 9, 13, 12, 14, 15], "east": [1, 2, 3, 5, 7, 6, 13, 14], "north-east": [3, 5, 6, 10, 13, 12, 14, 15]}),
+        "north": ["=reed_lunge_north:1", "=reed_lunge_north:2", "=reed_lunge_north:7|150,170,117,24", "=reed_lunge_north:15", "=reed_flurry_north:8|92,176,204,56", "=reed_lunge_north:2", "=reed_flurry_north:9", "=reed_flurry_north:15"]},
+        "trim": {("reed_flurry_east", 3): (0, 0, 44, 256), ("reed_flurry_east", 7): (0, 0, 44, 256), ("reed_flurry_north-east", 6): (0, 150, 58, 256), ("reed_flurry_north-east", 13): (0, 150, 58, 256)}},
+    # 돌진 찌르기: 몸을 낮춰 힘을 모음(0~2), 온몸을 던져 찌름(3), 그 자세로 미끄러짐(4, 5), 일어섬(6, 7). 앞으로 미끄러지는 것은 게임이 합니다
+    ("reed", "lunge"): {**REED, "clip": "ready", "calm": True, "pale": True, "alone": True, "swap": MIRROR, "pick": combo("lunge", {
+        "south": [1, 2, 3, 5, 6, 9, 15, 16], "south-east": [1, 2, 3, 5, 6, 9, 14, 15], "east": [1, 2, 4, 5, 6, 9, 14, 15], "north-east": [1, 2, 4, "7|72,190,236,47", 7, 10, 14, 15], "north": [1, 2, 4, "7|156,196,117,24", 7, 10, 14, 15]}, {"east": "2"})},
+    # 회피: 떠오름(0), 낮게 떠서 비켜남(1~3), 낮게 내려앉아 미끄러짐(4, 5), 일어섬(6, 7)
+    ("reed", "dodge"): {**REED, "clip": "ready", "calm": True, "alone": True, "swap": MIRROR, "pick": combo("dodge", {
+        "south": [1, 2, 4, 5, 6, 8, 10, 11], "south-east": [1, 3, 4, 5, 6, 8, 10, 11], "east": [1, 2, 3, 4, 5, 7, 10, 11], "north-east": [1, 3, 5, 6, 7, 9, 10, 11], "north": [1, 2, 3, 4, 5, 7, 10, 11]}, {"east": "2"}),
+        "tan": {("reed_dodge_north", k): [(60, 140, 158, 226), (158, 180, 200, 226)] for k in (5, 6, 7, 8, 9)}},
+    # 칼집째의 이어 치기와 회피(왕말벌과의 첫 싸움). 첫 단은 숯가마에서 불려 와 손목을 칠 때도 씁니다
+    ("reed", "strike"): {**REED, "clip": "ready", "calm": True, "alone": True, "haze": True, "swap": MIRROR, "pick": combo("strike1", {
+        "south": [2, 3, 4, 6, 7, 9, 14, 15], "south-east": [2, 3, 4, 5, 6, 9, 13, 14], "east": [3, 4, 5, 6, 7, 10, 14, 15], "north-east": [2, 3, 4, 5, 6, 9, 14, 15], "north": [2, 3, 4, 5, 6, 9, 14, 15]}),
+        "ash": {("reed_strike1_north", 5): [(174, 84, 213, 49, 13), (45, 151, 122, 104, 8)], ("reed_strike1_north", 6): [(39, 155, 126, 110, 3), (150, 95, 180, 74, 2)]}},
+    ("reed", "strike3"): {**REED, "clip": "ready", "calm": True, "alone": True, "haze": True, "swap": MIRROR, "pick": combo("strike3", {
+        "south": [1, 3, 5, 8, 10, 12, 14, 15], "south-east": [3, 4, 6, 8, 9, 12, 14, 15], "east": [4, 5, 7, 9, 10, 12, 14, 15], "north-east": [3, 4, 6, 7, 8, 10, 14, 15], "north": [4, 5, 7, 9, 10, 12, 14, 15]}),
+        "ash": {("reed_strike3_south", 8): [(128.5, 0, 128.5, 219, 1)]}},
+    ("reed", "strike2"): {**REED, "clip": "ready", "calm": True, "alone": True, "haze": True, "swap": MIRROR, "pick": combo("strike2", {
+        "south": [3, 5, 6, 7, 8, 10, 14, 15], "south-east": [3, 5, 6, 7, 8, 10, 14, 15], "east": [3, 5, 6, 7, 8, 10, 14, 15], "north-east": [4, 5, 6, 7, 8, 10, 14, 15], "north": [1, 2, 3, 5, 6, 8, 14, 15]}, {"east": "2"})},
+    ("reed", "dodge_sheathed"): {**REED, "clip": "ready", "calm": True, "alone": True, "swap": MIRROR, "pick": combo("dodgesh", {
+        "south": [1, 2, 3, 4, 5, 7, 10, 11], "south-east": [1, 2, 3, 4, 5, 8, 10, 11], "east": [1, 2, 4, 5, 6, 8, 10, 11], "north-east": [1, 2, 3, 4, 5, 7, 9, 11], "north": [1, 2, 3, 4, 5, 7, 9, 11]})},
     # 칼을 겨눈 채 숨쉬기(되풀이). 북쪽은 몸을 돌리지 않게 따로 뽑은 것(guardback), 북서쪽은 북동쪽을 뒤집은 것입니다
     ("reed", "ready"): {**REED, "clip": "ready", "alone": True, "pick": {
         "south": range(4, 12), "south-east": range(8, 16), "east": range(6, 14), "north-east": range(8, 16), "north": [f"guardback/north:{k}" for k in (6, 7, 8, 9, 10, 11, 13, 14)],
@@ -182,6 +219,66 @@ def pale(sheet):
     return sheet
 
 
+def haze(sheet):
+    """칼집으로 친 자국(한 빛깔로 칠해진 큰 덩어리)을 밝기는 그대로 두고 옅은 회색으로 맞춥니다. 외투와 살갗은 더 누레서 걸리지 않습니다."""
+    c = sheet[..., :3].astype(float)
+    spot = (sheet[..., 3] > 0) & (c[..., 0] > 148) & (c[..., 2] > c[..., 0] * 0.62) & (c[..., 1] > c[..., 0] * 0.77)
+    parts, n = ndimage.label(spot, np.ones((3, 3)))
+    big = np.isin(parts, 1 + np.flatnonzero(ndimage.sum(spot, parts, range(1, n + 1)) > 90))
+    light = c[big] @ (0.30, 0.59, 0.11)
+    sheet[big, :3] = np.clip((light * 0.5 + 100)[:, None] * np.array([1.0, 0.985, 0.975]), 0, 255)
+    return sheet
+
+
+def calm(sheet, cell):
+    """뒷모습 세 줄(북동, 북, 북서)의 새빨간 점을 갈색으로 가라앉힙니다."""
+    part = sheet[3 * cell:6 * cell]
+    c = part[..., :3].astype(float)
+    spot = (part[..., 3] > 0) & (c[..., 0] > 84) & (c[..., 1] < c[..., 0] * 0.46)
+    part[spot, :3] = np.clip(c[spot][:, :1] / 200 * np.array([118, 78, 66]), 0, 255)
+    return sheet
+
+
+def ash(a, lines):
+    """두 점을 잇는 선에서 폭 안에 있는 누런 점(외투의 빛깔로 그려진 칼자국)을 옅은 회색으로 바꿉니다."""
+    a = a.copy()
+    ys, xs = np.mgrid[:a.shape[0], :a.shape[1]].astype(float)
+    c = a[..., :3].astype(float)
+    warm = (a[..., 3] > 0) & (c[..., 0] > 160) & (c[..., 0] - c[..., 2] > 30)
+    for x0, y0, x1, y1, wide in lines:
+        dx, dy = x1 - x0, y1 - y0
+        t = np.clip(((xs - x0) * dx + (ys - y0) * dy) / (dx * dx + dy * dy), 0, 1)
+        spot = warm & (np.hypot(xs - x0 - t * dx, ys - y0 - t * dy) <= wide)
+        light = c[spot] @ (0.30, 0.59, 0.11)
+        a[spot, :3] = np.clip((light * 0.5 + 104)[:, None] * np.array([1.0, 0.985, 0.975]), 0, 255)
+    return a
+
+
+def tan(a, boxes):
+    """네모 안의 푸른 회색(바지와 소매가 잘못 칠해진 것)을 바지의 갈색으로 바꿉니다."""
+    a = a.copy()
+    for x0, y0, x1, y1 in boxes:
+        part = a[y0:y1, x0:x1]
+        c = part[..., :3].astype(float)
+        spot = (part[..., 3] > 0) & (c[..., 2] > c[..., 0] + 2) & (c.max(-1) < 135)
+        part[spot, :3] = c[spot].mean(-1, keepdims=True) / 84 * np.array([88, 58, 50])
+    return a
+
+
+def streak(a, line):
+    """찌른 자국 하나. 꼬리는 한 점, 가운데부터 세 점 굵기이고 가운데 줄이 가장 밝습니다."""
+    x0, y0, x1, y1 = map(float, line.split(","))
+    a, steps = a.copy(), int(max(abs(x1 - x0), abs(y1 - y0)))
+    wide = (0, 1) if abs(x1 - x0) >= abs(y1 - y0) else (1, 0)      # 굵기는 자국이 덜 뻗은 쪽으로
+    for i in range(steps + 1):
+        x, y = round(x0 + (x1 - x0) * i / steps), round(y0 + (y1 - y0) * i / steps)
+        for k in ((-1, 0, 1) if 0.35 < i / steps < 0.94 else (0,)):
+            u, v = x + wide[0] * k, y + wide[1] * k
+            if 0 <= u < a.shape[1] and 0 <= v < a.shape[0]:
+                a[v, u] = (236, 238, 244, 255) if k == 0 else (196, 199, 208, 255)
+    return a
+
+
 def dim(a, box):
     """네모 안의 밝은 점을 회갈색 바위의 빛깔로 가라앉힙니다."""
     x0, y0, x1, y1 = box
@@ -285,8 +382,17 @@ def pack(who, motion, how):
             if ref == "stand":
                 a, ref = stands[d], None
             elif ref[0] in "@=":
+                ref, _, line = ref.partition("|")
                 name, k, cell_as_is = ref[1:].split(":")[0], int(ref.split(":")[1]), ref[0] == "="
                 a, ref = clean(Image.open(RAW / name / f"frame_{k:03d}.png"), how.get("alone", False)), None
+                if (name, k) in how.get("trim", {}):
+                    x0, y0, x1, y1 = how["trim"][name, k]
+                    a[y0:y1, x0:x1][a[y0:y1, x0:x1, :3].min(-1) > 120] = 0
+                for fix in (ash, tan):
+                    if (name, k) in how.get(fix.__name__, {}):
+                        a = fix(a, how[fix.__name__][name, k])
+                if line:
+                    a = streak(a, line)
                 for fix in (sheath, bare):
                     if (name, k) in how.get(fix.__name__, {}):
                         a = fix(a, how[fix.__name__][name, k])
@@ -337,6 +443,10 @@ def pack(who, motion, how):
             sheet[j * cell + u:j * cell + b, i * cell + l:i * cell + r] = part
     if how.get("pale"):
         sheet = pale(sheet)
+    if how.get("haze"):
+        sheet = haze(sheet)
+    if how.get("calm"):
+        sheet = calm(sheet, cell)
     (OUT / who).mkdir(parents=True, exist_ok=True)
     Image.fromarray(sheet).save(OUT / who / f"{motion}.png", optimize=True)
     print(f"{who}/{motion} {sheet.shape[1]}x{sheet.shape[0]} 장 {[len(row) for row in rows]}" + (f"  칸 밖으로 잘린 점 {cut}" if cut else ""))
