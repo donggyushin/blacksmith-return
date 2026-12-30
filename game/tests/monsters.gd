@@ -52,7 +52,7 @@ var _hits := 0
 var _last_hp := 100.0
 
 
-## 맵의 이야기를 빼고, 적어 준 적들과의 싸움 하나로 바꿉니다. 적은 "이름:색:크기" 이고, 주인공의 앞에 반원으로 섭니다.
+## 맵의 이야기를 빼고, 적어 준 적들과의 싸움 하나로 바꿉니다. 적은 "이름:색:크기" 이고, 주인공의 앞에 반원으로 섭니다. 늑대가 넷이 넘으면 둘레에 고르게 섭니다.
 static func muster(data: Dictionary, list: String) -> void:
 	data.erase("plan")
 	var spot := spot_of(data)
@@ -74,10 +74,15 @@ static func spot_of(data: Dictionary) -> Vector2:
 static func line_up(list: String, from: Vector2) -> Array:
 	var names := list.split(",", false)
 	var out := []
+	var pack := Array(names).filter(func(one: String) -> bool: return one.get_slice(":", 0) == "wolf").size()
 	for i in names.size():
 		var word := names[i].split(":")
 		var angle := lerpf(-0.42, 0.42, i / float(names.size() - 1)) if names.size() > 1 else 0.0
-		var at := from + Rules.screen(Vector2.from_angle(angle) * (395.0 if word[0] != "goblin_sling" else 470.0))
+		var far := 395.0 if word[0] != "goblin_sling" else 470.0
+		if word[0] == "wolf" and pack > 3:      # 늑대 떼는 둘레에 고르게 섭니다
+			angle = TAU * i / names.size()
+			far = 450.0
+		var at := from + Rules.screen(Vector2.from_angle(angle) * far)
 		var look := {}
 		if word.size() > 1 and word[1] == "pot":      # 냄비를 쓴 졸개: sword:pot
 			look.pot = true
