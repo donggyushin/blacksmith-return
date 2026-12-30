@@ -1,7 +1,8 @@
 class_name Hornet
 extends Beast
 ## 왕말벌(Rules.HORNET). 머리 위를 맴돌다가 한 줄로 내리꽂히며 쏩니다. 맴도는 동안에는 칼이 닿지 않습니다.
-## 벨 틈은 둘입니다: 내리꽂힌 뒤 낮게 떠 있는 동안, 그리고 화살에 맞아 땅에서 버둥거리는 동안(이때 칼이 더 들어감). 쏘이면 독이 듭니다.
+## 벨 틈은 둘입니다: 내리꽂힌 뒤 낮게 떠 있는 동안, 그리고 화살에 떨어져 땅에서 버둥거리는 동안(이때 칼이 더 들어감). 쏘이면 독이 듭니다.
+## 첫 화살에는 공중에서 휘청이고, 이어 쏜 둘째나 한꺼번에 쏜 셋(rules.sturdy)에 떨어집니다. 벼르던 벌은 휘청이면서도 그대로 내리꽂힙니다.
 ## 상태: come 숲에서 날아듦, idle 맴돎, warn 겨눔, strike 내리꽂힘, low 낮게 떠 있음, rise 다시 떠오름, drop 화살에 맞아 떨어짐, lie 땅에서 버둥거림, stagger 베여 휘청임, dead 사라짐.
 ## 그림은 assets/characters/hornet/<동작>.png 이고, 발의 자리(FOOT)는 몸의 맨 아래입니다.
 
@@ -13,6 +14,7 @@ const FLAIL_FPS := 12.0
 const GONE := 0.42       # 쓰러진 뒤 사라지기까지
 const REACHED := 64.0    # 이보다 낮게 있으면 칼이 닿습니다
 const COME := 430.0      # 숲에서 날아드는 빠르기
+const JOLT := 0.42       # 화살에 맞고 공중에서 휘청이는 시간
 const OVER := 100.0      # 노리는 사람의 바로 위에서는 겨누지 않습니다. 내리꽂힐 길이 보여야 피할 수 있습니다
 
 var _high := 0.0
@@ -24,6 +26,9 @@ var _far := 0.0
 var _fell := 0.0         # 떨어지기 시작한 높이
 var _stung := {}
 var _low_left := 0.0
+var shaken := 0.0        # 하늘에서 화살에 다친 만큼
+var _jolt := 0.0         # 휘청이는 남은 시간과, 튕겨 나가는 쪽
+var _jolt_way := Vector2.ZERO
 
 
 func setup(world_: Fight, kind_: String) -> void:
@@ -122,13 +127,25 @@ func marks() -> Array[Dictionary]:
 	return out
 
 
-## 화살에 맞아 떨어집니다. 날고 있을 때만입니다. 떨어뜨렸으면 true.
-func shoot_down() -> bool:
+## 하늘에서 화살에 damage 만큼 다쳤습니다. 모두 sturdy 만큼 다치면 떨어지고, 그보다 덜하면 way 쪽으로 튕겨 휘청입니다. 떨어뜨렸으면 true.
+func shoot_down(damage: float, way: Vector2) -> bool:
 	if not aloft():
 		return false
 	awake = true
-	_drop_down(Vector2.ZERO)
-	return true
+	shaken += damage
+	if shaken >= rules.sturdy:
+		_drop_down(Vector2.ZERO)
+		return true
+	_jolt = JOLT
+	_jolt_way = Rules.screen(Rules.ground(way).normalized())
+	world.splash(position + Vector2(0, -core - _high), way, 10, 0.55, [Color("f0a63c"), Color("e8eef0"), Color("5a3a26")])      # 부서진 껍질과 찢긴 날개
+	Sound.play("pebble_hit", -3.0, 0.1)
+	return false
+
+
+## 떠 있으면 그 높이의 몸에서 튑니다.
+func spatter(way: Vector2, count: int, power: float) -> void:
+	world.sparks(position + Vector2(0, -core - _high), way, count, power)
 
 
 ## 떨어집니다. 벽 위에 떠 있었으면 가까운 땅으로 비스듬히 떨어집니다. off 는 밀려나는 만큼입니다.
@@ -136,6 +153,8 @@ func _drop_down(off: Vector2) -> void:
 	_from = position
 	_to = world.settle(position + off)
 	_fell = _high
+	shaken = 0.0
+	_jolt = 0.0
 	locked = false
 	enter("drop")
 	Sound.play("hornet_down", -4.0, 0.1)
@@ -160,6 +179,7 @@ func fall(way: Vector2, push: float) -> void:
 
 
 func _live(dt: float) -> void:
+	_jolt = maxf(0.0, _jolt - dt)
 	match state:
 		"come":
 			var x := clampf(t * COME / maxf(_from.distance_to(_to), 1.0), 0.0, 1.0)
@@ -168,6 +188,9 @@ func _live(dt: float) -> void:
 			if x >= 1.0:
 				awake = true
 				enter("idle")
+		"idle" when _jolt > 0.0:      # 튕겨 나가며 가라앉았다가 다시 떠오릅니다. 그동안에는 겨누지 못합니다
+			position += _jolt_way * 200.0 * _jolt / JOLT * dt
+			_high = rules.high - 32.0 * sin(PI * _jolt / JOLT)
 		"idle":
 			_high = move_toward(_high, rules.high + 9.0 * sin(_breath * 2.6), 240.0 * dt)
 			if awake and prey != null:
@@ -236,7 +259,7 @@ func _live(dt: float) -> void:
 				world.remove(self)
 	air = _high      # 그림자의 크기와 그림의 높이. 떨어지는 셈(Actor.step_body)은 쓰지 않습니다
 	air_speed = 0.0
-	figure.position.y = -air
+	figure.position = Vector2(roundf(5.0 * sin(t * 60.0) * _jolt / JOLT), -air)
 
 
 ## 노리는 사람의 둘레를 맴돌다가, 틈이 나면 겨눕니다.
@@ -265,6 +288,9 @@ func _walk(dt: float, spot: Vector2, pace := 1.0) -> void:
 # --- 보이기 ---
 
 func _show(_moved: float) -> void:
+	if _jolt > JOLT * 0.4 and state in ["idle", "warn", "rise"]:      # 맞는 순간의 장
+		figure.show_frame("drop", 0, facing)
+		return
 	match state:
 		"warn":
 			var x: float = t / 0.2

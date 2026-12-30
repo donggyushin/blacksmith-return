@@ -9,24 +9,17 @@ extends Companion
 const CUT := {"raise": [0, 1, 2], "hit": [3], "hold": [4, 5], "back": [6, 7]}
 const LOOSE := {"raise": [0, 1, 2, 3], "hit": [4], "hold": [5], "back": [6, 7]}
 const SLIP := {"raise": [0], "loop": [1, 2, 3], "back": [4, 5], "rise": [6, 7]}      # 박차고, 떠서 비켜나고, 낮게 내려앉아 미끄러지고, 되받아칠 것이 없으면 일어섭니다
-## 동작마다 쓸 장. hit 이 맞는(놓는) 순간입니다. 세 번 이어 찌르는 flurry 는 찌를 때마다의 장을 hit0, hit1, hit2 에 적습니다. 재주를 넘는 flip 은 장 수가 달라도 되도록 _shot 에서 셉니다.
+## 동작마다 쓸 장. hit 이 맞는(놓는) 순간입니다. 세 번 이어 찌르는 flurry 는 찌를 때마다의 장을 hit0, hit1, hit2 에 적습니다.
 const ACTS := {
 	"slash": CUT, "slash2": CUT, "lunge": CUT, "thrust": CUT, "strike": CUT, "strike2": CUT, "strike3": CUT, "toss": CUT,
 	"flurry": {"raise": [0, 1], "hit0": [2, 3], "hit1": [4, 5], "hit2": [2, 3], "hold": [5], "back": [6, 7]},
 	"shoot": LOOSE, "shoot2": LOOSE,
 	"volley": {"raise": [0, 1, 2, 3, 4], "hit": [5], "hold": [6, 7], "back": [8, 9]},
 	"dodge": SLIP, "dodge_sheathed": SLIP,
-	"flip": {"raise": [0], "loop": [1, 2, 3, 4, 5], "back": [6, 7]},
+	"flip": {"raise": [0], "loop": [1, 2, 3, 4, 5, 6, 7], "back": [8, 9]},
 	"hop": {"raise": [0], "loop": [1, 2, 3], "back": [4, 5]},
 	"bless": {"raise": [0, 1, 2], "loop": [3, 4, 5, 6, 7]},
 	"down": {"raise": [0, 1, 2, 3, 4], "loop": [5, 6, 7]},
-}
-## 그림이 아직 없는 동작 대신 그릴 [시트, 장]. 그 이름의 시트가 들어오면 저절로 바뀝니다.
-const SPARE := {
-	"slash2": ["slash", CUT], "lunge": ["thrust", CUT], "strike2": ["strike", CUT], "strike3": ["strike", CUT],
-	"flurry": ["thrust", {"raise": [0, 1, 2], "hit0": [3, 2], "hit1": [3, 2], "hit2": [3, 2], "hold": [4], "back": [6, 7]}],
-	"dodge": ["dash", SLIP], "dodge_sheathed": ["run", SLIP],
-	"shoot2": ["shoot", LOOSE], "volley": ["hop", {"raise": [0, 1, 2], "hit": [2], "hold": [3], "back": [4, 5]}], "flip": ["hop", {"raise": [0], "loop": [1, 2, 3], "back": [4, 5]}],
 }
 const READY_FPS := 6.0
 const RISE := 0.5         # 일어서는 시간
@@ -34,7 +27,6 @@ const ROOM := 48.0        # 주인공과 이보다 가까우면 비켜섭니다
 const WIDE := 42.0        # 다른 동료와 이만큼은 떨어집니다
 const STILL := [Vector2.ZERO, 0.0]
 const STUCK := ["hurt", "down", "rise", "evade", "back", "hop"]      # 이 동안에는 몸을 던져 피하지 못합니다
-const LANDS := 0.62       # 몸을 던지는 시간 가운데 떠 있는 몫. 그동안 거의 다 옮겨 가고, 내려앉은 뒤에는 조금만 미끄러집니다
 const SETTLE := 0.14      # 내려앉은 자세에서 일어서는 시간
 const STAY := [3.2, 5.2]      # 멀찍이 서는 두 사람이 한자리에 머무는 시간. 지나면 조금 못한 자리라도 옮겨 섭니다
 
@@ -446,7 +438,7 @@ func _answer() -> void:
 
 func _glide(dt: float) -> void:
 	var x := clampf(t / _leap_time(), 0.0, 1.0)
-	var up := minf(x / LANDS, 1.0)
+	var up := minf(x / float(rules.evade.lands), 1.0)
 	position = world.settle(_from.lerp(_to, x * (2.0 - x)))
 	air = float(rules.evade.high) * 4.0 * up * (1.0 - up)
 	if mode == "evade":
@@ -651,18 +643,10 @@ func _worth(at: Vector2, foes: Array, marks: Array, seen: Rect2) -> float:
 
 # --- 보이기 ---
 
-## 한 동작의 부분(part)의 x(0~1)만큼 온 장을 그립니다. 그 동작의 시트가 아직 없으면 SPARE 의 것으로 그립니다.
+## 한 동작의 부분(part)의 x(0~1)만큼 온 장을 그립니다.
 func _shot(motion: String, part: String, x: float) -> void:
-	var sheet := motion
-	var act: Dictionary = ACTS[motion]
-	var count := figure.columns(motion)
-	if count == 0 and SPARE.has(motion):
-		sheet = SPARE[motion][0]
-		act = SPARE[motion][1]
-	elif motion == "flip":      # 처음 한 장은 웅크림, 끝의 둘은 내려앉음, 나머지는 모두 공중입니다
-		act = {"raise": [0], "loop": range(1, count - 2), "back": [count - 2, count - 1]}
-	var frames: Array = act[part]
-	figure.show_frame(sheet, frames[clampi(int(x * frames.size()), 0, frames.size() - 1)], facing)
+	var frames: Array = ACTS[motion][part]
+	figure.show_frame(motion, frames[clampi(int(x * frames.size()), 0, frames.size() - 1)], facing)
 
 
 ## 이어 치는 단의 지금 장.
@@ -692,14 +676,15 @@ func _slip() -> String:
 
 func _show_leap() -> void:
 	var x := clampf(t / _leap_time(), 0.0, 1.0)
+	var lands: float = rules.evade.lands
 	if mode == "settle":
 		_shot(_slip(), "rise", t / SETTLE)
 	elif x < 0.1:
 		_shot(_slip(), "raise", 0.0)
-	elif x < LANDS:
-		_shot(_slip(), "loop", (x - 0.1) / (LANDS - 0.1))
+	elif x < lands:
+		_shot(_slip(), "loop", (x - 0.1) / (lands - 0.1))
 	else:
-		_shot(_slip(), "back", (x - LANDS) / (1.0 - LANDS))
+		_shot(_slip(), "back", (x - lands) / (1.0 - lands))
 
 
 ## 불려 와서 칠 때의 그림.
