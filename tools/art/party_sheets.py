@@ -72,9 +72,11 @@ DOWN = {
 #   "=폴더:3|x0,y0,x1,y1" 처럼 적으면 그 장에 두 점을 잇는 가는 찌른 자국을 그려 넣음(PixelLab 이 자국을 너무 두껍게 그렸거나 그리지 않은 방향)
 SHEETS = {
     # 리드. 베기와 찌르기는 여덟 장: 젖히기 셋(0~2), 맞는 순간(3), 버티기 둘(4, 5), 거두기 둘(6, 7)
-    ("reed", "slash"): {**REED, "clip": "slash", "pale": True, "swap": MIRROR, "pick": {
+    # 북동과 북의 앞 여섯 장은 선 자세와 벤 자세 사이를 다시 뽑은 것(reed_slash1_*). 처음 것은 몸이 앞으로 돌아오며 흰 셔츠와 푸른 바지가 드러났습니다
+    ("reed", "slash"): {**REED, "clip": "slash", "pale": True, "calm": True, "swap": MIRROR, "pick": {
         "south": [2, 4, 6, 7, 8, 10, 14, 15], "south-east": [2, 3, 4, 5, 6, 8, 13, 14], "east": [2, 3, 4, 6, 7, 9, 13, 14],
-        "north-east": [2, 4, 5, 6, 7, 9, 13, 15], "north": [1, 5, 6, 7, 8, 10, 13, 15]}},
+        "north-east": [*(f"=reed_slash1_north-east:{k}" for k in (4, 6, 7, 8, 9, 11)), 13, 15],
+        "north": [*(f"=reed_slash1_north:{k}" for k in (3, 5, 7, 8, 9, 11)), 13, 15]}},
     # 북쪽은 몸을 돌려 버려서, 선 그림과 찌른 자세의 사이를 따로 채운 것(reed_north_thrust)을 씁니다
     ("reed", "thrust"): {**REED, "clip": "thrust", "pale": True, "alone": True, "pick": {
         "south": [1, 2, 2, 3, 4, 8, 14, 15], "south-east": [2, 3, 4, 6, 7, 9, 14, 15], "east": [3, 4, 5, 7, 8, 9, 13, 14], "north-east": [1, 3, 4, 6, 7, 9, 14, 15],
