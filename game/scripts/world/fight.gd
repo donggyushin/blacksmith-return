@@ -62,6 +62,8 @@ var unsheathe := Unsheathe.new()
 var vista: Vista
 ## 바람에 실려 떠다니는 꽃잎과 홀씨, 구름 그림자(맵 json 의 breeze). 없으면 null.
 var breeze: Breeze
+## 숲에 흐르는 안개(맵 json 의 mist). 없으면 null.
+var mist: Mist
 ## 굴뚝과 가마의 연기(맵 json 의 smoke). 없으면 null.
 var smoke: Smoke
 ## 마을의 집들: 창, 덧문, 문, 불(맵 json 의 homes). 없으면 null.
@@ -213,6 +215,11 @@ func _ready() -> void:
 		_creek = creek.material
 		wet(1.0 if dusk.get_luminance() > 0.97 else 0.0)
 		add_child(creek)
+	var fog := Mist.of(_data)
+	if not fog.is_empty():      # 땅의 위, 붉은 예고의 밑에 깔립니다
+		mist = Mist.new()
+		mist.setup(self, fog)
+		add_child(mist)
 	add_child(_marks)
 	scars.material = clear
 	_marks.add_child(scars)
@@ -229,6 +236,8 @@ func _ready() -> void:
 		add_child(breeze)
 		breeze.setup(_data.breeze)
 	add_child(_effects)
+	if mist:
+		add_child(mist.over())
 	if _data.has("gate"):
 		_make_gate()
 	_make_fires()
@@ -349,7 +358,7 @@ func _ready() -> void:
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--pace", "--hitch"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--fog", "--pace", "--hitch"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -534,6 +543,8 @@ func begin(index: int, going_on := false) -> void:
 	ferry.reset()
 	if not going_on:      # 앞의 싸움을 막 이긴 것이면, 함께 걷던 사람들과 카메라와 곡이 그대로 이어집니다
 		town.reset()
+		if mist:
+			mist.reset()
 	herd.reset()
 	kiln.reset()
 	unsheathe.reset()
@@ -628,7 +639,7 @@ func blades_in(index: int) -> int:
 	return _data.fights[index].enemies.filter(func(row: Array) -> bool: return row[0] == "sword").size() if gives_up(index) else 0
 
 
-## 맵 json 에 적힌 이름의 적. chief 는 대검을 든 우두머리, chief_flail 은 철퇴를 들고 돌아온 우두머리, slime 과 goblin_knife, goblin_sling 은 길에서 만나는 몬스터, brute 와 hornet 은 북쪽 길에서 넷이 함께 싸우는 괴물입니다.
+## 맵 json 에 적힌 이름의 적. chief 는 대검을 든 우두머리, chief_flail 은 철퇴를 들고 돌아온 우두머리, slime 과 goblin_knife, goblin_sling 은 길에서 만나는 몬스터, brute 와 hornet, wolf 는 북쪽 길에서 넷이 함께 싸우는 괴물입니다.
 static func _new_foe(kind: String) -> Bandit:
 	match kind:
 		"chief":
@@ -643,6 +654,8 @@ static func _new_foe(kind: String) -> Bandit:
 			return Brute.new()
 		"hornet":
 			return Hornet.new()
+		"wolf":
+			return Wolf.new()
 	return Bandit.new()
 
 
@@ -767,6 +780,8 @@ func _process(delta: float) -> void:
 		vista.step(dt, shown())
 	if breeze:
 		breeze.step(dt, shown())
+	if mist:
+		mist.step(dt, shown())
 	daylight.step(dt)
 	if homes:
 		homes.step(dt)
@@ -927,7 +942,7 @@ func _see_through(dt: float) -> void:
 	elif guest != null and guest.fights():
 		bodies.append(guest.position)
 	for foe in foes:
-		if foe.awake and foe.alive():
+		if foe.awake and foe.alive() and (mist == null or mist.seen(foe.position) > 0.4):      # 안개에 묻힌 적은 물건 뒤에 있어도 비추지 않습니다
 			bodies.append(foe.position)
 	for prop in props:
 		prop.fade(bodies.any(prop.hides), dt)

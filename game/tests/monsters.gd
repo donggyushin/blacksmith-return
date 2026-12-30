@@ -577,7 +577,7 @@ func _fight(_dt: float) -> Vector2:
 	var target: Bandit
 	var least := INF
 	for foe in world.foes:
-		if not foe.can_be_hit() or not foe.awake:
+		if not foe.can_be_hit() or not foe.awake or not _wants(foe):
 			continue
 		var worth := Rules.span(foe.position - hero.position) + (260.0 if foe.kind == "goblin_sling" else 0.0)
 		if foe is Goblin and not (foe as Goblin).stolen.is_empty():
@@ -588,7 +588,7 @@ func _fight(_dt: float) -> Vector2:
 			least = worth
 			target = foe
 	if target == null:
-		return Vector2.ZERO
+		return _wait_way()
 	var to := target.position - hero.position
 	var reach := 104.0 if hero.held == "sword" else 170.0
 	if hero.can_release() and Rules.span(to) < Rules.HEAT.reach:
@@ -603,6 +603,16 @@ func _fight(_dt: float) -> Vector2:
 		hero.press("roll")
 	var way := _way(target.position)
 	return Vector2.ZERO if _in_danger(hero.position + way * 20.0, 14.0) else way      # 예고 안으로 걸어 들어가지 않습니다
+
+
+## 봇이 지금 치러 갈 적인지. 넷이 함께 싸우는 시험(allies.gd)이 멀리서 맴도는 늑대를 뺍니다.
+func _wants(_foe: Bandit) -> bool:
+	return true
+
+
+## 치러 갈 적이 없을 때 갈 쪽.
+func _wait_way() -> Vector2:
+	return Vector2.ZERO
 
 
 ## 읽은 예고의 안에 서 있을 때 빠져나갈 쪽.

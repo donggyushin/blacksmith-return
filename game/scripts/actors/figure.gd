@@ -8,7 +8,7 @@ const DIR := "res://assets/characters/%s/%s.png"
 const CELL := 256
 const FOOT := Vector2(128, 200)
 ## 칸이 256 이 아닌 시트. 256 칸을 사방으로 똑같이 넓히거나 자른 것이라 발의 자리는 그만큼 옮겨집니다(tools/art/hero_great_sheets.py, chief_flail_sheets.py, monster_sheets.py).
-const CELLS := {"hero_great": 448, "chief_flail": 192, "slime": 160, "slime_small": 160, "goblin_knife": 192, "goblin_sling": 208, "orc_boss": 352, "orc_boss_bare": 352, "orc_axe": 352, "orc_club": 320, "hornet": 192}
+const CELLS := {"hero_great": 448, "chief_flail": 192, "slime": 160, "slime_small": 160, "goblin_knife": 192, "goblin_sling": 208, "orc_boss": 352, "orc_boss_bare": 352, "orc_axe": 352, "orc_club": 320, "hornet": 192, "spider": 192}
 ## 줄의 방향. 여덟 줄이면 뒤집지 않습니다(주인공은 장갑이 오른손에만 있음). 그보다 적으면 왼쪽을 뒤집어 씁니다.
 const ROWS_ALL := ["S", "SE", "E", "NE", "N", "NW", "W", "SW"]
 const ROWS_8 := ["S", "SE", "E", "NE", "N"]
@@ -20,6 +20,8 @@ uniform float flash = 0.0;
 uniform float lit = 0.0;
 uniform vec3 dye = vec3(-1.0, 1.0, 1.0);
 uniform bool line = false;
+uniform vec4 veil = vec4(0.0);
+uniform float gone = 0.0;
 uniform float hoar = 0.0;
 const vec2 BESIDE[12] = vec2[](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0), vec2(2.0, 0.0), vec2(-2.0, 0.0), vec2(0.0, 2.0), vec2(0.0, -2.0), vec2(1.0, 1.0), vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(-1.0, -1.0));
 vec3 to_hsv(vec3 c) { vec4 p = mix(vec4(c.bg, -1.0, 2.0 / 3.0), vec4(c.gb, 0.0, -1.0 / 3.0), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
@@ -40,7 +42,8 @@ void fragment() { if (dye.x >= 0.0) { vec3 hsv = to_hsv(texture(TEXTURE, UV).rgb
 		float side = dFdx(UV.x) < 0.0 ? -1.0 : 1.0; float body = 0.0; float sunny = 0.0;
 		for (int i = 0; i < 12; i++) { float there = step(0.5, texture(TEXTURE, UV + BESIDE[i] * TEXTURE_PIXEL_SIZE).a);
 			body = max(body, there); if (BESIDE[i].x * side + BESIDE[i].y > 0.5) sunny = max(sunny, there); }
-		COLOR = mix(vec4(0.05, 0.03, 0.06, 0.55), vec4(1.0, 0.96, 0.80, 0.85), sunny) * vec4(1.0, 1.0, 1.0, body * tint.a); } }"
+		COLOR = mix(vec4(0.05, 0.03, 0.06, 0.55), vec4(1.0, 0.96, 0.80, 0.85), sunny) * vec4(1.0, 1.0, 1.0, body * tint.a); }
+	COLOR = vec4(mix(COLOR.rgb, veil.rgb, veil.a), COLOR.a * (1.0 - gone)); }"
 
 ## 천천히 걷는 연출(calm)이라도 1초에 이보다 빨리 가면 달리는 그림을 씁니다.
 const CALM := 90.0
@@ -238,6 +241,13 @@ func flash(amount: float) -> void:
 	(_sprite.material as ShaderMaterial).set_shader_parameter("flash", amount)
 
 
+## 안개에 묻힌 모습(world/mist.gd). 몸을 much 만큼 안개 빛깔 color 로 물들이고, faded 만큼 지웁니다. 발밑의 그림자나 곁에 그리는 것은 물들이지 않습니다.
+func veil(color: Color, much: float, faded: float) -> void:
+	var mat := _sprite.material as ShaderMaterial
+	mat.set_shader_parameter("veil", Color(color, much))
+	mat.set_shader_parameter("gone", faded)
+
+
 ## 푸른 몸(색상 170~250도)만 다른 색상으로 돌립니다. 밑그림의 색상은 203도입니다. hue 는 새 색상(도), rich 와 bright 는 채도와 밝기의 배수입니다(슬라임의 색).
 func dye(hue: float, rich: float, bright: float) -> void:
 	var turned := fposmod(hue - 203.0, 360.0) / 360.0
@@ -258,6 +268,11 @@ func hoar(amount: float) -> void:
 ## 앞쪽(화면 위)의 불빛을 받는 정도. 윤곽 위쪽이 주황으로 밝아집니다.
 func light(amount: float) -> void:
 	(_sprite.material as ShaderMaterial).set_shader_parameter("lit", amount)
+
+
+## 지금 좌우를 뒤집어 그리고 있는지. 그림 안의 자리(눈)를 찾을 때 씁니다.
+func flipped() -> bool:
+	return _sprite.flip_h
 
 
 ## 지금 그린 모습과 똑같은 칸을 똑같은 자리에 그리게 합니다(달아오른 칼날처럼 위에 겹쳐 그리는 그림).
