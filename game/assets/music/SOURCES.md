@@ -14,20 +14,20 @@
 | `overworld_folk.ogg` | [OverWorld_Folk](https://peritune.com/blog/2021/02/22/overworld_folk/) | PeriTune | 나루터까지 가는 길, 첫 마을의 이튿날(식은 대장간을 나선 뒤)과 셋째 날의 시작 | CC BY 4.0 | 같은 가락이 두 번 나오는 곡이라, 되돌아갈 자리에서 꼭 한 바퀴 뒤에서 자름(`tools/sound/loop_repeat.py`, 한 바퀴 75 되돌아갈 자리 22) |
 | `whistling_winds.ogg` | [Whistling_Winds](https://peritune.com/blog/2024/07/11/whistling_winds/) | PeriTune | 하늘 나루터, 들꽃 고개(제안) | CC BY 4.0 | 고치지 않음(만든 사람이 주는 반복판 그대로) |
 | `village_fete.ogg` | [Village_Fete](https://peritune.com/blog/2024/04/12/village_fete/) | PeriTune | 첫 마을의 이튿날(장보기). 기획자가 넣자고 함(2026-12-29) | CC BY 4.0 | 고치지 않음(만든 사람이 주는 반복판 그대로) |
+| `gentle_brew.ogg` | [Gentle_Brew](https://peritune.com/blog/2025/01/22/gentle_brew/) | PeriTune | 들꽃 고개의 첫 저녁, 천막을 친 뒤부터 밥을 다 먹을 때까지. 기획자가 고르고(2026-12-22, "쉬는 자리, 동행과의 잡담") 이 자리에 넣자고 함(2026-12-30) | CC BY 4.0 | 같은 가락이 두 번 나오는 곡이라, 되돌아갈 자리에서 꼭 한 바퀴 뒤에서 자르고 전체를 0.8dB 줄임(`tools/sound/loop_repeat.py`, 한 바퀴 96 되돌아갈 자리 8) |
 | `night_lullaby.ogg` | [A Dragon's Lullaby](https://www.scottbuckley.com.au/library/a-dragons-lullaby-2023/) (2023) | Scott Buckley | 하늘 나루터의 건너편에서 자는 밤, 첫 마을 여관의 다락방에서 자는 밤 | CC BY 4.0 | 앞의 157.5초를 써서 처음 9초와 겹쳐 되풀이되게 자름(`tools/sound/loop_bgm.py`, 되돌아갈 자리 9). **제안, 듣지 않음** |
 | `with_these_hands.ogg` | [With These Hands](https://www.scottbuckley.com.au/library/with-these-hands/) | Scott Buckley | 첫 마을의 밤, 화덕에 불을 붙인 뒤부터 망치질이 끝날 때까지. **제안, 듣지 않음** | CC BY 4.0 | 끊기지 않게 되풀이되도록 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0 끝 301 겹침 4.6) |
 | `echoes_of_home.ogg` | [Echoes of Home](https://www.scottbuckley.com.au/library/echoes-of-home/) | Scott Buckley | 첫 마을의 첫날(마을이 처음 보일 때부터)과 셋째 날(연기 오르는 온 마을이 보일 때부터). **제안, 듣지 않음** | CC BY 4.0 | 크게 들어오는 자리부터 쓰고 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 54.5 끝 286 겹침 5.6) |
 | `amberlight.ogg` | [Amberlight](https://www.scottbuckley.com.au/library/amberlight/) | Scott Buckley | 첫 마을의 첫날 저녁, 장부로 오해가 풀린 뒤. **제안, 듣지 않음** | CC BY 4.0 | 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0 끝 278 겹침 4.8) |
 | `the_long_way_home.ogg` | [The Long Way Home](https://www.scottbuckley.com.au/library/the-long-way-home/) | Scott Buckley | 첫 마을의 밤, 되찾은 칼을 한 자루씩 벽에 거는 장면. **제안, 듣지 않음** | CC BY 4.0 | 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0 끝 161.5 겹침 8) |
-| `midvinter.ogg` | [Midvinter](https://www.scottbuckley.com.au/library/midvinter/) | Scott Buckley | 들꽃 고개의 첫 저녁, 야영지에 닿아 밥을 다 먹을 때까지. **제안, 듣지 않음** | CC BY 4.0 | 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0 끝 260.5 겹침 8.5) |
 | `childhood.ogg` | [Childhood](https://www.scottbuckley.com.au/library/childhood/) | Scott Buckley | 들꽃 고개의 첫날 밤, 모닥불 곁에서 칼을 가는 장면. **제안, 듣지 않음** | CC BY 4.0 | 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0 끝 128 겹침 6) |
 
-"겹침"의 초가 맵 json 의 `music` 에 적을 되돌아갈 자리입니다. 표의 아래쪽 여섯 곡(`with_these_hands` 부터)은 2026-12-29 에 이야기 쇼츠를 만들며 받은 것이고, 기획자가 아직 듣지 않았습니다. 들어 보기: `./tools/listen.sh with_these_hands`. 같은 날 함께 받은 나머지 여섯 곡은 그림 폴더의 `round-2026-12-29-story-bgm/SOURCES.md` 에 있습니다.
+"겹침"의 초가 맵 json 의 `music` 에 적을 되돌아갈 자리입니다. 표의 아래쪽 다섯 곡(`with_these_hands` 부터)은 2026-12-29 에 이야기 쇼츠를 만들며 받은 것이고, 기획자가 아직 듣지 않았습니다. 들어 보기: `./tools/listen.sh with_these_hands`. 같은 날 함께 받은 나머지 일곱 곡은 그림 폴더의 `round-2026-12-29-story-bgm/SOURCES.md` 에 있습니다.
 
 ## 크레딧 문구
 
 ```
-'Juggernaut', 'Goliath', 'The Summoning', 'A Dragon's Lullaby', 'Echoes of Home', 'Amberlight', 'With These Hands', 'The Long Way Home', 'Midvinter', 'Childhood' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (edited to loop)
+'Juggernaut', 'Goliath', 'The Summoning', 'A Dragon's Lullaby', 'Echoes of Home', 'Amberlight', 'With These Hands', 'The Long Way Home', 'Childhood' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (edited to loop)
 ```
 
 ```
@@ -43,6 +43,7 @@ http://creativecommons.org/licenses/by/4.0/
 "OverWorld_Folk" PeriTune (https://peritune.com/), edited to loop
 "Whistling_Winds" PeriTune (https://peritune.com/)
 "Village_Fete" PeriTune (https://peritune.com/)
+"Gentle_Brew" PeriTune (https://peritune.com/), edited to loop
 Licensed under Creative Commons: By Attribution 4.0 License
 http://creativecommons.org/licenses/by/4.0/
 ```

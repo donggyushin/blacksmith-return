@@ -30,7 +30,7 @@ REMARKS = [
 ]
 
 # --- 첫 저녁 ----------------------------------------------------------------------
-TUNES = {"supper": ["midvinter", -7.0, 8.5], "night": ["childhood", -8.0, 6.0]}      # 제안. 기획자가 아직 듣지 않았습니다
+TUNES = {"supper": ["gentle_brew", -12.0, 8.8617], "night": ["childhood", -8.0, 6.0]}      # 밥의 곡은 기획자가 정한 것(2026-12-30), 밤의 곡은 제안
 EVENING = {"hour": ["dusk", 0], "camp": {"gear": ["tents", "pot"], "fire": [0.4, 0]}, "bare": True, "music": TUNES["supper"], "loop": {"night": ["night_crickets", -8.0]}}
 
 # 야영지에 닿음. 모두 지음
@@ -89,9 +89,9 @@ SUPPER = [
 FLAME = [-1, 1]                                        # 리드가 불을 보는 쪽. 옛일은 불을 보며 말하고, 모루에게 하는 말만 모루를 보고 합니다
 # 밤(대본 6의 뒤). 첫 줄이 모두를 제자리에 다시 놓으므로, 도중에 꺼도 여기서부터 다시 시작합니다
 NIGHT = [
-    {"dark": [1, 1.2], "wait": 1.5, "firm": True},
+    {"dark": [1, 1.2], "soften": -24.0, "wait": 1.5, "firm": True},                          # 경쾌한 밥의 곡이 밤의 곡과 섞이지 않게, 어두워지는 동안 먼저 잦아듭니다
     {"put": {"hero": [5040, 1470, 1, 1], "reed": [5140, 1470, -1, 1], "elf": [*WALL, 0, -1], "priest": [*TENTS["tent_c"], 1, 0]}, "face": {"elf": [0, -1]}, "motion": {"hero": "", "reed": "sit", "elf": "sit", "priest": ""}, "do": "bed",
-     "hour": ["night", 0], "camp": {"gear": ["tents", "wood"], "fire": [1.0, 0]}, "bare": True, "music": [*TUNES["night"], 3.0], "loop": {"night": ["night_crickets", 0.0]}, "view": [4960, 1366, 0.9, 0]},
+     "hour": ["night", 0], "camp": {"gear": ["tents", "wood"], "fire": [1.0, 0]}, "bare": True, "music": [*TUNES["night"], 3.0], "soften": 0.0, "loop": {"night": ["night_crickets", 0.0]}, "view": [4960, 1366, 0.9, 0]},
     {"do": "hone"},
     {"wait": 1.5, "firm": True},
     {"dark": [0, 2.6], "wait": 3.6, "firm": True},

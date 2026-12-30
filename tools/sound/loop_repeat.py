@@ -36,7 +36,9 @@ end, soft = near + turn, int(0.06 * RATE)
 loop = song[:end].copy()
 ease = np.linspace(0, 1, soft)[:, None]
 loop[-soft:] = loop[-soft:] * (1 - ease) + song[near - soft:near] * ease
-print("한 바퀴 %.4f초(닮음 %.4f), 길이 %.2f초, 되돌아갈 자리 %.4f초" % (turn / RATE, like, end / RATE, near / RATE))
+most = float(np.abs(loop).max())
+loop /= max(most, 1.0)                                 # mp3 를 풀면 1 을 조금 넘는 점이 생깁니다. 그 점만 잘리지 않게 통째로 줄입니다
+print("한 바퀴 %.4f초(닮음 %.4f), 길이 %.2f초, 되돌아갈 자리 %.4f초, 최고 %.3f" % (turn / RATE, like, end / RATE, near / RATE, most))
 with sf.SoundFile(out, "w", RATE, 2, format="OGG", subtype="VORBIS", compression_level=0.35) as file:
     for i in range(0, end, RATE):                      # 한꺼번에 쓰면 긴 곡에서 멈추는 일이 있어 1초씩 씁니다
         file.write(np.clip(loop[i:i + RATE], -1, 1))
