@@ -8,12 +8,15 @@ extends Node
 ##          말할 때마다 기록에 "STORY say <초> <말>" 이 남습니다. 저절로 시작하는 장면은 그칩니다
 ##   track  eye 대신, 사람들을 따라가는 카메라 [[이름, ...], 옆으로, 아래로]. 그 사람들의 가운데에서 그만큼 떨어진 자리를 봅니다. 찍은 장마다의 정확한 자리는 eye.json 에 적어 story.py 가 읽습니다
 ##   bot    싸움을 시험 봇에게 맡깁니다 [시험의 이름(chief, flail), 그때부터]
+##   play   플레이 쇼츠의 싸움(play.gd. 칸은 그 파일의 첫머리). 장마다의 모습과 소리를 trace.json 에 적습니다. --trace=<파일> 을 주면 찍지 않고 그것만 적습니다(tools/promo/play.sh)
+##   seed   싸움의 운. 적지 않으면 7 입니다
 ##   press  대화 창의 말을 넘기는 때 [초, ...]. 비우면 넘기지 않습니다
+##   read   press 대신, 대화 창의 말마다 머무는 초 [첫 말, 둘째 말, ...]. 앞의 말이 늦어져도 어긋나지 않습니다
 ##   walk   주인공이 걸어갈 자리 [[초, x, y], ...]
 ##   skip, sec  저장하지 않는 앞부분과, 끝나는 때
 ## 화면 틀, 안내, 이름표, 검은 띠, 대화 창, 말풍선, 배경음악은 감춥니다(show 에 적은 것은 남김). 효과음은 --write-movie 가 녹음합니다.
 
-const NAMES := ["world", "hero", "ferry", "camp", "folk", "reed", "ending", "Sound", "town", "stage"]
+const NAMES := ["world", "hero", "ferry", "camp", "folk", "reed", "ending", "Sound", "town", "stage", "party"]
 
 var world: Fight
 var _plan := {}
@@ -23,6 +26,8 @@ var _folder := ""
 var _saving: Array[int] = []
 var _pressed := 0
 var _said := ""
+var _read := 0             # read 의 몇째 말까지 넘겼는지와, 지금 말이 나온 때
+var _said_at := 0.0
 var _heard: Array[String] = []
 var _beat := ""           # 게임의 연출이 지금 어느 마디인지. 바뀔 때마다 기록에 적어, 자를 자리를 찾습니다
 var _held := {}            # hold_frame 으로 붙잡아 둔 [사람, 동작, 장]
@@ -33,21 +38,35 @@ var _lean := Vector2.ZERO  # 제자리에서 이쪽을 겨눕니다(slam)
 var _lap := 0.0            # 이어지는 망치질의 한 바퀴(hammering). 0 이면 치지 않습니다
 var _blow := 0.0           # 큰 망치가 다음에 닿을 때
 var _tapped := false       # 그 앞의 작은 망치를 짚었는지
+var _hand: Node            # 플레이 쇼츠의 싸움을 맡은 손(play.gd)
+var _trace := ""           # 장마다의 모습을 적을 파일
 
 
 func _ready() -> void:
-	seed(7)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_priority = 1000            # 게임이 카메라를 옮긴 뒤에 제자리로 돌려놓습니다
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--story="):
 			_plan = JSON.parse_string(FileAccess.get_file_as_string(arg.trim_prefix("--story=")))
+		elif arg.begins_with("--trace="):
+			_trace = arg.trim_prefix("--trace=")
 		elif arg.begins_with("--frames="):
 			_folder = arg.trim_prefix("--frames=")
 			RenderingServer.frame_post_draw.connect(_save)
 			ProjectSettings.set_setting("rendering/textures/webp_compression/compression_method", 0)
 			ProjectSettings.set_setting("rendering/textures/webp_compression/lossless_compression_factor", 0.0)
 	assert(not _plan.is_empty(), "--story 의 json 을 읽지 못했습니다")
+	seed(int(_plan.get("seed", 7)))
+	if _plan.has("play"):
+		for way in 15:      # 창이 있을 때만 알갱이를 미리 그려 보며(rehearsal.gd) 난수를 하나씩 뽑습니다. 그러면 창 없이 해 본 판과 싸움이 달라지므로, 그려 본 것으로 칩니다
+			Rehearsal._made["%d-%d/grain" % [way / 3, way % 3]] = null
+		Rehearsal._made["/grain"] = null
+		_hand = load("res://tests/play.gd").new()
+		_hand.set("world", world)
+		_hand.set("plan", _plan.play)
+		add_child(_hand)
+		if _trace == "":
+			_trace = _folder + "/trace.json"
 	for act: Array in _plan.get("first", []):      # 맵이 자리를 잡기 전에 할 일
 		_run(act[1])
 
@@ -60,10 +79,14 @@ func _save() -> void:
 	var path := "%s/f%05d.webp" % [_folder, _frame]
 	_eyes.append([_exact.x, _exact.y])
 	_saving.append(WorkerThreadPool.add_task(func() -> void: shot.save_webp(path), true))
+	var glass: Image = _hand.call("glass") if _hand else null
+	if glass:
+		var beside := "%s/h%05d.webp" % [_folder, _frame]
+		_saving.append(WorkerThreadPool.add_task(func() -> void: glass.save_webp(beside), true))
 	if _frame == 0:
 		print("STORY first %.4f" % _time)
 	_frame += 1
-	if _saving.size() > 16:
+	while _saving.size() > 16:
 		WorkerThreadPool.wait_for_task_completion(_saving.pop_front())
 
 
@@ -72,6 +95,8 @@ func _exit_tree() -> void:
 		WorkerThreadPool.wait_for_task_completion(task)
 	if _folder != "":
 		FileAccess.open(_folder + "/eye.json", FileAccess.WRITE).store_string(JSON.stringify(_eyes))
+	if _hand:
+		_hand.call("write", _trace)
 
 
 func think(dt: float) -> Vector2:
@@ -80,6 +105,8 @@ func think(dt: float) -> Vector2:
 		for card: String in Coach.CARDS:      # 안내는 모두 이미 본 것으로 칩니다. 처음 보는 예고에서 시간이 느려지지 않습니다
 			world.coach.done[card] = true
 	_time += dt
+	if _hand and _folder != "":      # 저장하지 않는 앞부분은 그리지 않고 달려갑니다
+		RenderingServer.render_loop_enabled = _time > float(_plan.get("skip", 0.0)) - 0.2
 	if _time > float(_plan.sec):
 		get_tree().quit()
 	while not _plan.get("acts", []).is_empty() and _plan.acts[0][0] <= _time:
@@ -97,15 +124,23 @@ func think(dt: float) -> Vector2:
 		world.dialog.press()
 	if world.dialog.showing() != _said:
 		_said = world.dialog.showing()
+		_said_at = _time
 		print("STORY say %.3f %s" % [_time, _said])
+	var read: Array = _plan.get("read", [])
+	if _read < read.size() and world.dialog.open and not world.dialog.passed and _time - _said_at >= read[_read]:
+		_read += 1
+		world.dialog.press()
+		world.dialog.press()
 	for word: String in world.speech.showing():      # 말풍선의 말은 감추지만, 언제 하는지는 적습니다
 		if not _heard.has(word):
 			_heard.append(word)
 			print("STORY say %.3f %s" % [_time, word])
-	var beat: String = "%s %s %s %s" % [world.ending.beat, world.grasp.beat, world.comeback.beat, world.lockup.beat]
+	var beat: String = "%s %s %s %s %s %s" % [world.ending.beat, world.grasp.beat, world.comeback.beat, world.lockup.beat, world.drama.beat, world.drama.moment]
 	if beat != _beat:
 		_beat = beat
 		print("STORY beat %.3f %s" % [_time, beat])
+	if _hand:
+		return _hand.call("think", dt, _time)
 	if _plan.has("bot") and _time >= float(_plan.bot[1]):
 		return _duel(dt)
 	if _lean != Vector2.ZERO:
@@ -123,7 +158,9 @@ func _process(_dt: float) -> void:
 	var tune: AudioStreamPlayer = Sound.get("_music")
 	if tune != null and not show.has("music"):
 		tune.stream_paused = true
-	world.hud.visible = show.has("hud")
+	if _hand and _time > 0.0:
+		_hand.call("note", _time)
+	world.hud.visible = show.has("hud") or _plan.get("play", {}).get("hud", false)
 	world.coach.visible = false
 	world.dialog._face.modulate.a = 1.0 if show.has("dialog") else 0.0
 	world.dialog._stand.modulate.a = world.dialog._face.modulate.a      # 초상화도 함께
@@ -190,7 +227,7 @@ func _run(code: String) -> void:
 	if expression.parse(code, NAMES) != OK:
 		printerr("STORY 식을 읽지 못했습니다: ", code, "  ", expression.get_error_text())
 		return
-	expression.execute([world, world.hero, world.ferry, world.ferry.camp, _folk(), _person("reed"), world.ending, Sound, world.town, world.town.stage], self)
+	expression.execute([world, world.hero, world.ferry, world.ferry.camp, _folk(), _person("reed"), world.ending, Sound, world.town, world.town.stage, world.party], self)
 	if expression.has_execute_failed():
 		printerr("STORY 식이 실패했습니다: ", code, "  ", expression.get_error_text())
 
@@ -203,6 +240,8 @@ func _person(id: String) -> Object:
 			return world.chief()
 		"captive":
 			return world.lockup.captive
+	if world.party.on():      # 넷이 함께 걷는 맵. 걷는 동안에는 동료가, 장면에서는 연기하는 사람이 그 사람입니다
+		return world.town.who(id)
 	return _folk().get(id, world.guest)
 
 
@@ -247,6 +286,9 @@ func tell(lines: Array) -> void:
 	world.over = true
 	world.hero.enter("idle")
 	world.ending.walk = Vector2.ZERO
+	for id: String in town.folk:
+		if town._walks(id):      # 함께 걷던 동료를 연기하는 사람으로 바꿔 세웁니다
+			town._trade(id, false)
 	for one: Traveler in town.folk.values():
 		one.halt()
 		one.following = false
@@ -294,6 +336,30 @@ func _keep_time() -> void:
 		_tapped = false
 		_blow += _lap
 		stage._strike(false)
+
+
+# --- 들꽃 고개 ---
+
+## 네 장면(world/unsheathe.gd 의 flower, honey, draw, won) 가운데 하나의 앞에 넷을 세웁니다. 그 앞의 일은 다 한 것으로 칩니다. honey 와 won 은 곧바로, flower 와 draw 는 주인공이 싸움터로 걸어 들어가면(walk) 시작합니다.
+func before(beat: String, at: Vector2, way := Vector2.RIGHT) -> void:
+	var index: int = ["flower", "honey", "draw", "won"].find(beat)
+	world.restart()
+	for i in 3:
+		await get_tree().process_frame
+	for weapon: String in ["sword", "great"]:
+		world.hero.own(weapon)
+	world.hero.cool()
+	world.remarks.skip()
+	if index >= 1:
+		world._seen[0] = true
+		if index >= 2:
+			world.drama._mark("honey")
+		if index >= 3:
+			world._seen[1] = true
+		world.begin(1 if index < 3 else 2, true)
+		world._calm = 0.0
+	stand(world.hero, at, way)
+	world.party.gather()
 
 
 # --- 식에서 부르는 함수 ---
@@ -407,7 +473,7 @@ func clear_foes() -> void:
 	for foe: Bandit in world.foes.duplicate():
 		world.remove(foe)
 	world.fight = world._data.fights.size()
-	world.remarks.setup([])
+	world.remarks.skip()
 
 
 ## 지금 싸움의 적을 그대로 둔 채 보이지만 않게 합니다. 바닥의 시야도 감춥니다.
@@ -448,11 +514,59 @@ func square_off(boss_at: Vector2, hero_at: Vector2, heat := 0.4) -> void:
 	world.hero.heat = heat
 
 
+## 이 싸움의 적들과 곧바로 싸웁니다. 앞의 장면과 대화는 건너뜁니다. spots 를 적으면 이 싸움의 적 대신 그들을 불러 세웁니다 [[이름, x, y, 체력], ...]. 체력은 적지 않으면 본디의 것입니다.
+func brawl(hero_at: Vector2, way: Vector2, heat := 0.4, spots := []) -> void:
+	world._seen[world.fight] = true
+	stand(world.hero, hero_at, way)
+	world.hero.heat = heat
+	if not spots.is_empty():
+		world._data.fights = world._data.fights.slice(0, world.fight + 1)      # 다 쓰러뜨려도 다음 싸움으로 넘어가지 않습니다
+		for foe: Bandit in world.foes.duplicate():
+			world.remove(foe)
+		for spot: Array in spots:
+			var foe := world.join(spot[0], Vector2(spot[1], spot[2]))
+			foe.hp = spot[3] if spot.size() > 3 else foe.hp
+	for foe: Bandit in world.foes:
+		foe.seated = false
+		foe.awake = true
+		look(foe, world.hero)
+	world.fighting = true
+
+
+## 슬라임들을 불러 세웁니다 [[x, y, 색, 크기], ...]. more 가 아니면 있던 적을 먼저 치웁니다. calm 이면 알아차리지 못한 채 그 자리에 앉아 숨만 쉽니다.
+## hp 를 적으면 체력을 그만큼으로 둡니다(10 이면 칼 한 번에 갈라짐).
+func slimes(spots: Array, calm := false, hp := 0.0, more := false) -> void:
+	if not more:
+		for foe: Bandit in world.foes.duplicate():
+			world.remove(foe)
+	world.fighting = true
+	for spot: Array in spots:
+		var one := world.join("slime", Vector2(spot[0], spot[1]), {"color": spot[2], "size": spot[3] if spot.size() > 3 else "big"}) as WildSlime
+		one.awake = not calm
+		look(one, world.hero)
+		one.set("_wait", 1e6 if calm else randf_range(0.0, 0.5))
+		if hp > 0.0:
+			one.hp = hp
+
+
+## 슬라임들이 rest 초보다 오래 쉬지 않고 튀게 합니다(every 에 적음).
+func hurry(rest := 0.05) -> void:
+	for foe: Bandit in world.foes:
+		if foe is WildSlime and foe.awake:
+			foe.set("_wait", minf(foe.get("_wait"), rest))
+
+
 ## 넷째 단을 곧바로 칩니다.
 func slam(way: Vector2) -> void:
+	blow(4, way)
+
+
+## nth 째 단(1~4)을 곧바로 칩니다.
+func blow(nth: int, way: Vector2) -> void:
 	_lean = way
-	world.hero.stage = 2
-	world.hero._grace = 1.0
+	world.hero.stage = nth - 2
+	world.hero._grace = 1.0 if nth > 1 else 0.0
+	world.hero.facing = way.normalized()
 	world.hero.press("attack")
 
 
