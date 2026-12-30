@@ -4,9 +4,9 @@ extends Beast
 ## 벨 틈은 둘입니다: 내리꽂힌 뒤 낮게 떠 있는 동안, 그리고 화살에 떨어져 땅에서 버둥거리는 동안(이때 칼이 더 들어감). 쏘이면 독이 듭니다.
 ## 첫 화살에는 공중에서 휘청이고, 이어 쏜 둘째나 한꺼번에 쏜 셋(rules.sturdy)에 떨어집니다. 벼르던 벌은 휘청이면서도 그대로 내리꽂힙니다.
 ## 상태: come 숲에서 날아듦, idle 맴돎, warn 겨눔, strike 내리꽂힘, low 낮게 떠 있음, rise 다시 떠오름, drop 화살에 맞아 떨어짐, lie 땅에서 버둥거림, stagger 베여 휘청임, dead 사라짐.
-## 그림은 assets/characters/hornet/<동작>.png 이고, 발의 자리(FOOT)는 몸의 맨 아래입니다.
+## 그림은 assets/characters/hornet/<동작>.png 이고, 발의 자리(FOOT. 256 칸으로 넓혔을 때의 자리)는 몸의 한가운데에서 맨 아래입니다.
 
-const FOOT := Vector2(96, 168)
+const FOOT := Vector2(128, 200)
 ## 동작마다 쓸 장 [처음, 장 수].
 const ACTS := {"aim": {"raise": [0, 2], "loop": [2, 2]}, "drop": {"raise": [0, 2], "loop": [2, 6]}}
 const FLY_FPS := 20.0
