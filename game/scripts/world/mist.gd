@@ -7,7 +7,7 @@ extends Node2D
 ## 그래서 바닥의 예고는 안개에 가리지 않고, 멀리 선 나무일수록 옅은 형체로 보입니다. 빛나는 눈(eyes)은 모두의 위에 그립니다.
 ##
 ## 맵 json: "mist": {"thick": 걸어 다닐 때의 짙기 0~1, "lie": 안개가 고이는 자리를 그린 회색 그림(assets/map. 없으면 어디나 같음), "pale": 밝은 덩이의 빛깔, "deep": 그늘진 골의 빛깔}
-## 싸움의 줄에 "mist": 1.0 을 적으면 그 싸움 동안 그만큼 짙어지고, 끝나면 돌아옵니다. "mist_in": [왼쪽, 위, 너비, 높이] 를 함께 적으면 거기에 들어설 때부터 짙어집니다. 이야기가 turn 을 부르면 turn(-1) 을 부를 때까지 그 짙기로 있습니다.
+## 싸움의 줄에 "mist": 1.0 을 적으면 그 싸움 동안 그만큼 짙어지고, 끝나면 돌아옵니다. "mist_in": [왼쪽, 위, 너비, 높이] 를 함께 적으면 거기에 들어설 때부터 짙어지고, "mist_after": 0.2 를 적으면 이긴 뒤 그 자리에는 그만큼만 남습니다. 이야기가 turn 을 부르면 turn(-1) 을 부를 때까지 그 짙기로 있습니다.
 
 const NEAR := 200.0        # 한 사람이 걷는 둘레(바닥의 px). 여기에 선 것이 절반쯤 보입니다
 const ABLAZE := 1.5        # 불타는 대검을 든 동안 넓어지는 배수
@@ -216,13 +216,20 @@ func _glide(to: float, sec: float) -> void:
 ## 이야기가 정하지 않았을 때의 짙기.
 func _own() -> float:
 	var fights: Array = world._data.get("fights", [])
-	if _fixed or world.fight >= fights.size():
+	if _fixed:
 		return _rest
-	var row: Dictionary = fights[world.fight]
-	var near: Array = row.get("mist_in", [0, 0, 0, 0])
-	if world.fighting or Rect2(near[0], near[1], near[2], near[3]).has_point(world.hero.position):
-		return row.get("mist", _rest)
+	if world.fight < fights.size() and (world.fighting or _within(fights[world.fight])):
+		return fights[world.fight].get("mist", _rest)
+	for i in mini(world.fight, fights.size()):
+		if fights[i].has("mist_after") and _within(fights[i]):
+			return fights[i].mist_after
 	return _rest
+
+
+## 주인공이 그 싸움의 mist_in 안에 있는지.
+func _within(row: Dictionary) -> bool:
+	var near: Array = row.get("mist_in", [0, 0, 0, 0])
+	return Rect2(near[0], near[1], near[2], near[3]).has_point(world.hero.position)
 
 
 ## 그 자리에 안개가 고이는 정도(그림의 밝기 0~1. 0.5 가 맵의 짙기 그대로). 셰이더처럼 네 점을 부드럽게 잇습니다.

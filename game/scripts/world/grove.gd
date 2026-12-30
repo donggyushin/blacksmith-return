@@ -93,6 +93,8 @@ func _lay() -> void:
 			pod.unwrap()
 		if world.mist:
 			world.mist.lamp(pod, float(_rules.cocoon.clear.pod) if there and not pod.empty else 0.0)
+	if world.breeze:
+		world.breeze.set_bright(world.fight > 2)
 	var spider := _spider()
 	if world.fight == 2 and spider != null:
 		spider.away = not world._seen.has(2)
@@ -630,16 +632,26 @@ func _fair() -> void:
 	var thief: Rascal = _gang.thief
 	moment = "still"
 	_call_off()
-	if not await _pass(1.6, run):      # 거미가 쓰러지는 것까지 봅니다
+	if not await _pass(at.fall, run):      # 거미가 쓰러지는 것까지 봅니다
 		return
 
-	# 넷이 모이고, 아직 매달려 있는 고블린은 에일라가 화살로 내려 줍니다
-	moment = "free"
+	# 거미줄이 풀린 숲에 빛이 듭니다. 멀리서 이겼으면 어두워졌다가, 빛이 드는 숲에서 이어집니다
+	moment = "light"
 	world.ending.open()
 	hero.douse()
 	var strayed := hero.position.distance_to(_at(at.stand.hero)) > STRAY
-	if not await _gather(_at(at.stand.hero), at.see_free, run):
-		return
+	if strayed:
+		if not await _gather(_at(at.stand.hero), at.see_free, run):
+			return
+		_light_up()
+	else:
+		_light_up()
+		_look_to(at.see_light, at.light)
+		if not await _pass(at.light, run):
+			return
+
+	# 넷이 모이고, 아직 매달려 있는 고블린은 에일라가 화살로 내려 줍니다
+	moment = "free"
 	if strayed:      # 풀려나 거들던 고블린들도 함께 옵니다
 		for id: String in _out:
 			if _out[id].do != "fall":
@@ -842,6 +854,15 @@ func _fair() -> void:
 	_out.clear()
 	_mark("fair")
 	_close()
+
+
+## 햇살이 한 줄기씩 들고, 거미줄에 걸려 멈춰 있던 잎이 떨어집니다(breeze.gd). 고여 있던 안개는 싸움이 끝나면 저절로 옅어집니다(싸움의 mist_after). 장면을 넘겨도 저 혼자 끝까지 흐릅니다.
+func _light_up() -> void:
+	if world.breeze.brightness() >= 1.0:      # 이 장면의 도중에 껐다가 이어 하면 이미 빛이 든 숲입니다
+		return
+	var spider := _spider()
+	world.breeze.brighten(spider.position if spider else _at(_rules.grove))
+	Sound.play("wind_hush", -12.0, 0.0)
 
 
 ## 고블린의 둘레에서 안개를 걷거나(much) 도로 채웁니다(0).

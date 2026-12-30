@@ -670,6 +670,7 @@ func _sack() -> void:
 	var things := func() -> Array:      # [감자가 흘려져 있는지, 온전히 매달린 고치의 수, 고블린이 나와 있는지]
 		return [world.drama._trail.visible, world.drama._pods.values().filter(func(pod: Pod) -> bool: return pod.visible and not pod.broken and not pod.empty).size(), world.drama._gang.values().any(func(one: Node2D) -> bool: return one.visible)]
 	var hidden := func() -> bool: return world.foes.all(func(foe: Bandit) -> bool: return foe.away or (foe is Wolf and (foe as Wolf).shut))
+	var light := func() -> float: return world.breeze.brightness()      # 거미의 숲에 빛이 든 정도. 거미를 이긴 뒤에는 켜자마자 다 들어 있어야 합니다
 	for i in 3:
 		var before: String = ["snatch", "bait", "cocoon"][i]
 		var after: String = ["gone", "hushed", "fair"][i]
@@ -695,7 +696,7 @@ func _sack() -> void:
 			_check("싸우다가 고치를 하나 열었다 %s" % [things.call()], things.call() == [true, 3, true])
 		await _same("%s 뒤의 싸움이 시작된 뒤" % before)
 		await _frames(2)
-		_check("그 싸움의 앞에 서 있고, 적은 숨지 않고 기다린다 %s %s" % [world.hero.position.round(), things.call()], _at_retry(i) and world.foes.all(func(foe: Bandit) -> bool: return not foe.away and (not foe is Beast or (foe as Beast).staged == "") and not (foe is Wolf and (foe as Wolf).shut)) and things.call()[1] == hung)
+		_check("그 싸움의 앞에 서 있고, 적은 숨지 않고 기다린다 %s %s" % [world.hero.position.round(), things.call()], _at_retry(i) and world.foes.all(func(foe: Bandit) -> bool: return not foe.away and (not foe is Beast or (foe as Beast).staged == "") and not (foe is Wolf and (foe as Wolf).shut)) and things.call()[1] == hung and light.call() == 0.0)
 		world.hero.position = inside
 		await _until(func() -> bool: return world.fighting)
 		_check("장면 없이 싸움만 한다", world.drama.beat == "")
@@ -705,7 +706,7 @@ func _sack() -> void:
 			return world.drama.beat == after)
 		await _frames(90)
 		await _reopen()
-		_check("%s 도중에 껐으면 그 장면을 처음부터 다시 보고, 싸움은 또 하지 않는다 %s" % [after, things.call()], world.fight == i + 1 and world.drama.beat == after and world.over and not world.drama.did(after) and things.call()[1] == left)
+		_check("%s 도중에 껐으면 그 장면을 처음부터 다시 보고, 싸움은 또 하지 않는다 %s" % [after, things.call()], world.fight == i + 1 and world.drama.beat == after and world.over and not world.drama.did(after) and things.call()[1] == left and light.call() == float(i == 2))
 		await _until(func() -> bool: return world.drama.beat == "" and not world.over)
 		await _frames(30)
 		await _reopen()      # 앞의 쉼터로 돌아가므로 때(아침, 한낮)가 다를 수 있습니다. 그 자리에서 다시 꺼 보면 똑같아야 합니다
@@ -713,7 +714,7 @@ func _sack() -> void:
 		_check("%s 뒤에 껐으면 지나온 자리에서 이어 하고, 다음 싸움터로 건너뛰지 않는다 %s" % [after, world.hero.position.round()], world.hero.position.distance_to(back) < 60.0 and world.fight == i + 1)
 		await _frames(60)
 		await _same("%s 뒤에 이어 한 다음" % after)
-		_check("한 번만 나온다 %s" % [things.call()], world.drama.beat == "" and world.drama.did(after) and things.call() == [true, [0, 4, 0][i], false])
+		_check("한 번만 나온다 %s" % [things.call()], world.drama.beat == "" and world.drama.did(after) and things.call() == [true, [0, 4, 0][i], false] and light.call() == float(i == 2))
 		if i == 1:      # 못은 싸움이 없는 장면입니다. 도중에 끄면 다시 닿을 때 또 나옵니다
 			var shore := world.settle(Vector2(3470, 3170))
 			var rest := Fight._point(world._data.camps[4])
@@ -734,7 +735,7 @@ func _sack() -> void:
 			_check("못은 한 번만 훑는다", world.drama.beat == "" and world.drama.did("pond"))
 	world.menu.restart.emit()
 	await _frames(5)
-	_check("멈춤 화면의 처음부터는 숲의 어귀이고, 감자도 고치도 아직 없다 %s" % [things.call()], world.fight == 0 and hidden.call() and things.call() == [false, 0, false] and not world.drama.did("gone") and world.hero.position.distance_to(Fight._point(world._data.start)) < 5.0)
+	_check("멈춤 화면의 처음부터는 숲의 어귀이고, 감자도 고치도 아직 없다 %s" % [things.call()], world.fight == 0 and hidden.call() and things.call() == [false, 0, false] and light.call() == 0.0 and not world.drama.did("gone") and world.hero.position.distance_to(Fight._point(world._data.start)) < 5.0)
 
 
 ## 붉은 안개 숲의 둘째 저녁. 싸움은 모두 이긴 것으로 칩니다. 여덟 장면이 끊기지 않고 이어지므로, 도중에 끄면 그 장면의 처음부터 물건과 불과 소리가 제자리에 있어야 합니다. 이야기를 지나는 것 자체는 tests/town.gd 가 봅니다.

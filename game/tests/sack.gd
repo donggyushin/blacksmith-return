@@ -16,7 +16,7 @@ const BEATS := ["snatch", "gone", "bait", "hushed", "pond", "cocoon", "fair"]
 const LONG := {"snatch": [26.0, 42.0], "gone": [11.0, 24.0], "bait": [22.0, 36.0], "hushed": [15.0, 32.0], "pond": [3.6, 5.4], "cocoon": [14.0, 24.0], "fair": [28.0, 48.0]}
 const SNAP := {"supper": 1.7, "snatch": 0.42, "chase": 1.0, "laugh": 0.8, "hush": 0.5, "eyes": 2.7, "hide": 1.6, "draw": 0.7, "howl": 1.1, "still": 0.5, "turn": 0.7, "trail": 1.5,
 	"enter": 0.5, "wave": 1.7, "spot": 1.2, "stop": 1.2, "shot": 1.02, "knock": 0.5, "lair": 2.4, "said": 0.9, "pour": 1.5, "share": 1.5, "fair": 0.8, "unfair": 0.7, "run": 1.5, "after": 1.1, "cut": 0.5, "sweep": 3.4,
-	"sack": 1.3, "hung": 2.2, "squirm": 1.2, "shade": 1.2, "down": 2.0, "land": 0.3, "rear": 0.6, "free": 1.6, "huddle": 1.8, "off": 0.6, "stare": 1.2, "back": 1.3, "row": 0.4, "offer": 1.2, "take": 0.7, "bye": 1.9, "never": 0.7}
+	"sack": 1.3, "hung": 2.2, "squirm": 1.2, "shade": 1.2, "down": 2.0, "land": 0.3, "rear": 0.6, "light": 1.9, "free": 1.6, "huddle": 1.8, "off": 0.6, "stare": 1.2, "back": 1.3, "row": 0.4, "offer": 1.2, "take": 0.7, "bye": 1.9, "never": 0.7}
 
 
 func _ready() -> void:
@@ -279,6 +279,8 @@ func _whole_cocoon(fresh: bool) -> void:
 	_check("장면이 끝나면 바로 거미와 싸움이 시작된다", world.fighting and world.fight == 2 and spider.awake and spider.can_be_hit() and world.big_foe() == spider)
 	_check("리드는 칼을 들고 있다", (_mate("reed") as FellowReed)._bare)
 	_check_clean("거미를 만나는 장면")
+	await _until(func() -> bool: return world.mist._gone >= world.mist._sec, 4.0)
+	_check("싸우는 동안에는 안개가 짙고 해가 들지 않는다 (안개 %.2f)" % world.mist.level, is_equal_approx(world.mist.level, float(world._data.fights[2].mist)) and _dark())
 	if _until_beat == "cocoon":
 		return
 	await _cut_down("thief")
@@ -327,12 +329,26 @@ func _whole_fair(_fresh: bool) -> void:
 	var stage := world.drama
 	_stands_free("fair", ["stand", "huddle", "row", "turn"])
 	_check("이기고 나면 고블린들이 다가온다", await _until(func() -> bool: return stage.beat == "fair", 4.0))
+	_check("거미가 쓰러지는 동안에는 아직 어두운 숲이다", _dark())
 	var sec := await _watch("fair")
 	_check("자루를 돌려받는 장면 %.1f초, 말 %d마디" % [sec, _said.size()], _said.size() == 12 and stage.did("fair") and _fits("fair", sec))
 	_check("고블린들은 떠나고 빈 고치만 남았다", stage._gang.values().all(func(one: Node2D) -> bool: return not one.visible) and GANG.all(func(id: String) -> bool: return stage._pods[id].empty and stage._pods[id].visible) and not stage._pods.load.visible)
 	_check_clean("자루를 돌려받은 장면")
+	_check("그사이 숲에 빛이 다 들었다 (안개 %.2f)" % world.mist.level, _sunlit())
 	await _frames(150)
 	_check("한 번만 나온다", stage.beat == "")
+
+
+## 거미의 숲이 아직 어두운지: 잎은 거미줄에 걸려 멈춰 있고, 햇살은 한 줄기도 없습니다.
+func _dark() -> bool:
+	var breeze := world.breeze
+	return breeze.brightness() == 0.0 and breeze._snags.all(func(leaf: Dictionary) -> bool: return breeze._loose(leaf.seat) < 0.0) and breeze._pools.all(func(pool: PointLight2D) -> bool: return not pool.enabled)
+
+
+## 거미의 숲에 빛이 다 들었는지: 멈춰 있던 잎은 모두 땅에 눕고, 햇살이 모두 바닥에 닿고, 안개는 옅어졌습니다.
+func _sunlit() -> bool:
+	var breeze := world.breeze
+	return breeze.brightness() == 1.0 and breeze._snags.all(func(leaf: Dictionary) -> bool: return breeze._loose(leaf.seat) * Breeze.SINK >= leaf.tall) and range(breeze._suns.size()).all(func(i: int) -> bool: return breeze._reach(i) == 1.0) and is_equal_approx(world.mist.level, float(world._data.fights[2].mist_after))
 
 
 # --- 다시 하기 ---
@@ -371,7 +387,7 @@ func _part_again() -> void:
 			var where := stage.moment
 			world.restart()
 			await _frames(4)
-			_check("%s 의 %s 에서 처음부터 하면 처음의 모습이다" % [beat, where], began and stage.beat == "" and world.fight == 0 and world.foes.all(func(foe: Bandit) -> bool: return (foe as Wolf).shut) and not stage._trail.visible and world.breeze.pace == 1.0 and Sound.music_id == world._data.music[0])
+			_check("%s 의 %s 에서 처음부터 하면 처음의 모습이다" % [beat, where], began and stage.beat == "" and world.fight == 0 and world.foes.all(func(foe: Bandit) -> bool: return (foe as Wolf).shut) and not stage._trail.visible and world.breeze.pace == 1.0 and _dark() and Sound.music_id == world._data.music[0])
 			_check_clean("%s 의 %s" % [beat, where])
 
 
@@ -394,6 +410,8 @@ func _part_skip() -> void:
 		sec = await _watch(beat)
 		_check("%s 장면을 넘기면 %.1f초이다" % [beat, sec], world.drama.did(beat))
 		_check_clean("넘긴 %s" % beat)
+		if beat == "fair":
+			_check("넘겨도 빛은 저 혼자 끝까지 든다", await _until(_sunlit, 8.0))
 	_read = -1.0
 	await _stand_before("pond")
 	await _until_near(GOALS.pond)
@@ -463,6 +481,8 @@ func _part_stray() -> void:
 			was = world.hero.position
 			await _frames(1)
 		_check("%s: 어두워진 사이에만 자리를 옮긴다 (%.0fpx)" % [beat, popped], dark and popped < 30.0)
+		if beat == "fair":
+			_check("거미의 숲에 와서야 빛이 들기 시작한다", world.breeze.brightness() < 0.2)
 		_shoot("stray_" + beat)
 		var sec := await _watch(beat)
 		_check("%s: 그 뒤로 %.1f초, 끝까지 흐른다" % [beat, sec], stage.did(beat) and sec > 8.0)
