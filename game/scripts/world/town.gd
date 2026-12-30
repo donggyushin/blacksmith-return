@@ -20,6 +20,7 @@ extends CanvasLayer
 ##   still true 면 말을 걸어도 돌아보지 않음, reach 말을 걸 수 있는 거리(좌판이나 식탁 너머처럼 곁에 설 수 없는 사람에게 적음), noise [동작, 장(여럿이면 [장, ...]), 소리, dB] 그 장이 보일 때 나는 소리
 ##   follow 주인공을 이만큼 뒤에서 따라다님(0 부터), stroll [[x, y, 쉬는 초], ...] 거니는 길
 ##   party true 면 이때는 함께 걷고 싸우는 동료(party.gd)가 그 사람입니다. 장면이 시작되면 같은 자리에서 연기하는 사람으로 바뀌고, 끝나면 도로 동료가 됩니다
+##   sides {누구: "left" 나 "right"} 그 이야기에서만 이름표와 초상화가 설 쪽. 적지 않으면 주인공은 왼쪽, 나머지는 오른쪽입니다. 카메라가 더 갈 수 없는 구석이라 초상화가 이야기하는 사람을 가릴 때만 적습니다(tests/covers.gd 가 찾음)
 ##   glint [x, y] 새로 할 이야기가 있는 동안 반짝이는 자리(그 사람 곁의 물건), do 말을 걸 수 있을 때 머리 위에 뜨는 말("빵 사기")
 ##   같은 id 를 여러 줄 적으면 지금의 때에 맞는 마지막 줄이 그 사람의 모습입니다. 맞는 줄이 없으면 보이지 않습니다. 줄이 바뀌면 보는 앞에서 걸어갑니다.
 ## looks 의 한 줄: id, at, do 머리 위에 뜨는 말("우물 살펴보기"), up 그 말이 뜨는 높이, reach, glint true 면 반짝임, talk, again
@@ -28,6 +29,7 @@ extends CanvasLayer
 ##   how "bubble" 이면 걸어 다니는 동안 말풍선으로 흐르고, 적지 않으면 조작을 멈추고 대화 창으로 나눕니다. to 는 끝난 뒤 넘어갈 맵
 ##   back 끝나기 전에 그만둔 장면(drop)을 다시 시작하면 talk 대신 나오는 대사(다시 온 손님에게는 인사하지 않음)
 ##   whole true 면 말풍선의 말을 끝까지 다 해야 끝난 것입니다. 적지 않으면 말을 시작할 때 끝난 것으로 칩니다
+##   sides folk 의 것과 같습니다
 ##   profile true 면 앉은 사람(sit)이 북쪽의 사람을 돌아볼 때 등을 보이지 않고 옆얼굴만 돌립니다(둘러앉은 자리)
 ##   patient true 면 말풍선으로 하던 말이 다 끝난 뒤에 시작합니다. 적지 않으면 하던 말을 그치고 시작합니다(그 말은 장면이 끝난 뒤에 마저 합니다)
 ## bounds 의 한 줄: in [x0, y0, x1, y1] 밖으로 나가지 못하거나, edge [x, y, 반지름] 안으로 들어가지 못함. say [[누가, 말]](없으면 말없이 막기만 함)
@@ -362,6 +364,11 @@ func who(id: String) -> Node2D:
 	if mate and mate.visible:
 		return mate
 	return folk.get(id, world.guest if id == "reed" else null)
+
+
+## 그 사람이 지금 입은 시트의 이름. 이 맵의 표에 없는 사람이면 그 이름 그대로입니다. 초상화가 차림을 따라 바뀝니다(Faces.LOOKS).
+func wearing(id: String) -> String:
+	return folk[id].figure.who if folk.has(id) else id
 
 
 ## 함께 걷던 동료(party.gd)와 장면에서 연기하는 사람을 같은 자리에서 바꿔 세웁니다. walking 이면 동료가 되어 다시 따라 걷습니다.
@@ -724,7 +731,7 @@ func press() -> void:
 	if not scene.is_empty():
 		play(scene)
 	elif news(row):
-		play({"id": row.id, "talk": row.talk, "with": row.id})
+		play({"id": row.id, "talk": row.talk, "with": row.id, "sides": row.get("sides", {})})
 	elif row.has("again"):
 		chat(_again(row))
 
@@ -892,6 +899,7 @@ func play(scene: Dictionary) -> void:
 		_partner = scene.get("with", "")
 		_before = ""
 		_profile = scene.get("profile", false)
+		world.dialog.sides = scene.get("sides", {})
 		_turned.clear()
 		_cast.assign([])
 		var lines: Array = scene.back if scene.has("back") and _left.has(scene.id) else scene.get("talk", [])
@@ -965,6 +973,7 @@ func _spot(id: String) -> Vector2:
 func _let_go() -> void:
 	playing = ""
 	world.dialog.close()
+	world.dialog.sides = {}
 	glass.look("")
 	Sound.soften(0.0)
 	world.cinema.close(0.35)

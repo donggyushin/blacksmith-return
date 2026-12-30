@@ -215,6 +215,11 @@ func covered() -> bool:
 	return visible and _black.modulate.a >= 1.0
 
 
+## 어둠이나 일러스트가 맵을 덮고 있는지. 그동안에는 대화 창에 초상화의 상반신이 서지 않습니다(ui/dialog.gd).
+func veiling() -> bool:
+	return visible and (_black.modulate.a > 0.5 or CUTS.any(func(id: String) -> bool: return _cuts.has(id) and _cuts[id].visible and _cuts[id].modulate.a > 0.3))
+
+
 func show_cut(id: String, fade: float, sec: float, from: float, to: float, at: Vector2) -> void:
 	_sparkle.modulate.a = 1.0
 	_sparkle.visible = true

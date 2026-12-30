@@ -135,6 +135,7 @@ func _process(_dt: float) -> void:
 	world.hud.visible = show.has("hud")
 	world.coach.visible = false
 	world.dialog._face.modulate.a = 1.0 if show.has("dialog") else 0.0
+	world.dialog._stand.modulate.a = world.dialog._face.modulate.a      # 초상화도 함께
 	for bar: ColorRect in world.cinema._bars:
 		bar.visible = false
 	world.speech.visible = show.has("speech")

@@ -595,7 +595,7 @@ func _melt_down(run: int) -> bool:
 	world.dialog.close()
 	_armed = false
 	town.send("reed", PEDAL, Vector2.LEFT, 150.0)
-	town.look(Vector2(2740, 2500), 1.6, 1.3)
+	town.look(Vector2(2850, 2500), 1.6, 1.3)      # 풀무 곁의 리드가 대장장이의 초상화에 가리지 않는 자리
 	_take_down(0)
 	fade_out(smith, 0.35)
 	_stand(smith, Vector2(2830, 2556), Vector2.UP)
