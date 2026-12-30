@@ -217,6 +217,7 @@ func _ready() -> void:
 		vista = Vista.new()
 		add_child(vista)
 		vista.setup(_data.vista)
+		add_child(glows.far())
 	add_child(_ground)
 	if _data.has("water"):
 		var creek := Sprite2D.new()
@@ -252,6 +253,8 @@ func _ready() -> void:
 		add_child(breeze)
 		breeze.setup(_data.breeze)
 	add_child(glows)
+	if breeze:
+		add_child(breeze.over())
 	add_child(_effects)
 	if mist:
 		add_child(mist.over())
@@ -392,7 +395,10 @@ func _ready() -> void:
 		FlailChief.warm()
 	restart()
 	add_child(save)      # 맵이 처음 모습으로 열린 뒤에 붙입니다
-	Rehearsal.coat.call_deferred(self)      # 풀밭의 재질은 이 프레임의 끝에 입혀집니다(ground.gd 의 _lean)
+	# 풀밭의 재질은 이 프레임의 끝에 입혀집니다(ground.gd 의 _lean). 그 위에 안개의 재질을 입히고, 다 입힌 뒤에 셰이더를 미리 만듭니다
+	if mist:
+		mist.dress.call_deferred()
+	Rehearsal.coat.call_deferred(self)
 
 
 static func _point(pair: Array) -> Vector2:

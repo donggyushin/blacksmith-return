@@ -3,6 +3,7 @@ extends Node
 ##   ./game/tests/godot.sh --behind --path game --disable-vsync --max-fps 0 -- --map=village_night --pace [--at=2480,2700;4150,2270] [--zoom=0.262] [--off=smoke,breeze] [--sec=1.5]
 ## 자리마다(없으면 서 있는 자리에서) 잠깐 숨을 고른 뒤 sec 초 동안 재어, 가운데 값과 느린 쪽 1% 가 시작되는 값을 "가운데/느린 쪽"으로 적습니다. frame 한 장이 나오기까지, step 그 가운데 게임이 셈하는 시간, send 그릴 거리를 보내는 시간(모두 ms), 그리는 묶음과 물건의 수.
 ## --fight=2 는 그 싸움을 하는 도중을 잽니다. 주인공은 다치지 않고 가만히 서 있고 동료들이 싸웁니다. --from=that_night 는 이야기의 그 장면에서 첫 말이 떠 있는 동안을 잽니다. --from 에 --at 을 더하면 싸움을 모두 이긴 뒤의 그 자리를 잽니다.
+## --wait=6 은 그만큼 기다렸다가 봅니다(저절로 흘러가는 연출의 한가운데).
 ## --zoom 은 마을에서 카메라를 그 자리에 두고 멀리 물러나게 하여(1 보다 작으면) 잽니다.
 ## --shots=폴더 를 더하면 잰 화면을 한 장씩 남깁니다.
 ## --off=mist;breeze._beams;smoke,lights 는 Fight 의 그 이름의 마디를 감춘 것을, 아무것도 감추지 않은 것과 한 판 안에서 번갈아 잽니다. 무엇이 느린지 하나씩 빼 보며 찾습니다. 쉼표로 이으면 함께 감추고, 점으로 이으면 그 마디 안의 것입니다. _ground 는 땅이고, lights 는 모든 빛이 아무 데도 닿지 않게 합니다. engine 은 조각으로 그리는 빛(scripts/world/glows.gd)을 모두 예전처럼 엔진의 빛(PointLight2D)으로 되돌립니다.
@@ -21,6 +22,7 @@ var _ways: Array = [PackedStringArray()]      # 번갈아 감출 것들. 첫째�
 var _hidden: Array = []
 var _masks := {}      # 엔진의 빛 → 본디 닿던 데
 var _fire := false
+var _rest := 0.0
 var _same := false
 
 
@@ -46,6 +48,8 @@ func _ready() -> void:
 			index = int(arg.trim_prefix("--fight="))
 		elif arg.begins_with("--from="):
 			told = true
+		elif arg.begins_with("--wait="):
+			_rest = float(arg.trim_prefix("--wait="))
 		elif arg == "--fire":
 			_fire = true
 		elif arg == "--same":
@@ -94,6 +98,7 @@ func _process(_delta: float) -> void:
 
 
 func _look(screen: RID) -> void:
+	await get_tree().create_timer(_rest).timeout
 	if _fire:
 		world.flames.line(world.hero.position, Vector2.LEFT)
 	if _same:
@@ -213,7 +218,7 @@ func _wait(ready: Callable) -> void:
 func _hide(way: PackedStringArray) -> void:
 	for name in way:
 		if name in ["lights", "engine"]:
-			world.glows.visible = false
+			_dim(false)
 			for lamp: PointLight2D in _lamps():
 				_masks[lamp] = lamp.range_item_cull_mask
 				lamp.range_item_cull_mask = 1 if name == "engine" else 0
@@ -225,7 +230,7 @@ func _hide(way: PackedStringArray) -> void:
 
 
 func _show() -> void:
-	world.glows.visible = true
+	_dim(true)
 	for lamp in _masks:
 		if is_instance_valid(lamp):
 			lamp.range_item_cull_mask = _masks[lamp]
@@ -234,6 +239,12 @@ func _show() -> void:
 		if is_instance_valid(one):
 			one.visible = true
 	_hidden.clear()
+
+
+func _dim(shown: bool) -> void:
+	world.glows.visible = shown
+	if world.glows._far:
+		world.glows._far.visible = shown
 
 
 ## Fight 의 그 이름의 마디. 감출 수 있는 것이 아니거나 이 맵에 없으면 null.

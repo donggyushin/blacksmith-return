@@ -259,14 +259,20 @@ func step(dt: float, view: Rect2) -> void:
 		coat.set_shader_parameter("mist_level", level)
 		coat.set_shader_parameter("mist_count", mini(_spots.size(), MOST))
 		coat.set_shader_parameter("mist_lamps", _full())
-	if _worn != world.props.size():
-		_worn = world.props.size()
-		for prop: Prop in world.props:
-			prop.sink(_bends[Ground.SWAY.get(prop.kind.get_slice("_", 0), 0.0) if world._data.has("turf") else 0.0])
+	dress()
 	for foe in world.foes:
 		sink(foe)
 	queue_redraw()
 	_eyes.queue_redraw()
+
+
+## 물건마다 안개에 물드는 재질을 입힙니다. 나중에 놓인 물건에도 입힙니다. 맵을 열 때는 셰이더를 미리 만드는 rehearsal.gd 의 coat 보다 먼저 한 번 부릅니다.
+func dress() -> void:
+	if _worn == world.props.size():
+		return
+	_worn = world.props.size()
+	for prop: Prop in world.props:
+		prop.sink(_bends[Ground.SWAY.get(prop.kind.get_slice("_", 0), 0.0) if world._data.has("turf") else 0.0])
 
 
 ## 안개를 걷는 자리들을 모읍니다.
