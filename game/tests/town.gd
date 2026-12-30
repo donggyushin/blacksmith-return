@@ -5,6 +5,7 @@ extends Node
 ## 끝까지 가면 TOWN OK 와 장면마다 걸린 시간을 적고, 막히면 TOWN FAIL. 맵마다 따로 볼 것이 있는 시험(village.gd)은 이것을 이어받아 run 만 고쳐 쓰고 손은 빌려 씁니다.
 ##   --read=0.5   말마다 읽는 시간(초). -1 이면 글자 수만큼(사람이 읽는 빠르기의 길이를 잴 때).   --every=0.1   촘촘히 찍음. --beat=welcome 을 더하면 그 장면이 나오는 동안만.   --stop   맵이 바뀌면 멈춤.
 ##   --until=scale   그 장면이나 이야기가 끝나면 멈춤. 게임의 --from=smithy(그 앞부터 시작함. town.gd 의 _skip_to)와 함께 쓰면 한 대목만 봅니다.
+##   --trace=<파일>   장면이나 말풍선이 나오는 동안 매 장의 모습(사람마다 동작과 장과 자리, 카메라, 어둠, 대사)을 한 줄씩 적습니다. 연출의 코드를 옮기거나 다듬은 뒤 앞뒤를 견줄 때 씁니다(same_play.sh).
 
 const STEP := 12.0      # 가려는 자리에 이만큼 가까우면 다 온 것으로 봅니다
 
@@ -13,6 +14,7 @@ static var _count := 0
 static var _clock := 0.0
 static var _maps: Array[String] = []
 static var _spent := {}      # 장면마다 걸린 시간
+static var _trace: FileAccess
 
 ## 다른 시험(tests/journey.gd)이 손만 빌려 쓸 때 적습니다. 제 차례의 시험은 하지 않고, 끝나거나 어긋나면 그 글로 이것을 부릅니다.
 var lent := Callable()
@@ -48,6 +50,8 @@ func _ready() -> void:
 			_read = float(arg.trim_prefix("--read="))
 		elif arg.begins_with("--until="):
 			_until = arg.trim_prefix("--until=")
+		elif arg.begins_with("--trace=") and _trace == null:
+			_trace = FileAccess.open(arg.trim_prefix("--trace="), FileAccess.WRITE)
 		elif arg == "--stop":
 			_stop = true
 	await frames(1)
@@ -78,9 +82,21 @@ func _process(delta: float) -> void:
 		if one.visible and _blank(one.figure):
 			end("FAIL %s 이(가) 보이지 않음: %s 동작에 %s 쪽 %d번째 장이 없음(%s)" % [one.get("id") if one != world.hero else "주인공", one.figure.shown[0], one.figure._facing.snappedf(0.01), one.figure.shown[2], where()])
 			return
+	if _trace and town and (town.playing != "" or not world.speech.showing().is_empty()):
+		_trace.store_line(_pose_of(town.folk))
 	if _every > 0.0 and _clock >= _next and town and _beat in ["", town.playing]:
 		_next = _clock + _every
 		shoot("t%06.2f" % _clock)
+
+
+## 이번 장의 모습을 한 줄로.
+func _pose_of(folk: Dictionary) -> String:
+	var out := [town.playing, world.dialog.showing(), world.dialog.said(), world.speech.showing(), world.eye().round(), snappedf(world.ending.zoom, 0.01), snappedf(world.ending._black.modulate.a, 0.01)]
+	for id: String in ["hero"] + folk.keys():
+		var one: Node2D = world.hero if id == "hero" else folk[id]
+		if one.visible:
+			out.append([id, one.figure.who, one.figure.shown[0], one.figure.shown[2], one.facing.snappedf(0.01), one.position.round(), snappedf(one.modulate.a, 0.01)])
+	return str(out)
 
 
 ## 시트에 그림이 없는 칸을 그리고 있는지. 그러면 사람이 통째로 사라져 보입니다.
@@ -265,7 +281,7 @@ func settled(sec := 400.0) -> bool:
 			await tap(KEY_Q)
 		elif _shop() and _shop().asking:
 			await _trade(_shop())
-		elif town.stage and town.stage.get("mode") in ["light", "answer"]:
+		elif town.stage and town.stage.get("mode") in ["light", "answer", "bowls"]:
 			await _work()
 		elif not world.over and not world.cinema.busy and not world.passage.dark() and world.hud.visible:
 			return true
@@ -303,13 +319,19 @@ func _trade(shop: Shop) -> void:
 	await frames(2)
 
 
-## 밤의 대장간(world/village_night.gd)에서 손으로 하는 일: 화덕 앞에서 불을 풀고, 대장장이가 짚은 박자대로 칩니다. 일부러 어긋나 보는 것은 tests/forge.gd 입니다.
+## 이야기 도중에 손으로 하는 일. 밤의 대장간(world/village_night.gd)에서는 화덕 앞에서 불을 풀고 대장장이가 짚은 박자대로 치며(일부러 어긋나 보는 것은 tests/forge.gd), 붉은 숲의 저녁(world/red_forest.gd)에서는 장작에 불을 풀고 그릇을 놓습니다.
 func _work() -> void:
 	var stage := town.stage
 	await frames(int(_read * 60.0) + 4)
 	if stage.mode == "light":
 		shoot("light")
 		await tap(KEY_W)
+		return
+	if stage.mode == "bowls":
+		shoot("bowl")
+		await tap(KEY_Q)
+		return
+	if stage.mode == "":
 		return
 	shoot("beat")
 	for i in stage.beat.size():

@@ -28,6 +28,7 @@ extends CanvasLayer
 ##   how "bubble" 이면 걸어 다니는 동안 말풍선으로 흐르고, 적지 않으면 조작을 멈추고 대화 창으로 나눕니다. to 는 끝난 뒤 넘어갈 맵
 ##   back 끝나기 전에 그만둔 장면(drop)을 다시 시작하면 talk 대신 나오는 대사(다시 온 손님에게는 인사하지 않음)
 ##   whole true 면 말풍선의 말을 끝까지 다 해야 끝난 것입니다. 적지 않으면 말을 시작할 때 끝난 것으로 칩니다
+##   profile true 면 앉은 사람(sit)이 북쪽의 사람을 돌아볼 때 등을 보이지 않고 옆얼굴만 돌립니다(둘러앉은 자리)
 ##   patient true 면 말풍선으로 하던 말이 다 끝난 뒤에 시작합니다. 적지 않으면 하던 말을 그치고 시작합니다(그 말은 장면이 끝난 뒤에 마저 합니다)
 ## bounds 의 한 줄: in [x0, y0, x1, y1] 밖으로 나가지 못하거나, edge [x, y, 반지름] 안으로 들어가지 못함. say [[누가, 말]](없으면 말없이 막기만 함)
 ## nudges 의 한 줄: wait 초 동안 이야기가 나아가지 않으면 say 를 말풍선으로 합니다. 때가 맞는 것끼리 돌아가며 나옵니다
@@ -36,15 +37,18 @@ extends CanvasLayer
 ## 일은 글이면 stage.act 가 하고, 사전이면 여기서 합니다(happen). 말 없이 일만 있는 줄은 사전 하나로 적습니다.
 ##   show, hide [id, ...]    put {id: [x, y, 볼 쪽 x, y]} 바로 그 자리에 놓기    go {id: [x, y, 볼 쪽 x, y, 빠르기]} 걸어가기    dress {id: 시트}
 ##   face {id: 볼 id 나 [x, y]}    motion {id: 동작} 앞에 "-" 를 붙이면 그 동작을 거꾸로 풀고 섭니다    leap [id, ...]
-##   view [x, y, 크기, 초] 나 [id, 크기, 초](0초면 장면이 바로 바뀜) 또는 id 또는 "back"    sound 이름 또는 [이름, dB]    loop {갈래: [소리, dB] 또는 ""} 이어지는 소리
-##   music [곡, dB, 되돌아갈 초, 커지는 초], "map" 맵의 곡, "" 뚝 끊기    soften dB 곡을 그만큼 낮춤(장면이 끝나면 저절로 돌아옴)    hour [때, 초] 하늘빛(daylight.gd)
+##   blend [id, ...] 이 줄의 put, dress, motion 으로 바뀌는 모습을 앞 모습과 겹쳐 넘깁니다(선 사람이 툭 앉아 있지 않게)
+##   view [x, y, 크기, 초] 나 [id, 크기, 초](0초면 장면이 바로 바뀜) 또는 id 또는 "back"    sound 이름 또는 [이름, dB]    loop {갈래: [소리, dB] 또는 ""} 이어지는 소리(이미 흐르는 소리면 크기만 바꿈)
+##   music [곡, dB, 되돌아갈 초, 커지는 초], "map" 맵의 곡, "" 뚝 끊기    soften dB 또는 [dB, true 면 천천히가 아니라 바로] 곡을 그만큼 낮춤(장면이 끝나면 저절로 돌아옴)    hour [때, 초] 하늘빛(daylight.gd)
 ##   homes [[집, "shut", true, 창 번호(없으면 모두)], [집, "door", true], [집, "light", 0~1, 초], [집, "smoke", 0~1], ...] 창과 문, 불, 굴뚝(homes.gd)
 ##   props {물건: false 치우기, true 도로 놓기, "그림" 다른 그림으로} 맵의 물건(앉은 사람의 그림에 걸상이 들어 있으면 놓인 걸상을 치움)
 ##   camp {"gear": [놓아둘 무리, ...], "fire": [크기 0~1, 초]} 야영지(campsite.gd). 적지 않은 무리는 거둡니다    bare true 무기를 내려놓기, false 다시 들기
+##   mist [짙기 0~1, 초] 숲의 안개(mist.gd). -1 은 그 맵의 짙기로 돌아가기
 ##   dark [세기 0~1, 초] 화면을 덮거나(1) 걷기(0). 자리를 옮기거나 때가 바뀌는 사이에 씁니다
 ##   mark 살펴보는 것의 그림(ui/closeup.gd), "" 거두기
 ##   read 장부의 장 을 펼쳐 끝까지 읽기, "" 덮기(ui/ledger.gd)    gain, lose [물건, ...] 가방에 넣기(이미 있으면 그대로), 빼기
 ##   bubble [누가, 말]    shake 세기    do stage.act 에 넘길 글    wait 초(firm true 면 눌러도 넘어가지 않는 침묵)    still true 면 go 로 보낸 사람이 다 설 때까지
+##   words {낱말: 일, ...} 이 줄의 말에서 그 낱말이 찍히는 순간에 하는 일들. 눌러서 말을 한꺼번에 넘기면 그때 모두 합니다. 기다리는 일(wait, still)은 적지 않습니다
 ## 기다리는 일이 있으면 그동안 대화 창이 닫히고, 공격 키를 누르면 빨리 지나갑니다.
 
 const NEWS := 45.0       # 할 이야기가 남은 사람은 이만큼 더 가까운 것으로 칩니다
@@ -95,6 +99,7 @@ var _resumed := false           # 저장한 자리에서 막 열었는지
 var _now := {}                  # id → 지금 그 사람의 줄
 var _cast: Array[String] = []   # 이 장면에서 말하는 사람들
 var _turned := {}               # 장면이 볼 쪽을 정해 둔 사람. 다른 사람이 말해도 돌아보지 않습니다
+var _profile := false           # 지금 장면에서 앉은 사람이 등을 보이지 않는지(profile)
 var _sent: Array[String] = []   # 장면이 걸어가게 한 사람
 var _partner := ""              # 말을 건 상대
 var _before := ""               # 앞서 말한 사람
@@ -115,7 +120,7 @@ var _heard := {}                # 사람 → 마지막으로 소리를 낸 장
 var _pan: Tween
 var _close: Tween
 var _undo := {}                 # 동작을 거꾸로 푸는 중인 사람
-var _lanes := {}                # 표(loop)가 흘려 둔 소리의 갈래
+var _lanes := {}                # 표(loop)가 흘려 둔 소리의 갈래 → 그 소리
 
 
 func _ready() -> void:
@@ -200,9 +205,10 @@ static func files(rules: Dictionary) -> PackedStringArray:
 				worn.get_or_add(id, {})[what.dress[id]] = true
 				for motion: String in ["idle", "walk", "run"]:
 					wanted[Figure.DIR % [what.dress[id], motion]] = true
-			for id: String in what.get("motion", {}):
-				for who: String in worn.get(id, {"hero_bare": true} if id == "hero" else {}):
-					wanted[Figure.DIR % [who, what.motion[id].trim_prefix("-")]] = true
+			for part: Dictionary in [what] + what.get("words", {}).values():
+				for id: String in part.get("motion", {}):
+					for who: String in worn.get(id, {"hero_bare": true} if id == "hero" else {}):
+						wanted[Figure.DIR % [who, part.motion[id].trim_prefix("-")]] = true
 			if what.get("read", "") != "":
 				for path: String in [Ledger.BOOK, Ledger.SKETCH % what.read, Ledger.ROUGH, Ledger.NEAT]:
 					wanted[path] = true
@@ -479,6 +485,8 @@ func _look_at(one: Node2D, at: Vector2) -> void:
 		return
 	var way := (at - one.position).normalized()
 	var act: String = one.staged if one == world.hero else one.motion if one is Traveler else ""
+	if _profile and act == "sit" and way.y < 0.0:
+		way = Vector2(signf(way.x), 0.0)
 	if act != "" and one.figure.row_frames(act, way) == 0 and one.figure.row_frames(act, one.facing) > 0:
 		return
 	if one == world.hero:
@@ -883,6 +891,7 @@ func play(scene: Dictionary) -> void:
 		rehearsal.again()
 		_partner = scene.get("with", "")
 		_before = ""
+		_profile = scene.get("profile", false)
 		_turned.clear()
 		_cast.assign([])
 		var lines: Array = scene.back if scene.has("back") and _left.has(scene.id) else scene.get("talk", [])
@@ -1009,12 +1018,26 @@ func tell(lines: Array, run: int) -> bool:
 			_cast.append(line[0])
 		_attend(line[0], line[3] if line.size() > 3 else "")
 		world.dialog.say(line[0], line[1])
-		while not world.dialog.passed:
-			if not await _frame(run):
+		var beats := _beats(line)
+		while not world.dialog.passed or not beats.is_empty():
+			if not beats.is_empty() and (world.dialog.passed or world.dialog.said() >= beats[0][0]):
+				if not await happen(beats.pop_front()[1], run):
+					return false
+			elif not await _frame(run):
 				return false
 	_rush = 1.0
 	world.dialog.close()
 	return true
+
+
+## 대사 한 줄의 낱말에 맞춘 일(words)들을 [그 낱말이 찍히기까지의 글자 수, 일] 로, 말하는 차례대로.
+static func _beats(line: Array) -> Array:
+	var out := []
+	if line.size() > 2 and line[2] is Dictionary:
+		for word: String in line[2].get("words", {}):
+			out.append([maxi((line[1] as String).find(word), 0) + 1, line[2].words[word]])
+	out.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	return out
 
 
 ## 표에 적은 일을 합니다. 글이면 stage 가 합니다.
@@ -1025,6 +1048,8 @@ func happen(what: Variant, run: int) -> bool:
 		folk[id].visible = true
 	for id: String in what.get("hide", []):
 		folk[id].visible = false
+	for id: String in what.get("blend", []):
+		stage.fade_out(who(id))
 	for id: String in what.get("put", {}):
 		_put(id, what.put[id])
 	for id: String in what.get("dress", {}):
@@ -1037,6 +1062,8 @@ func happen(what: Variant, run: int) -> bool:
 		_turn(who(id), what.face[id])
 	for id: String in what.get("motion", {}):
 		act_out(id, what.motion[id])
+	for id: String in what.get("blend", []):
+		stage.fade_in(who(id))
 	for id: String in what.get("leap", []):
 		var one: Traveler = folk[id]
 		one.leap(one.position, Callable(), 26.0, 0.28)
@@ -1063,6 +1090,8 @@ func happen(what: Variant, run: int) -> bool:
 			world.hero.sheathe()
 		elif world.hero.held == "" and world.hero.sheathed != "":
 			world.hero.wield(world.hero.sheathed)
+	if what.has("mist") and world.mist:
+		world.mist.turn(what.mist[0], what.mist[1])
 	if what.has("dark"):
 		world.ending.dark(what.dark[0], what.dark[1])
 	for item: String in what.get("gain", []):
@@ -1071,11 +1100,14 @@ func happen(what: Variant, run: int) -> bool:
 	for item: String in what.get("lose", []):
 		world.hero.bag.take(item)
 	for lane: String in what.get("loop", {}):
-		if what.loop[lane] is Array:
+		if what.loop[lane] is Array and _lanes.get(lane, "") == what.loop[lane][0]:
+			Sound.level(lane, what.loop[lane][1])
+		elif what.loop[lane] is Array:
 			Sound.loop(what.loop[lane][0], what.loop[lane][1], lane)
-			_lanes[lane] = true
+			_lanes[lane] = what.loop[lane][0]
 		else:
 			Sound.stop_loop(1.2, lane)
+			_lanes.erase(lane)
 	if what.has("sound"):
 		Sound.play(what.sound if what.sound is String else what.sound[0], 0.0 if what.sound is String else what.sound[1])
 	if what.has("music"):
@@ -1086,7 +1118,10 @@ func happen(what: Variant, run: int) -> bool:
 		else:
 			Sound.stop_music(0.05)
 	if what.has("soften"):
-		Sound.soften(what.soften)
+		if what.soften is Array:
+			Sound.soften(what.soften[0], what.soften[1])
+		else:
+			Sound.soften(what.soften)
 	if what.has("mark"):
 		glass.look(what.mark)
 	if what.has("shake"):
@@ -1114,6 +1149,9 @@ func act_out(id: String, motion: String) -> void:
 		_posed = 0.0
 		if _pose == "":
 			world.hero.staged = ""
+		elif world.hero.staged != "" and world.hero.figure.row_frames(world.hero.staged, world.hero.facing) == 0:
+			world.hero.staged = _pose      # 막 돌아선 쪽에는 하던 동작의 그림이 없습니다. 다음 장까지 기다리면 한 장 동안 사라집니다
+			world.hero.staged_frame = 0
 	elif folk.has(id):
 		folk[id].motion = motion
 		folk[id].hold = -1
@@ -1211,6 +1249,11 @@ func look(at: Vector2, sec := 0.8, size := 1.0) -> void:
 	_pan = create_tween()
 	_pan.tween_property(self, "gaze", at, sec).set_trans(Tween.TRANS_SINE)
 	zoom(size, sec)
+
+
+## 이야기가 카메라의 자리를 정해 두었는지. 아니면 주인공을 따라갑니다.
+func framed() -> bool:
+	return gaze != Vector2.INF
 
 
 ## 카메라를 주인공에게 돌려줍니다. 멀리 가 있었으면 천천히 돌아옵니다.

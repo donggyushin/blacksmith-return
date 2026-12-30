@@ -1054,10 +1054,10 @@ func _hero_view() -> Vector2:
 
 
 ## 둘러보는 자리(맵 json 의 gaze: [[x, y, 너비, 높이, 옆으로, 아래로, 크기], ...]). 주인공이 그 안에 서 있는 동안 카메라가 그만큼 비켜 보고, 크기만큼 물러나거나 다가갑니다.
-## 고운 못이나 내려다보이는 골짜기처럼, 발밑보다 앞을 보여 주고 싶은 자리에 적습니다. 싸우는 동안에는 비켜 보지 않습니다.
+## 고운 못이나 내려다보이는 골짜기처럼, 발밑보다 앞을 보여 주고 싶은 자리에 적습니다. 싸우는 동안과, 이야기가 카메라의 자리를 정해 둔 동안에는 비켜 보지 않습니다.
 func _look_around(dt: float) -> void:
 	var want := Vector3(0.0, 0.0, 1.0)
-	if not fighting:
+	if not fighting and not town.framed():
 		for row: Array in _data.get("gaze", []):
 			if Rect2(row[0], row[1], row[2], row[3]).has_point(hero.position):
 				want = Vector3(row[4], row[5], row[6])

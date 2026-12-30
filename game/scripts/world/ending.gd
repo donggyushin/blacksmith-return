@@ -228,6 +228,16 @@ func hide_cut(id: String, sec: float) -> void:
 	_fade(_sparkle, 0.0, sec)
 
 
+## 떠오른 기억처럼 컷 하나가 sec 초만 스칩니다. 번쩍임도 불티도 없고, 이 층을 빌리지 않고(open) 불러도 보입니다. 그림은 그 장면의 cut 에 적어 두어야 미리 읽습니다.
+func glimpse(id: String, sec: float) -> void:
+	visible = true
+	_cut(id, 0.06, sec + 0.4, 1.03, 1.07, Vector2(0.5, 0.5))
+	var off := _tween()
+	off.tween_interval(sec)
+	off.tween_property(_cuts[id], "modulate:a", 0.0, 0.2)
+	off.tween_callback(_clear)
+
+
 ## 불이 한 번 터집니다. 싸우는 동안에도 쓰므로(대검의 불을 풀 때) 다 보인 뒤에는 스스로 치웁니다.
 ## size 는 크기의 배수, behind 는 불기둥을 at 에 선 사람의 뒤에 둘지입니다.
 func burst(at: Vector2, size := 1.0, behind := false) -> void:

@@ -32,7 +32,6 @@ var _singing := false
 var _log: Sprite2D
 var _glint := Node2D.new()
 var _glint_t := -1.0
-var _moves: Array[Tween] = []    # 기다리지 않고 저절로 이어지는 움직임들
 
 
 func setup() -> void:
@@ -45,9 +44,7 @@ func setup() -> void:
 
 
 func enter() -> void:
-	for tween in _moves:
-		tween.kill()
-	_moves.clear()
+	halt()
 	if _log:
 		_log.queue_free()
 		_log = null
@@ -195,8 +192,7 @@ func _toss() -> void:
 	world.people_layer().add_child(_log)
 	var from := Vector2(reed.position.x + hand.x, reed.position.y)
 	var to := town.camp.position + Vector2(0, -6)
-	var fly := create_tween()
-	_moves.append(fly)
+	var fly := later()
 	fly.tween_method(func(x: float) -> void:
 		_log.position = from.lerp(to, x)
 		_log.offset.y = lerpf(hand.y, -10.0, x) - 22.0 * 4.0 * x * (1.0 - x), 0.0, 1.0, TOSS)
@@ -279,8 +275,7 @@ func _pop(run: int) -> bool:
 ## 카메라가 돌담 위의 에일라를 지나 별이 가득한 하늘로 올라갑니다.
 func _stars(run: int) -> bool:
 	town.look(SKY, 7.0, 0.9)
-	var rise := create_tween()
-	_moves.append(rise)
+	var rise := later()
 	rise.tween_property(world.vista, "tilt", LIFT, 7.0).set_trans(Tween.TRANS_SINE)
 	if not await town.wait(9.5, run, true):
 		return false

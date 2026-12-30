@@ -3,7 +3,7 @@ extends Node
 ## 시작 화면(기록 없음) → 시작하기 → 깨진 파일들 → 맵마다 저장하고 껐다 켠 것처럼 시작 화면으로 나갔다가 "이어하기"를 눌러, 나가기 전과 같은지 봅니다.
 ## 장면 도중에 나가면 그 장면부터 다시 나오는지, 다 본 장면은 다시 나오지 않는지, 이긴 싸움을 또 하지 않는지도 봅니다. 끝으로 두 "처음부터"를 눌러 봅니다.
 ## 다 맞으면 SAVE OK, 어긋나면 SAVE FAIL.
-## 서로 기대지 않는 아홉 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=village(첫 마을), --part=kiln(마을 뒷산의 숯가마), --part=forge(그날 밤의 대장간), --part=pass(들꽃 고개의 두 싸움), --part=eve(들꽃 고개의 첫 저녁), --part=maps(모든 맵).
+## 서로 기대지 않는 열 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=village(첫 마을), --part=kiln(마을 뒷산의 숯가마), --part=forge(그날 밤의 대장간), --part=pass(들꽃 고개의 두 싸움), --part=eve(들꽃 고개의 첫 저녁), --part=woods(붉은 안개 숲의 둘째 저녁), --part=maps(모든 맵).
 ## 조각만 연 판:  ... -- --map=mountain --save  (이기고 맵을 넘어가도 아무것도 저장하지 않는지)
 ## 적은 한 번에 쓰러뜨리고 주인공은 옮겨 놓습니다. 싸움과 잠입과 장면 자체는 다른 시험이 봅니다.
 
@@ -22,7 +22,7 @@ func _ready() -> void:
 	if lent:
 		return
 	Engine.time_scale = 2.0      # 긴 장면을 기다리는 시간을 줄입니다. 한 프레임이 1/30초로, 게임이 한 번에 나아가는 가장 큰 걸음입니다
-	var parts := ["first", "back", "night", "village", "kiln", "forge", "pass", "eve", "maps"]
+	var parts := ["first", "back", "night", "village", "kiln", "forge", "pass", "eve", "woods", "maps"]
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			_shots = arg.trim_prefix("--shots=")
@@ -59,6 +59,8 @@ func _ready() -> void:
 			await _every_map()
 		if "eve" in parts:
 			await _eve()
+		if "woods" in parts:
+			await _woods()
 		if "first" in parts:
 			await _again()
 	print("SAVE OK" if _failed == 0 else "SAVE FAIL %d" % _failed)
@@ -658,6 +660,68 @@ func _eve() -> void:
 		and world.party.mates.all(func(mate: Fellow) -> bool: return mate.position.distance_to(world.hero.position) < 400.0) and world.remarks.heard().is_empty())
 
 
+## 붉은 안개 숲의 둘째 저녁. 싸움은 모두 이긴 것으로 칩니다. 여덟 장면이 끊기지 않고 이어지므로, 도중에 끄면 그 장면의 처음부터 물건과 불과 소리가 제자리에 있어야 합니다. 이야기를 지나는 것 자체는 tests/town.gd 가 봅니다.
+func _woods() -> void:
+	world.hero.owned.assign(["sword", "great"])      # 이 길에 오른 사람은 두 무기를 다 지니고 있습니다
+	world.hero.wield("great")
+	await _go("red_forest")
+	var walking := func() -> bool: return world.hero.held == "great" and world.party.mates.all(func(mate: Fellow) -> bool: return mate.visible and mate.following) and ["reed", "elf", "priest"].all(func(id: String) -> bool: return not world.town.folk[id].visible)
+	var looks := func() -> Array: return [world.town.playing, world.daylight.hour, Sound.music_id, world.town.camp.gear(), roundi(world.town.camp.size * 10.0), _laid()]
+	var hushed := func() -> bool: return Sound._loops.values().any(func(player: AudioStreamPlayer) -> bool: return player.stream_paused)
+	world.begin(world._data.fights.size())
+	for i in world._data.fights.size():
+		world._seen[i] = true
+	await _frames(5)
+	world.hero.position = _inside("arrive")
+	await _cut(func() -> bool: return world.dialog.showing().begins_with("제가 할게요!"))
+	_check("밥 당번을 정하는 도중에 껐으면 아직 넷이 함께 걷고 있고 아무것도 꺼내지 않았다 %s" % [looks.call()], not world.town.did("arrive") and walking.call() and looks.call().slice(3) == [[], 0, []])
+	world.hero.position = _inside("arrive")
+	await _cut(func() -> bool: return world.town.playing == "bowls" and _laid().has("bowl1"))
+	await _until(func() -> bool: return world.town.playing == "bowls" and world.town.stage.mode == "bowls" and not world.ending.covered())
+	_check("그릇을 놓는 도중에 껐으면 넷을 처음부터 다시 놓는다 %s" % [looks.call()], world.town.did("arrive") and looks.call() == ["bowls", "dusk", "gentle_brew", ["pack", "tents"], 9, ["pot", "stack0", "stack1", "stack2", "stack3", "sword"]] and world.hero.held == "")
+	await _cut(func() -> bool: return world.dialog.showing() == "네?")
+	_check("소리가 멎은 채로 꺼도 다시 켜면 소리가 난다", not hushed.call())
+	await _until(func() -> bool: return world.town.playing == "legend" and world.dialog.open)
+	_check("그림자가 굳은 데서 껐으면 이야기의 처음부터다 '%s' %s" % [world.dialog.showing(), looks.call()], "다 지던 전쟁이었습니다. 그런데 대장장이 하나가, 수레를 끌고 성문 앞에 나타난 겁니다!".begins_with(world.dialog.showing())
+		and looks.call() == ["legend", "night", "there_was_a_time", ["pack", "tents"], 10, ["pot", "sword"]] and Sound._loops.has("pot") and Sound._loops.has("night") and Sound._loops.has("fire"))
+	await _cut(func() -> bool: return world.dialog.showing() == "……이거 하나 들고 나왔어요.")
+	await _until(func() -> bool: return world.dialog.open)
+	_check("장갑을 보여 주는 도중에 껐으면 그 이야기의 처음부터다 '%s' %s" % [world.dialog.showing(), looks.call()], "그런데 그 이야기는, 끝이……. 대장간에 불이 나서, 다 사라졌다고만…….".begins_with(world.dialog.showing()) and looks.call() == ["that_night", "night", "world_op2_box", ["pack", "tents"], 10, ["pot", "sword"]])
+	await _cut(func() -> bool: return world.dialog.showing() == "……제가요?")
+	await _until(func() -> bool: return world.dialog.open)
+	_check("밤이 깊은 뒤에 껐으면 그 깊은 밤부터이고, 토비는 짐 뒤에 있다 '%s' %s" % [world.dialog.showing(), looks.call()], looks.call() == ["last", "deep", "with_these_hands", ["pack", "tents"], 7, ["empty0", "empty1", "pot_new", "sword"]] and not world.town.folk.priest.visible and world.town.folk.reed.visible)
+	await _cut(func() -> bool: return world.dialog.showing() == "한 그릇 더.")
+	await _until(func() -> bool: return world.dialog.open)
+	_check("아침의 이야기 도중에 껐으면 그 아침의 처음부터다 '%s' %s" % [world.dialog.showing(), looks.call()], "앗! 오늘이야말로 제가 하려고 했는데요!".begins_with(world.dialog.showing()) and looks.call() == ["morning", "morning", "midvinter", ["tents"], 6, ["pot", "sword"]] and world.town.folk.priest.visible)
+	await _settled_town("morning")
+	await _same("넷이 다시 걷기 시작한 뒤")
+	_check("천막을 걷었고, 대검을 다시 들었고, 북쪽 길이 열려 있다 %s" % [looks.call()], looks.call() == ["", "morning", "midvinter", [], 0, []] and walking.call() and world._data.exits.filter(world.town.holds).size() == 1 and not world.mist._told)
+	world.hero.position = world.settle(Vector2(1500, 900))
+	await _frames(200)
+	_check("야영지를 떠나 북쪽으로 걸어도 저녁으로 되돌아가지 않는다 %s" % [looks.call()], looks.call() == ["", "morning", "midvinter", [], 0, []])
+	world.menu.restart.emit()
+	await _frames(5)
+	_check("멈춤 화면의 처음부터는 숲의 어귀이고, 넷이 함께 있다 %s" % [looks.call()], world.fight == 0 and not world.town.did("arrive") and looks.call() == ["", world._data.hours[0][0], "midvinter", [], 0, []] and walking.call()
+		and world.party.mates.all(func(mate: Fellow) -> bool: return mate.position.distance_to(world.hero.position) < 400.0))
+	# 그림자가 비치고 소리가 멎은 한가운데에서 "처음부터"
+	world.begin(world._data.fights.size())
+	for id: String in ["arrive", "bowls", "grace"]:
+		world.town.mark(id)
+	await _until(func() -> bool: return world.dialog.showing() == "네?", 120.0)
+	var shaded: bool = world.town.stage.shades.visible
+	world.menu.restart.emit()
+	await _frames(5)
+	_check("그림자가 굳은 데서 처음부터를 골라도 그림자와 물건이 남지 않고 소리가 난다 %s" % [looks.call()], shaded and not world.town.stage.shades.visible and looks.call() == ["", world._data.hours[0][0], "midvinter", [], 0, []] and walking.call() and not hushed.call() and not Sound._music.stream_paused and not world.mist._told)
+
+
+## 붉은 숲의 저녁에 지금 나와 있는 물건들.
+func _laid() -> Array:
+	var things: Dictionary = world.town.stage._things
+	var out := things.keys().filter(func(id: String) -> bool: return things[id].visible)
+	out.sort()
+	return out
+
+
 ## 마을의 틀로 세운 사람 id 에게서 off 만큼 떨어진 자리로 옮겨 가 말을 겁니다.
 func _meet_with(id: String, off := Vector2(-20, 90)) -> void:
 	world.hero.position = world.settle(world.town.folk[id].position + off)
@@ -786,11 +850,13 @@ func _workshop() -> Dictionary:
 		"켜진_집": world.homes.names().filter(func(id: String) -> bool: return not id.begins_with("lamp_") and world.homes.looks()[id][0] > 0.0), "곡": Sound.music_id}
 
 
-## 밤의 대장간에서 불을 풀고, 짚은 박자대로 망치를 칩니다.
+## 이야기 도중에 손으로 하는 일: 밤의 대장간에서 불을 풀고 짚은 박자대로 망치를 치며, 붉은 숲의 저녁에서 장작에 불을 풀고 그릇을 놓습니다.
 func _swing() -> void:
 	var stage := world.town.stage
 	if stage.mode == "light":
 		stage.key("skill_1")
+	elif stage.mode == "bowls":
+		stage.key("attack")
 	elif stage.mode == "answer" and stage.next < stage.beat.size() and (stage.next == 0 or stage._t - stage._hit_at > stage._gap() - 0.02):
 		stage.key("attack")
 
@@ -1069,7 +1135,7 @@ func _until(done: Callable, sec := 60.0) -> void:
 		await get_tree().process_frame
 		if not world or not is_instance_valid(world) or not world.is_inside_tree():
 			continue
-		if world.place == "village_night":
+		if world.place in ["village_night", "red_forest"]:
 			_swing()
 		if i % 6 == 0:
 			if world.hero.alive() and not world.fighting:
