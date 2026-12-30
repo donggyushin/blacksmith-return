@@ -37,6 +37,14 @@ def rise(down):
     return {d: [row[4], row[3], row[2], row[1], row[0], "stand"] for d, row in down.items()}
 
 
+def drawn(motion, rows):
+    """에일라의 새 동작이 쓰는 장: 방향마다 raw/elf_<동작>_<방향>/ 의 번호. "volley:15" 처럼 적으면 같은 방향의 다른 동작의 장입니다."""
+    def frame(d, k):
+        other, _, number = str(k).rpartition(":")
+        return f"=elf_{other or motion}_{d}:{number}"
+    return {d: [frame(d, k) for k in row] for d, row in rows.items()}
+
+
 # 주저앉는 여덟 장. 앞의 다섯이 무너지는 장, 뒤의 셋이 앉아서 숨을 몰아쉬는 장입니다(머리가 가장 높은 장, 가운데, 가장 낮은 장)
 DOWN = {
     "reed": {"south": [1, 2, 3, 4, 7, 8, 10, 13], "south-east": [1, 2, 3, 4, 6, 10, 12, 15], "east": [1, 2, 3, 4, 6, 10, 11, 12], "north-east": [1, 2, 3, 4, 6, 18, 20, 23],
@@ -89,10 +97,12 @@ SHEETS = {
     # 주저앉기는 무릎이 꺾여(0~4) 한 손으로 땅을 짚고 숨을 몰아쉼(5~7, 되풀이), 일어서기는 그것을 거꾸로 돌린 것입니다
     ("reed", "down"): {**REED, "clip": "down", "alone": True, "pick": DOWN["reed"]},
     ("reed", "rise"): {**REED, "clip": "down", "alone": True, "pick": rise(DOWN["reed"])},
-    # 에일라. 쏘기는 여덟 장: 화살을 메기기(0, 1), 당기기(2, 3. 3에서 겨눔), 놓은 순간(4), 버티기(5), 내리기(6, 7). 날아가는 화살은 게임이 그리므로 지웁니다
-    ("elf", "shoot"): {**ELF, "clip": "shoot", "alone": True, "swap": {"north-east": "north-west"}, "pick": {
-        "south": [3, 5, 7, 10, 13, 14, 15, 16], "south-east": [5, 7, 9, 12, 13, 14, 15, 16], "east": [4, 6, 8, 12, 13, 14, 15, 16], "north": [3, 5, 7, 11, 12, 13, 14, 15],
-        "north-west": [4, 5, 6, 11, 12, 13, 14, 15], "west": [5, 7, 8, 12, 13, 14, 15, 16], "south-west": [5, 7, 8, 12, 14, 14, 15, 16]}},
+    # 에일라. 쏘기는 게임의 칸(발 128, 200)을 그대로 시작 그림으로 주고 방향마다 따로 뽑은 것입니다.
+    # 날아가는 화살은 게임이 그리므로, 화살이 남은 장은 지운 것을 100 을 더한 번호로 같은 폴더에 두었습니다. 북동쪽은 북서쪽을 뒤집은 것입니다
+    # 첫째 화살(shoot)은 여덟 장: 한 발 내딛으며 화살을 메김(0, 1), 온몸을 젖혀 당김(2, 3. 3에서 겨눔), 놓은 순간(4), 버티기(5), 내리고 바로 섬(6, 7)
+    ("elf", "shoot"): {**ELF, "clip": "shoot", "swap": {"north-east": "north-west"}, "pick": drawn("shoot", {
+        "south": [1, 2, 4, 7, 108, 10, 15, 16], "south-east": [1, 3, 6, 8, 111, 112, 15, 16], "east": [101, 4, 6, 8, 111, 13, 15, 16], "north": [1, 3, 5, 6, 108, 9, 15, 16],
+        "north-west": [2, 3, 5, 7, "hold:1", "hold:2", "hold:7", "hold:8"], "west": [2, 3, 4, 6, 10, 12, 15, 16], "south-west": [102, 103, 106, 108, 111, 13, 15, 16]})},
     ("elf", "dash"): {**ELF, "clip": "dash", "alone": True},
     ("elf", "ready"): {**ELF, "clip": "ready"},
     # 물러나는 도약은 여섯 장: 웅크림(0), 떠 있음(1~3), 디딤(4), 바로 섬(5)
