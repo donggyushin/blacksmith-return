@@ -1,6 +1,6 @@
 class_name FellowElf
 extends Fellow
-## 함께 싸우는 에일라(Rules.ELF). 멀찍이 떨어져 활을 쏩니다. 날고 있는 적을 먼저 노려 떨어뜨리고, 다음은 주인공이 치는 적입니다. 적이 붙으면 깡충 물러납니다.
+## 함께 싸우는 에일라(Rules.ELF). 멀찍이 떨어져 활을 쏩니다. 날고 있는 적을 먼저 노려 떨어뜨리고, 다음은 주인공이 치는 적입니다. 떨어뜨린 벌은 주인공에게 남기고 하늘의 다음 벌을 봅니다. 적이 붙으면 깡충 물러납니다.
 ## 내딛으며 쏘고(shoot), 무릎을 꿇으며 쏘고(shoot2), 뛰어올라 화살 셋을 한꺼번에 쏩니다(volley). 재주를 넘어 피하면(flip) 내려앉은 자세에서 바로 둘째 단을 쏩니다.
 
 const CRIES := {      # 모두 초안
@@ -9,9 +9,16 @@ const CRIES := {      # 모두 초안
 	"thanks": ["고마워요!"],
 }
 const FAN := [Vector2(0, 5), Vector2(46, 26), Vector2(-46, 26)]      # 한꺼번에 쏜 화살마다: 옆으로 휘는 폭, 솟는 높이
+## 화살을 놓는 장에서 활을 쥔 자리: 발에서 [옆, 위] px. 시트의 줄(남, 남동, 동, 북동, 북, 북서, 서, 남서)의 차례입니다. 북쪽은 활이 몸에 가려 있어 머리 위로 내보냅니다. 그림을 바꾸면 함께 고칩니다.
+const GRIP := {
+	"shoot": [Vector2(2, 65), Vector2(50, 77), Vector2(41, 92), Vector2(68, 102), Vector2(0, 118), Vector2(-68, 102), Vector2(-38, 86), Vector2(-32, 70)],
+	"shoot2": [Vector2(0, 48), Vector2(44, 57), Vector2(26, 79), Vector2(49, 80), Vector2(0, 98), Vector2(-49, 80), Vector2(-33, 68), Vector2(-24, 62)],
+	"volley": [Vector2(0, 95), Vector2(37, 99), Vector2(39, 110), Vector2(38, 121), Vector2(0, 158), Vector2(-38, 121), Vector2(-38, 107), Vector2(-30, 107)],
+}
+const AHEAD := 26.0      # 화살이 떠나는 바닥의 자리는 몸보다 이만큼 앞입니다. 북쪽으로 쏘면 몸의 뒤에, 남쪽으로 쏘면 앞에 그려집니다
 
 var _hop_in := 0.0
-var _flying := {}        # 화살이 날아가고 있는 적의 번호(instance id) → 닿을 때(world.clock)
+var _flying := {}        # 화살이 날아가고 있는 적의 번호(instance id) → 그 화살들의 피해
 
 
 func place(at: Vector2, face: Vector2) -> void:
@@ -79,19 +86,16 @@ func _crowded() -> bool:
 	return false
 
 
-## 쏠 적: 날고 있는 것 > 주인공이나 동료를 치려고 벼르는 것 > 주인공이 치는 것 > 가까운 것. 이미 화살이 날아가고 있어 곧 떨어질 것은 나중에 봅니다.
+## 쏠 적: 날고 있는 것(한 대 맞은 것이 먼저) > 주인공이나 동료를 치려고 벼르는 것 > 주인공이 치는 것 > 가까운 것.
 func _choose() -> Bandit:
 	var best: Bandit
 	var least := INF
 	for foe in world.foes:
-		if not _counts(foe):
+		var cost := Rules.span(foe.position - position)
+		if cost > rules.reach or not _mine(foe):
 			continue
-		var d := Rules.span(foe.position - position)
-		if d > rules.reach:
-			continue
-		var cost := d
-		if foe is Hornet:
-			cost -= 420.0 if (foe as Hornet).aloft() and not _spoken_for(foe) else 60.0
+		if _still_up(foe):
+			cost -= 570.0 if (foe as Hornet).shaken + _sent(foe) > 0.0 else 420.0
 		if foe.warning():
 			cost -= 240.0
 		if world.party.hero_on(foe):
@@ -102,8 +106,24 @@ func _choose() -> Bandit:
 	return best
 
 
-func _spoken_for(foe: Bandit) -> bool:
-	return float(_flying.get(foe.get_instance_id(), -1.0)) > world.clock
+## 지금 쏠 적인지. 이미 보낸 화살로 떨어질 벌은 더 쏘지 않고, 떨어졌거나 낮게 뜬 벌은 하늘에 다른 벌이 있거나 주인공이 곁에 있으면 주인공에게 남깁니다.
+func _mine(foe) -> bool:
+	if not _good(foe):
+		return false
+	if not foe is Hornet or _still_up(foe):
+		return true
+	return not foe.aloft() and not world.foes.any(_still_up) and (foe == _menace or not world.hero.alive() or Rules.span(foe.position - world.hero.position) > rules.leave)
+
+
+## 화살이 더 닿아야 떨어질, 하늘의 벌인지.
+func _still_up(foe: Bandit) -> bool:
+	var hornet := foe as Hornet
+	return hornet != null and hornet.aloft() and _counts(hornet) and hornet.shaken + _sent(hornet) < Rules.HORNET.sturdy
+
+
+## foe 에게 날아가고 있는 화살들의 피해.
+func _sent(foe: Bandit) -> float:
+	return _flying.get(foe.get_instance_id(), 0.0)
 
 
 func _act(dt: float) -> void:
@@ -134,14 +154,14 @@ func _chain(stage: int, gone := 0.0) -> void:
 	Sound.play("bow_draw", -14.0, 0.1)
 
 
-## 당기는 동안 적을 겨눕니다. 그 사이에 쓰러졌으면 다른 적을 겨누고, 없으면 그칩니다.
+## 당기는 동안 적을 겨눕니다. 그 사이에 쓰러졌거나 내려와 주인공의 몫이 되었으면 다른 적을 겨누고, 없으면 그칩니다.
 func _drive(dt: float, row: Dictionary) -> void:
 	if row.motion == "volley":      # 그림이 뛰어올라 있는 동안 그림자가 줄어듭니다
 		var x := clampf(t / (float(row.raise) + row.land + row.hold), 0.0, 1.0)
 		air = 46.0 * 4.0 * x * (1.0 - x)
 	if _hits > 0:
 		return
-	if not _good(_mark):
+	if not _mine(_mark):
 		_mark = _choose()
 		if _mark == null:
 			_rest_up()
@@ -150,41 +170,46 @@ func _drive(dt: float, row: Dictionary) -> void:
 		facing = facing.slerp((_mark.position - position).normalized(), 1.0 - exp(-16.0 * dt)).normalized()
 
 
+## 한꺼번에 쏘는 화살들은 한 적에게 모입니다. 앞의 화살만으로 떨어질 벌이면, 남는 화살은 하늘의 가장 가까운 다른 벌로 갑니다.
 func _land(row: Dictionary) -> void:
 	if not _good(_mark):
 		return
 	var count: int = row.get("arrows", 1)
-	var marks := _spread(count)
+	var mark := _mark
 	for i in count:
-		_loose(marks[i], row, FAN[i])
+		if i > 0 and mark is Hornet and not _still_up(mark):
+			var others := world.foes.filter(func(foe: Bandit) -> bool: return _still_up(foe) and Rules.span(foe.position - position) < rules.reach)
+			others.sort_custom(func(a: Bandit, b: Bandit) -> bool: return Rules.span(a.position - _mark.position) < Rules.span(b.position - _mark.position))
+			mark = others[0] if not others.is_empty() else mark
+		_loose(mark, row, FAN[i], i * 0.035)
 	Sound.play("bow_shot", -7.0 if count == 1 else -5.0, 0.08)
 
 
-## 한꺼번에 쏘는 화살들이 저마다 향할 적. 하늘에 떠 있는 것을 가까운 것부터 하나씩 나눠 맡고, 남는 화살은 겨누던 적에게 갑니다.
-func _spread(count: int) -> Array[Bandit]:
-	var out: Array[Bandit] = [_mark]
-	var high := world.foes.filter(func(foe: Bandit) -> bool: return foe != _mark and foe is Hornet and _counts(foe) and (foe as Hornet).aloft() and not _spoken_for(foe) and Rules.span(foe.position - position) < rules.reach)
-	high.sort_custom(func(a: Bandit, b: Bandit) -> bool: return Rules.span(a.position - _mark.position) < Rules.span(b.position - _mark.position))
-	for i in count - 1:
-		out.append(high[i] if i < high.size() else _mark)
-	return out
+## 지금 보는 쪽으로 놓을 때 화살이 떠나는 [바닥의 자리, 높이]. 칼을 뽑는 장면(world/unsheathe.gd)도 씁니다.
+func grip(motion: String) -> Array:
+	var at: Vector2 = GRIP[motion][figure.row(motion, facing)]
+	var ahead := facing.y * AHEAD
+	return [position + Vector2(at.x, ahead), at.y + ahead]
 
 
-## 화살 하나를 보냅니다. bow 는 옆으로 휘는 폭과 솟는 높이입니다.
-func _loose(foe: Bandit, row: Dictionary, bow: Vector2) -> void:
+## 화살 하나를 보냅니다. bow 는 옆으로 휘는 폭과 솟는 높이이고, late 는 함께 떠난 화살보다 늦게 닿는 시간입니다(한 소리로 뭉치지 않게).
+func _loose(foe: Bandit, row: Dictionary, bow: Vector2, late := 0.0) -> void:
 	var shot := Shot.new()
 	world.party.send(shot)
-	var sec := Rules.span(foe.position - position) / float(rules.speed_arrow)
-	shot.fling("arrow", position + facing * float(row.fore), row.high, foe, foe.position, foe.air + foe.core, sec, bow.y, bow.x)
+	var sec := Rules.span(foe.position - position) / float(rules.speed_arrow) + late
+	var out := grip(row.motion)
+	shot.fling("arrow", out[0], out[1], foe, foe.position, foe.air + foe.core, sec, bow.y, bow.x)
 	var from := position
 	var key := foe.get_instance_id()      # 날아가는 사이에 쓰러져 사라질 수 있어 번호로 찾습니다
-	_flying[key] = world.clock + sec
+	_flying[key] = _sent(foe) + float(row.damage)
 	shot.landed = func() -> void:
+		_flying[key] = maxf(0.0, float(_flying.get(key, 0.0)) - float(row.damage))
 		var there := instance_from_id(key) as Bandit
 		if there == null or not there.alive():
 			return
-		world.party.hit(self, there, row.damage, (there.position - from).normalized(), 20.0)
-		if there is Hornet and there.alive() and (there as Hornet).shoot_down():
+		var way := (there.position - from).normalized()
+		world.party.hit(self, there, row.damage, way, 20.0)
+		if there is Hornet and there.alive() and (there as Hornet).shoot_down(row.damage, way):
 			world.party.shout(self, "drop", CRIES.drop, 7.0)
 
 
@@ -198,10 +223,11 @@ func _follow_up() -> int:
 
 func _rest_up() -> void:
 	_again = randf_range(rules.every[0], rules.every[1]) * lerpf(0.35, 1.0, float(_stage + 1) / _rows().size())
+	_menace = null
 	_free()
 
 
-## 재주를 넘어 내려앉은 자세에서 바로 쏩니다.
+## 재주를 넘어 내려앉은 자세에서 바로 쏩니다. 하늘에 다른 벌이 없으면 방금 저를 노린 벌(_menace)에게 되쏩니다.
 func _answer() -> void:
 	_mark = _choose()
 	if _mark != null:

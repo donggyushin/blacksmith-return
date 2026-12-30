@@ -22,6 +22,7 @@ var _sec := 0.5
 var _t := 0.0
 var _high := 0.0
 var _way := Vector2.RIGHT    # 화면에서 날아가는 쪽(높이까지)
+var _gone := 0.0             # 화면에서 지금까지 날아온 거리
 
 
 ## from 의 높이 low 에서, whom(없으면 to 의 자리)의 높이 top 까지 sec 초 동안 날아갑니다. arc 는 가운데가 더 솟는 높이이고, bend 는 가운데가 옆으로 휘는 폭(바닥에서 잰 것)입니다.
@@ -37,6 +38,9 @@ func fling(kind_: String, from: Vector2, low: float, whom: Node2D, to: Vector2, 
 	_bend = bend
 	position = from
 	_high = low
+	var aim := to - from - Vector2(0, top - low)
+	if aim.length() > 0.5:      # 떠나는 첫 장부터 날아갈 쪽을 봅니다
+		_way = aim.normalized()
 
 
 ## 떨어지기까지 남은 시간.
@@ -60,6 +64,7 @@ func step(dt: float) -> bool:
 	position = _from.lerp(_to, x) + Rules.screen(Rules.ground(_to - _from).normalized().orthogonal()) * _bend * 4.0 * x * (1.0 - x)
 	_high = lerpf(_low, _top, x) + _arc * 4.0 * x * (1.0 - x)
 	var now := position + Vector2(0, -_high)
+	_gone += now.distance_to(was)
 	if now.distance_to(was) > 0.5:
 		_way = (now - was).normalized()
 	queue_redraw()
@@ -78,7 +83,8 @@ func _draw() -> void:
 	match kind:
 		"arrow":
 			draw_set_transform(Vector2(0, -_high), _way.angle())
-			draw_line(Vector2(-110, 0), Vector2(-26, 0), Color(0.86, 0.97, 1.0, 0.40), 3.0)
+			if _gone > 26.0:      # 날아온 만큼만 꼬리가 남습니다. 떠나자마자 몸의 뒤로 뻗지 않습니다
+				draw_line(Vector2(-minf(_gone, 110.0), 0), Vector2(-26, 0), Color(0.86, 0.97, 1.0, 0.40), 3.0)
 			draw_texture(ARROW, -ARROW.get_size() * 0.5)
 		"bottle":
 			draw_set_transform((Vector2(0, -_high) / 2.0).round() * 2.0, TAU * int(_t * 14.0) / 8.0)

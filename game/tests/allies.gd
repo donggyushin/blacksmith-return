@@ -213,11 +213,17 @@ func _part_elf() -> void:
 	await _until(func() -> bool: return elf.mode == "chain", 4.0)
 	_check("나는 것을 먼저 겨눈다", elf._mark == hornet)
 	await _until(func() -> bool: return elf._hits > 0, 2.0)
-	_quiet(elf)
 	await _frames(6)
 	await _shoot("elf_shoot")
-	var down: bool = await _until(func() -> bool: return hornet.state == "lie", 3.0)
-	_check("화살에 맞으면 땅에 떨어진다", down and hornet.can_be_hit())
+	await _until(func() -> bool: return hornet.shaken > 0.0, 1.0)
+	var stood := hornet.position
+	await _frames(5)
+	await _shoot("elf_jolt")
+	_check("첫 화살에는 공중에서 휘청이며 밀려난다", hornet.aloft() and hornet._jolt > 0.0 and hornet.position.distance_to(stood) > 8.0)
+	await _until(func() -> bool: return elf._stage == 1 and elf._hits > 0, 1.0)
+	_quiet(elf)
+	var down: bool = await _until(func() -> bool: return hornet.state == "lie", 1.5)
+	_check("이어 쏜 둘째 화살에 땅에 떨어진다", down and hornet.can_be_hit())
 	var before := hornet.hp
 	await _cut(hornet)
 	await _shoot("elf_down")
@@ -624,8 +630,27 @@ func _part_chain() -> void:
 		await _frames(6)
 		await _shoot("chain_elf_three")
 		_quiet(elf)
-		var down: bool = await _until(func() -> bool: return _beasts("hornet").all(func(foe: Hornet) -> bool: return foe.state in ["drop", "lie"]), 1.0)
-		_check("화살 셋이 하늘의 서로 다른 셋을 떨어뜨린다", down)
+		var bees := _beasts("hornet")
+		var fallen := func() -> Array: return bees.filter(func(foe: Hornet) -> bool: return foe.state in ["drop", "lie"])
+		await _until(func() -> bool: return not fallen.call().is_empty(), 1.0)
+		await _frames(12)
+		_check("한꺼번에 쏜 셋이 하늘의 하나를 떨어뜨린다", fallen.call().size() == 1 and bees.all(func(foe: Hornet) -> bool: return foe.shaken == 0.0))
+		elf._mark = elf._choose()
+		_check("떨어진 벌은 두고 하늘의 다른 벌을 본다", elf._mark is Hornet and (elf._mark as Hornet).aloft())
+		(elf._mark as Hornet).shaken = Rules.HORNET.sturdy - 1.0
+		elf._chain(2)
+		await _until(func() -> bool: return elf._hits > 0, 1.0)
+		_quiet(elf)
+		await _frames(40)
+		_check("이미 맞은 벌은 화살 하나에 떨어지고, 남는 화살은 하늘의 다음 벌로 간다", fallen.call().size() == 2 and bees.any(func(foe: Hornet) -> bool: return foe.aloft() and foe.shaken > 0.0))
+		var last: Bandit = bees.filter(func(foe: Hornet) -> bool: return foe.aloft())[0]
+		last.take(99999.0, Vector2.RIGHT, 0.0, false)
+		for one: Hornet in fallen.call():
+			one.position = hero.position + Vector2(90, 0)
+		_check("주인공 곁에 떨어진 벌은 주인공에게 남긴다", elf._choose() == null)
+		for one: Hornet in fallen.call():
+			one.position = hero.position + Vector2(Rules.ELF.leave + 60.0, 0)
+		_check("주인공이 먼 데 있으면 마저 쏜다", elf._choose() != null)
 
 
 # --- 9. 몸을 던져 피하기 ---
