@@ -171,7 +171,7 @@ func struck(blow: Dictionary, fire := false) -> void:
 		var way := (pod.position - hero.position).normalized()
 		world.splash(pod.middle(), way, 12, 0.9, Webs.EMBER if fire else Webs.WHITE)
 		world.freeze(0.04)
-		_noise("web_cut", "cloth_wipe", 0.0)
+		_noise("web_cut", -1.0, "cloth_wipe", 0.0)
 		if pod.cut(INF if fire else float(blow.damage), way):
 			_let_go(id, way)
 
@@ -239,8 +239,12 @@ func _shout(one: Rascal, line: String) -> void:
 		world.speech.say(one, _rules.cocoon.lines[line][1], 0.0, 1.5)
 
 
-func _noise(id: String, spare: String, db: float) -> void:
-	Sound.play(id if Sound.has(id) else spare, db, 0.1)
+## 거미의 소리. 거미의 싸움과 함께 들어오는 파일이라, 아직 없으면 비슷한 소리(spare)로 대신합니다.
+func _noise(id: String, db: float, spare: String, spare_db: float) -> void:
+	if Sound.has(id):
+		Sound.play(id, db, 0.1)
+	else:
+		Sound.play(spare, spare_db, 0.1)
 
 
 # --- 풀려난 고블린이 거들기 ---
@@ -515,7 +519,7 @@ func _cocoon() -> void:
 	# 거미가 실을 타고 내려와, 눈앞에 멈춰 매달립니다
 	moment = "down"
 	_thread = {"from": SKY, "to": LOOM, "sec": 1.7, "t": 0.0, "fast": false}
-	_noise("spider_thread", "bow_draw", -4.0)
+	_noise("spider_thread", -3.0, "bow_draw", -4.0)
 	if not await _pass(0.9, run):
 		return
 	for id: String in GANG:
@@ -544,7 +548,7 @@ func _cocoon() -> void:
 	moment = "rear"
 	if spider != null:
 		_pose(spider, "rear", 0, 7, 13.0, 3)
-	_noise("spider_hiss", "brute_roar", -3.0)
+	_noise("spider_hiss", 2.0, "brute_roar", -3.0)      # 울부짖는 소리(spider_cry)는 싸우다가 거세질 때까지 아껴 둡니다
 	world.shake(7.0)
 	_look_to(at.see_end, 0.9)
 	if not await _pass(0.3, run):
@@ -587,7 +591,7 @@ func _touch_down() -> void:
 	_pose(spider, "land", 2, 4, 9.0)
 	world.quake(spider.position, 11.0)
 	world.chips(spider.position, 14, 1.0)
-	_noise("spider_land", "flail_land", -1.0)
+	_noise("spider_land", 0.0, "flail_land", -1.0)
 	for pod: Pod in _pods.values():
 		pod.push(0.5 if pod.position.x < spider.position.x else -0.5)
 
