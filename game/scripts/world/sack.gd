@@ -26,7 +26,7 @@ const WINK := {"lap": 3.0, "next": 0.15, "sec": 0.5}      # 감자가 하나씩 
 const POUR := 2.9               # 늑대 떼가 굴에서 쏟아져 나와 넷을 둘러싸기까지의 시간
 const EACH := 0.2               # 한 마리가 나온 뒤 다음 마리가 나오기까지
 const WIDE := 240.0             # 늑대가 둘러서러 갈 때 넷에게서 떨어져 도는 거리
-const GAWK := 140.0             # 싸우는 동안 구경하는 고블린의 둘레에서 걷혀 있는 안개
+const GAWK := 140.0             # 싸우는 동안 턱 위의 고블린 둘레에서 걷혀 있는 안개
 const EYE := [[[0, 3], [0, 5], [0, 7], [1, 7], [3, 4]], [[0, 2], [0, 4], [1, 4]]]      # 굴 속의 눈 하나의 줄마다 [시작하는 자리, 길이]. 바깥쪽 눈꼬리가 0 이고 안쪽이 처집니다. 가까운 것과 먼 것
 const LULL := 1500.0            # 웃음이 끊긴 자리에서 이만큼 멀어지면 맵의 곡이 돌아옵니다
 const SHEETS := [["goblin_knife", "sneak"], ["goblin_knife", "snatch"], ["priest", "panic"], ["goblin_knife", "run"], ["goblin_knife", "tease"], ["goblin_sling", "laugh"], ["goblin_sling", "hurt"], ["goblin_knife", "hurt"],
@@ -34,8 +34,9 @@ const SHEETS := [["goblin_knife", "sneak"], ["goblin_knife", "snatch"], ["priest
 	["goblin_sling", "hop"], ["goblin_sling", "aim"], ["goblin_knife", "hop"], ["reed", "stop"], ["wolf", "run"]]      # 처음 쓰는 순간에 멈칫하지 않게 미리 읽어 둘 그림
 
 var _gang := {}                 # 고블린 셋(GANG 의 이름 → Rascal)
-var _sack := Sprite2D.new()     # 감자 자루와, 지금 그것을 든 사람. 없으면 보이지 않습니다
-var _holder: Node2D
+var _sack := Node2D.new()       # 감자 자루. 든 사람의 발밑에 두고 그림(_bag)만 들어 올립니다. 그 사람에게 붙이면, 싸우던 고블린이 치워질 때 자루까지 사라집니다
+var _bag := Sprite2D.new()
+var _holder: Node2D             # 지금 자루를 든 사람. 없으면 보이지 않습니다
 var _giggle := -1.0             # 다음 낄낄 소리까지. 음수면 웃지 않습니다
 var _slipping := -1.0           # 싸움이 시작된 뒤의 시간. 음수면 고블린이 곁에 없습니다
 var _trail := Node2D.new()      # 고블린이 흘리고 간 감자
@@ -89,9 +90,10 @@ func setup(rules: Dictionary) -> void:
 		one.figure.outline()
 		one.visible = false
 		_gang[id] = one
-	_sack.texture = load("res://assets/props/sack_potato.png")
-	_sack.centered = false
-	_sack.offset = Vector2(-28, -46)
+	_bag.texture = load("res://assets/props/sack_potato.png")
+	_bag.centered = false
+	_bag.offset = Vector2(-28, -46)
+	_sack.add_child(_bag)
 	_sack.visible = false
 	world.people_layer().add_child(_sack)
 	_trail.visible = false
@@ -227,27 +229,25 @@ func _leave() -> void:
 	_carry(null)
 
 
-## who 가 자루를 듭니다. null 이면 치웁니다. 싸우는 고블린(Goblin)은 싸움을 다시 하면 사라지므로, 자루까지 함께 사라지지 않게 떼어 둡니다.
+## who 가 자루를 듭니다. null 이면 치웁니다.
 func _carry(who: Node2D) -> void:
 	_flap(false)
 	_holder = who
 	_sack.visible = who != null
-	var bearer := who if who != null else world.people_layer()
-	if _sack.get_parent() != bearer:
-		_sack.reparent(bearer, false)
-	_sack.rotation = 0.0
-	_sack.show_behind_parent = who is Rascal or who is Goblin
+	_mind_sack()
 
 
 ## 자루를 머리 위로 흔들거나(on) 도로 내립니다.
 func _flap(on: bool) -> void:
 	_waving = on
-	_sack.show_behind_parent = not on
 	(_gang.thief as Rascal).lofty = 58.0 if on else 0.0
 
 
 func _mind_sack() -> void:
-	if _holder == null:
+	if not is_instance_valid(_holder) or _holder.is_queued_for_deletion():      # 든 고블린이 치워졌으면 그 자리의 땅에 떨어뜨립니다
+		_holder = null
+		_bag.position = Vector2.ZERO
+		_bag.rotation = 0.0
 		return
 	var figure: Figure = _holder.get("figure")
 	var thief := _holder is Rascal or _holder is Goblin
@@ -255,13 +255,15 @@ func _mind_sack() -> void:
 	var way: Vector2 = _holder.get("facing")
 	var side := (1.0 if way.x >= 0.0 else -1.0) if thief else (-1.0 if way.x > 0.0 else 1.0)
 	var hop := absf(sin(world.clock * 11.0)) * 4.0 if _holder is Rascal and (_holder as Rascal).staged == "" and not (_holder as Rascal).idle() else 0.0
-	_sack.position = (Vector2(at.x * side, at.y - hop) + figure.position).round()
-	_sack.flip_h = side < 0.0
-	_sack.rotation = 0.0
+	_sack.visible = _holder.visible
+	_sack.position = _holder.position + Vector2(0, -0.5 if thief and not _waving else 0.5)      # 고블린의 등짐은 머리 뒤에, 나머지는 앞에 그립니다
+	_bag.position = (Vector2(at.x * side, at.y - hop) + figure.position).round()
+	_bag.flip_h = side < 0.0
+	_bag.rotation = 0.0
 	if _waving:      # 치켜든 손에 얹어 머리 위에서 이쪽저쪽으로 흔듭니다
 		var swing := sin(world.clock * 8.5)
-		_sack.position = (Vector2(32.0 + 5.0 * swing, -98.0) + figure.position).round()
-		_sack.rotation = 0.30 * swing
+		_bag.position = (Vector2(32.0 + 5.0 * swing, -98.0) + figure.position).round()
+		_bag.rotation = 0.30 * swing
 	_sack.modulate = Color.WHITE.lerp(Color(Mist.PALE, 0.0), 1.0 - world.mist.seen(_holder.position)) if world.mist and thief else Color.WHITE
 
 
@@ -990,6 +992,8 @@ func _perch() -> void:
 		foe.away = false
 		if foe.knife():
 			_carry(foe)
+		elif world.mist:      # 턱 위에서 쏘는 둘은 어디서 쏘는지 보여야 합니다
+			world.mist.lamp(foe, GAWK)
 	if not real.is_empty():
 		return
 	for id: String in _gang:
@@ -1101,7 +1105,7 @@ func _hushed() -> void:
 	_close()
 
 
-## 싸우던 고블린을 그 자리의 이야기 속 고블린으로 바꿉니다. 남아 있으면 싸움이 끝나지 않은 것으로 칩니다.
+## 싸우던 고블린을 그 자리에서, 그 자세 그대로 이야기 속의 고블린으로 바꿉니다. 남아 있으면 싸움이 끝나지 않은 것으로 칩니다.
 func _take_over() -> void:
 	var real := world.foes.filter(func(foe: Bandit) -> bool: return foe is Goblin)
 	if real.is_empty():
@@ -1112,17 +1116,22 @@ func _take_over() -> void:
 	for id: String in GANG:
 		ledge[id] = _at(_rules.bait.ledge[id])
 	var left := GANG.keys()
+	var last := {}
 	_leave()
 	for foe: Goblin in real:
 		for id: String in left:
 			if foe.kind == GANG[id]:
 				if foe.alive():
 					ledge[id] = foe.position
+					last[id] = [foe.figure.shown[0], foe.figure.shown[2], foe.facing]
 				left.erase(id)
 				break
 		world.remove(foe)
 	for id: String in _gang:
 		_stand(_gang[id], ledge[id], world.hero.position)
+		if last.has(id) and last[id][0] != "":
+			_gang[id].facing = last[id][2]
+			_pose(_gang[id], last[id][0], last[id][1])
 	_carry(_gang.thief)
 
 

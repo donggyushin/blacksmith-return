@@ -81,12 +81,16 @@ func _in_place(act := "snatch") -> bool:
 		if who.position.distance_to(Fight._point(back[id])) > 24.0:
 			print("  %s 의 자리 %s" % [id, who.position.round()])
 			return false
-	if act == "bait":      # 늑대는 표의 자리에 둘러서고, 고블린 셋은 턱 위에 있습니다
+	if act == "bait":      # 늑대는 표의 자리에 둘러서고, 고블린 셋은 턱 위에 있습니다(표에 있으면 진짜 적이, 없으면 구경하는 셋이)
 		var rows: Array = world._data.fights[1].enemies
 		for i in rows.size():
-			if world.foes[i].position.distance_to(Vector2(rows[i][1], rows[i][2])) > 30.0:
-				print("  늑대 %d 의 자리 %s" % [i, world.foes[i].position.round()])
+			if world.foes[i].position.distance_to(Vector2(rows[i][1], rows[i][2])) > 30.0 or not world.foes[i].visible:
+				print("  적 %d 의 자리 %s" % [i, world.foes[i].position.round()])
 				return false
+		if not world.drama._sack.visible:
+			return false
+		if world.foes.any(func(foe: Bandit) -> bool: return foe is Goblin):
+			return world.drama._holder is Goblin and world.drama._gang.values().all(func(one: Node2D) -> bool: return not one.visible)
 		return world.drama._gang.values().all(func(one: Node2D) -> bool: return one.visible and one.position.distance_to(Fight._point(world.drama._rules.bait.ledge[one.get("id")])) < 6.0)
 	return hide.keys().all(func(id: String) -> bool: return world.drama._gang[id].visible and world.drama._gang[id].position.distance_to(Fight._point(hide[id])) < 6.0)
 
@@ -222,7 +226,8 @@ func _part_again() -> void:
 		_check("%s 뒤에 늑대에게 쓰러지면 둘러싸인 한가운데에서 다시 한다 %s" % [beat, world.hero.position.round()], world.hero.position.distance_to(retry) < 90.0)
 		await _until(func() -> bool: return world.fighting, 3.0)
 		_check("장면 없이 바로 싸운다", stage.beat == "" and _wolves_ready(index) and _litter().is_empty())
-		_check("고블린은 %s" % ["없다", "턱 위에서 구경한다"][index], stage._gang.values().all(func(one: Node2D) -> bool: return one.visible == (index == 1)))
+		var real := world.foes.any(func(foe: Bandit) -> bool: return foe is Goblin)      # 표에 고블린이 있으면 구경하는 셋 대신 진짜 적이 있습니다
+		_check("고블린은 %s" % ["없다", "턱 위에 있다"][index], stage._gang.values().all(func(one: Node2D) -> bool: return one.visible == (index == 1 and not real)) and (not real or stage._holder is Goblin and stage._sack.visible))
 		_shoot("again_" + beat)
 	for beat: String in BEATS:      # 장면의 도중에 처음부터
 		for wait: int in {"snatch": [100, 260, 520, 900], "gone": [140], "bait": [90, 300, 520, 640, 800, 1000], "hushed": [120, 300, 520, 700]}[beat]:
