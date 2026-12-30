@@ -105,6 +105,8 @@ func _exit_tree() -> void:
 func _name(one: Node2D) -> String:
 	if one is Hero:
 		return "hero"
+	if one is Fellow:      # 넷이 함께 싸우는 맵의 동료는 town 의 표에 없습니다
+		return Names.key((one as Fellow).id)
 	for id: String in world.town.folk:
 		if world.town.folk[id] == one:
 			return Names.key(id)
