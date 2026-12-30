@@ -671,6 +671,7 @@ func _woods() -> void:
 	world.begin(world._data.fights.size())
 	for i in world._data.fights.size():
 		world._seen[i] = true
+	world.drama._mark("fair")      # 감자 자루도 돌려받은 뒤입니다
 	await _frames(5)
 	world.hero.position = _inside("arrive")
 	await _cut(func() -> bool: return world.dialog.showing().begins_with("제가 할게요!"))

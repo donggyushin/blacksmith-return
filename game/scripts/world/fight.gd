@@ -361,7 +361,7 @@ func _ready() -> void:
 	if _data.has("unsheathe"):
 		drama = Unsheathe.new()
 	elif _data.has("sack"):
-		drama = Sack.new()
+		drama = Grove.new()
 	drama.world = self
 	add_child(drama)
 	drama.setup(_data.get("unsheathe", _data.get("sack", {})))
@@ -1223,10 +1223,10 @@ func chief() -> Chief:
 	return null
 
 
-## 화면 위에 체력 막대를 보일 적: 우두머리나, 깨어난 큰 괴물. 없으면 null.
+## 화면 위에 체력 막대를 보일 적: 우두머리나, 깨어난 큰 괴물과 거미. 없으면 null.
 func big_foe() -> Bandit:
 	for foe in foes:
-		if foe is Chief or (foe is Brute and foe.awake):
+		if foe is Chief or ((foe is Brute or foe is Spider) and foe.awake):
 			return foe
 	return null
 
@@ -1828,6 +1828,7 @@ func hero_strike(rules: Dictionary) -> void:
 	finds.struck(rules)
 	herd.struck(rules)
 	kiln.struck(rules)
+	drama.struck(rules, burning)
 	party.webs.cut(hero.position, hero.facing, rules.reach, rules.arc)
 	if burning:
 		_leave_fire(rules.get("fire", ""))
@@ -1868,6 +1869,7 @@ func hero_release() -> void:
 	finds.struck({"reach": heat.reach, "arc": 360.0})
 	herd.struck({"reach": heat.reach, "arc": 360.0})
 	kiln.struck({"reach": heat.reach, "arc": 360.0})
+	drama.struck({"reach": heat.reach, "arc": 360.0}, true)
 	party.webs.burn(hero.position, heat.reach)
 
 

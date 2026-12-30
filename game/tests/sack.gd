@@ -1,22 +1,26 @@
 extends "res://tests/drama.gd"
-## 붉은 안개 숲의 감자 자루 이야기(scripts/world/sack.gd)의 시험.  ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=red_forest --sack [--shots=폴더]
-## whole: 첫 빈터에서 자루를 빼앗기고 늑대와 싸우고, 감자를 주우며 골짜기로 가서 미끼에 걸리고, 다시 싸워 이긴 뒤 웃음이 뚝 끊기고, 거울 못에 닿기까지. 장면마다 걸린 시간을 적습니다
+## 붉은 안개 숲의 감자 자루 이야기(scripts/world/sack.gd, grove.gd)의 시험.  ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=red_forest --sack [--shots=폴더]
+## whole: 첫 빈터에서 자루를 빼앗기고 늑대와 싸우고, 감자를 주우며 골짜기로 가서 미끼에 걸리고, 다시 싸워 이긴 뒤 웃음이 뚝 끊기고, 거울 못을 지나, 거미의 숲에서 고치를 베며 싸우고, 자루를 돌려받기까지. 장면마다 걸린 시간을 적습니다
 ## again: 늑대에게 쓰러지면 둘러싸인 한가운데에서 장면 없이 다시 싸우는지, 도중에 처음부터 하면 처음의 모습인지
 ## skip:  말을 모두 바로 넘겨도 넷과 고블린과 늑대가 제자리에 서고 싸움이 시작되는지
-## edge:  빈터나 골짜기의 가장자리에 붙어 지나가도 장면을 지나치지 않는지
-##   --from, --until 에 적는 장면은 snatch, gone, bait, hushed, pond 입니다. 그 밖의 인자는 drama.gd 에 있습니다
+## edge:  빈터나 골짜기, 거미의 숲의 가장자리에 붙어 지나가도 장면을 지나치지 않는지
+## pods:  고치를 베면 고블린이 나와 거드는지: 몇 번 베어야 열리는지, 돌멩이가 거미를 휘청이게 하는지, 단검 고블린이 자루를 안고 토비의 뒤에 숨는지
+## stray: 싸우다가 장면의 자리에서 아주 멀리 벗어나 이겨도, 이긴 뒤의 장면이 빠지지 않는지
+##   --from, --until 에 적는 장면은 snatch, gone, bait, hushed, pond, cocoon, fair 입니다. 그 밖의 인자는 drama.gd 에 있습니다
 
-const DOORS := {"snatch": Vector2(4800, 4840), "gone": Vector2(3760, 4700), "bait": Vector2(1830, 4080), "hushed": Vector2(1700, 3400), "pond": Vector2(3060, 2950)}      # 장면마다 시작하는 자리
-const GOALS := {"snatch": Vector2(4300, 4560), "bait": Vector2(1700, 3440), "pond": Vector2(3700, 3330)}      # 장면을 만나러 걸어가는 쪽
+const DOORS := {"snatch": Vector2(4800, 4840), "gone": Vector2(3760, 4700), "bait": Vector2(1830, 4080), "hushed": Vector2(1700, 3400), "pond": Vector2(3060, 2950), "cocoon": Vector2(5830, 2080), "fair": Vector2(5120, 1500)}      # 장면마다 시작하는 자리
+const GOALS := {"snatch": Vector2(4300, 4560), "bait": Vector2(1700, 3440), "pond": Vector2(3700, 3330), "cocoon": Vector2(5430, 1590)}      # 장면을 만나러 걸어가는 쪽
 const LANE: Array[Vector2] = [Vector2(3480, 4560), Vector2(2990, 4510), Vector2(2690, 4406), Vector2(2420, 4280), Vector2(2230, 4260), Vector2(1840, 4180), Vector2(1790, 3906), Vector2(1700, 3440)]      # 빈터에서 골짜기로 가는 길
-const BEATS := ["snatch", "gone", "bait", "hushed", "pond"]
-const LONG := {"snatch": [26.0, 42.0], "gone": [11.0, 24.0], "bait": [22.0, 36.0], "hushed": [15.0, 32.0], "pond": [3.6, 5.4]}
+const GANG := ["thief", "sling_a", "sling_b"]
+const BEATS := ["snatch", "gone", "bait", "hushed", "pond", "cocoon", "fair"]
+const LONG := {"snatch": [26.0, 42.0], "gone": [11.0, 24.0], "bait": [22.0, 36.0], "hushed": [15.0, 32.0], "pond": [3.6, 5.4], "cocoon": [14.0, 24.0], "fair": [28.0, 48.0]}
 const SNAP := {"supper": 1.7, "snatch": 0.42, "chase": 1.0, "laugh": 0.8, "hush": 0.5, "eyes": 2.7, "hide": 1.6, "draw": 0.7, "howl": 1.1, "still": 0.5, "turn": 0.7, "trail": 1.5,
-	"enter": 0.5, "wave": 1.7, "spot": 1.2, "stop": 1.2, "shot": 1.02, "knock": 0.5, "lair": 2.4, "said": 0.9, "pour": 1.5, "share": 1.5, "fair": 0.8, "unfair": 0.7, "run": 1.5, "after": 1.1, "cut": 0.5, "sweep": 3.4}
+	"enter": 0.5, "wave": 1.7, "spot": 1.2, "stop": 1.2, "shot": 1.02, "knock": 0.5, "lair": 2.4, "said": 0.9, "pour": 1.5, "share": 1.5, "fair": 0.8, "unfair": 0.7, "run": 1.5, "after": 1.1, "cut": 0.5, "sweep": 3.4,
+	"sack": 1.3, "hung": 2.2, "squirm": 1.2, "shade": 1.2, "down": 2.0, "land": 0.3, "rear": 0.6, "free": 1.6, "huddle": 1.8, "off": 0.6, "stare": 1.2, "back": 1.3, "row": 0.4, "offer": 1.2, "take": 0.7, "bye": 1.9, "never": 0.7}
 
 
 func _ready() -> void:
-	_parts = ["whole", "again", "skip", "edge"]
+	_parts = ["whole", "again", "skip", "edge", "pods", "stray"]
 	_arms = ["sword"]
 	_beats = BEATS
 	_long = LONG
@@ -26,7 +30,7 @@ func _ready() -> void:
 
 func _litter() -> Array[String]:
 	var out: Array[String] = []
-	var there: bool = world.drama._slipping >= 0.0 if world.fight == 0 else world._seen.has(1) and world.fight == 1      # 싸우는 동안 토비의 뒤에 숨어 있거나, 턱 위에서 구경하는 중입니다
+	var there: bool = world.drama._slipping >= 0.0 if world.fight == 0 else world._seen.has(1) and world.fight == 1 or not world.drama._out.is_empty()      # 싸우는 동안 토비의 뒤에 숨어 있거나, 턱 위에서 구경하거나, 고치에서 나와 거드는 중입니다
 	if not there:
 		for one: Node2D in world.drama._gang.values():
 			if one.visible:
@@ -39,6 +43,8 @@ func _litter() -> Array[String]:
 				out.append("늑대의 그늘")
 	if world.drama._stares.size() > 0 or world.drama._shot_t >= 0.0 or world.drama._pour >= 0.0:
 		out.append("늑대굴의 눈이나 돌멩이")
+	if not world.drama._thread.is_empty() or world.drama._offering or world.drama._piled or world.drama._pack_t >= 0.0:
+		out.append("거미의 실이나 내밀던 자루")
 	if world.breeze.pace < 1.0 and world.drama._stir == null:
 		out.append("멈춘 잎")
 	return out
@@ -66,15 +72,27 @@ func _stand_before(beat: String) -> void:
 		await _until(func() -> bool: return world.fight == 2, 3.0)
 		Sound.stop_music(0.0)
 		world.drama._hush = true
+	if past.has("pond"):
+		(world.passage.tale[world.place].done[world.place] as Array).append("pond")
+		world.drama._unhush()
+	if past.has("cocoon"):      # 거미를 막 쓰러뜨린 뒤입니다. 고치는 아직 닫혀 있습니다
+		world._seen[2] = true
+		world.begin(2, true)
+		await _frames(2)
+		for foe in world.foes:
+			foe.take(9999.0, Vector2.RIGHT, 0.0, true)
+	world._calm = 0.0
 	world.hero.position = world.settle(DOORS[beat])
-	world.hero.facing = {"snatch": Vector2.LEFT, "gone": Vector2.LEFT, "pond": Vector2.RIGHT}.get(beat, Vector2.UP)
+	world.hero.facing = {"snatch": Vector2.LEFT, "gone": Vector2.LEFT, "pond": Vector2.RIGHT, "fair": Vector2.LEFT}.get(beat, Vector2.UP)
 	world.party.gather()
 	world.cut_to(world._hero_view())
 	world.hero.wield(_arms[0])
 
 
-func _wolves_ready(index := 0) -> bool:
-	return world.fighting and world.fight == index and world.foes.all(func(foe: Bandit) -> bool: return foe.awake and foe.can_be_hit() and not (foe is Wolf and (foe as Wolf).shut))
+## 이 싸움의 적이 모두 깨어나 싸우는 중인지. 앞의 싸움에서 쓰러져 사라지는 중인 것은 세지 않습니다.
+func _foes_ready(index := 0) -> bool:
+	var here := world.foes.filter(func(foe: Bandit) -> bool: return foe.alive())
+	return world.fighting and world.fight == index and not here.is_empty() and here.all(func(foe: Bandit) -> bool: return foe.awake and foe.can_be_hit() and not (foe is Wolf and (foe as Wolf).shut))
 
 
 ## 넷이 등을 맞대고, 고블린 셋은 그 사이에 숨어 있는지.
@@ -131,7 +149,7 @@ func _whole_snatch(_fresh: bool) -> void:
 	_check("자루를 빼앗기고 늑대를 만나는 장면 %.1f초, 말 %d마디" % [sec, _said.size()], _said.size() == 13 and _fits("snatch", sec))
 	_check("넷은 등을 맞대고 고블린 셋은 그 사이에 숨어 있다", _in_place())
 	await _frames(2)
-	_check("장면이 끝나면 바로 사방의 늑대 %d마리와 싸움이 시작된다" % world.foes.size(), _wolves_ready())
+	_check("장면이 끝나면 바로 사방의 늑대 %d마리와 싸움이 시작된다" % world.foes.size(), _foes_ready())
 	_check("리드는 칼을 들고 있고 체력은 모두 가득하다", (_mate("reed") as FellowReed)._bare and hero.hp == float(Rules.HERO.hp))
 	_check_clean("늑대를 만나는 장면")
 	if _until_beat == "snatch":
@@ -190,7 +208,7 @@ func _whole_bait(fresh: bool) -> void:
 	_check("걸으며 나누던 네 마디를 모두 했다", fresh or world.remarks.heard().size() == 1)
 	_check("넷은 등을 맞대고, 늑대는 둘러서고, 고블린은 턱 위에 있다", _in_place("bait"))
 	await _frames(2)
-	_check("장면이 끝나면 바로 늑대 %d마리와 싸움이 시작된다" % world.foes.size(), _wolves_ready(1))
+	_check("장면이 끝나면 바로 늑대 %d마리와 싸움이 시작된다" % world.foes.size(), _foes_ready(1))
 	_check("리드는 칼을 들고 있다", (_mate("reed") as FellowReed)._bare)
 	_check_clean("미끼 장면")
 	if _until_beat == "bait":
@@ -238,27 +256,108 @@ func _whole_pond(fresh: bool) -> void:
 	_check("한 번만 나온다", stage.beat == "" and hero.position.distance_to(GOALS.pond) < 30.0)
 
 
+func _whole_cocoon(fresh: bool) -> void:
+	var stage := world.drama
+	var hero := world.hero
+	if not fresh:      # 못에서 거미의 숲까지의 길은 건너뜁니다
+		hero.position = world.settle(DOORS.cocoon)
+		world.party.gather()
+		world.cut_to(world._hero_view())
+		await _frames(10)
+	_stands_free("cocoon", ["enter"])
+	var spider := _spider()
+	_check("다가가기 전에는 거미가 보이지 않고, 고치 셋과 자루가 매달려 있다", spider.away and not spider.visible and stage._pods.values().all(func(pod: Pod) -> bool: return pod.visible and not pod.broken and not pod.empty))
+	await _until_near(GOALS.cocoon)
+	_check("거미의 숲에 들어서면 토비가 감자 자루를 찾아낸다", stage.beat == "cocoon" and world.over)
+	var sec := await _watch("cocoon")
+	_check("매달린 고블린과 거미를 만나는 장면 %.1f초, 말 %d마디" % [sec, _said.size()], _said.size() == 4 and _fits("cocoon", sec))
+	_check("넷은 제자리에 있고 거미는 땅에 내려와 있다", _in_grove())
+	await _frames(2)
+	_check("장면이 끝나면 바로 거미와 싸움이 시작된다", world.fighting and world.fight == 2 and spider.awake and spider.can_be_hit() and world.big_foe() == spider)
+	_check("리드는 칼을 들고 있다", (_mate("reed") as FellowReed)._bare)
+	_check_clean("거미를 만나는 장면")
+	if _until_beat == "cocoon":
+		return
+	await _cut_down("thief")
+	_check("거미를 이긴다", await _win(2))
+
+
+## 넷이 표의 자리에 서 있고, 거미가 숲의 한가운데 땅에 내려와 있는지.
+func _in_grove() -> bool:
+	var enter: Dictionary = world.drama._rules.cocoon.enter
+	for id: String in enter:
+		var who: Node2D = world.hero if id == "hero" else _mate(id)
+		if who.position.distance_to(Fight._point(enter[id])) > 24.0:
+			print("  %s 의 자리 %s" % [id, who.position.round()])
+			return false
+	var spider := _spider()
+	print("  거미의 자리 %s, 높이 %.0f, 빛 %.1f" % [spider.position.round(), spider._high, spider.modulate.a])
+	return spider.visible and spider._high == 0.0 and spider.modulate.a == 1.0 and spider.position.distance_to(Fight._point(world.drama._rules.grove)) < 30.0
+
+
+func _spider() -> Spider:
+	for foe in world.foes:
+		if foe is Spider:
+			return foe
+	return null
+
+
+## 싸우다가 고치 하나를 베어 엽니다. 몇 번 휘둘렀는지 돌려줍니다.
+func _cut_down(id: String) -> int:
+	var stage := world.drama
+	var hero := world.hero
+	var pod: Pod = stage._pods[id]
+	var many := 0
+	hero.safe = 9.0
+	hero.position = world.settle(pod.position + Vector2(-30, 40))
+	hero.facing = (pod.position - hero.position).normalized()
+	world.cut_to(world._hero_view())
+	while not pod.empty and many < 6:
+		many += 1
+		hero.press("attack")
+		await _until(func() -> bool: return hero.state == "attack", 0.5)
+		await _until(func() -> bool: return hero.state != "attack" or pod.empty, 1.5)
+	return many
+
+
+func _whole_fair(_fresh: bool) -> void:
+	var stage := world.drama
+	_stands_free("fair", ["stand", "huddle", "row", "turn"])
+	_check("이기고 나면 고블린들이 다가온다", await _until(func() -> bool: return stage.beat == "fair", 4.0))
+	var sec := await _watch("fair")
+	_check("자루를 돌려받는 장면 %.1f초, 말 %d마디" % [sec, _said.size()], _said.size() == 12 and stage.did("fair") and _fits("fair", sec))
+	_check("고블린들은 떠나고 빈 고치만 남았다", stage._gang.values().all(func(one: Node2D) -> bool: return not one.visible) and GANG.all(func(id: String) -> bool: return stage._pods[id].empty and stage._pods[id].visible) and not stage._pods.load.visible)
+	_check_clean("자루를 돌려받은 장면")
+	await _frames(150)
+	_check("한 번만 나온다", stage.beat == "")
+
+
 # --- 다시 하기 ---
 
 func _part_again() -> void:
 	var stage := world.drama
-	for index in 2:
-		var beat: String = ["snatch", "bait"][index]
+	for index in 3:
+		var beat: String = ["snatch", "bait", "cocoon"][index]
 		_read = 0.0
 		await _stand_before(beat)
 		await _until_near(GOALS[beat])
 		await _watch(beat)
 		await _frames(30)
+		if beat == "cocoon":      # 하나를 베어 내린 뒤에 쓰러집니다
+			await _cut_down("thief")
+			await _frames(20)
 		await _fall()
 		var retry := Fight._point(world._data.fights[index].retry)
-		_check("%s 뒤에 늑대에게 쓰러지면 둘러싸인 한가운데에서 다시 한다 %s" % [beat, world.hero.position.round()], world.hero.position.distance_to(retry) < 90.0)
+		_check("%s 뒤에 쓰러지면 %s에서 다시 한다 %s" % [beat, ["둘러싸인 한가운데", "둘러싸인 한가운데", "숲의 어귀"][index], world.hero.position.round()], world.hero.position.distance_to(retry) < 90.0)
 		await _until(func() -> bool: return world.fighting, 3.0)
-		_check("장면 없이 바로 싸운다", stage.beat == "" and _wolves_ready(index) and _litter().is_empty())
+		_check("장면 없이 바로 싸운다", stage.beat == "" and _foes_ready(index) and _litter().is_empty())
 		var real := world.foes.any(func(foe: Bandit) -> bool: return foe is Goblin)      # 표에 고블린이 있으면 구경하는 셋 대신 진짜 적이 있습니다
-		_check("고블린은 %s" % ["없다", "턱 위에 있다"][index], stage._gang.values().all(func(one: Node2D) -> bool: return one.visible == (index == 1 and not real)) and (not real or stage._holder is Goblin and stage._sack.visible))
+		if index == 2:
+			_check("고치 셋과 자루가 도로 매달려 있다", _all_hung())
+		_check("고블린은 %s" % ["없다", "턱 위에 있다", "모두 고치 속에 있다"][index], stage._gang.values().all(func(one: Node2D) -> bool: return one.visible == (index == 1 and not real)) and (not real or stage._holder is Goblin and stage._sack.visible))
 		_shoot("again_" + beat)
 	for beat: String in BEATS:      # 장면의 도중에 처음부터
-		for wait: int in {"snatch": [100, 260, 520, 900], "gone": [140], "bait": [90, 300, 520, 640, 800, 1000], "hushed": [120, 300, 520, 700], "pond": [60, 240]}[beat]:
+		for wait: int in {"snatch": [100, 260, 520, 900], "gone": [140], "bait": [90, 300, 520, 640, 800, 1000], "hushed": [120, 300, 520, 700], "pond": [60, 240], "cocoon": [90, 300, 520, 640, 760, 880, 960], "fair": [60, 200, 330, 480, 600, 760, 900, 1300]}[beat]:
 			_read = -1.0
 			await _stand_before(beat)
 			if GOALS.has(beat):
@@ -277,16 +376,16 @@ func _part_again() -> void:
 
 func _part_skip() -> void:
 	_read = 0.0
-	for index in 2:
-		var beat: String = ["snatch", "bait"][index]
+	for index in 3:
+		var beat: String = ["snatch", "bait", "cocoon"][index]
 		await _stand_before(beat)
 		await _until_near(GOALS[beat])
 		var sec := await _watch(beat)
-		_check("%s 장면을 넘기면 %.1f초이고 모두 제자리에 있다" % [beat, sec], _in_place(beat))
+		_check("%s 장면을 넘기면 %.1f초이고 모두 제자리에 있다" % [beat, sec], _in_grove() if beat == "cocoon" else _in_place(beat))
 		await _frames(2)
-		_check("바로 싸움이 시작된다", _wolves_ready(index))
+		_check("바로 싸움이 시작된다", _foes_ready(index))
 		_check_clean("넘긴 %s" % beat)
-		beat = ["gone", "hushed"][index]
+		beat = ["gone", "hushed", "fair"][index]
 		await _stand_before(beat)
 		await _until(func() -> bool: return world.drama.beat == beat, 4.0)
 		sec = await _watch(beat)
@@ -317,8 +416,8 @@ func _key(held: bool) -> void:
 # --- 가장자리로 지나가기 ---
 
 func _part_edge() -> void:
-	for beat: String in ["snatch", "bait"]:
-		var on := Vector2(-1.0, 0.0) if beat == "snatch" else Vector2(0.0, -1.0)      # 빈터는 서쪽으로, 골짜기는 북쪽으로 지나갑니다
+	for beat: String in ["snatch", "bait", "cocoon"]:
+		var on := Vector2(-1.0, 0.0) if beat == "snatch" else Vector2(0.0, -1.0)      # 빈터는 서쪽으로, 골짜기와 거미의 숲은 북쪽으로 지나갑니다
 		for side: float in [-1.0, 1.0]:
 			await _stand_before(beat)
 			var from := world.clock
@@ -330,3 +429,172 @@ func _part_edge() -> void:
 				turned = 12 if world.hero.position.distance_to(was) < 0.5 else turned - 1
 			_move = Vector2.ZERO
 			_check("%s: %s 가장자리로 지나가도 장면이 시작된다 %s" % [beat, ("위쪽" if side < 0.0 else "아래쪽") if beat == "snatch" else ("왼쪽" if side < 0.0 else "오른쪽"), world.hero.position.round()], world.drama.beat == beat)
+
+
+# --- 멀리서 이기기 ---
+
+func _part_stray() -> void:
+	var stage := world.drama
+	for index in 3:
+		var beat: String = ["gone", "hushed", "fair"][index]
+		await _stand_before(beat)
+		world.hero.position = world.settle([Vector2(5300, 5200), Vector2(3480, 4560), Vector2(6400, 3300)][index])
+		world.party.gather()
+		world.cut_to(world._hero_view())
+		if beat == "fair":      # 단검 고블린은 싸우다가 내려 주어, 자루를 안고 멀리까지 토비를 따라와 있습니다
+			var thief: Node2D = stage._gang.thief
+			stage._let_go("thief")
+			stage._free(thief)
+			stage._out.thief.do = "hide"
+			stage._carry(thief)
+			thief.get("figure").position = Vector2.ZERO
+			thief.position = world.settle(_mate("priest").position + Vector2(-50, 0))
+		_check("%s: 멀리서 이겨도 장면이 나온다" % beat, await _until(func() -> bool: return stage.beat == beat, 4.0))
+		var dark := false
+		var popped := 0.0
+		var was := world.hero.position
+		while stage.beat == beat and world.clock >= 0.0 and not (dark and not world.ending.covered()):
+			dark = dark or world.ending.covered()
+			if not world.ending.covered():
+				popped = maxf(popped, world.hero.position.distance_to(was))
+			was = world.hero.position
+			await _frames(1)
+		_check("%s: 어두워진 사이에만 자리를 옮긴다 (%.0fpx)" % [beat, popped], dark and popped < 30.0)
+		_shoot("stray_" + beat)
+		var sec := await _watch(beat)
+		_check("%s: 그 뒤로 %.1f초, 끝까지 흐른다" % [beat, sec], stage.did(beat) and sec > 8.0)
+		_check_clean("멀리서 이긴 %s" % beat)
+		_check("%s: 장면이 끝난 뒤에는 어둡지 않다" % beat, world.ending._black.modulate.a == 0.0)
+
+
+# --- 싸우며 고치를 베기 ---
+
+func _all_hung() -> bool:
+	return world.drama._pods.values().all(func(pod: Pod) -> bool: return pod.visible and not pod.broken and not pod.empty) and world.drama._out.is_empty() and not world.drama._sack.visible
+
+
+## 거미와 싸우는 중으로 만듭니다. 장면은 이미 본 것이고, 거미는 쓰러지지 않습니다.
+func _spar(arm: String) -> void:
+	_arms = [arm]
+	await _stand_before("cocoon")
+	world._seen[2] = true
+	world.begin(2, true)
+	world.hero.wield(arm)
+	world.hero.position = world.settle(Fight._point(world._data.fights[2].retry))
+	world.party.gather()
+	await _until(func() -> bool: return world.fighting, 3.0)
+	_spider().hp = 99999.0
+
+
+func _part_pods() -> void:
+	var stage := world.drama
+	var hero := world.hero
+	for arm: String in ["sword", "great"]:
+		await _spar(arm)
+		var spider := _spider()
+		_check("%s: 싸움이 시작될 때 고치 셋과 자루가 매달려 있다" % arm, _all_hung())
+		var many := await _cut_down("thief")
+		_check("%s: 고치는 %d번 베면 열린다" % [arm, many], many == (2 if arm == "sword" else 1) and stage._pods.thief.empty)
+		_check("곁에 매달린 자루도 함께 떨어진다", not stage._pods.load.visible and stage._sack.visible)
+		await _frames(1)
+		_check("고치 속에서 하던 말은 끊긴다", not world.speech.showing().has(stage._rules.cocoon.lines.mmph[1]))
+		_shoot("pods_%s_1_open" % arm)
+		await _frames(40)
+		_shoot("pods_%s_2_daze" % arm)
+		for id: String in ["sling_a", "sling_b"]:
+			await _cut_down(id)
+		hero.position = world.settle(Fight._point(stage._rules.grove) + Vector2(150, 150))
+		await _lend_a_hand(arm, spider)
+		_check("빈 고치는 베어도 아무 일이 없다", await _cut_nothing())
+		if arm == "sword":
+			await _drift_away(spider)
+	# 불을 풀면 둘레의 고치가 한꺼번에 열립니다
+	await _spar("great")
+	hero.position = world.settle((stage._pods.thief as Pod).position + Vector2(-20, 60))
+	world.cut_to(world._hero_view())
+	hero.heat = 1.0
+	hero.safe = 9.0
+	hero.press("skill_1")
+	await _until(func() -> bool: return stage._pods.thief.empty, 2.0)
+	_check("불을 풀면 바로 열린다", stage._pods.thief.empty)
+	_shoot("pods_fire")
+
+
+## 고치에서 나온 셋이 거드는지 34초 동안 봅니다.
+func _lend_a_hand(arm: String, spider: Spider) -> void:
+	var stage := world.drama
+	var from := world.clock
+	var heard := {}
+	var shots: Array[float] = []
+	var opened := 0.0
+	var flying := 0
+	var hid := 0.0
+	var near := INF
+	var reel := false
+	while world.clock - from < 34.0:
+		world.hero.safe = 1.0
+		spider.hp = 99999.0
+		await _frames(1)
+		for text: String in world.speech.showing():
+			heard[text] = int(heard.get(text, 0)) + (0 if heard.has(text) else 1)
+		var now: int = stage._stones.size()
+		if now > flying:
+			_shoot("pods_%s_3_stone%d" % [arm, shots.size()])
+		if now < flying:
+			shots.append(world.clock - from)
+			if spider.state == "reel":
+				opened += 1.0
+				_shoot("pods_%s_4_eye%d" % [arm, shots.size()])
+		flying = now
+		reel = spider.state == "reel"
+		for id: String in ["sling_a", "sling_b"]:
+			if stage._out[id].do in ["wait", "aim", "loose"]:
+				near = minf(near, Rules.span(stage._gang[id].position - spider.position))
+		if hid == 0.0 and stage._out.thief.do == "hide" and stage._gang.thief.position.distance_to(_mate("priest").position) < 96.0:
+			hid = world.clock - from
+			_shoot("pods_%s_5_hide" % arm)
+	print("  돌멩이 %s초, 휘청인 것 %d번, 거미와 가장 가까웠던 거리 %.0f, 말 %s" % [", ".join(shots.map(func(sec: float) -> String: return "%.1f" % sec)), opened, near, heard.keys()])
+	_check("%s: 새총 고블린 둘이 %d번 쏘아 거미가 %d번 휘청인다" % [arm, shots.size(), opened], shots.size() >= 3 and opened >= shots.size() * 0.6)
+	_check("%s: 단검 고블린은 자루를 안고 %.1f초 만에 토비의 뒤에 숨는다" % [arm, hid], hid > 0.0 and hid < 9.0 and stage._holder == stage._gang.thief)
+	_check("고블린이 살았다고 외치고, 눈이라고 외친다", heard.has(stage._rules.cocoon.lines.saved[1]) and heard.has(stage._rules.cocoon.lines.eye[1]))
+	_check("고블린은 물건이나 벽에 걸쳐 서지 않는다", ["sling_a", "sling_b", "thief"].all(func(id: String) -> bool: return world.settle(stage._gang[id].position).distance_to(stage._gang[id].position) < 12.0))
+
+
+## 싸움이 숲 밖의 남동쪽 길로 흘러 나갔을 때, 셋이 따라와 거드는지.
+func _drift_away(spider: Spider) -> void:
+	var stage := world.drama
+	var out := world.settle(Vector2(6040, 2545))
+	world.hero.position = out
+	world.party.gather()
+	spider.position = world.settle(out + Vector2(-190, -90))
+	world.cut_to(world._hero_view())
+	stage._stones.clear()
+	for id: String in ["sling_a", "sling_b"]:      # 겨누던 것은 그칩니다. 다음 돌멩이는 따라온 뒤에 쏩니다
+		stage._free(stage._gang[id])
+		stage._do(stage._out[id], "wait")
+		stage._out[id].next = minf(stage._out[id].next, 6.0)
+	var from := world.clock
+	var shots := []
+	var least := INF
+	while world.clock - from < 22.0:
+		world.hero.safe = 1.0
+		spider.hp = 99999.0
+		var flying: int = stage._stones.size()
+		await _frames(1)
+		if stage._stones.size() > flying:
+			shots.append(roundi(Rules.span(stage._stones[-1].from - spider.position)))
+			least = minf(least, world.clock - from)
+			_shoot("pods_drift_%d" % shots.size())
+	var apart: float = stage._gang.thief.position.distance_to(_mate("priest").position)
+	_check("싸움이 숲 밖으로 나가면 새총 고블린이 따라와 쏜다 (%.0f초 뒤, 거미에게서 %s px)" % [least, shots], shots.size() >= 2 and shots.max() < 860)
+	_check("단검 고블린도 토비를 따라온다 (%.0fpx)" % apart, apart < 170.0)
+
+
+func _cut_nothing() -> bool:
+	var pod: Pod = world.drama._pods.sling_a
+	var was: Vector2 = world.drama._gang.sling_a.position
+	world.hero.position = world.settle(pod.position + Vector2(-30, 40))
+	world.hero.facing = (pod.position - world.hero.position).normalized()
+	world.hero.press("attack")
+	await _frames(40)
+	return pod.empty and world.drama._gang.sling_a.position.distance_to(was) < 400.0 and world.drama._out.size() == 3

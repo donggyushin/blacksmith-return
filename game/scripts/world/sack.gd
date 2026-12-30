@@ -19,7 +19,6 @@ const GANG := {"thief": "goblin_knife", "sling_a": "goblin_sling", "sling_b": "g
 const HASTE := 345.0            # 고블린이 자루를 들고 달리는 빠르기
 const COWER := 3.4              # 싸움이 시작된 뒤 토비의 뒤에 웅크리고 있는 시간. 그 뒤에 SLIP 초마다 하나씩 빠져나갑니다
 const SLIP := 0.34
-const AFAR := 1500.0            # 이긴 뒤의 장면은 빈터에서 이만큼 안에 있을 때만 나옵니다
 const ARMS := {"priest": Vector2(-17, -66), "goblin_knife": Vector2(-27, -90)}      # 왼쪽(고블린은 오른쪽)을 볼 때, 자루의 밑이 놓이는 자리. 토비는 가슴에 안고, 고블린은 등짐 위에 얹습니다(머리 뒤로 그림)
 const POTATO := preload("res://assets/props/potatoes.png")      # 한 칸 16x12
 const SPUDS := {"see": 230.0, "leash": 260.0, "pace": 330.0, "near": 16.0, "aside": 60.0, "air": 0.28, "talk": 3}      # 토비가 감자를 줍는 규칙(_glean): 이만큼 안의 것을 봄, 주인공에게서 이보다 먼 것은 두고 감, 달려가는 빠르기, 닿는 거리, 장면에서 지나가며 줍는 거리, 품으로 튀어 오르는 시간, 말을 꺼내는 개수
@@ -141,16 +140,9 @@ func _open(act: String) -> void:
 
 func _after() -> void:
 	if world.fight == 1 and world._seen.has(0) and not did("gone"):
-		if world.hero.position.distance_to(_at(_rules.middle)) < AFAR:
-			_gone()
-		else:      # 이 장면이 생기기 전의 기록으로 이어 해서 벌써 한참 앞에 있는 사람을 빈터로 되부르지 않습니다
-			_mark("gone")
-			_trail.visible = true
+		_gone()
 	elif world.fight == 2 and world._seen.has(1) and not did("hushed"):
-		if world.hero.position.distance_to(_at(_rules.vale)) < AFAR:
-			_hushed()
-		else:
-			_mark("hushed")
+		_hushed()
 	elif not did("pond") and Rect2(_at(_rules.pond.on), _at((_rules.pond.on as Array).slice(2))).has_point(world.hero.position):
 		_behold()
 
@@ -515,7 +507,9 @@ func _gone() -> void:
 	_trail.visible = true
 	world.ending.open()
 	world.hero.douse()
-	_near_by(world.hero, _at(at.stand.hero), 430.0)      # 멀리서 이겼으면, 화면 밖에서 가까이 옮겨 와 걸어 들어옵니다
+	if not await _gather(_at(at.stand.hero), at.see, run):
+		return
+	_near_by(world.hero, _at(at.stand.hero), 430.0)
 	_walk_to(_at(at.stand.hero), RUN * 0.8)
 	for row: Array in [["reed", 480.0, 0.86], ["elf", 520.0, 0.82], ["priest", 380.0, 0.9]]:
 		_near_by(_mate(row[0]), _at(at.stand[row[0]]), row[1])
@@ -925,20 +919,23 @@ func _draw_den() -> void:
 
 ## 새총이 쏜 돌멩이. 살짝 솟았다가 굴의 어둠으로 빨려 들어갑니다.
 func _draw_shot() -> void:
-	if _shot_t < 0.0:
-		return
-	var to := _at(_rules.bait.mouth)
+	if _shot_t >= 0.0:
+		_draw_stone(_shot, _shot_from, _at(_rules.bait.mouth), 46.0, _shot_t, _shot_sec)
+
+
+## from 에서 to 로 sec 초에 날아가는 돌멩이의 t 초째 모습을 on 에 그립니다. high 는 가운데가 솟는 높이입니다.
+func _draw_stone(on: Node2D, from: Vector2, to: Vector2, high: float, t: float, sec: float) -> void:
 	for i in 6:      # 지나온 자취가 뒤에 남습니다
-		var x := clampf(_shot_t / _shot_sec - i * 0.028, 0.0, 1.0)
-		var at := _shot_from.lerp(to, x) + Vector2(0, -46.0 * 4.0 * x * (1.0 - x)) - _shot.position
+		var x := clampf(t / sec - i * 0.028, 0.0, 1.0)
+		var at := from.lerp(to, x) + Vector2(0, -high * 4.0 * x * (1.0 - x)) - on.position
 		at = (at / 2.0).round() * 2.0
 		if i == 0:
-			_shot.draw_rect(Rect2(at - Vector2(7, 5), Vector2(14, 10)), Color("2c2733"))
-			_shot.draw_rect(Rect2(at - Vector2(5, 7), Vector2(10, 14)), Color("2c2733"))
-			_shot.draw_rect(Rect2(at - Vector2(5, 5), Vector2(10, 10)), Color("8f8796"))
-			_shot.draw_rect(Rect2(at - Vector2(4, 4), Vector2(4, 4)), Color("d8d2dc"))
+			on.draw_rect(Rect2(at - Vector2(7, 5), Vector2(14, 10)), Color("2c2733"))
+			on.draw_rect(Rect2(at - Vector2(5, 7), Vector2(10, 14)), Color("2c2733"))
+			on.draw_rect(Rect2(at - Vector2(5, 5), Vector2(10, 10)), Color("8f8796"))
+			on.draw_rect(Rect2(at - Vector2(4, 4), Vector2(4, 4)), Color("d8d2dc"))
 		else:
-			_shot.draw_rect(Rect2(at - Vector2(3, 3), Vector2(6, 6)), Color(1.0, 0.98, 0.9, 0.42 - 0.07 * i))
+			on.draw_rect(Rect2(at - Vector2(3, 3), Vector2(6, 6)), Color(1.0, 0.98, 0.9, 0.42 - 0.07 * i))
 
 
 ## 늑대가 굴에서 하나씩 뛰어나와, 넷을 멀찍이 돌아 저마다의 자리로 둘러섭니다. 멀리 도는 늑대일수록 빨리 달려 거의 함께 닿습니다.
@@ -1023,6 +1020,8 @@ func _hushed() -> void:
 	moment = "laugh"
 	world.ending.open()
 	world.hero.douse()
+	if not await _gather(_at(at.stand.hero), at.see_laugh, run):
+		return
 	_near_by(world.hero, _at(at.stand.hero), 430.0)
 	_walk_to(_at(at.stand.hero), RUN * 0.8)
 	for row: Array in [["reed", 480.0, 0.86], ["elf", 520.0, 0.82], ["priest", 380.0, 0.9]]:

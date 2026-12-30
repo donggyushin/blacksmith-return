@@ -6,6 +6,7 @@ extends Node
 ## --dash --hear=0,2,3 은 어디에도 들르지 않고 가장 짧은 길로 문까지 달려도, 그 차례의 말들이 다음 장면의 자리(싸움의 scene 의 in)에 닿기 전에 끝까지 나오는지 봅니다. 싸움은 하지 않습니다.
 ## --at=x,y;x,y 는 걷지 않고 그 자리들에 서서 한 장씩만 찍습니다(풍경 보기. 적은 나오지 않음). --hour=sunset 은 그 때로 바꿔 놓고(daylight.gd), --wait=3 은 자리마다 그만큼 서 있다가, --bare 는 화면 틀과 안내 창을 감추고, --tilt=250 은 하늘을 그만큼 올려다보고 찍습니다.
 ## 걸리는 시간을 잴 때(measure_road.sh): --arm=sword 는 드는 무기, --shun 은 싸우지 않고 문까지 달아나기, --peace 는 적이 없는 길, --slip=0.3 은 예고를 놓치는 비율, --seed=3 은 운.
+## --sturdy 는 싸우는 동안 체력이 줄지 않습니다. 이 봇은 곧장 다가가 베고 구를 뿐이라 큰 싸움에서는 지므로, 끝까지 이어지는지만 볼 때 씁니다(싸움의 난이도는 forest.gd 와 allies.gd 가 잽니다).
 
 const EVERY := 0.8         # 걷는 동안 사진을 찍는 간격
 
@@ -28,6 +29,7 @@ var _was := false
 var _arm := ""
 var _shun := false
 var _peace := false
+var _sturdy := false
 var _slip := 0.0
 var _fate := {}            # 적마다 지금의 예고를 읽었는지
 var _way: Array[Vector2] = []
@@ -66,6 +68,7 @@ func _ready() -> void:
 			seed(int(arg.trim_prefix("--seed=")))
 		_shun = _shun or arg == "--shun"
 		_peace = _peace or arg == "--peace"
+		_sturdy = _sturdy or arg == "--sturdy"
 
 
 func _snap(label: String) -> void:
@@ -181,8 +184,15 @@ func _listen() -> bool:
 func _battle(dt: float) -> Vector2:
 	var hero := world.hero
 	_tap -= dt
-	if hero.hp < 40.0:
+	if _sturdy:
+		hero.hp = Rules.HERO.hp
+	elif hero.hp < 40.0:
 		hero.use_quick(0)
+	if hero.state == "bound":      # 거미줄에 묶였으면 눌러서 끊습니다
+		if _tap <= 0.0:
+			_tap = 0.15
+			hero.press("attack")
+		return Vector2.ZERO
 	var target: Bandit
 	for foe in world.foes:
 		if foe.can_be_hit() and (target == null or Rules.span(foe.position - hero.position) < Rules.span(target.position - hero.position)):
