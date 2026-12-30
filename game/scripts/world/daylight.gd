@@ -4,7 +4,7 @@ extends Node
 ## 하늘빛, 물빛, 떠다니는 것(breeze.gd 의 night 와 dawn)을 한 번에 바꿉니다. 창의 불은 집마다 켜는 차례가 이야기라서 여기서 켜지 않고 homes.gd 로 켭니다. 다만 lamps 가 1 인 때에는 길의 등불이 켜집니다.
 ##
 ## 걷는 자리를 따라 하루가 흐르는 맵은 hour 대신 "hours": [["때", 초, [[x, y, 너비, 높이], ...]], ...] 를 적습니다. 적은 차례가 하루의 차례이고, 첫 줄이 처음의 때입니다.
-## 주인공이 그 자리에 들어서면 그 초에 걸쳐 넘어가고, 되돌아 나와도 거꾸로 흐르지 않습니다. 맵을 열거나 이어 할 때는 선 자리의 때로 바로 시작합니다. 이야기가 turn 을 부르면 그때부터는 걷는 자리를 보지 않습니다.
+## 주인공이 그 자리에 들어서면 그 초에 걸쳐 넘어가고, 되돌아 나와도 거꾸로 흐르지 않습니다. 맵을 열거나 이어 할 때는 선 자리와 이미 이긴 싸움의 자리(retry) 가운데 늦은 때로 바로 시작합니다. 이야기가 turn 을 부르면 그때부터는 걷는 자리를 보지 않습니다.
 
 ## 때 → [하늘빛, 밤의 정도, 아침 안개, 길의 등불]
 const HOURS := {
@@ -65,11 +65,18 @@ func part() -> float:
 ## 주인공이 선 자리의 때. 이미 지난 때로는 돌아가지 않습니다.
 func _walk() -> void:
 	var hours: Array = world._data.get("hours", [])
+	if hours.is_empty():
+		return
 	var to := _walked
+	var spots: Array[Vector2] = [world.hero.position]
+	if _walked < 0:      # 이어 하면 마지막 쉼터에 서므로, 싸움터보다 앞일 수 있습니다
+		for won: Dictionary in world._data.fights.slice(0, world.fight):
+			if won.has("retry"):
+				spots.append(Fight._point(won.retry))
 	for i in range(_walked + 1, hours.size()):
-		if hours[i][2].any(func(area: Array) -> bool: return Rect2(area[0], area[1], area[2], area[3]).has_point(world.hero.position)):
+		if hours[i][2].any(func(area: Array) -> bool: return spots.any(Rect2(area[0], area[1], area[2], area[3]).has_point)):
 			to = i
-	if _walked < 0 and not hours.is_empty():
+	if _walked < 0:
 		_walked = maxi(to, 0)
 		_begin(hours[_walked][0], 0.0)
 	elif to > _walked:

@@ -180,4 +180,4 @@ TOWN = {
     ],
 }
 PARTY = ["reed", "elf", "priest"]
-EXITS = [{"at": [5655, 150], "near": 90, "to": "", "after": "morning", "unmade": "(붉은 안개 숲은 아직 만드는 중입니다)"}]
+EXITS = [{"at": [5655, 150], "near": 90, "to": "red_forest", "after": "morning"}]

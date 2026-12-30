@@ -22,7 +22,8 @@ one() {
 godot --headless --path game --import >/dev/null 2>&1
 pids=()
 one "첫 마을의 첫날부터 북쪽 길에 들어서기까지 한 판으로" "JOURNEY OK" 200000 -- --journey --part=village --to=flower_pass --covers & pids+=($!)
-one "북쪽 길의 첫날을 한 판으로" "JOURNEY OK" 120000 -- --journey --part=flower_pass --covers & pids+=($!)
+one "북쪽 길의 첫날을 한 판으로" "JOURNEY OK" 120000 -- --journey --part=flower_pass --to=red_forest --covers & pids+=($!)
+one "북쪽 길의 둘째 날을 한 판으로" "JOURNEY OK" 150000 -- --journey --part=red_forest --covers & pids+=($!)
 one "굴 어귀부터 첫 마을에 닿기까지 한 판으로" "JOURNEY OK" 60000 -- --journey --to=village --covers & pids+=($!)
 one "키와 마우스 입력" "INPUT OK" 2400 -- --map=hideout --keys & pids+=($!)
 one "능숙한 봇" "BOT OK" 9600 -- --map=hideout --bot & pids+=($!)
@@ -110,7 +111,7 @@ one "빈손으로 숟가락 받기" "FORGE OK" 9000 -- --map=village_night --for
 one "밤새 아무 키나 누르기" "FORGE OK" 40000 -- --map=village_night --forge --mash --seed=2 --read=0.05 & pids+=($!)
 one "밤의 곳곳에서 처음부터 다시" "FORGE OK" 40000 -- --map=village_night --forge --again --read=0.05 & pids+=($!)
 one "첫 마을의 셋째 날 아침" "VILLAGE OK" 20000 -- --map=village_morning --village --stop --read=0.05 & pids+=($!)
-one "들꽃 고개의 첫 저녁" "TOWN OK" 30000 -- --map=flower_pass --town --from=arrive --read=0.05 & pids+=($!)
+one "들꽃 고개의 첫 저녁" "TOWN OK" 30000 -- --map=flower_pass --town --from=arrive --read=0.05 --stop & pids+=($!)
 one "붉은 안개 숲의 둘째 저녁" "TOWN OK" 60000 -- --map=red_forest --town --from=arrive --covers & pids+=($!)
 one "들꽃 고개를 멈추지 않고 달려도 나누는 말이 끝까지 나온다" "ROAD OK" 12000 -- --map=flower_pass --road --dash --hear=0,2,3,4 & pids+=($!)
 one "초상화의 표정" "MOODS OK" 600 -- --map=den --moods & pids+=($!)
