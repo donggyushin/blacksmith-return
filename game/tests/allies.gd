@@ -39,7 +39,7 @@ var _beside := ""        # 그 사람의 둘레만 찍음(--near=reed)
 
 
 func _ready() -> void:
-	_parts = ["walk", "reed", "elf", "priest", "help", "hints", "brute", "hornet", "chain", "dodge", "wolf", "pack", "spider", "web", "litter", "bot"]
+	_parts = ["walk", "reed", "elf", "priest", "help", "hints", "talk", "brute", "hornet", "chain", "dodge", "wolf", "pack", "spider", "web", "litter", "bot"]
 	_tries = 2
 	_read_args()
 	for arg in OS.get_cmdline_user_args():
@@ -992,6 +992,39 @@ func _part_wolf() -> void:
 	other.awake = true
 	await _frames(2)
 	_check("싸움이 시작되면 저절로 풀린다", other.visible and not other.shut)
+
+
+# --- 말풍선 ---
+
+## 셋이 붙어 서서 한꺼번에 외쳐도 말풍선이 서로를 덮지 않습니다. 같은 사람이 또 말하면 앞말은 지워집니다.
+func _part_talk() -> void:
+	await _set_up("hornet", "sword", [Vector2(900, 0)])
+	world._data.fights[0].wake_near = 10.0
+	world.begin(0)
+	await _frames(2)
+	var speech := world.speech
+	var mates := world.party.mates
+	for spot: Vector2 in [Vector2.ZERO, Vector2(0, -260)]:      # 위가 트인 자리와, 머리가 화면의 위쪽 끝에 가까운 자리
+		speech.clear()
+		for i in mates.size():
+			mates[i].position = world.settle(world.hero.position + spot + Vector2(30 * (i - 1), -16 * i))
+		speech.say(mates[0], "지금이야, 베어!", 0.0, 1.3)
+		await _frames(6)
+		speech.say(mates[1], "고마워요!", 0.0, 1.3)
+		speech.say(mates[2], "오, 오지 마세요!", 0.0, 1.3)
+		var run := 0
+		var most := 0
+		for i in 60:
+			await _frames(1)
+			run = 0 if speech.apart() else run + 1
+			most = maxi(most, run)
+			if i == 20:
+				_check("셋이 함께 말하고 모두 화면 안이다 %s" % [speech.showing()], speech.showing().size() == 3 and speech.in_frame())
+				await _shoot("talk")
+		_check("말풍선이 서로 덮지 않는다. 가장 오래 겹친 것 %d장" % most, most <= 1)
+		speech.say(mates[2], "살았습니다!", 0.0, 1.3)
+		await _frames(1)
+		_check("같은 사람이 또 말하면 앞말은 지워진다 %s" % [speech.showing()], not speech.showing().has("오, 오지 마세요!") and speech.showing().has("살았습니다!"))
 
 
 # --- 11. 늑대 떼 ---

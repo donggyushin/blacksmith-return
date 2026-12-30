@@ -9,6 +9,9 @@ const PAPER := Color("f7efdf")
 const INK := Color("2a1c18")
 const EDGE := 14.0
 const ARROW := 22.0       # 화면 밖의 사람을 가리키는 화살촉의 자리
+const GAP := 14.0         # 함께 나온 말풍선 사이의 틈. 위로 비킨 것의 꼬리가 들어갑니다
+const SLIDE := 420.0      # 비켜 놓은 말풍선이 옮겨 가는 빠르기(px/초)
+const FADE := 0.1         # 이만큼 남으면 사라지는 중이라 자리를 비켜 주지 않습니다(초)
 
 ## 연출의 검은 띠가 덮은 높이(cinema.gd 가 적습니다). 말풍선은 띠 안쪽에만 놓입니다.
 var bar := 0.0
@@ -67,22 +70,67 @@ func step(dt: float) -> void:
 	for line: Dictionary in _said.duplicate():
 		var before: float = line.t
 		line.t += dt
-		# 뒷말이 나오면 앞말은 바로 물러나, 가까이 선 두 사람의 말이 겹치지 않습니다. 같은 사람의 앞말은 그 자리에서 지웁니다
 		if line.t >= 0.0 and not line.has("heard"):      # 말풍선에서 들은 이름도 그때부터 압니다(names.gd)
 			line.heard = true
 			Names.hear(line.text)
-		if before < 0.0 and line.t >= 0.0:
-			for other: Dictionary in _said.duplicate():
-				if is_same(other, line) or other.t < 0.0:
-					continue
-				if other.who == line.who:
+			for other: Dictionary in _said.duplicate():      # 같은 사람의 앞말은 그 자리에서 지웁니다
+				if not is_same(other, line) and is_same(other.who, line.who) and other.has("heard"):
 					_said.erase(other)
-				else:
+		# 조금이라도 늦춰 적은 말(after)은 앞말을 물러나게 하고 나옵니다. 곧바로 나온 말은 함께 떠 있고, _arrange 가 비켜 놓습니다
+		if before < 0.0 and line.t >= 0.0:
+			for other: Dictionary in _said:
+				if not is_same(other, line) and other.t >= 0.0:
 					other.t = maxf(other.t, other.stay - 0.08)
 		# 말하던 사람이 쓰러지면 말도 끊깁니다
 		if line.t > line.stay or not is_instance_valid(line.who) or not line.who.alive():
 			_said.erase(line)
+	_arrange(dt)
 	_face.queue_redraw()
+
+
+## 함께 떠 있는 말풍선이 겹치지 않게 놓습니다. 먼저 나온 것은 제자리에 두고 뒤에 나온 것을 비켜 놓습니다. 옮겨 가는 길이 다른 말풍선을 덮으면 미끄러지지 않고 바로 옮깁니다.
+func _arrange(dt: float) -> void:
+	var taken: Array[Rect2] = []
+	for line: Dictionary in _said:
+		if line.t < 0.0 or not is_instance_valid(line.who) or line.stay - line.t <= FADE:
+			continue
+		var home := _home(line)
+		var off := _aside(home, taken, line.get("off", Vector2.ZERO))
+		var next := (line.get("off", off) as Vector2).move_toward(off, SLIDE * dt)
+		var box := Rect2(home.position + next, home.size)
+		line.off = off if taken.any(func(other: Rect2) -> bool: return other.intersects(box)) else next
+		taken.append(Rect2(home.position + (line.off as Vector2), home.size))
+
+
+## home 에 놓일 말풍선이 taken 과 겹치지 않으려면 옮길 만큼. 위, 왼쪽, 오른쪽 가운데 가장 조금 옮기는 쪽이고, 이미 비켜 있으면(was) 그쪽을 지킵니다.
+func _aside(home: Rect2, taken: Array[Rect2], was: Vector2) -> Vector2:
+	var best := Vector2.ZERO
+	var least := INF
+	for way: Vector2 in [Vector2.UP, Vector2.LEFT, Vector2.RIGHT]:
+		var at := home
+		var moved := true
+		while moved:
+			moved = false
+			for other in taken:
+				if at.grow(GAP * 0.5).intersects(other):
+					at.position = Vector2(at.position.x, other.position.y - at.size.y - GAP) if way == Vector2.UP else Vector2(other.position.x - at.size.x - GAP if way == Vector2.LEFT else other.end.x + GAP, at.position.y)
+					moved = true
+		var off := at.position - home.position
+		if off == Vector2.ZERO:
+			return off
+		if not _open(at):
+			continue
+		var cost := off.length() - (60.0 if was.dot(way) > 1.0 else 0.0)
+		if cost < least:
+			least = cost
+			best = off
+	return best
+
+
+## 말풍선을 놓아도 되는 자리인지. 화면 안이고, 체력 칸과 위의 셈을 가리지 않습니다.
+func _open(box: Rect2) -> bool:
+	var frame := Rect2(EDGE, bar + EDGE, _face.size.x - EDGE * 2.0, _face.size.y - (bar + EDGE) * 2.0)
+	return frame.encloses(box) and not above.intersects(box) and not (bar <= 0.0 and hud.visible and box.position.x < corner.x and box.position.y < corner.y)
 
 
 func _paint() -> void:
@@ -97,8 +145,14 @@ func _tip(line: Dictionary) -> Vector2:
 	return view.origin + Vector2(0, -line.who.head) * view.get_scale().y
 
 
-## 말풍선이 놓일 자리.
+## 말풍선이 놓이는 자리. 함께 떠 있는 것들과 겹치지 않게 비킨 만큼까지 셉니다.
 func place(line: Dictionary) -> Rect2:
+	var home := _home(line)
+	return Rect2(home.position + line.get("off", Vector2.ZERO), home.size)
+
+
+## 저 혼자일 때 놓일 자리. 말하는 사람의 머리 위입니다.
+func _home(line: Dictionary) -> Rect2:
 	var letter: int = line.get("size", SIZE)
 	var wide := _font.get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, letter).x
 	var size := Vector2(roundf(wide) + 36.0, letter * 2.0)
@@ -130,6 +184,18 @@ func _away(line: Dictionary) -> float:
 func in_frame() -> bool:
 	var open := Rect2(0, bar, _face.size.x, _face.size.y - bar * 2.0)
 	return _said.all(func(line: Dictionary) -> bool: return line.t < 0.0 or open.encloses(place(line)))
+
+
+## 함께 떠 있는 말풍선이 서로 겹치지 않는지. 시험이 봅니다.
+func apart() -> bool:
+	var boxes: Array[Rect2] = []
+	for line: Dictionary in _said:
+		if line.t >= 0.0 and is_instance_valid(line.who) and line.stay - line.t > FADE:
+			var box := place(line)
+			if boxes.any(func(other: Rect2) -> bool: return other.intersects(box)):
+				return false
+			boxes.append(box)
+	return true
 
 
 func _bubble(line: Dictionary) -> void:
