@@ -190,7 +190,9 @@ func join(at: Vector2, hurry: float) -> void:
 			if not seen.has_point(road[i]):
 				place(road[i], Vector2.UP)
 				break
-	dash(side, hurry)
+	# 걸어 다닐 때의 카메라는 장면보다 물러나 있어 화면 밖도 그만큼 멉니다. 말이 시작되기 전에 닿도록 그만큼 서두릅니다
+	var scale_now := get_viewport().get_visible_rect().size.x / world.shown().size.x
+	dash(side, hurry * maxf(1.0, world.scale_at(1.0) / scale_now))
 
 
 ## at 의 곁에서 설 만한 자리. 가까운 쪽부터 봅니다.
