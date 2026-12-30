@@ -1772,6 +1772,16 @@ func assist(from: Vector2, toward: Vector2, firm: bool, reach: float) -> Vector2
 		if cost < least:
 			least = cost
 			best = to.normalized()
+	for at in drama.targets():      # 벨 수 있는 물건(고치)도 적처럼 고릅니다. 쪽을 정하지 않았으면 적을 조금 먼저 봅니다
+		var to := at - from
+		var d := Rules.span(to)
+		var off := absf(Rules.ground(toward).angle_to(Rules.ground(to)))
+		if d > reach or d < 1.0 or (firm and off > deg_to_rad(Rules.ASSIST.limit)):
+			continue
+		var cost: float = d + (off * Rules.ASSIST.firm if firm else off * Rules.ASSIST.loose + Rules.ASSIST.thing)
+		if cost < least:
+			least = cost
+			best = to.normalized()
 	return best
 
 
@@ -1780,6 +1790,9 @@ func lunge_room(from: Vector2, facing: Vector2, wish: float) -> float:
 	for foe in foes:
 		if foe.can_be_hit() and Rules.in_arc(from, facing, foe.position, foe.radius, wish + 60.0, 50.0):
 			room = minf(room, maxf(0.0, from.distance_to(foe.position) - 42.0 - foe.radius))
+	for at in drama.targets():      # 매달린 것을 지나쳐 가지 않습니다
+		if Rules.in_arc(from, facing, at, 20.0, wish + 60.0, 60.0):
+			room = minf(room, maxf(0.0, from.distance_to(at) - 62.0))
 	return room
 
 

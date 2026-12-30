@@ -28,9 +28,11 @@ func full() -> float:
 	return 1.0 - clampf(wait / _again(), 0.0, 1.0)
 
 
-## 다시 부르기까지의 시간.
+## 다시 부르기까지의 시간. 넷이 싸우는 싸움의 줄에 again 이 적혀 있으면 그만큼입니다.
 func _again() -> float:
-	return Rules.PARTY.again if world.party.on() else Rules.CALL.again
+	if not world.party.on():
+		return Rules.CALL.again
+	return world._data.fights[world.fight].get("again", Rules.PARTY.again) if world.fight < world._data.fights.size() else Rules.PARTY.again
 
 
 ## 부르는 키를 눌렀습니다.

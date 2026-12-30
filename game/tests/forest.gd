@@ -3,7 +3,8 @@ extends "res://tests/allies.gd"
 ## 안개의 짙기와 적의 자리와 넷이 선 자리가 게임과 같습니다. `--foes` 로 부른 싸움은 맵의 옅은 안개에서 벌어져 늑대가 훨씬 멀리 도므로, 난이도는 꼭 이것으로 잽니다.
 ## 싸움마다 봇으로 잽니다.  --pick=0(몇 번째 싸움. 적지 않으면 모두) --tries=8 --slip=0.35 --arm=sword(great) --seed=1.  slip 0 은 한 대도 맞지 않아야 합니다
 ##   --alone 은 동료 없이 혼자, --without=elf 는 그 사람만 빠진 셋이서, --chase 는 맴도는 늑대까지 쫓아다니는 사람입니다.  --row='{"lull": [1.2, 2.2]}' 는 표를 고치지 않고 싸움의 줄을 바꿔 재는 것입니다
-## 늑대굴에 끼어든 고블린의 규칙만 보기:  --part=guests.  쫓아 나가거나 혼자 남은 사람에게 몰아치는 떼의 규칙은 --part=press
+## 늑대굴에 끼어든 고블린의 규칙만 보기:  --part=guests.  쫓아 나가거나 혼자 남은 사람에게 몰아치는 떼의 규칙은 --part=press.  고치의 실로 거미를 잡는 규칙과 대검을 피하는 거미는 --part=threads
+## 거미의 숲에서 고치를 구하는 방법:  --free=wise(거의 다 베어 두고, 거미가 매달리거나 곁에 왔을 때 마저 벰. 적지 않으면 이것), first(시작하자마자 셋 다), never(버려둠)
 ##   --film=pick --pick=0    그 싸움을 봇이 하는 것을 찍습니다(--shots, --every, --sec). 파일 이름의 끝은 그때 떼가 하는 일입니다
 
 const NAMES_ := ["첫 빈터의 늑대", "늑대굴", "거미의 숲"]
@@ -14,6 +15,16 @@ var _pranked := {}     # 고블린 → 방금까지의 상태
 var _floods := {}      # 물결의 종류(Pack.wave)마다 나온 수와, 거기서 주인공이 물린 수
 var _wave_at := 0
 var _bitten := 0.0
+var _free := "wise"
+var _moments := {}     # 거미와의 싸움에서 나온 순간(_mark_moments)마다의 수. 모든 판을 더한 것과, 이 판의 것
+var _now_ := {}
+var _seen_ := {}       # 방금까지의 거미와 묶인 사람들
+var _wait := 0.0       # 칠 수 없는 채로 지난 시간. 0.45초가 안 되는 틈은 잇달아 기다린 것으로 칩니다
+var _wait_most := 0.0
+var _open_for := 0.0
+var _noticed := {}
+var _bide := 0.0       # 다 베어 둔 고치의 곁에서 거미를 기다린 시간
+var _reasons := {}     # 틈이 난 까닭마다의 길이. 길이가 저마다 달라서, 길이로 까닭을 압니다
 
 
 func _ready() -> void:
@@ -33,6 +44,8 @@ func _ready() -> void:
 			_chase = true
 		elif arg == "--alone":
 			_alone = true
+		elif arg.begins_with("--free="):
+			_free = arg.trim_prefix("--free=")
 		elif arg.begins_with("--without="):
 			_lost = Array(arg.trim_prefix("--without=").split(","))
 	for card: String in Coach.CARDS:      # 처음 보는 예고에서 시간이 느려지는 안내를 끕니다
@@ -87,6 +100,10 @@ func _finish(index: int, sec := 240.0) -> bool:
 	var deaths := world.deaths
 	var from := world.clock
 	_hits = 0
+	_now_ = {}
+	_seen_ = {}
+	_wait = 0.0
+	_wait_most = 0.0
 	_mind = _fight
 	while world.fight == index and world.clock - from < sec and world.deaths == deaths and world.hero.alive():
 		await _frames(1)
@@ -96,8 +113,147 @@ func _finish(index: int, sec := 240.0) -> bool:
 	return world.fight > index or (world.hero.alive() and world.foes.is_empty())
 
 
+func _moment(id: String, much := 1.0) -> void:
+	_now_[id] = float(_now_.get(id, 0.0)) + much
+
+
+## 거미와의 싸움에서 저마다의 몫이 나온 순간을 셉니다. 큰 틈은 매달린 것을 떨어뜨림(flip), 부른 리드(call), 불에 날뜀(panic), 새총(stone), 박힌 다리(stuck), 헛디딤(tangle), 찌르기(probe)입니다.
+func _mark_moments() -> void:
+	if _reasons.is_empty():
+		_reasons = {"call": float(Rules.REED.open) * float(Rules.SPIDER.sober), "tangle": Rules.SPIDER_MOVES.pounce.tangle, "lash": Rules.SPIDER.snare, "panic": Rules.SPIDER.panic, "stone": Rules.POD.open}
+	var spider := _spider()
+	if spider == null:
+		return
+	var dt := get_process_delta_time()
+	var was: Dictionary = _seen_
+	var now := {"state": spider.state, "gap": spider.gap, "angry": spider.angry, "bound": world.party.people().filter(world.party.bound), "stage": world.hero.stage if world.hero.state == "attack" else -1, "hps": {}}
+	for mate in world.party.mates:
+		now.hps[mate] = mate.hp
+	var hero := world.hero
+	if was.is_empty():
+		_seen_ = now
+		return
+	if now.state != was.state:
+		match now.state:
+			"tumble":
+				_moment("flip")
+			"reel":
+				_moment(_why(spider.gap_full))
+			"rest" when spider.gap > 0.0:
+				_moment("stuck" if spider.move == "stab" else "tangle")
+	elif now.gap > float(was.gap) + 0.2 and now.state != "flip":
+		_moment("probe")
+	for who: Node2D in now.bound:
+		if who not in was.bound:
+			_moment("bind_hero" if who == hero else "bind_mate")
+	for who: Node2D in was.bound:
+		if who not in now.bound and who != hero and (who as Fellow).hp >= float(was.hps[who]):      # 맞지 않고 풀려났습니다
+			_moment("rescue")
+	if now.stage == 3 and was.stage != 3 and spider.gap > 0.0:
+		_moment("combo")
+	var closed := spider.alive() and not spider.can_be_hit()
+	if closed:
+		_wait += dt
+		_open_for = 0.0
+		_wait_most = maxf(_wait_most, _wait)
+	else:
+		_open_for += dt
+		if _open_for > 0.45:
+			_wait = 0.0
+	if now.gap > 0.0:
+		_moment("open_sec", dt)
+	_now_.freed = 3.0 - _closed_pods().size()
+	if hero.hp < float(was.get("hp", hero.hp)) and _pod_near(150.0):
+		_moment("hit_at_pod")
+	now.hp = hero.hp
+	_seen_ = now
+
+
+func _pod_near(far: float) -> bool:
+	return _closed_pods().any(func(pod: Pod) -> bool: return Rules.span(pod.position - world.hero.position) < far)
+
+
+## 아직 고블린이 들어 있는 고치들.
+func _closed_pods() -> Array:
+	return world.drama._pods.values().filter(func(pod: Pod) -> bool: return not pod.empty and not pod.broken and pod != world.drama._pods.load) if world.drama is Grove else []
+
+
+## 봇이 지금 구하러 갈 고치. 없으면 null.
+func _pod_to_free() -> Pod:
+	var spider := _spider()
+	if _free == "never" or spider == null or world.party.mates.any(func(mate: Fellow) -> bool: return mate.mode == "down" and mate.id not in _lost):
+		return null
+	var hero := world.hero
+	var best: Pod
+	var least := INF
+	for pod: Pod in _closed_pods():
+		var far := Rules.span(pod.position - hero.position)
+		if far < least:
+			least = far
+			best = pod
+	if best == null or _free == "first":
+		return best
+	return best if least < 520.0 and spider.gap <= 0.3 else null
+
+
+## 지금 pod 를 열면 거미가 떨어지거나 다리가 감기는지. 때를 보는 봇은 한 번만 더 베면 열릴 만큼 베어 두고, 거미가 달려올 때까지 곁에서 기다립니다.
+func _ripe(pod: Pod) -> bool:
+	if _free != "wise" or pod.left > (10.0 if world.hero.held == "sword" else 34.0):
+		_bide = 0.0
+		return true
+	_bide += get_process_delta_time()
+	var spider := _spider()
+	return _bide > 5.0 or spider.aloft() or (spider._high <= 0.0 and Rules.span(pod.position - spider.position) < float(Rules.SPIDER.lash) - 20.0)
+
+
+## 틈의 길이로 본 까닭.
+func _why(long: float) -> String:
+	for id: String in _reasons:
+		if absf(long - float(_reasons[id])) < 0.03:
+			return id
+	return "other"
+
+
+## 봇이 구하러 갈, 거미줄에 묶인 동료. 묶일 때마다 한 번, 알아차렸는지 정합니다. 없으면 null.
+func _bound_mate() -> Fellow:
+	var best: Fellow
+	for mate in world.party.mates:
+		if not world.party.bound(mate):
+			_noticed.erase(mate)
+			continue
+		if not _noticed.has(mate):
+			_noticed[mate] = randf() >= _slip
+		if _noticed[mate] and Rules.span(mate.position - world.hero.position) < 460.0:
+			best = mate
+	return best
+
+
+func _fight(dt: float) -> Vector2:
+	var hero := world.hero
+	var goal: Node2D
+	if world.fight == 2 and world.fighting and hero.alive() and hero.state != "bound":
+		goal = _bound_mate()
+		if goal == null:
+			goal = _pod_to_free()
+	if goal == null:
+		return super(dt)
+	_call_in -= dt
+	_heed()
+	if _in_danger(hero.position, 0.0):
+		return _flee()
+	var to := goal.position - hero.position
+	if Rules.span(to) < (104.0 if hero.held == "sword" else 150.0):
+		if _tap <= 0.0 and not _coming(hero.position) and (goal is not Pod or _ripe(goal)):
+			_tap = 0.1 if _slip == 0.0 else 0.22
+			hero.press("attack")
+		return to.normalized() * 0.01
+	var way := _way(goal.position)
+	return Vector2.ZERO if _in_danger(hero.position + way * 20.0, 14.0) else way
+
+
 ## 물결의 종류마다 나온 수와 거기서 물린 수, 그리고 구경꾼 고블린이 하는 일을 셉니다.
 func _tally() -> void:
+	_mark_moments()
 	var pack: Pack = world.party.pack
 	if pack._waves != _wave_at:
 		_wave_at = pack._waves
@@ -321,6 +477,9 @@ func _part_measure() -> void:
 			var hits := []
 			var left := []
 			var tables := {}
+			var waits := []
+			var freed := []
+			_moments.clear()
 			_pranks.clear()
 			_pranked.clear()
 			_floods.clear()
@@ -333,6 +492,13 @@ func _part_measure() -> void:
 				lost += 0 if won else 1
 				times.append(snappedf(world.clock - from, 0.1))
 				hits.append(_hits)
+				waits.append(snappedf(_wait_most, 0.1))
+				if index == 2:
+					freed.append(int(_now_.get("freed", 0)))
+				for id: String in _now_:
+					var row: Array = _moments.get_or_add(id, [0.0, 0])
+					row[0] += _now_[id]
+					row[1] += 1
 				left.append(0 if won else roundi(world.foes.reduce(func(sum: float, foe: Bandit) -> float: return sum + maxf(foe.hp, 0.0), 0.0)))
 				for what: String in ["dealt", "downs", "raised", "dragged", "struck"]:
 					var row: Dictionary = world.party.get(what)
@@ -346,8 +512,100 @@ func _part_measure() -> void:
 				print("  물결 %s" % [_floods])
 			if not _pranks.is_empty():
 				print("  고블린이 한 일 %s" % [_pranks])
+			if not _moments.is_empty():
+				print("  순간(한 판에 몇 번, 나온 판의 수) %s" % " ".join(_moments.keys().map(func(id: String) -> String: return "%s %.1f(%d)" % [id, _moments[id][0] / _tries, _moments[id][1]])))
+				print("  고치를 구하는 방법 %s  구한 수 %s  가장 오래 기다린 시간 %s" % [_free, freed, waits])
 			if _slip == 0.0 and not _alone:
 				_check("%s: 다 읽고 피하는 봇은 한 대도 맞지 않고 이긴다" % NAMES_[index], hits.max() == 0 and lost == 0)
+
+
+## 고치의 실과 거미의 실은 이어져 있다: 고치를 베면 거미가 알아채고, 매달려 있을 때 열면 떨어지고, 곁에 있을 때 열면 다리가 감기고, 거미가 그 위로 떨어지면 열립니다. 대검을 피하는 것과 칼의 넷째 단, 첫 거미줄도 봅니다.
+func _part_threads() -> void:
+	var hero := world.hero
+	for arm: String in ["sword", "great"]:
+		if not await _face_fight(2, arm):
+			return
+		await _until(func() -> bool: return world.fighting, 4.0)
+		var spider := _spider()
+		var grove := world.drama
+		var pods := _closed_pods()
+		var hold := func(at: Vector2) -> void:      # 거미를 at 에 세워 두고 아무것도 시키지 않습니다
+			spider._settle_down()
+			spider.position = world.settle(at)
+			spider.gap = 0.0
+			spider._pause = 9.0
+			spider._high = 0.0
+			spider.shaken = 0.0
+		var cut := func(pod: Pod) -> void:
+			hero.enter("idle")
+			hero.position = world.settle(pod.position + Vector2(-24, 46))
+			hero.facing = (pod.position - hero.position).normalized()
+			hero.safe = 9.0
+			hero.press("attack")
+		# 땅에 있을 때 베면 알아챕니다
+		hold.call(pods[0].position + Vector2(420, 330))
+		await _frames(2)
+		cut.call(pods[0])
+		var felt := await _until(func() -> bool: return pods[0].left < float(Rules.POD.tough), 2.0)
+		await _frames(2)
+		_check("%s: 고치를 베면 거미가 알아채고 주인공에게 온다 (%s)" % [arm, spider.next if spider.state == "idle" else spider.move], felt and spider.prey == hero and (spider.next if spider.state == "idle" else spider.move) in ["pounce", "drop"])
+		# 곁에 있을 때 열면 다리가 감깁니다
+		hold.call(pods[0].position + Vector2(120, 90))
+		pods[0].left = 1.0
+		await _frames(2)
+		cut.call(pods[0])
+		_check("%s: 고치가 열릴 때 곁에 있으면 다리가 감긴다" % arm, await _until(func() -> bool: return pods[0].empty and spider.state == "reel", 2.0) and spider.gap > 1.2)
+		await _frames(30)
+		await _shoot("threads_%s_lash" % arm)
+		# 매달려 있을 때 열면 떨어집니다. 멀리 있어도 됩니다
+		await _until(func() -> bool: return spider.gap <= 0.0, 4.0)
+		hold.call(pods[1].position + Vector2(-520, 420))
+		spider.prey = hero
+		spider._begin("drop")
+		pods[1].left = 1.0
+		await _until(func() -> bool: return spider.state == "hang", 3.0)
+		cut.call(pods[1])
+		_check("%s: 매달려 있을 때 고치가 열리면 떨어져 뒤집힌다" % arm, await _until(func() -> bool: return spider.state == "flip", 3.0) and pods[1].empty)
+		await _frames(30)
+		await _shoot("threads_%s_flip" % arm)
+		# 거미가 고치 위로 떨어지면 제 무게로 엽니다
+		await _until(func() -> bool: return spider.gap <= 0.0, 5.0)
+		hold.call(pods[2].position + Vector2(0, 30))
+		hero.position = world.settle(pods[2].position + Vector2(0, 40))
+		hero.safe = 9.0
+		spider.prey = hero
+		spider._begin("drop")
+		_check("%s: 고치 위로 떨어지면 고치가 열리고 거미가 감긴다" % arm, await _until(func() -> bool: return pods[2].empty and spider.state == "reel", 6.0))
+		_check("%s: 셋이 모두 나왔다" % arm, grove._out.size() == 3)
+		# 대검은 보고 피하고, 칼은 못 피합니다
+		var dodged := 0
+		for i in 12:
+			hold.call(Fight._point(world._data.fights[2].enemies[0].slice(1, 3)))
+			spider._wary_in = 0.0
+			hero.position = world.settle(spider.position + Vector2(-110, 30))
+			hero.facing = (spider.position - hero.position).normalized()
+			hero.safe = 2.0
+			await _until(func() -> bool: return hero.state != "attack", 2.0)
+			await _frames(45)      # 앞의 공격에 이어지지 않게 기다립니다
+			hero.position = world.settle(spider.position + Vector2(-110, 30))
+			hero.press("attack")
+			await _frames(6)
+			dodged += int(spider.state == "scuttle")
+			await _until(func() -> bool: return hero.state != "attack", 3.0)
+		_check("%s: 코앞에서 치켜든 것을 %d/12번 피한다" % [arm, dodged], dodged == 0 if arm == "sword" else dodged >= 6 and dodged < 12)
+	# 동료 하나를 묶을 때까지는 거미줄을 아무도 못 피합니다
+	var bound := 0
+	for i in 6:
+		await _face_fight(2, "sword")
+		await _until(func() -> bool: return world.fighting, 4.0)
+		var spider := _spider()
+		hero.safe = 60.0
+		spider._shown_first = 1
+		var caught := await _until(func() -> bool:
+			hero.safe = 2.0
+			return world.party.mates.any(world.party.bound), 14.0)
+		bound += int(caught and not world.party.bound(hero))
+	_check("싸움을 시작해 14초 안에 동료 하나가 묶인다 (%d/6번)" % bound, bound >= 5)
 
 
 func _roll() -> void:

@@ -4,8 +4,11 @@ extends Beast
 ## 공격은 넷입니다: stab 앞다리로 잇달아 찍기(사이가 고르지 않음), spit 거미줄 뿜기(맞으면 묶임. world/webs.gd), pounce 한 줄로 기어 덮치기(묶였거나 떨어져 있는 사람), drop 실에 매달렸다가 떨어지기.
 ## scuttle 은 다치게 하지 않고 뒤로 돌아가는 것이고, 지나간 자리에 거미줄이 깔립니다.
 ## 크게 벨 틈(gap)은 넷이고 한 사람의 몫이 하나씩입니다: 마지막 찍기를 피하면 다리가 땅에 박히고, 등의 마른 잎에 불이 붙으면 날뛰고(주인공), 불려 온 리드가 앞다리를 치면 주저앉고(reel),
-## 매달려 있는 동안 에일라의 화살에 sturdy 만큼 다치면 떨어져 뒤집힙니다(flip. 칼이 가장 깊이 들어감). 토비는 묶인 사람을 풀어 줍니다.
-## 체력이 절반이 되면 몸을 세우고 울어(roar) 새끼들(spiderling.gd)을 부르고, 그 뒤로는 더 여러 번 찍고, 세 갈래로 뿜고, 세 번 잇달아 떨어집니다.
+## 매달려 있는 동안 에일라의 화살에 sturdy 만큼 다치면 떨어져 뒤집힙니다(flip. 칼이 가장 깊이 들어감). 묶은 사람을 덮치러 갔는데 누가 그새 풀어 주었으면, 제 거미줄에 엉켜 고꾸라집니다(tangle).
+## 고치의 실은 거미의 실과 이어져 있습니다(grove.gd 가 알려 줌). 땅에 있는 동안 고치를 베면 실이 울려 그 사람에게 바로 달려오고(feel), 고치가 열릴 때 가까이 있으면 튕긴 실에 다리가 감기고, 매달려 있으면 떨어집니다(lash).
+## 체력이 절반이 되면 몸을 세우고 울어(roar) 새끼들(spiderling.gd)을 부르고, 안개가 짙어지고 눈과 몸이 붉어집니다. 그 뒤로는 더 여러 번 찍고, 세 갈래로 뿜고, 세 번 잇달아 떨어집니다.
+## 눈이 좋아서, 틈이 아닐 때 대검을 크게 치켜들면 옆으로 돌아 피합니다(wary). 대검은 틈에 넣고, 빠른 칼은 아무 때나 들어갑니다.
+## 제 숲을 멀리 떠나지 않습니다(rules 의 roam). 밖으로 달아난 사람에게는 위에서 떨어지고, 실을 타고 숲으로 돌아갑니다.
 ## 상태: idle 걸으며 고름, warn 벼름, strike 침, hold 찍는 묶음의 사이, rest 친 뒤, scuttle 옆으로 돎, climb 실을 타고 오름, hang 매달려 따라감, tumble 화살에 떨어짐, flip 뒤집힘, right 도로 일어섬, reel 휘청임, roar 욺, dead 쓰러짐.
 ## 그림은 assets/characters/spider/<동작>.png(절반 크기로 그려 두 배로 키움)이고, 발의 자리(FOOT. 256 칸으로 넓혔을 때의 자리)는 여덟 발의 한가운데입니다.
 
@@ -34,6 +37,9 @@ const SEAT := 122.0          # 실이 붙은 꽁무니의 높이(발에서)
 const BROOD := 250.0         # 새끼들이 내려오는 자리까지의 거리
 const SHEER := 0.45          # 매달린 몸이 사람을 가릴 때 비치는 정도
 const NAMES := {"stab": "warn", "spit": "warn", "pounce": "warn"}
+const EYES := [[[93, 108], [100, 108]], [[109, 106], [115, 103]], [[117, 101]], [], [], [], [[75, 101]], [[77, 103], [83, 106]]]      # 줄(남, 남동, 동, 북동, 북, 북서, 서, 남서)마다 눈의 자리(192 칸의 px). 뒤에서는 보이지 않습니다
+const RED := Color("ff4a34")
+const RAGE := Color(1.34, 0.80, 0.74)      # 거세진 뒤의 몸빛
 ## 등의 이끼와 마른 잎에 불이 붙습니다(BodyFire 의 표와 같음). 끝의 값은 옆을 볼 때의 가로 자리입니다.
 const LEAVES := [
 	[[-0.20, 0.52, 0.10, 0.46, -0.20, -0.52], [0.20, 0.56, 0.11, 0.52, 0.20, -0.10], [0.0, 0.72, 0.09, 0.40, 0.0, -0.32]],
@@ -71,9 +77,36 @@ var _again := false          # 이어서 떨어지는 중인지(둘째부터는 
 var _fell := 0.0
 var _flips := 0              # 지금까지 화살에 떨어진 횟수
 var _panic_in := 0.0
+var _wary_in := 0.0
+var _eyed := false           # 지금 치켜든 대검을 이미 보았는지
 var _tied: Node2D            # 방금 거미줄로 묶은 사람. 쉬지 않고 바로 덮치러 갑니다
 var _trail := 0.0            # 걸으며 거미줄을 흘리기까지
 var _dust := 0.0
+var _home := Vector2.ZERO    # 처음 내려온 자리. 여기서 roam 넘게 떨어지면 돌아갑니다
+var _homing := false         # 실에 매달려 돌아가는 중인지
+var _rung: Node2D            # 고치를 베어 실을 울린 사람
+var _prize: Node2D           # 묶여 있어서 덮치러 가는 사람
+var _snag := Snag.new()      # 제 실에 감겼을 때 다리에 엉킨 거미줄
+var _taught := false         # 이 싸움에서 동료를 묶은 적이 있는지
+var _sure := false           # 이번에 뿜는 거미줄이 동료를 노리고, 아무도 못 피하는 것인지. 동료 하나를 묶을 때까지 그래서, 구하는 순간이 싸움마다 한 번은 나옵니다
+
+
+## 다리에 엉킨 거미줄. 감겨 있는 동안만 보이고, 버둥거릴 때마다 흔들립니다. 그림은 바닥에 깔리는 것과 같습니다.
+class Snag extends Node2D:
+	const AT := [[-54.0, -16.0, 0], [50.0, -22.0, 1], [-8.0, 14.0, 2]]      # 다리의 자리(발에서)와 모양
+	var t := 0.0
+
+	func _process(dt: float) -> void:
+		if visible:
+			t += dt
+			queue_redraw()
+
+	func _draw() -> void:
+		var side := Vector2(Webs.FLOOR.get_width() / float(Webs.LOOKS), Webs.FLOOR.get_height())
+		var grown := minf(0.55 + t * 4.0, 1.0)      # 튕긴 실이 감기며 펴집니다
+		for i in AT.size():
+			var at := Vector2(AT[i][0], AT[i][1]) + Vector2(roundf(sin(t * 17.0 + i * 2.1)), roundf(cos(t * 21.0 + i))) * 2.0
+			draw_texture_rect_region(Webs.FLOOR, Rect2(at - side * grown * 0.5, side * grown), Rect2(Vector2(side.x * float(AT[i][2]), 0), side), Color(1, 1, 1, 0.92))
 
 
 func setup(world_: Fight, kind_: String) -> void:
@@ -89,6 +122,9 @@ func setup(world_: Fight, kind_: String) -> void:
 	figure.zoom = ZOOM
 	figure.foot = FOOT
 	figure.setup("spider", true)
+	_snag.visible = false
+	add_child(_snag)
+	_home = position
 	_breath = fmod(position.x * 0.011, 1.6)
 	_spin = 1.0 if fmod(position.x * 0.37, 1.0) < 0.5 else -1.0
 	for arg in OS.get_cmdline_user_args():
@@ -136,13 +172,21 @@ func deed() -> String:
 	return move
 
 
-## 거미줄은 옆에서 날아와, 동료들이 잘 피하지 못합니다.
+## 거미줄은 옆에서 날아와, 동료들이 잘 피하지 못합니다. 하나를 묶을 때까지는 아무도 못 봅니다.
 func sly() -> float:
+	if _sure and move == "spit":
+		return 0.0
 	return _now().get("sly", 1.0) if move != "" else 1.0
+
+
+## 묶인 사람을 덮치려고 웅크리고 있는지. 고블린들이 이때를 노려 돌멩이를 쏩니다.
+func lurks() -> bool:
+	return state == "warn" and move == "pounce" and _prize != null
 
 
 ## 뿜은 거미줄이 who 를 묶었습니다.
 func caught(who: Node2D) -> void:
+	_taught = _taught or who != world.hero
 	if only != "" or _tied != null and world.party.bound(_tied):
 		return
 	_tied = who
@@ -150,6 +194,52 @@ func caught(who: Node2D) -> void:
 		_rest_for = minf(_rest_for, t + 0.1)
 	elif state == "idle":
 		_settle_down()
+
+
+## who 가 고치를 베어 실이 울렸습니다. 땅에 있으면 하던 것을 마치는 대로 그리로 갑니다. 제 실에 매달려 있거나 틈이 난 동안에는 모릅니다.
+func feel(who: Node2D) -> void:
+	if only != "" or not awake or gap > 0.0 or _falls > 0 or state not in ["idle", "warn", "strike", "hold", "rest", "scuttle"]:
+		return
+	_rung = who
+	_call("elf", "ring", FellowElf.CRIES.ring, 60.0)
+	if state == "rest":
+		_rest_for = minf(_rest_for, t + 0.12)
+	elif state in ["idle", "scuttle"]:
+		_settle_down()
+
+
+## at 의 고치가 열려 팽팽하던 실이 튕겼습니다. 매달려 있었으면 떨어져 뒤집히고, 가까이 있었으면 다리가 감겨 고꾸라집니다. 그렇게 되었으면 true.
+func lash(at: Vector2) -> bool:
+	if aloft():
+		return shoot_down(INF, (position - at).normalized())
+	if not alive() or not awake or _high > 0.0 or state in ["flip", "tumble", "right", "roar"] or Rules.span(at - position) > float(rules.lash):
+		return false
+	_snarl_up(rules.snare)
+	return true
+
+
+## 제 실에 다리가 감겨 고꾸라집니다. sec 초 동안 틈입니다.
+func _snarl_up(sec: float) -> void:
+	_prize = null
+	_rung = null
+	_beats.clear()
+	_spots.clear()
+	_falls = 0
+	super.open_up(sec, true, Vector2.ZERO)
+	_snag.t = 0.0
+	_snag.visible = true
+	world.quake(position, 7.0)
+	world.dust(position, 10)
+	world.party.webs.snap(position + Vector2(0, -40))
+	_sound("spider_hurt", "brute_grunt", -3.0)
+	_call("reed", "snarl", FellowReed.CRIES.snarl, 5.0)
+
+
+## 동료가 한마디로 알려 줍니다. 주저앉았거나 묶여 있으면 말하지 않습니다.
+func _call(id: String, key: String, lines: Array, every: float) -> void:
+	var mate := world.party.mate_of(id)
+	if mate != null and world.party.up(mate) and not world.party.bound(mate):
+		world.party.shout(mate, key, lines, every)
 
 
 func _now() -> Dictionary:
@@ -238,6 +328,11 @@ func marks() -> Array[Dictionary]:
 
 func take(damage: float, way: Vector2, push: float, heavy: bool) -> void:
 	_blink = 0.8 if gap > 0.0 else 0.4
+	if heavy and gap > 0.0 and world.hero.held == "sword":      # 네 단을 다 이은 칼이 벌어진 마디에 깊이 박힙니다
+		damage *= float(rules.finish)
+		world.splash(position + Vector2(0, -core), way, 22, 1.4, Webs.WHITE)
+		world.freeze(0.09)
+		_call("reed", "finish", FellowReed.CRIES.finish, 60.0)
 	super(damage, way, push, heavy)
 
 
@@ -251,6 +346,9 @@ func fall(way: Vector2, push: float) -> void:
 	world.party.webs.hush(self)
 	_sound("spider_die", "brute_groan", -2.0)
 	world.shake(5.0)
+	if world.mist:      # 짙던 안개가 걷힙니다
+		world.mist.eyes(self, [])
+		world.mist.turn(-1.0, 3.0)
 	for foe in world.foes.duplicate():      # 어미를 잃은 새끼들은 흩어집니다
 		if foe is Spiderling:
 			(foe as Spiderling).scatter()
@@ -261,6 +359,8 @@ func open_up(sec: float, stun: bool, way: Vector2) -> void:
 	if stun:
 		_beats.clear()
 		_spots.clear()
+		_falls = 0
+		_rung = null
 		_sound("spider_hurt", "brute_grunt", -3.0)
 
 
@@ -283,6 +383,7 @@ func shoot_down(damage: float, way: Vector2) -> bool:
 	shaken = 0.0
 	_flips += 1
 	locked = false
+	_homing = false
 	_falls = 0
 	_fell = _high
 	position = world.settle(position)
@@ -306,9 +407,14 @@ func _rage() -> void:
 	locked = false
 	_pause = 0.2
 	next = ""
+	_falls = 0
 	enter("roar")
 	_sound("spider_cry", "brute_roar", -1.0)
 	world.shake(7.0)
+	if world.mist:
+		world.mist.turn(rules.murk, 1.4)
+	for i: int in rules.burst:
+		world.party.webs.lay(position + Rules.screen(Vector2.from_angle(TAU * (i + 0.5) / int(rules.burst))) * 200.0)
 
 
 ## 새끼들이 둘레에 내려옵니다. 걸을 수 있는 자리만 고릅니다.
@@ -332,6 +438,8 @@ func _drop_late() -> float:
 
 func _live(dt: float) -> void:
 	_panic_in = maxf(0.0, _panic_in - dt)
+	_wary_in = maxf(0.0, _wary_in - dt)
+	_mind_blade()
 	match state:
 		"idle":
 			if awake and prey != null:
@@ -347,7 +455,10 @@ func _live(dt: float) -> void:
 				_raise_leg()
 		"rest":
 			if t >= _rest_for:
-				_settle_down()
+				if move == "drop" and _falls > 0:      # 잇달아 떨어지는 사이입니다
+					enter("climb")
+				else:
+					_settle_down()
 		"scuttle":
 			_circle(dt)
 		"climb":
@@ -398,18 +509,45 @@ func _live(dt: float) -> void:
 		position = world.settle(position)
 
 
+## 코앞에서 대검을 새로 치켜드는 것을 보면, 닿기 전에 옆으로 돌아 등 뒤로 갑니다.
+func _mind_blade() -> void:
+	var hero := world.hero
+	if hero.state != "attack" or hero.held != "great" or hero.stage > 0:
+		_eyed = false
+		return
+	if _eyed:
+		return
+	_eyed = true
+	if only != "" or not awake or gap > 0.0 or _wary_in > 0.0 or _falls > 0 or state not in ["idle", "rest"]:
+		return
+	if Rules.span(hero.position - position) > 260.0 or Rules.ground(hero.facing).dot(Rules.ground(position - hero.position)) <= 0.0 or randf() > float(rules.wary[0]):
+		return
+	_wary_in = rules.wary[1]
+	_call("reed", "wary", FellowReed.CRIES.wary, 45.0)
+	prey = hero
+	_begin("scuttle")
+
+
 ## 하던 것을 마치고 다음을 고르러 갑니다. 방금 묶은 사람이 있으면 바로 덮칩니다.
 func _settle_down() -> void:
 	var span: Array = rules.hot_rest if angry else rules.rest
 	_pause = randf_range(span[0], span[1])
 	_walked = 0.0
 	next = ""
+	_sure = false
+	_prize = null
 	prey = world.party.pick(self)
 	if _tied != null and world.party.bound(_tied) and world.party.up(_tied):
 		_pause = 0.0
 		next = "pounce"
 		prey = _tied
+		_prize = _tied
+	elif _rung != null and world.party.up(_rung):
+		_pause = 0.05
+		prey = _rung
+		next = "pounce" if _fits("pounce", Rules.span(prey.position - position)) else "drop"
 	_tied = null
+	_rung = null
 	enter("idle")
 
 
@@ -430,10 +568,14 @@ func _think(dt: float) -> void:
 	_pause -= dt
 	_trail -= dt
 	if _trail <= 0.0:
-		_trail = rules.trail
+		_trail = rules.hot_trail if angry else rules.trail
 		world.party.webs.lay(position)
+	if next == "" and only == "" and _strayed(position):
+		_go_home()
+		return
 	if next == "":
 		next = _pick()
+		_sure = next == "spit" and not _taught and only == ""
 		if next in ["pounce", "drop", "spit"]:
 			prey = _whom(next)
 	var to := prey.position - position
@@ -443,14 +585,40 @@ func _think(dt: float) -> void:
 		_begin(next)
 		return
 	_walked += dt
+	var out := only == "" and _strayed(prey.position)      # 숲 밖에 있는 사람은 숲의 끝까지만 쫓습니다
 	if d > radius + 74.0:
-		_walk(dt, prey.position, 1.0 if _pause <= 0.0 else 0.55)
+		_walk(dt, _within(prey.position, 0.94) if out else prey.position, 1.0 if _pause <= 0.0 else 0.55)
 	elif _pause > 0.0:      # 가까이 있으면 옆으로 슬슬 돕니다
 		_walk(dt, prey.position + Rules.screen(Rules.ground(-to).normalized().rotated(0.7 * _spin)) * (radius + 66.0), 0.5)
 	if _walked > rules.patience and _pause <= 0.0:
 		_walked = 0.0
-		if only == "":
+		if out and not _fits("pounce", d):
+			next = "drop"
+		elif only == "":
 			next = "pounce" if d > float(rules.close) else ["spit", "drop"].pick_random()
+
+
+## at 이 거미의 숲 바깥인지.
+func _strayed(at: Vector2) -> bool:
+	return Rules.span(at - _home) > float(rules.roam)
+
+
+## 숲의 한가운데에서 at 쪽으로, 숲의 끝까지의 part 만큼만 간 자리.
+func _within(at: Vector2, part: float) -> Vector2:
+	return _home + Rules.screen(Rules.ground(at - _home).limit_length(float(rules.roam) * part))
+
+
+## 실을 타고 올라 숲으로 돌아갑니다. 내려올 자리에도 붉은 동그라미가 보입니다.
+func _go_home() -> void:
+	move = "drop"
+	_homing = true
+	_again = false
+	_falls = 1
+	_under.clear()
+	shaken = 0.0
+	locked = false
+	enter("climb")
+	_sound("spider_hiss", "warn", -4.0)
 
 
 ## 다음에 할 것. 묶인 사람이 있으면 덮치고, 아니면 거리를 보고 고릅니다. 방금 한 것은 잘 고르지 않습니다.
@@ -489,6 +657,8 @@ func _whom(id: String) -> Node2D:
 			worth -= 900.0
 		if who == hunted:
 			worth -= hunts * 110.0
+		if _sure and id == "spit" and who == world.hero:
+			worth -= 5000.0
 		if id == "pounce" and Rules.span(who.position - position) > float(Rules.SPIDER_MOVES.pounce.far) - 40.0:
 			worth -= 300.0
 		if worth > most:
@@ -536,6 +706,10 @@ func _begin(id: String) -> void:
 	_bitten.clear()
 	_under.clear()
 	_again = false
+	if id != "pounce":
+		_prize = null
+	elif world.party.bound(prey):
+		_prize = prey
 	match id:
 		"stab":
 			_beats = (_now().hot_beats if angry else _now().beats).pick_random().duplicate()
@@ -717,7 +891,10 @@ func _run(dt: float) -> void:
 		_dust = 0.06
 		world.dust(position - facing * 30.0, 4)
 	if _ran >= _far - 1.0:
-		_rest(now.rest)
+		if _prize != null and not _bitten.has(_prize):      # 묶어 둔 사람을 덮치려다 헛물켰습니다. 풀어 준 사람의 몫입니다
+			_snarl_up(now.tangle)
+		else:
+			_rest(now.rest)
 
 
 # --- 옆으로 돌기 ---
@@ -769,19 +946,31 @@ func _climb() -> void:
 func _hang(dt: float) -> void:
 	var now := _now()
 	_high = float(now.high) + 5.0 * sin(t * 3.4)
+	if _homing:      # 일행이 있는 쪽으로 조금 치우쳐 내려앉습니다
+		var way := Rules.ground(_within(prey.position if prey != null else _home, 0.45) - position)
+		position += Rules.screen(way.limit_length(float(now.chase) * 1.7 * dt))
+		if way.length() < 26.0 and t > 0.3:
+			_homing = false
+			_fix_fall()
+		return
 	if not world.party.up(prey):
 		prey = _whom("drop")
 		if prey == null:
 			return
 	var to := Rules.ground(prey.position - position)
 	position += Rules.screen(to.limit_length(float(now.chase) * dt))
-	if t < _time("follow") or (to.length() > 26.0 and t < _time("follow") + 1.0):
+	if t < _time("follow") or (to.length() > 26.0 and t < _time("follow") + float(now.late[0])):
 		return
-	if t < _time("follow") + 1.6 and not world.party.clear_of(self, prey, float(now.freeze) + float(now.fall)):
+	if t < _time("follow") + float(now.late[1]) and not world.party.clear_of(self, prey, float(now.freeze) + float(now.fall)):
 		return
-	position = world.settle(position)
 	_under.append(prey)
-	_warn = now.freeze
+	_fix_fall()
+
+
+## 떨어질 자리를 굳힙니다.
+func _fix_fall() -> void:
+	position = world.settle(position)
+	_warn = _now().freeze
 	enter("warn")
 	locked = true
 	Sound.play("warn", -3.0, 0.05)
@@ -800,12 +989,15 @@ func _plunge() -> void:
 	world.chips(position, 14, 1.0)
 	world.smash(position, now.radius, facing)
 	_sound("spider_land", "flail_land", -1.0)
+	world.drama.crushed(position, now.radius)
+	if state != "strike":      # 제 무게로 고치를 터뜨려, 튕긴 실에 감겼습니다
+		return
 	if _falls > 0:
 		_again = true
 		prey = _whom("drop")
 		hunted = prey
 		world.party.note(world.party.aimed, world.party.name_of(prey))
-		enter("climb")
+		_rest(now.again.stay)
 		return
 	_rest(now.rest)
 
@@ -824,6 +1016,9 @@ func _stabs() -> String:
 func _show(moved: float) -> void:
 	if _dizzy:
 		_dizzy.follow(head * 0.86, gap if state == "reel" else 0.0, get_process_delta_time())
+	if _snag.visible and (state != "reel" or gap <= 0.12):      # 실을 끊고 일어섭니다
+		_snag.visible = false
+		world.party.webs.snap(position + Vector2(0, -24))
 	figure.position.x = 0.0
 	match state:
 		"warn":
@@ -877,7 +1072,21 @@ func _show(moved: float) -> void:
 			_crawl(moved, 1.0)
 	if state != "dead":
 		figure.modulate.a = move_toward(figure.modulate.a, SHEER if _covers() else 1.0, 5.0 * get_process_delta_time())
+		if angry:
+			_burn_red()
 	queue_redraw()
+
+
+## 거세진 뒤의 붉은 몸과, 안개 너머에서도 보이는 붉은 눈.
+func _burn_red() -> void:
+	var glow := RAGE.lerp(Color.WHITE, 0.24 + 0.24 * sin(world.clock * 5.0))
+	figure.modulate = Color(glow, figure.modulate.a)
+	if world.mist:
+		var spots := []
+		if state in ["idle", "warn", "hold", "rest", "scuttle"] and _high <= 0.0:
+			for at: Array in EYES[figure.shown[1]]:
+				spots.append(Vector2(float(at[0]) - 96.0, float(at[1]) - 116.0) * ZOOM + figure.position)
+		world.mist.eyes(self, spots, RED)
 
 
 ## 매달린 몸이 뒤에 선 사람을 가리는지. 그동안에는 비쳐 보입니다.

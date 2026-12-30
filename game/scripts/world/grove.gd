@@ -3,6 +3,7 @@ extends Sack
 ## 감자 자루 이야기의 뒷부분인 거미의 숲(red_forest 의 셋째 싸움)입니다. 앞부분과 고블린 셋, 감자 자루는 바탕(sack.gd)에 있고, 자리와 대사는 tools/art/red_fights.py 의 COCOON, FAIR 입니다.
 ## cocoon 거미의 숲에 들어서면: 감자 자루와 고블린 셋이 거미줄에 감겨 나무에 매달려 있습니다(pod.gd). 읍! 으브브! 쉿, 위에 있어요. 땅에 그림자가 커지고 거미가 실을 타고 내려옵니다. 그대로 싸움이 이어집니다.
 ##        싸우는 동안 고치를 베어 주면 고블린이 떨어져 나와 거듭니다(값은 Rules.POD). 새총 둘은 멀찍이서 거미의 눈에 돌멩이를 쏘아 잠깐 휘청이게 하고, 단검 고블린은 자루를 주워 안고 토비의 뒤에 숨습니다.
+##        고치의 실은 거미의 실과 이어져 있습니다: 베면 거미가 알아채고 달려오고(Spider.feel), 열리는 순간 곁에 있거나 실에 매달려 있으면 걸려듭니다(Spider.lash). 거미가 고치 위로 떨어지면 제 무게로 끊습니다(crushed).
 ## fair   이긴 뒤: 아직 매달려 있는 고블린은 에일라가 화살로 내려 줍니다. 셋은 머리를 맞대고 쑥덕거리더니 자루를 들고 달아납니다. 넷이 어이없어하는데, 자루에 버섯을 한 아름 얹어 돌아와 내밉니다. "이제…… 공평하다."
 ## 고블린은 앞에서와 같이 싸우는 적이 아니라 벨 수도, 거미에게 맞지도 않습니다.
 
@@ -174,7 +175,32 @@ func struck(blow: Dictionary, fire := false) -> void:
 		world.splash(pod.middle(), way, 12, 0.9, Webs.EMBER if fire else Webs.WHITE)
 		world.freeze(0.04)
 		_noise("web_cut", -1.0, "cloth_wipe", 0.0)
+		var spider := _spider()
+		if spider != null:      # 실이 울려, 땅에 있는 거미가 압니다
+			spider.feel(hero)
 		if pod.cut(INF if fire else float(blow.damage), way):
+			_let_go(id, way)
+
+
+func targets() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	if beat == "" and world.fighting and world.fight == 2:
+		for id: String in GANG:
+			if not _pods[id].empty and not _pods[id].broken:
+				out.append(_pods[id].position)
+	return out
+
+
+## 거미가 고치 위로 떨어지면 제 무게로 실을 끊습니다. 고치 곁에서 떨어지게 꾀어도 됩니다.
+func crushed(at: Vector2, reach: float) -> void:
+	if beat != "" or not world.fighting:
+		return
+	for id: String in GANG:
+		var pod: Pod = _pods[id]
+		if not pod.empty and not pod.broken and Rules.span(pod.position - at) < reach + float(Rules.POD.body):
+			var way := (pod.position - at).normalized()
+			_noise("web_cut", 0.0, "cloth_wipe", 0.0)
+			pod.cut(INF, way)
 			_let_go(id, way)
 
 
@@ -198,6 +224,10 @@ func _let_go(id: String, way := Vector2.DOWN) -> void:
 		world.mist.lamp(one, _rules.cocoon.clear.goblin)
 	if id == "thief" and not (_pods.load as Pod).broken:      # 곁에 매달린 자루도 함께 떨어집니다
 		_drop_load()
+	var spider := _spider()
+	if spider != null and beat == "" and world.fighting and spider.lash(pod.position):      # 팽팽하던 실이 튕깁니다
+		world.freeze(0.08)
+		_noise("web_cut", 2.0, "cloth_wipe", 2.0)
 
 
 ## 실이 끊긴 자루가 땅에 떨어집니다.
@@ -273,13 +303,13 @@ func _sling(id: String, dt: float) -> void:
 			var far := gap > float(Rules.POD.far)
 			if job.s > 0.5 and (far or (gap < float(Rules.POD.shy) and not spider.overhead())):
 				_take_post(id, spider)
-			elif job.next <= 0.0 and not far and spider.opens() and not _out.values().any(func(other: Dictionary) -> bool: return other.do == "aim"):
+			elif job.next <= 0.0 and not far and _worth(spider, job.next) and not _out.values().any(func(other: Dictionary) -> bool: return other.do == "aim"):
 				_do(job, "aim")
 				_pose(one, "aim", 0, 6, 6.0 / Rules.POD.aim)
 				Sound.play("sling_pull", -6.0, 0.06)
 		"aim":
 			one.look_at_spot(spider.position)
-			if job.s >= float(Rules.POD.aim) and spider.opens():
+			if job.s >= float(Rules.POD.aim) and (spider.opens() or spider.aloft()):
 				_do(job, "loose")
 				job.next = float(Rules.POD.every)
 				for other: Dictionary in _out.values():      # 둘이 한꺼번에 쏘지 않고 번갈아 쏩니다
@@ -296,6 +326,11 @@ func _sling(id: String, dt: float) -> void:
 			if job.s > 0.5:
 				_free(one)
 				_do(job, "wait")
+
+
+## 지금 쏠 만한지. 거미가 실에 매달려 있거나 묶인 사람을 덮치려 웅크린 때를 기다리고, 한동안 그런 때가 없으면 아무 때나 쏩니다.
+func _worth(spider: Spider, late: float) -> bool:
+	return spider.aloft() or (spider.opens() and (late < -float(Rules.POD.bide) or spider.lurks()))
 
 
 func _do(job: Dictionary, what: String) -> void:
@@ -385,10 +420,14 @@ func _draw_stones() -> void:
 func _sting(stone: Dictionary) -> void:
 	var way: Vector2 = (stone.to - stone.from).normalized()
 	world.sparks(stone.to, way, 9, 1.0)
-	if not is_instance_valid(stone.at) or not (stone.at as Spider).opens():      # 날아가는 사이에 뒤집혔거나 뛰어올랐습니다
+	var spider: Spider = stone.at if is_instance_valid(stone.at) else null
+	if spider != null and spider.aloft():
+		spider.shoot_down(Rules.POD.jolt, way)
+	elif spider != null and spider.opens():
+		spider.open_up(Rules.POD.open, true, way)
+	else:      # 날아가는 사이에 뒤집혔거나 뛰어올랐습니다
 		Sound.play("pebble_hit", -6.0, 0.1)
 		return
-	(stone.at as Spider).open_up(Rules.POD.open, true, way)
 	Sound.play("stone_hit", 0.0, 0.06)
 	_shout(stone.by, "eye")
 
