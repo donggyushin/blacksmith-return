@@ -20,6 +20,8 @@ var flip := false
 var cover := false
 ## 창살처럼 틈으로 뒤가 보이는 것이나 바닥에 누운 납작한 것. 사람이 뒤에 있어도 비치게 하지 않고, 둥근 그림자도 깔지 않습니다(props.json 의 see).
 var see := false
+## 허공에 걸린 얇은 것(거미줄, 고치). 둥근 그림자를 깔지 않고, 사람이 그림의 네모 뒤에 들어서기만 하면 비칩니다. 실에 가려진 점만 세면 걸음마다 깜박입니다(props.json 의 hung).
+var hung := false
 ## 집처럼 밑자리가 네모난 것. 그늘은 땅의 그림에 구워 두었으므로 둥근 그림자를 깔지 않습니다(props.json 의 house).
 var house := false
 ## 우두머리의 철퇴에 맞으면 부서지는 나무 짐(props.json 의 breaks). 부수는 것은 Fight.smash 입니다.
@@ -45,6 +47,7 @@ func setup(kind_: String, at: Vector2, flip_: bool, bright := 1.0) -> void:
 	radius = row.radius
 	cover = row.get("cover", false)
 	see = row.get("see", false)
+	hung = row.get("hung", false)
 	house = row.get("house", false)
 	breaks = row.get("breaks", false)
 	_foot = Vector2(row.foot[0], row.foot[1])
@@ -82,7 +85,7 @@ func hides(at: Vector2) -> bool:
 		var p := Vector2i(at + point - position + _foot)
 		if flip:
 			p.x = _image.get_width() - 1 - p.x
-		if Rect2i(Vector2i.ZERO, _image.get_size()).has_point(p) and _image.get_pixelv(p).a > 0.5:
+		if Rect2i(Vector2i.ZERO, _image.get_size()).has_point(p) and (hung or _image.get_pixelv(p).a > 0.5):
 			covered += 1
 	return covered >= HIDDEN
 
@@ -202,7 +205,7 @@ func foot() -> Vector2:
 
 
 func _draw() -> void:
-	if see or house:
+	if see or house or hung:
 		return
 	var wide := _wide
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.4))
