@@ -34,7 +34,7 @@ func _ready() -> void:
 			var art: Texture2D = load(at) if ResourceLoader.exists(at) else null
 			if art == null:
 				wrong.append("그림이 없습니다: %s" % at)
-			elif Vector2i(art.get_size()) != Vector2i(240, 232):
+			elif Vector2i(art.get_size()) != Vector2i(120, 94):
 				wrong.append("그림의 크기가 다릅니다: %s %s" % [at, art.get_size()])
 			else:
 				pictures += 1
