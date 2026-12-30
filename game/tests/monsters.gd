@@ -925,8 +925,13 @@ func _make_film() -> void:
 				var image := get_viewport().get_texture().get_image()
 				if _near:
 					image = _crop(image)
-				image.save_png(_shots.path_join("%04d.png" % shot))
+				image.save_png(_shots.path_join("%04d%s.png" % [shot, _doing()]))
 		await _frames(1)
+
+
+## 찍은 파일의 이름 끝에 적을 것. 넷이 함께 싸우는 시험(allies.gd)이 씁니다.
+func _doing() -> String:
+	return ""
 
 
 ## 주인공과 적을 모두 담는 네모만 오립니다.

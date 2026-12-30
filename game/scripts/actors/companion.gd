@@ -34,6 +34,7 @@ const SHOWN_BOX := Rect2(-45, -121, 90, 116)      # SHOWN 의 점이 모두 드�
 const SOON := 0.4       # 주인공이 이만큼 뒤에 있을 자리를 보고 비켜섭니다
 const LEG := [0.1, 0.34, 0.24]      # 발을 내미는 시간, 건 뒤에 그대로 뻗고 있는 시간, 거두는 시간
 const GHOST := 0.2      # 치러 달려드는 자리마다 잔상이 남는 시간
+const GIANT := 200.0    # 키가 이보다 큰 적(큰 괴물)의 뒤에 서면 온몸이 가려집니다
 ## 칼집으로 치는 그림(strike.png)의 장: 치켜들기, 치기, 버티기, 거두기. [처음, 장 수]
 const STRIKE := {"raise": [0, 3], "hit": [3, 1], "hold": [4, 2], "back": [6, 2]}
 
@@ -450,7 +451,7 @@ func _give_up() -> void:
 	world.tandem.refund()
 
 
-## 칠 때 멈출 자리(적에게서 잰 거리). 주인공이 베러 들어올 길을 비워 두고 적의 옆구리 쪽에 섭니다. 달려온 쪽에서 가까운 옆을 고르고, 적을 몸으로 가리는 아래쪽은 되도록 피합니다.
+## 칠 때 멈출 자리(적에게서 잰 거리). 주인공이 베러 들어올 길을 비워 두고 적의 옆구리 쪽에 섭니다. 달려온 쪽에서 가까운 옆을 고릅니다.
 func _landing(foe: Bandit) -> Vector2:
 	var mine := Rules.ground(position - foe.position)
 	var lane := Rules.ground(world.hero.position - foe.position)
@@ -460,7 +461,7 @@ func _landing(foe: Bandit) -> Vector2:
 		var way := Vector2.from_angle(TAU * i / 16.0)
 		var off := Rules.screen(way) * _arm(foe)
 		var at := foe.position + off
-		var worth := -absf(mine.angle_to(way)) * 22.0 - maxf(0.0, way.y - 0.3) * 40.0
+		var worth := -absf(mine.angle_to(way)) * 22.0 - _hides(foe, way)
 		if lane.length() < 420.0:
 			worth -= maxf(0.0, 1.2 - absf(lane.angle_to(way))) * 90.0
 		worth -= maxf(0.0, 84.0 - Rules.span(at - world.hero.position)) * 2.0
@@ -473,6 +474,11 @@ func _landing(foe: Bandit) -> Vector2:
 			most = worth
 			best = off
 	return best
+
+
+## 적의 그쪽에 서면 가려지는 정도. 여느 적은 이쪽의 몸이 가리지 않게 아래쪽을, 아주 큰 적(GIANT)은 그 몸 뒤로 숨지 않게 위쪽을 피합니다.
+func _hides(foe: Bandit, way: Vector2) -> float:
+	return maxf(0.0, 0.15 - way.y) * 110.0 if foe.head > GIANT else maxf(0.0, way.y - 0.3) * 40.0
 
 
 ## 달려드는 동안 지나온 자리에 잔상을 남깁니다.

@@ -169,6 +169,11 @@ func lands(who: Node2D) -> float:
 	return left()
 
 
+## 달려오는 몸은 앞이 먼저 닿습니다.
+func nears(who: Node2D) -> float:
+	return maxf(0.0, lands(who) - ((float(_now().wide) * 0.5 + 12.0) / float(_now().speed) if move == "charge" else 0.0))
+
+
 func _now() -> Dictionary:
 	return Rules.BRUTE_MOVES[move]
 

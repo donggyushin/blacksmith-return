@@ -1,33 +1,48 @@
 class_name Fellow
 extends Companion
 ## 넷의 싸움에서 스스로 싸우는 동료의 공통(world/party.gd). 체력이 있고, 붉은 예고를 보고 비키고, 체력이 다하면 죽지 않고 주저앉습니다.
+## 리드와 에일라는 공격을 여러 단으로 이어 치고(_chain. 단의 표는 rules.gd 의 REED, ELF), 걸어서 비키기에 늦었으면 닿기 직전에 하던 것을 끊고 몸을 던져 피한 뒤(_evade) 바로 되받아칩니다.
 ## 사람마다의 싸움은 fellow_reed.gd(칼), fellow_elf.gd(활), fellow_priest.gd(약병)에 있습니다. 싸우지 않을 때는 발자취를 따라 저마다의 자리에서 흩어져 걷습니다(Party.spot).
 ## 동행(Companion)의 연출(go, pull, dash, join)과 부름(strike)은 그대로 받습니다. 값은 rules.gd 의 PARTY, REED, ELF, PRIEST 입니다.
 ## 그림은 assets/characters/<이름>/<동작>.png 입니다. 싸울 때 서 있는 그림(ready)과 달리는 그림(dash)이 없는 사람은 걸어 다닐 때의 것(idle, run)을 씁니다.
 
-## 동작마다 쓸 장 [처음, 장 수].
+const CUT := {"raise": [0, 1, 2], "hit": [3], "hold": [4, 5], "back": [6, 7]}
+const LOOSE := {"raise": [0, 1, 2, 3], "hit": [4], "hold": [5], "back": [6, 7]}
+const SLIP := {"raise": [0], "loop": [1, 2, 3], "back": [4, 5], "rise": [6, 7]}      # 박차고, 떠서 비켜나고, 낮게 내려앉아 미끄러지고, 되받아칠 것이 없으면 일어섭니다
+## 동작마다 쓸 장. hit 이 맞는(놓는) 순간입니다. 세 번 이어 찌르는 flurry 는 찌를 때마다의 장을 hit0, hit1, hit2 에 적습니다. 재주를 넘는 flip 은 장 수가 달라도 되도록 _shot 에서 셉니다.
 const ACTS := {
-	"slash": {"raise": [0, 3], "hit": [3, 1], "hold": [4, 2], "back": [6, 2]},
-	"thrust": {"raise": [0, 3], "hit": [3, 1], "hold": [4, 2], "back": [6, 2]},
-	"strike": {"raise": [0, 3], "hit": [3, 1], "hold": [4, 2], "back": [6, 2]},
-	"shoot": {"raise": [0, 4], "hit": [4, 1], "hold": [5, 1], "back": [6, 2]},
-	"toss": {"raise": [0, 3], "hit": [3, 1], "hold": [4, 2], "back": [6, 2]},
-	"hop": {"raise": [0, 1], "loop": [1, 3], "back": [4, 2]},
-	"bless": {"raise": [0, 3], "loop": [3, 5]},
-	"down": {"raise": [0, 5], "loop": [5, 3]},
+	"slash": CUT, "slash2": CUT, "lunge": CUT, "thrust": CUT, "strike": CUT, "strike2": CUT, "strike3": CUT, "toss": CUT,
+	"flurry": {"raise": [0, 1], "hit0": [2, 3], "hit1": [4, 5], "hit2": [2, 3], "hold": [5], "back": [6, 7]},
+	"shoot": LOOSE, "shoot2": LOOSE,
+	"volley": {"raise": [0, 1, 2, 3, 4], "hit": [5], "hold": [6, 7], "back": [8, 9]},
+	"dodge": SLIP, "dodge_sheathed": SLIP,
+	"flip": {"raise": [0], "loop": [1, 2, 3, 4, 5], "back": [6, 7]},
+	"hop": {"raise": [0], "loop": [1, 2, 3], "back": [4, 5]},
+	"bless": {"raise": [0, 1, 2], "loop": [3, 4, 5, 6, 7]},
+	"down": {"raise": [0, 1, 2, 3, 4], "loop": [5, 6, 7]},
+}
+## 그림이 아직 없는 동작 대신 그릴 [시트, 장]. 그 이름의 시트가 들어오면 저절로 바뀝니다.
+const SPARE := {
+	"slash2": ["slash", CUT], "lunge": ["thrust", CUT], "strike2": ["strike", CUT], "strike3": ["strike", CUT],
+	"flurry": ["thrust", {"raise": [0, 1, 2], "hit0": [3, 2], "hit1": [3, 2], "hit2": [3, 2], "hold": [4], "back": [6, 7]}],
+	"dodge": ["dash", SLIP], "dodge_sheathed": ["run", SLIP],
+	"shoot2": ["shoot", LOOSE], "volley": ["hop", {"raise": [0, 1, 2], "hit": [2], "hold": [3], "back": [4, 5]}], "flip": ["hop", {"raise": [0], "loop": [1, 2, 3], "back": [4, 5]}],
 }
 const READY_FPS := 6.0
 const RISE := 0.5         # 일어서는 시간
 const ROOM := 48.0        # 주인공과 이보다 가까우면 비켜섭니다
 const WIDE := 42.0        # 다른 동료와 이만큼은 떨어집니다
 const STILL := [Vector2.ZERO, 0.0]
+const STUCK := ["hurt", "down", "rise", "evade", "back", "hop"]      # 이 동안에는 몸을 던져 피하지 못합니다
+const LANDS := 0.62       # 몸을 던지는 시간 가운데 떠 있는 몫. 그동안 거의 다 옮겨 가고, 내려앉은 뒤에는 조금만 미끄러집니다
+const SETTLE := 0.14      # 내려앉은 자세에서 일어서는 시간
 const STAY := [3.2, 5.2]      # 멀찍이 서는 두 사람이 한자리에 머무는 시간. 지나면 조금 못한 자리라도 옮겨 섭니다
 
 var id := ""
 var rules: Dictionary
 var hp := 1.0
 var radius := 20.0
-## 지금 하는 동작. "" 이면 걷거나 서 있습니다. hurt 움찔함, down 주저앉음, rise 일어섬. 나머지는 사람마다의 것입니다.
+## 지금 하는 동작. "" 이면 걷거나 서 있습니다. hurt 움찔함, down 주저앉음, rise 일어섬, chain 이어 치는 중, evade 몸을 던져 피함, back 다 이은 뒤 한 걸음 물러남, settle 그 뒤에 일어섬. 나머지는 사람마다의 것입니다.
 var mode := ""
 var t := 0.0
 var safe := 0.0           # 맞지 않는 남은 시간
@@ -45,7 +60,14 @@ var _refuge := Vector2.INF      # 비켜서 갈 자리
 var _refuge_in := 0.0
 var _look_in := 0.0
 var _move_at := 0.0       # 이때(world.clock)가 지나면 자리를 옮깁니다
-var _done := false        # 이번 동작의 할 일(베기, 놓기, 던지기)을 했는지
+var _done := false        # 이번 동작의 할 일(놓기, 던지기)을 했는지
+var _mark: Bandit         # 맡은(겨누는) 적
+var _again := 1.0         # 다시 치기까지
+var _stage := 0           # 이어 치는 몇째 단인지
+var _hits := 0            # 이번 단에서 친 횟수
+var _closing := false     # 더 잇지 않고 거두는 중인지
+var _menace: Beast        # 지금 몸을 던져 피하는(막 피한) 공격의 주인
+var _evade_in := 0.0      # 다시 몸을 던져 피할 수 있을 때까지
 
 
 func setup(world_: Fight, who: String) -> void:
@@ -66,9 +88,17 @@ func place(at: Vector2, face: Vector2) -> void:
 	slide = Vector2.ZERO
 	_read.clear()
 	_refuge = Vector2.INF
+	_mark = null
+	_menace = null
+	_evade_in = 0.0
 	_flash = 0.0
 	figure.flash(0.0)
 	super(at, face)
+
+
+## 싸울 때 쓰는 그림들. 먼저 쓰일 것부터 적으면, 맵이 열린 뒤 하나씩 뒤에서 읽어 두어 처음 뜰 때 멈칫하지 않습니다(party.gd).
+func motions() -> Array:
+	return ["ready", "dash"] + _rows().map(func(row: Dictionary) -> String: return row.motion) + ([_slip()] if rules.has("evade") else []) + ["hurt", "down", "rise"]
 
 
 ## 서서 싸울 수 있는지. 주저앉은 동안에는 적도 노리지 않습니다.
@@ -104,7 +134,7 @@ func _thief() -> Goblin:
 
 ## 맞으면 true, 피했으면 false.
 func take(damage: float, way: Vector2, push: float) -> bool:
-	if not standing() or safe > 0.0 or _blow != "":      # 불려 와 틈을 내는 동안에는 맞지 않습니다
+	if not standing() or safe > 0.0 or _blow != "" or (mode == "evade" and t < rules.evade.safe):      # 불려 와 틈을 내는 동안과 몸을 던져 피하는 동안에는 맞지 않습니다
 		return false
 	hp = maxf(0.0, hp - damage)
 	safe = Rules.PARTY.safe
@@ -172,6 +202,8 @@ func step(dt: float) -> void:
 		position = world.settle(position + slide * dt)
 		slide *= exp(-Actor.SLIDE_DRAG * dt)
 	if staged != "":
+		if mode in ["chain", "evade", "back", "settle"]:      # 연출이 시작되면 하던 공격은 거기서 그칩니다
+			_free()
 		_fade_ghosts(dt)
 		figure.modulate.a = 1.0
 		figure.show_frame(staged, staged_frame, facing)
@@ -186,6 +218,7 @@ func step(dt: float) -> void:
 		_arms(_was_fighting)
 	_fade_ghosts(dt)
 	_watch_out(dt)
+	_evade(dt)
 	if mode == "":
 		var next := _fight(dt) if fights() else _stroll(dt)
 		if mode == "":      # 새 동작을 시작하지 않았으면 걷습니다
@@ -270,13 +303,14 @@ func _elbow(dt: float) -> void:
 
 # --- 예고를 보고 비키기 ---
 
-## 벼르기 시작한 괴물마다 한 번씩, 그 예고를 읽는지와 언제 비키기 시작하는지를 정합니다.
+## 벼르기 시작한 괴물마다 한 번씩, 그 예고를 읽는지와 언제 비키기 시작하는지, 몸을 던져 피한다면 닿기 몇 초 전인지(late), 걸어 나갈 시간이 있어도 그때까지 버틸지(nerve)를 정합니다.
 func _watch_out(dt: float) -> void:
 	var now := {}
 	for foe in world.foes:
 		if foe is Beast and foe.alive() and foe.warning():
 			var key := foe.get_instance_id()
-			now[key] = _read.get(key, {"foe": foe, "yes": randf() < Rules.PARTY.read, "in": randf_range(Rules.PARTY.react[0], Rules.PARTY.react[1])})
+			now[key] = _read.get(key, {"foe": foe, "yes": randf() < rules.get("read", Rules.PARTY.read), "in": randf_range(Rules.PARTY.react[0], Rules.PARTY.react[1]),
+					"late": randf_range(Rules.PARTY.late[0], Rules.PARTY.late[1]), "nerve": rules.has("evade") and randf() < Rules.PARTY.nerve})
 			now[key].in -= dt
 	_read = now
 
@@ -294,10 +328,27 @@ func _touched(marks: Array, at: Vector2, more: float) -> bool:
 	return marks.any(func(mark: Dictionary) -> bool: return Beast.covers(mark, at, radius * 0.5 + more))
 
 
+## 지금 선 자리에, 읽은 공격이 닿기까지 남은 시간. 없으면 INF.
+func _risk() -> float:
+	var least := INF
+	for one: Dictionary in _read.values():
+		if one.yes and one.in <= 0.0 and _touched((one.foe as Beast).marks(), position, 6.0):
+			least = minf(least, (one.foe as Beast).nears(self))
+	return least
+
+
+## 걸어 나가지 않고, 마지막 순간에 몸을 던질 셈으로 버티는 중인지.
+func _braves() -> bool:
+	return _read.values().all(func(one: Dictionary) -> bool:
+		if not one.yes or one.in > 0.0 or not _touched((one.foe as Beast).marks(), position, 10.0):
+			return true
+		return one.nerve and _evade_in <= maxf(0.0, (one.foe as Beast).nears(self) - one.late))
+
+
 ## 읽은 예고의 자리에 서 있으면, 가장 가까운 바깥쪽. 비킬 것이 없으면 ZERO.
 func _escape(dt: float) -> Vector2:
 	var marks := _heeded()
-	if marks.is_empty() or not _touched(marks, position, 10.0):
+	if marks.is_empty() or not _touched(marks, position, 10.0) or _braves():
 		_refuge = Vector2.INF
 		return Vector2.ZERO
 	_refuge_in -= dt
@@ -324,6 +375,185 @@ func _escape(dt: float) -> Vector2:
 	return (_refuge - position).normalized() if _refuge.distance_to(position) > 3.0 else Vector2.ZERO
 
 
+# --- 몸을 던져 피하기 ---
+
+## 읽은 공격이 곧 닿는데 아직 그 자리에 있으면, 하던 것을 끊고 몸을 던져 빠져나갑니다. 표에 evade 가 있는 사람만입니다.
+func _evade(dt: float) -> void:
+	_evade_in -= dt
+	if _evade_in > 0.0 or safe > 0.4 or not rules.has("evade") or mode in STUCK or not fights():      # 막 맞은 다음에는 어차피 잠깐 맞지 않습니다
+		return
+	for one: Dictionary in _read.values():
+		var foe: Beast = one.foe
+		if one.yes and one.in <= 0.0 and _touched(foe.marks(), position, 4.0) and foe.nears(self) <= one.late:
+			_menace = foe
+			_evade_in = rules.evade.every
+			if foe.position != position:      # 적을 보는 채로 비켜섭니다
+				facing = (foe.position - position).normalized()
+			_leap("evade", _way_clear())
+			return
+
+
+## to 로 몸을 던집니다. what 은 evade(피함)나 back(한 걸음 물러남)입니다.
+func _leap(what: String, to: Vector2) -> void:
+	_from = position
+	_to = to
+	_post = Vector2.INF
+	_refuge = Vector2.INF
+	_begin(what)
+	world.dust(position, 5)
+	Sound.play("roll", -10.0 if what == "evade" else -15.0, 0.12)
+
+
+## 몸을 던져 닿을 자리. 읽은 예고들의 바깥 가운데 가장 가까운 곳이고, 바깥이 없으면 그나마 나은 데입니다. 가는 길은 적의 몸 한가운데를 지나지 않습니다.
+func _way_clear() -> Vector2:
+	var marks := _heeded()
+	var best := position
+	var least := INF
+	for i in 16:
+		var way := Rules.screen(Vector2.from_angle(TAU * i / 16.0))
+		for x: float in [0.0, 0.5, 1.0]:
+			var far := lerpf(rules.evade.far[0], rules.evade.far[1], x)
+			var at := position + way * far
+			if not world.free_line(position, at):
+				break
+			var cost := far + maxf(0.0, 90.0 - Rules.span(at - world.hero.position)) * 1.2
+			if _touched(marks, at, 10.0):
+				cost += 500.0
+			for foe in world.foes:
+				if not _counts(foe) or foe.overhead():
+					continue
+				cost += maxf(0.0, foe.radius + 46.0 - Rules.span(at - foe.position)) * 3.0
+				if foe.solid and Rules.span(Geometry2D.get_closest_point_to_segment(foe.position, position, at) - foe.position) < foe.radius * 0.8:
+					cost += 160.0
+				if _behind(foe, at):
+					cost += 60.0
+			if cost < least:
+				least = cost
+				best = at
+	return best
+
+
+## at 이 아주 큰 적의 뒤라, 거기 선 사람이 그 몸에 가려지는지.
+static func _behind(foe: Bandit, at: Vector2) -> bool:
+	var off := foe.position - at
+	return foe.head > GIANT and off.y > 0.0 and off.y < foe.head * 0.8 and absf(off.x) < foe.radius * 1.4
+
+
+## 피한 다음에 할 일. 사람마다 적습니다.
+func _answer() -> void:
+	pass
+
+
+func _glide(dt: float) -> void:
+	var x := clampf(t / _leap_time(), 0.0, 1.0)
+	var up := minf(x / LANDS, 1.0)
+	position = world.settle(_from.lerp(_to, x * (2.0 - x)))
+	air = float(rules.evade.high) * 4.0 * up * (1.0 - up)
+	if mode == "evade":
+		_leave_ghost(dt)
+	if x < 1.0:
+		return
+	var fled := mode == "evade"
+	_free()
+	if not fled:
+		_menace = null
+	elif fights():
+		_answer()
+	if mode == "" and ACTS[_slip()].has("rise"):
+		_begin("settle")
+
+
+func _leap_time() -> float:
+	return float(rules.evade.time) * (1.0 if mode == "evade" else 0.85)
+
+
+# --- 이어 치기 ---
+
+## 이어 칠 단들(rules.gd 의 표).
+func _rows() -> Array:
+	return []
+
+
+func _row() -> Dictionary:
+	return _rows()[_stage]
+
+
+## stage 째 단을 칩니다. gone 은 앞의 자세에서 그대로 이어져, 이미 지난 것으로 치는 시간입니다.
+func _chain(stage: int, gone := 0.0) -> void:
+	_stage = stage
+	_hits = 0
+	_closing = false
+	_begin("chain")
+	t = gone
+
+
+## 한 장만큼 이어 칩니다. 겨누고 내딛는 것은 _drive, 맞는 순간은 _land, 다음 단을 고르는 것은 _follow_up, 다 치고 난 뒤는 _rest_up 이고 모두 사람마다 적습니다.
+func _carry_on(dt: float) -> void:
+	var row := _row()
+	var times: int = row.get("times", 1)
+	_drive(dt, row)
+	if mode != "chain":      # 칠 것이 없어 그만두었습니다
+		return
+	while _hits < times and t >= float(row.raise) + float(row.land) * _hits:
+		_hits += 1
+		_land(row)
+	var over := float(row.raise) + float(row.land) * times + float(row.hold)
+	if t >= over and not _closing:
+		var next := _follow_up() if fights() else -1
+		if next >= 0:
+			_chain(next)
+			return
+		_closing = true
+		if _hits > 0 and _step_back():
+			return
+	if t >= over + float(row.back):
+		_rest_up()
+
+
+## 더 칠 것이 없어 도중에 거둡니다. 아직 치지 않았으면 바로 풉니다.
+func _fold() -> void:
+	if _hits == 0:
+		_rest_up()
+		return
+	var row := _row()
+	t = float(row.raise) + float(row.land) * int(row.get("times", 1)) + float(row.hold)
+	_hits = 99
+	_closing = true
+
+
+func _drive(_dt: float, _now: Dictionary) -> void:
+	pass
+
+
+func _land(_now: Dictionary) -> void:
+	pass
+
+
+## 다음에 칠 단. 그치려면 -1.
+func _follow_up() -> int:
+	return -1
+
+
+## 다 이은 뒤, 거두는 대신 바로 한 걸음 물러섰으면 true. 물러서는 사람만 적습니다.
+func _step_back() -> bool:
+	return false
+
+
+func _rest_up() -> void:
+	_free()
+
+
+## 다음 단을 치는 동안 읽은 공격이 닿을지. 몸을 던져 피할 수 있으면 때린 다음에 피해도 됩니다.
+func _pressed(row: Dictionary) -> bool:
+	var time := float(row.raise) + float(row.land) * int(row.get("times", 1))
+	return _risk() < (time + float(Rules.PARTY.late[1]) + 0.04 if _evade_in <= time else time + float(row.hold) + 0.55)
+
+
+## 이미 사라진 적도 물어보므로 foe 의 갈래를 적지 않습니다.
+func _good(foe) -> bool:
+	return is_instance_valid(foe) and _counts(foe)
+
+
 # --- 싸우기 ---
 
 ## 싸우는 동안 다음에 갈 [쪽, 빠르기]. 비킬 것이 있으면 그것이 먼저이고, 나머지는 사람마다의 _plan 입니다.
@@ -345,7 +575,7 @@ func _plan(_dt: float) -> Array:
 
 
 ## 시작한 동작을 이어 갑니다.
-func _act(_dt: float) -> void:
+func _act(dt: float) -> void:
 	match mode:
 		"hurt":
 			if t >= Rules.PARTY.hurt:
@@ -355,6 +585,15 @@ func _act(_dt: float) -> void:
 		"rise":
 			if t >= RISE:
 				_free()
+		"chain":
+			_carry_on(dt)
+		"evade", "back":
+			_glide(dt)
+		"settle":
+			if t >= SETTLE:
+				_free()
+			elif _menace != null and is_instance_valid(_menace) and fights():      # 내려앉은 순간에는 아직 위험했더라도, 일어서는 동안 때를 봐서 되받아칩니다
+				_answer()
 
 
 ## 둘레의 자리 가운데 가장 나은 데로 옮겨 다닙니다(멀찍이 서는 두 사람). 지금 자리가 그만하면 움직이지 않되, 한자리에 오래(STAY) 서 있지는 않습니다.
@@ -394,6 +633,8 @@ func _worth(at: Vector2, foes: Array, marks: Array, seen: Rect2) -> float:
 		var d := Rules.span(at - foe.position)
 		least = minf(least, d)
 		out -= maxf(0.0, float(rules.near) - d) * (1.3 if (foe as Beast) != null and (foe as Beast).prey == self else 0.7)
+		if _behind(foe, at):
+			out -= 80.0
 	if least < INF:
 		out -= maxf(0.0, least - float(rules.far)) * 0.5
 	var off := Rules.span(at - world.hero.position)
@@ -410,10 +651,60 @@ func _worth(at: Vector2, foes: Array, marks: Array, seen: Rect2) -> float:
 
 # --- 보이기 ---
 
-## 한 동작의 부분(part)의 x(0~1)만큼 온 장을 그립니다.
+## 한 동작의 부분(part)의 x(0~1)만큼 온 장을 그립니다. 그 동작의 시트가 아직 없으면 SPARE 의 것으로 그립니다.
 func _shot(motion: String, part: String, x: float) -> void:
-	var span: Array = ACTS[motion][part]
-	figure.show_frame(motion, span[0] + clampi(int(x * span[1]), 0, span[1] - 1), facing)
+	var sheet := motion
+	var act: Dictionary = ACTS[motion]
+	var count := figure.columns(motion)
+	if count == 0 and SPARE.has(motion):
+		sheet = SPARE[motion][0]
+		act = SPARE[motion][1]
+	elif motion == "flip":      # 처음 한 장은 웅크림, 끝의 둘은 내려앉음, 나머지는 모두 공중입니다
+		act = {"raise": [0], "loop": range(1, count - 2), "back": [count - 2, count - 1]}
+	var frames: Array = act[part]
+	figure.show_frame(sheet, frames[clampi(int(x * frames.size()), 0, frames.size() - 1)], facing)
+
+
+## 이어 치는 단의 지금 장.
+func _show_chain() -> void:
+	var row := _row()
+	var times: int = row.get("times", 1)
+	var x := t
+	if x < row.raise:
+		_shot(row.motion, "raise", x / row.raise)
+		return
+	x -= row.raise
+	if x < row.land * times:
+		var i := int(x / row.land)
+		_shot(row.motion, "hit" if times == 1 else "hit%d" % i, x / row.land - i)
+		return
+	x -= row.land * times
+	if x < row.hold:
+		_shot(row.motion, "hold", x / row.hold)
+	else:
+		_shot(row.motion, "back", (x - row.hold) / row.back)
+
+
+## 몸을 던져 피하는 그림의 이름. 사람마다 적습니다.
+func _slip() -> String:
+	return "dodge"
+
+
+func _show_leap() -> void:
+	var x := clampf(t / _leap_time(), 0.0, 1.0)
+	if mode == "settle":
+		_shot(_slip(), "rise", t / SETTLE)
+	elif x < 0.1:
+		_shot(_slip(), "raise", 0.0)
+	elif x < LANDS:
+		_shot(_slip(), "loop", (x - 0.1) / (LANDS - 0.1))
+	else:
+		_shot(_slip(), "back", (x - LANDS) / (1.0 - LANDS))
+
+
+## 불려 와서 칠 때의 그림.
+func _summoned() -> String:
+	return "thrust"
 
 
 ## 젖히고(windup) 치고 버티고 거두는 동작의 지금 장. 시간들은 [젖히기, 치는 순간, 버티기, 거두기]입니다.
@@ -436,15 +727,19 @@ func _show() -> void:
 	if _blow != "" and _blow != "rush":
 		var spans := {"raise": Rules.CALL.windup, "hold": Rules.CALL.hold, "back": Rules.CALL.back}
 		var part := "hit" if _blow == "hold" and _blow_t < 0.05 else _blow
-		_shot("thrust", part, 0.0 if part == "hit" else _blow_t / float(spans[_blow]))
+		_shot(_summoned(), part, 0.0 if part == "hit" else _blow_t / float(spans[_blow]))
 	elif mode == "down" and t >= 0.5:
-		figure.show_frame("down", ACTS.down.loop[0] + int((t - 0.5) * 5.0) % int(ACTS.down.loop[1]), facing)
+		figure.show_frame("down", ACTS.down.loop[int((t - 0.5) * 5.0) % ACTS.down.loop.size()], facing)
 	elif mode == "down":
 		_shot("down", "raise", t / 0.5)
 	elif mode == "rise":
 		figure.show_frame("rise", int(t / RISE * figure.columns("rise")), facing)
 	elif mode == "hurt":
 		figure.show_frame("hurt", int(t / Rules.PARTY.hurt * figure.columns("hurt")), facing)
+	elif mode == "chain":
+		_show_chain()
+	elif mode in ["evade", "back", "settle"]:
+		_show_leap()
 	elif mode != "":
 		_show_act()
 	elif _speed > 12.0:

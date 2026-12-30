@@ -14,7 +14,6 @@ const HAND := 104.0      # 약병이 손을 떠나는 높이
 const CHEST := 70.0
 const PANIC := {"start": 3, "fps": 10.0}      # 달아나는 그림(panic)은 놀라는 석 장 뒤부터 되풀이합니다
 
-var _again := 5.0
 var _scared := 0.0
 var _dash_t := 0.0       # 달아나기 시작한 뒤의 시간
 var _whom: Node2D        # 약병을 받을 사람
@@ -174,4 +173,4 @@ func _show_act() -> void:
 	elif t < 0.3:
 		_shot("bless", "raise", t / 0.3)
 	else:
-		figure.show_frame("bless", ACTS.bless.loop[0] + int((t - 0.3) * 7.0) % int(ACTS.bless.loop[1]), facing)
+		figure.show_frame("bless", ACTS.bless.loop[int((t - 0.3) * 7.0) % ACTS.bless.loop.size()], facing)

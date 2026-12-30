@@ -9,10 +9,14 @@ extends "res://tests/monsters.gd"
 ## 5. help: 체력이 다하면 주저앉고, 곁에 서 있으면 일어서고, 그동안 맞으면 끊기고, 오래 두면 토비가 일으키고, 싸움이 끝나면 모두 일어선다
 ## 6. hints: 부르는 방법은 단단한 괴물 앞에서, 일으키는 방법은 동료가 처음 주저앉았을 때, 저마다 한 번만 알려 준다. 해내면 바로 닫힌다
 ## 7. brute, hornet: 공격마다 예고가 넉넉하고, 서 있으면 맞고 비켜서면 맞지 않는다. 바위에 들이받으면 휘청인다. 쏘이면 독이 든다
-## 8. bot: 다 읽고 피하는 봇은 한 대도 맞지 않는다
+## 8. chain: 리드(칼을 뽑고, 칼집째)와 에일라가 단을 차례로 이어 치고 단마다 닿는다. 적이 저를 노리면 하나나 둘에서 그치고, 치던 적이 쓰러지면 곁의 다른 적으로 잇거나 거둔다. 뛰어올라 쏜 화살 셋은 하늘의 서로 다른 셋에게 간다
+## 9. dodge: 하던 공격을 끊고 닿기 직전에 빠져나와 맞지 않고, 바로 되받아친다. 읽지 못한 것은 맞는다
+## 10. bot: 다 읽고 피하는 봇은 한 대도 맞지 않는다
 ##   --party=reed,priest    데려갈 사람을 고릅니다. --party 를 빼면 혼자입니다.
-##   --part=walk,reed,elf,priest,help,hints,brute,hornet,bot    그것만 봅니다.
-##   --film=brute,hornet    그 괴물들과 봇이 싸우는 것을 찍습니다(--shots 와 함께). --every, --sec, --stand, --near 는 monsters.gd 와 같습니다.
+##   --part=walk,reed,elf,priest,help,hints,brute,hornet,chain,dodge,bot    그것만 봅니다.
+##   --stages=reed    이어 치는 단과 회피를 하나씩 여덟 방향으로 찍습니다(--shots 와 함께). 단마다 그림 한 장이고, 줄은 방향, 칸은 때입니다. reed:sheathed 는 칼집째, elf 는 활. --cells=12 는 한 줄의 칸 수입니다.
+##   --part=tally --sec=60 --foes=brute    아무도 막지 않을 때 동료들이 1초에 얼마나 치는지와, 단마다 친 횟수, 피하고 맞은 횟수를 셉니다. 값을 고칠 때 봅니다.
+##   --film=brute,hornet    그 괴물들과 봇이 싸우는 것을 찍습니다(--shots 와 함께). --every, --sec, --stand, --near 는 monsters.gd 와 같고, --near=reed(elf, priest)는 그 사람의 둘레만 오려 찍습니다. 파일 이름의 끝이 그때 하던 동작입니다.
 ##   --part=bot --tries=6 --slip=0.35 --arm=sword    난이도를 잽니다(measure_party.sh). --foes 로 짝을 바꿉니다. 판마다 동료들이 준 피해, 주저앉은 횟수, 일으킨 횟수도 적습니다.
 
 const FOES := "brute,hornet,hornet,hornet,hornet"
@@ -22,17 +26,30 @@ const EDGE := [Vector2(450, 1175), Vector2(780, 1175)]         # 벽 앞이지�
 const NAMES := {"hero": "모루", "reed": "리드", "elf": "에일라", "priest": "토비"}
 
 var _call_in := 0.0
+var _stages := ""
+var _cells := 10
+var _beside := ""        # 그 사람의 둘레만 찍음(--near=reed)
 
 
 func _ready() -> void:
-	_parts = ["walk", "reed", "elf", "priest", "help", "hints", "brute", "hornet", "bot"]
+	_parts = ["walk", "reed", "elf", "priest", "help", "hints", "brute", "hornet", "chain", "dodge", "bot"]
 	_tries = 2
 	_read_args()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--stages="):
+			_stages = arg.trim_prefix("--stages=")
+		elif arg.begins_with("--cells="):
+			_cells = int(arg.trim_prefix("--cells="))
+		elif arg.begins_with("--near="):
+			_beside = arg.trim_prefix("--near=")
+			_near = true
 	if _fights.is_empty():
 		_fights.assign([FOES])
 	await _open("hornet")
 	if _film != "":
 		await _make_film()
+	elif _stages != "":
+		await _film_stages()
 	else:
 		for part in _parts:
 			await call("_part_" + part)
@@ -69,6 +86,28 @@ func _hold(foe: Beast) -> void:
 		(foe as Brute)._pause = 999.0
 	else:
 		(foe as Hornet)._again = 999.0
+
+
+## 하던 공격을 그치고 더 치지 않게 합니다. 주인공이 친 것만 셈할 때 씁니다.
+func _quiet(mate: Fellow) -> void:
+	mate._free()
+	mate._again = 999.0
+
+
+func _crop(image: Image) -> Image:
+	var mate := _mate(_beside)
+	if mate == null:
+		return super(image)
+	var at := world.get_viewport().get_canvas_transform() * mate.position
+	var size := Vector2i(360, 300)
+	return image.get_region(Rect2i((Vector2i(at) - Vector2i(180, 200)).clamp(Vector2i.ZERO, image.get_size() - size), size))
+
+
+func _doing() -> String:
+	var mate := _mate(_beside)
+	if mate == null:
+		return ""
+	return "_" + (mate._row().motion if mate.mode == "chain" else (mate.mode if mate.mode != "" else ("run" if mate._speed > 12.0 else "stand")))
 
 
 # --- 1. 함께 걷기 ---
@@ -135,7 +174,7 @@ func _part_reed() -> void:
 	var reeling: bool = await _until(func() -> bool: return brute.state == "reel", 3.0)
 	_check("괴물이 크게 휘청인다", reeling and brute.gap > float(Rules.REED.open) - 0.2 and not brute.tough())
 	var before := brute.hp
-	reed._again = 99.0
+	_quiet(reed)
 	await _cut(brute)
 	await _shoot("reed_open")
 	_check("틈에 베면 크게 들어간다 %.1f" % (before - brute.hp), before - brute.hp >= Rules.SWORD[0].damage * float(Rules.BRUTE.gap) - 0.1)
@@ -171,14 +210,14 @@ func _part_elf() -> void:
 	var hornet: Hornet = _beasts("hornet")[0]
 	_hold(hornet)
 	hero.safe = 99.0
-	await _until(func() -> bool: return elf.mode == "shoot", 4.0)
+	await _until(func() -> bool: return elf.mode == "chain", 4.0)
 	_check("나는 것을 먼저 겨눈다", elf._mark == hornet)
-	await _until(func() -> bool: return elf._done, 2.0)
+	await _until(func() -> bool: return elf._hits > 0, 2.0)
+	_quiet(elf)
 	await _frames(6)
 	await _shoot("elf_shoot")
 	var down: bool = await _until(func() -> bool: return hornet.state == "lie", 3.0)
 	_check("화살에 맞으면 땅에 떨어진다", down and hornet.can_be_hit())
-	elf._again = 99.0
 	var before := hornet.hp
 	await _cut(hornet)
 	await _shoot("elf_down")
@@ -485,7 +524,291 @@ func _part_hornet() -> void:
 		_check("내리꽂힌 뒤에는 낮게 떠 있어 벨 수 있다", hornet.can_be_hit())
 
 
-# --- 7. 봇 ---
+# --- 8. 이어 치기 ---
+
+## who 가 가만히 있는 적들을 치게 하고, 친 단의 이름을 차례대로 적습니다. 첫 단부터 다 이었거나 그칠 때까지입니다.
+func _watch_chain(mate: Fellow, sec: float) -> Array[String]:
+	var out: Array[String] = []
+	mate._again = 0.0
+	await _until(func() -> bool: return mate.mode == "chain", sec)
+	var stage := -1
+	for i in int(sec * 60.0):
+		if mate.mode != "chain":
+			break
+		if mate._stage != stage and mate._hits > 0:
+			stage = mate._stage
+			out.append(mate._row().motion)
+			await _shoot("chain_%s_%s" % [mate.id, out[-1]])
+		await _frames(1)
+	return out
+
+
+func _part_chain() -> void:
+	var hero := world.hero
+	var reed := _mate("reed") as FellowReed
+	var elf := _mate("elf") as FellowElf
+	if reed != null:
+		for bare: bool in [true, false]:
+			var rows: Array = Rules.REED.blade if bare else Rules.REED.scabbard
+			var names := rows.map(func(row: Dictionary) -> String: return row.motion)
+			var how := "칼을 뽑은 리드" if bare else "칼집째의 리드"
+			world._data.fights[0].sheathed = not bare
+			await _set_up("brute", "sword", [Vector2(200, 0)])
+			_only(["reed"])
+			var brute := _beasts("brute")[0]
+			_hold(brute)
+			brute.prey = hero      # 다른 사람을 노리고 있습니다
+			hero.safe = 999.0
+			reed._probe_in = 0.0 if bare else 99.0
+			await _until(func() -> bool: return reed._bare == bare and reed.mode == "", 2.0)
+			var before := brute.hp
+			var seen: Array[String] = await _watch_chain(reed, 6.0)
+			var most: float = rows.reduce(func(so_far: float, row: Dictionary) -> float: return so_far + float(row.damage) * int(row.get("times", 1)), 0.0)
+			_check("%s는 틈이 넉넉하면 끝까지 잇는다 %s" % [how, seen], seen == names)
+			_check("단마다 닿는다 %.1f" % (before - brute.hp), before - brute.hp > most * Rules.BRUTE.hide - 0.1)
+			if bare:
+				_check("마지막 단이 단단한 가죽에 작은 틈을 낸다", brute.gap > 0.0 and brute.gap_full == float(Rules.REED.wound) and brute.state != "reel")
+			_check("다 이은 뒤에는 한 걸음 물러난다", reed.mode == "back")
+			await _until(func() -> bool: return reed.mode == "", 1.0)
+			_check("그리고 숨을 고른다 %.1f초" % reed._again, reed._again > Rules.REED.every[0] - 0.5)
+			# 저를 노리면 일찍 그침
+			brute.gap = 0.0
+			brute.prey = reed
+			reed._probe_in = 99.0
+			var longest := 0
+			for i in 6:
+				await _until(func() -> bool: return reed.mode == "", 2.0)
+				longest = maxi(longest, (await _watch_chain(reed, 4.0)).size())
+			_check("적이 저를 노리면 하나나 둘에서 그친다 %d" % longest, longest in [1, 2])
+			# 치던 적이 쓰러짐
+			await _set_up("brute,brute", "sword", [Vector2(200, -46), Vector2(200, 74)])
+			_only(["reed"])
+			var two := _beasts("brute")
+			for one in two:
+				_hold(one)
+				one.prey = hero
+			hero.safe = 999.0
+			await _until(func() -> bool: return reed._bare == bare and reed.mode == "", 2.0)
+			reed._again = 0.0
+			await _until(func() -> bool: return reed.mode == "chain" and reed._hits > 0, 6.0)
+			var first := reed._mark
+			first.take(99999.0, Vector2.RIGHT, 0.0, false)
+			await _until(func() -> bool: return reed.mode != "chain" or reed._stage > 0 and reed._hits > 0, 2.0)
+			_check("치던 적이 쓰러지면 곁의 다른 적으로 잇는다", reed.mode == "chain" and reed._mark != first and reed._good(reed._mark))
+			reed._mark.take(99999.0, Vector2.RIGHT, 0.0, false)
+			await _frames(30)
+			_check("아무도 없으면 거둔다", reed.mode in ["", "sheathe"])
+		world._data.fights[0].erase("sheathed")
+	if elf != null:
+		await _set_up("brute", "sword", [Vector2(420, 0)])
+		_only(["elf"])
+		var brute := _beasts("brute")[0]
+		_hold(brute)
+		hero.safe = 999.0
+		var before := brute.hp
+		var seen: Array[String] = await _watch_chain(elf, 5.0)
+		_check("에일라는 셋을 이어 쏜다 %s" % [seen], seen == Rules.ELF.bow.map(func(row: Dictionary) -> String: return row.motion))
+		_quiet(elf)
+		await _frames(50)
+		var most: float = Rules.ELF.bow.reduce(func(so_far: float, row: Dictionary) -> float: return so_far + float(row.damage) * int(row.get("arrows", 1)), 0.0)
+		_check("쏜 화살이 모두 맞는다 %.1f" % (before - brute.hp), is_equal_approx(before - brute.hp, most * Rules.BRUTE.hide))
+		await _set_up("hornet,hornet,hornet", "sword", [Vector2(330, -120), Vector2(360, 0), Vector2(330, 120)])
+		_only(["elf"])
+		for one in _beasts("hornet"):
+			_hold(one)
+		hero.safe = 999.0
+		await _until(func() -> bool: return elf.mode == "", 2.0)
+		elf._mark = elf._choose()
+		elf._chain(2)
+		await _until(func() -> bool: return elf._hits > 0, 1.0)
+		await _frames(6)
+		await _shoot("chain_elf_three")
+		_quiet(elf)
+		var down: bool = await _until(func() -> bool: return _beasts("hornet").all(func(foe: Hornet) -> bool: return foe.state in ["drop", "lie"]), 1.0)
+		_check("화살 셋이 하늘의 서로 다른 셋을 떨어뜨린다", down)
+
+
+# --- 9. 몸을 던져 피하기 ---
+
+func _part_dodge() -> void:
+	var hero := world.hero
+	for id: String in ["reed", "elf"]:
+		var mate := _mate(id)
+		if mate == null:
+			continue
+		for what: String in Rules.BRUTE_MOVES.keys() + ["dive"]:
+			for reads: bool in [true, false]:
+				if not reads and what != "pound":
+					continue
+				var brute := what != "dive"
+				await _set_up("brute" if brute else "hornet", "sword", [Vector2(260 if what in ["pound", "sweep"] else 420, 0) if brute else Vector2(300, 0)])
+				_only([id])
+				hero.position = world.settle(_spot + Vector2(-300, 0))
+				hero.safe = 999.0
+				mate.position = _spot + Vector2(90 if what in ["pound", "sweep"] else 0, 0)
+				await _until(func() -> bool: return mate.mode == "" and (id != "reed" or (mate as FellowReed)._bare), 2.0)
+				var foe: Beast = _beasts("brute" if brute else "hornet")[0]
+				if brute:
+					(foe as Brute).only = what
+					(foe as Brute).next = what
+				else:
+					(foe as Hornet)._again = 0.0
+				foe.prey = mate
+				foe.grudge[mate] = 9999.0
+				mate.set("_hop_in", 999.0)
+				_quiet(mate)
+				mate._speed = 0.0
+				# 겨냥이 굳을 때까지 제자리에 세워 두고, 치던 중에 예고가 닿게 합니다
+				var stood := mate.position
+				await _until(func() -> bool:
+					if not foe.locked:
+						mate.position = stood
+						mate._post = stood
+						mate._read.clear()
+					return foe.locked, 9.0)
+				for key: int in mate._read:
+					mate._read[key].yes = reads
+					mate._read[key].nerve = true
+					mate._read[key]["in"] = 0.0
+				if mate._read.is_empty():
+					mate._read[foe.get_instance_id()] = {"foe": foe, "yes": reads, "in": 0.0, "late": 0.2, "nerve": true}
+				mate._mark = foe
+				if foe.can_be_hit() or id == "elf":
+					mate._chain(0)
+				var before := mate.hp
+				var hit := 0.0
+				var from := mate.position
+				var busy := false
+				var fled: bool = await _until(func() -> bool:
+					busy = busy or mate.mode == "chain"
+					return mate.mode == "evade" or mate.hp < before, 2.6)
+				if not reads:
+					_check("%s: 읽지 못한 공격은 맞는다" % NAMES[id], mate.hp < before)
+					continue
+				var left := foe.nears(mate) if is_instance_valid(foe) else 0.0
+				await _frames(4)
+				await _shoot("dodge_%s_%s" % [id, what])
+				await _until(func() -> bool: return mate.mode != "evade", 1.0)
+				var far := Rules.span(mate.position - from)
+				hit = foe.hp
+				await _until(func() -> bool: return mate.mode != "settle", 1.0)      # 일어서는 동안에도 때를 봅니다
+				var back: bool = mate.mode == "chain"
+				await _until(func() -> bool: return mate.mode != "chain" and mate.mode != "back", 1.6)
+				await _shoot("answer_%s_%s" % [id, what])
+				_check("%s: %s %s닿기 %.2f초 전에 %d 만큼 빠져나와 맞지 않는다" % [NAMES[id], what, "치던 것을 끊고 " if busy else "", left, far], fled and mate.hp == before and far > 60.0)
+				hit -= foe.hp if is_instance_valid(foe) else 0.0
+				_check("%s: %s 바로 되받아친다 %.1f" % [NAMES[id], what, hit], back and hit > 0.0)
+
+
+# --- 단마다 찍기 ---
+
+const WAYS := [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(1, -1), Vector2(0, -1), Vector2(-1, -1), Vector2(-1, 0), Vector2(-1, 1)]
+const CELL := Vector2i(230, 210)
+
+func _film_stages() -> void:
+	var who := _stages.get_slice(":", 0)
+	var sheathed := _stages.ends_with(":sheathed")
+	var mate := _mate(who)
+	world._data.fights[0].sheathed = sheathed
+	world.hud.visible = false
+	world.hero.visible = false
+	for prop in world.props:
+		prop.visible = false
+	var sheets := {}
+	var count := mate.rules.get("scabbard" if sheathed else ("blade" if who == "reed" else "bow")).size() as int
+	for j in WAYS.size():
+		var way := Rules.screen((WAYS[j] as Vector2).normalized())
+		await _set_up("brute", "sword", [Vector2(300, 0)])
+		_only([who])
+		for one in world.party.mates:
+			one.visible = one == mate
+		var brute := _beasts("brute")[0]
+		_hold(brute)
+		brute.prey = world.hero
+		world.hero.safe = 999.0
+		mate.safe = 0.0
+		await _until(func() -> bool: return mate.mode == "" and (who != "reed" or (mate as FellowReed)._bare != sheathed), 2.0)
+		for stage in count + 1:
+			mate._free()
+			mate.position = _spot
+			mate.facing = way.normalized()
+			brute.position = _spot + way * (brute.radius + (46.0 if who == "reed" else 250.0))
+			brute.hp = brute.rules.hp
+			brute.gap = 0.0
+			brute.visible = false
+			world.hero.position = _spot + way.rotated(PI) * 400.0
+			mate._mark = brute
+			var sec := 0.0
+			var name_ := "evade"
+			if stage < count:
+				mate._chain(stage)
+				mate._closing = true      # 다음 단으로 이어 가지 않고 거두는 것까지 봅니다
+				var row := mate._row()
+				name_ = row.motion
+				sec = float(row.raise) + float(row.land) * int(row.get("times", 1)) + float(row.hold) + float(row.back)
+			else:
+				mate._leap("evade", _spot + Rules.screen((WAYS[(j + 2) % 8] as Vector2).normalized()) * 150.0)      # 적을 보는 채로 옆으로
+				sec = mate.rules.evade.time
+			if not sheets.has(name_):
+				sheets[name_] = Image.create(CELL.x * _cells, CELL.y * WAYS.size(), false, Image.FORMAT_RGBA8)
+			var next := 0
+			var past := 0.0
+			await _frames(1)
+			while next < _cells:
+				if past >= sec * next / _cells:
+					world.hud.visible = false
+					RenderingServer.force_draw(false)
+					var image := get_viewport().get_texture().get_image()
+					image.convert(Image.FORMAT_RGBA8)
+					var at := Vector2i(world.get_viewport().get_canvas_transform() * (mate.position + Vector2(0, -52)))
+					sheets[name_].blit_rect(image, Rect2i((at - CELL / 2).clamp(Vector2i.ZERO, image.get_size() - CELL), CELL), Vector2i(next * CELL.x, j * CELL.y))
+					next += 1
+				await _frames(1)
+				past += 1.0 / 60.0
+	for name_: String in sheets:
+		sheets[name_].save_png(_shots.path_join("stage_%s_%s.png" % [who, name_]))
+	world._data.fights[0].erase("sheathed")
+
+
+# --- 세기 재기 ---
+
+## 주인공은 가만히 있고(맞지 않음) 동료들만 싸웁니다. 체력은 줄지 않게 채워 둡니다.
+func _part_tally() -> void:
+	for list in _fights:
+		await _set_up(list)
+		world.hero.safe = 9999.0
+		var from := world.clock
+		var acts := {}
+		var was := {}
+		var shut := {}       # 치는 동안 키 큰 적의 뒤에 가려져 있던 장 수와, 치던 장 수
+		while world.clock - from < maxf(_sec, 20.0):
+			for foe in world.foes:
+				if foe.alive():
+					foe.hp = foe.rules.hp
+			world.hero.safe = 9999.0
+			for mate in world.party.mates:
+				if mate.mode == "down":
+					mate.rise()
+				var now: String = "%s:%d" % [mate.mode, mate._stage] if mate.mode == "chain" else mate.mode
+				if was.get(mate.id, "") != now:
+					was[mate.id] = now
+					var name_: String = mate._row().motion if mate.mode == "chain" else mate.mode
+					if name_ != "":
+						acts.get_or_add(mate.id, {})[name_] = int(acts.get_or_add(mate.id, {}).get(name_, 0)) + 1
+				if mate.mode == "chain":
+					var seen: Array = shut.get_or_add(mate.id, [0, 0])
+					seen[1] += 1
+					if world.foes.any(func(foe: Bandit) -> bool: return foe.alive() and Fellow._behind(foe, mate.position)):
+						seen[0] += 1
+			await _frames(1)
+		var sec := world.clock - from
+		print("%s  %.0f초" % [list, sec])
+		for mate in world.party.mates:
+			var seen: Array = shut.get(mate.id, [0, 1])
+			print("  %s  1초에 %.1f  받은 피해 %d  가려진 채 친 비율 %d%%  %s" % [NAMES[mate.id], float(world.party.dealt.get(mate.id, 0.0)) / sec, world.party.suffered.get(mate.id, 0.0), roundi(100.0 * seen[0] / seen[1]), acts.get(mate.id, {})])
+
+
+# --- 10. 봇 ---
 
 ## 봇의 한 장. 동료가 주저앉았으면 가서 일으키고, 큰 괴물이 가까우면 리드를 부릅니다. 나머지는 몬스터의 시험과 같습니다.
 func _fight(dt: float) -> Vector2:

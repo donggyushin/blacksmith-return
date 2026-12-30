@@ -105,6 +105,16 @@ func lands(who: Node2D) -> float:
 	return left() + float(rules.dive) * clampf(Rules.span(who.position - position) / maxf(_far, 1.0), 0.0, 1.0) if state == "warn" else 0.0
 
 
+func nears(who: Node2D) -> float:
+	var pace := float(rules.dive) / maxf(_far, 1.0)      # 1px 을 가는 데 걸리는 시간
+	var ahead := float(rules.wide) * 0.5 + 8.0           # 몸의 앞이 먼저 닿습니다
+	if state != "strike":
+		return maxf(0.0, lands(who) - ahead * pace)
+	var gone := Rules.span(position - _from)
+	var far := Rules.span(who.position - _from)
+	return INF if far < gone - ahead else maxf(0.0, far - gone - ahead) * pace
+
+
 func marks() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if warning():
