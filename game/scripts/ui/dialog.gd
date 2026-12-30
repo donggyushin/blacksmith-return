@@ -16,13 +16,13 @@ const INK := Color("f7efdf")
 const DIM := Color("a99b88")
 const FLIP := 0.5            # 이름을 듣고 이름표가 바뀌며 반짝이는 시간
 # 초상화. 누구의 어느 그림을 어떤 모양으로 쓸지는 story/faces.gd 에 있습니다
-const BUST := 480.0          # 상반신 그림의 너비. 그림의 네 배라, 도트 하나가 4px 입니다. 그림의 바탕에 빈 데가 있어 화면의 옆 끝에 바로 붙입니다
+const BUST := 480.0          # 상반신 그림의 너비. 그림의 바탕에 빈 데가 있어 화면의 옆 끝에 바로 붙입니다
 const ROUND := 76.0          # 둥근 초상화의 반지름
 const ROUND_AT := Vector2(10, -52)      # 대화 창의 위 모서리에서 바깥쪽과 아래쪽으로 잰 그 가운데. 말의 첫 글자를 덮지 않을 만큼 바깥입니다
 const COME := 0.18           # 나타나는 시간
 const LEAVE := 0.12          # 물러나는 시간
 const NOD := 0.16            # 같은 사람이 말을 이을 때 살짝 움직이는 시간
-const EVEN := preload("res://assets/shaders/portrait.gdshader")
+const CRISP := preload("res://assets/shaders/portrait.gdshader")
 
 ## 창이 떠 있는지.
 var open := false
@@ -71,9 +71,9 @@ func _ready() -> void:
 	_face.draw.connect(_paint)
 	_stand.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stand.clip_contents = _style == "bust"
-	_stand.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR      # 섞는 것은 EVEN 이 도트의 사이에서만 합니다
+	_stand.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS      # 게임의 다른 그림과 달리 도트가 아닙니다. 크게 그린 것을 CRISP 가 또렷하게 줄입니다
 	_stand.material = ShaderMaterial.new()
-	_stand.material.shader = EVEN
+	_stand.material.shader = CRISP
 	_stand.draw.connect(_paint_busts)
 	add_child(_stand)
 	add_child(_face)
