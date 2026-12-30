@@ -100,8 +100,9 @@ func _pose_of(folk: Dictionary) -> String:
 
 
 ## 시트에 그림이 없는 칸을 그리고 있는지. 그러면 사람이 통째로 사라져 보입니다.
+## 이번 장을 그린 뒤에 다른 시트로 갈아입었으면(거미줄이 막 풀린 주인공) 새 시트에는 그 동작이 없습니다. 화면에는 그려 둔 그림이 그대로 있으니 보지 않습니다.
 func _blank(figure: Figure) -> bool:
-	return figure.visible and figure.shown[0] != "" and figure.shown[2] >= figure.row_frames(figure.shown[0], figure._facing)
+	return figure.visible and figure.shown[0] != "" and figure.columns(figure.shown[0]) > 0 and figure.shown[2] >= figure.row_frames(figure.shown[0], figure._facing)
 
 
 ## 이 맵을 처음부터 끝까지 지나갑니다.
