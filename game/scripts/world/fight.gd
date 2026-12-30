@@ -1097,7 +1097,7 @@ func _follow(dt: float) -> void:
 
 ## 지금 물러나 있을 정도. 장면이 시작되면 천천히 다가가고, 조작이 돌아오면 다시 물러납니다. 화면이 다 어두운 동안에는 바로 옮깁니다.
 func _step_back(dt: float) -> float:
-	var free := not (over or cinema.busy or ending.look != Vector2.ZERO)
+	var free := drama.afar or not (over or cinema.busy or ending.look != Vector2.ZERO)
 	_loose = lerpf(_loose, float(free), 1.0 if ending.covered() or passage.dark() else 1.0 - exp(-LEAN * dt))
 	return lerpf(AWAY, maxf(_roam * _gaze.z, minf(FARTHEST, _roam)), _loose)
 

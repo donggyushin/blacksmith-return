@@ -24,8 +24,15 @@ func _ready() -> void:
 			off = arg.trim_prefix("--off=").split(",")
 	await get_tree().process_frame
 	world._bot = null
-	if spots.is_empty():
+	if not spots.is_empty():      # 자리를 옮겨 다니며 잴 때는 싸움과 장면이 끼어들어 사람과 카메라를 데려가지 않게 합니다
+		world._data.fights = []
+		world.kiln._rules = {}
+		world.drama._rules = {}
+		for part: String in ["scenes", "bounds", "nudges"]:
+			world._data.get("town", {}).erase(part)
+	else:
 		spots.append(world.hero.position)
+	print("PACE 창 %s" % get_window().size)      # --resolution 으로 크게 열어도 모니터보다 커지지는 않습니다. 맥북 화면의 값은 맥북 화면을 켜 두고 잽니다
 	var screen := get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(screen, true)
 	for spot in spots:
