@@ -6,7 +6,7 @@
 
 ## 1. 해 보기와 시험
 
-- 첫날을 한 판으로: `godot --path game -- --map=village_morning --from=last --both`(마을의 셋째 날 아침, 대장장이가 숫돌을 건네는 데부터 이튿날 아침까지). 시험은 `-- --journey --part=flower_pass`(어귀에서 북쪽 끝까지 방향키와 Q 로 이어 하고, 장면이나 싸움이 끝날 때마다 껐다 켬)와 `-- --journey --part=village_morning --to=flower_pass`(마을의 북쪽 문을 나서기까지)입니다.
+- 첫날을 한 판으로: `godot --path game -- --map=village_morning --from=last --both`(마을의 셋째 날 아침, 대장장이가 숫돌을 건네는 데부터 이튿날 아침까지). 시험은 `-- --journey --part=flower_pass --to=red_forest`(어귀에서 북쪽 끝까지 방향키와 Q 로 이어 하고, 장면이나 싸움이 끝날 때마다 껐다 켬)와 `-- --journey --part=village_morning --to=flower_pass`(마을의 북쪽 문을 나서기까지)입니다. 이튿날 아침에 북쪽으로 나가면 둘째 날로 이어집니다(`docs/north_road_day2.md`).
 - 한 대목부터:
   - 「들꽃 고개」의 어귀부터: `godot --path game -- --map=flower_pass --both`
   - 리드가 칼을 뽑는 장면부터: `godot --path game -- --map=flower_pass --fight=1 --both`(빈터의 앞에서 시작하고, 서쪽으로 걸으면 나옵니다)
@@ -61,7 +61,7 @@
 
 - `flower_pass`(6700x5400)는 `tools/art/flower_pass.py` 의 표에 있고, 그리는 도구는 여정과 같은 `journey_ground.py` 입니다. 재료 폴더 넷을 `:` 로 이어 적습니다(앞에 적은 것을 먼저 씀): `python tools/art/flower_pass.py <그림 폴더>/round-2026-12-29-north/land/kit:<그림 폴더>/round-2026-12-28-journey/kit:<그림 폴더>/round-2026-12-29-village/kit:game/assets/props <내보낼 폴더>`(약 2분 반, 메모리 5GB). 자리를 고치면 `--plan <그림>` 부터 봅니다. 땅은 그대로이고 표(쉼터, 때, 나가는 자리, 말, 싸움)만 고쳤으면 `python tools/art/flower_pass.py x y --tell game/assets/map` 으로 1초 만에 끝납니다.
 - 물건은 `pass_props.py`, 멀리 보이는 풍경은 `pass_views.py` 가 넣습니다. 이 둘은 `import_art.sh` 에도 들어 있고, 땅은 마을처럼 거기에 없어 따로 그립니다. 그린 뒤에는 `godot --headless --path game --import` 를 돌립니다.
-- 걷는 자리를 따라 흐르는 하루: 맵 json 의 `hours`([[때, 초, [[x, y, 너비, 높이], ...]], ...])를 `daylight.gd` 가 읽습니다. 적은 차례가 하루의 차례이고, 그 자리에 들어서면 그 초에 걸쳐 넘어가며, 되돌아가도 거꾸로 흐르지 않습니다. 이어 하면 선 자리의 때로 바로 시작합니다. 이야기가 `world.daylight.turn(때, 초)` 를 부르면 그때부터는 걷는 자리를 보지 않습니다.
+- 걷는 자리를 따라 흐르는 하루: 맵 json 의 `hours`([[때, 초, [[x, y, 너비, 높이], ...]], ...])를 `daylight.gd` 가 읽습니다. 적은 차례가 하루의 차례이고, 그 자리에 들어서면 그 초에 걸쳐 넘어가며, 되돌아가도 거꾸로 흐르지 않습니다. 이어 하면 끄기 전에 닿았던 때로 시작합니다(`Daylight.reached`. 저장의 `hour` 칸). 이어 하는 자리는 마지막 쉼터라, 선 자리만 보면 해가 되돌아가기 때문입니다. 이야기가 `world.daylight.turn(때, 초)` 를 부르면 그때부터는 걷는 자리를 보지 않습니다.
 - 한 맵에서 보이는 먼 풍경이 여럿이면 맵 json 의 `vista` 에 `views` 를 적습니다(칸의 뜻은 `vista.gd` 의 첫머리). 카메라가 있는 자리(`in`)마다 다른 풍경이 보이고, 풍경은 한 번에 바뀌므로 경계는 절벽 너머가 화면에 보이지 않는 곳에 둡니다. `mill` 은 멀리서 도는 풍차, `smoke` 는 굴뚝의 연기, `north` 는 지평선까지 트인 북쪽(`horizon.gd`)입니다.
 - 북쪽의 풍경: 산과 호수(`north_far`), 붉은 언덕(`north_near`), 구름(`north_clouds`)은 `pass_views.py` 가 codex 의 그림 두 장에서 나눈 것이고, 하늘은 게임이 그립니다. 때마다의 빛깔, 해의 자리, 호수가 빛나는 정도는 `horizon.gd` 의 `HOURS` 에만 적습니다. 하늘이 보이는 자리에는 맵 json 의 `breeze` 에 종류 `sky` 를 적어 꽃잎과 나비가 하늘에 떠다니지 않게 합니다.
 - 바람: 표에 `WIND = True` 를 적으면 풀이 난 자리(`<맵>_turf.png`)가 함께 나오고, 게임에서 바람의 결이 풀밭을 지나갑니다(`meadow.gdshader`). 이름이 `tall`, `flower`, `fern`, `herb`, `frost` 로 시작하는 물건은 같은 결에 함께 눕습니다(눕는 만큼은 `ground.gd` 의 `SWAY`). 바람의 결은 점마다 셈하지 않고 무늬 한 장(`ground.gd` 의 `_grain`)을 읽습니다. 온 화면을 덮는 셰이더를 더할 때는 `--resolution 2880x1800` 으로도 잽니다.
@@ -108,7 +108,7 @@
 - 걸으며 나누는 말(맵 json 의 `remarks`)의 누가에 `reed`, `elf`, `priest` 를 적으면 함께 걷는 그 사람의 머리 위에 뜹니다. 셋째 칸은 그 말을 꺼내는 순간에 벌어지는 일의 이름입니다: `hammer` 는 멀리서 들리는 마을의 망치 소리, `hush` 는 뚝 그치는 새소리(괴물을 이기면 돌아옴). 일은 `scripts/world/flower_pass.gd` 가 합니다.
 - 걷는 말은 달리는 시간으로 놓습니다. 주인공은 1초에 300px 를 달리고, 한 마디는 1.5~3.2초입니다. 가장 짧은 길로 어귀에서 첫 싸움터까지 9.4초뿐이라 세 마디가 한도입니다. 나머지는 싸움이 끝난 뒤의 길에 놓았습니다.
 - 싸우며 걷는 맵에도 마을의 틀(`town.gd`)을 쓸 수 있습니다. 사람의 줄에 `"party": true` 를 적은 때에는 함께 걷고 싸우는 동료(`party.gd`)가 그 사람이고, 장면이 시작되면 같은 자리에서 연기하는 사람으로 바뀌었다가 끝나면 도로 동료가 됩니다. 이런 맵에서는 말을 걸 상대가 곁에 있을 때만 공격 키가 말을 겁니다(`Town.hears`). 무기를 내려놓은(`"bare": true`) 저녁에는 마을처럼 화면의 공격 칸이 사라집니다(`Town.rests`).
-- 야영지는 `scripts/world/campsite.gd` 입니다. 표의 `camp` 에 불의 자리와 물건의 무리(`tents`, `pot`, `wood`)를 적고, 이야기의 일 `{"camp": {"gear": [무리, ...], "fire": [크기, 초], "smoke": true}}` 로 놓고 거둡니다. 나루터의 밤(`camp.gd`)과는 다른 파일입니다.
+- 야영지는 `scripts/world/campsite.gd` 입니다. 표의 `camp` 에 불의 자리와 물건의 무리(`tents`, `pot`, `wood`)를 적고, 이야기의 일 `{"camp": {"gear": [무리, ...], "fire": [크기, 초], "smoke": true}}` 로 놓고 거둡니다. 자고 일어나는 아침에는 `{"rest": true}` 를 적어 모두의 체력을 다 채웁니다. 나루터의 밤(`camp.gd`)과는 다른 파일입니다.
 - 다음 날의 저녁을 만들 때: 그 맵의 이야기 표에 `camp`, 사람마다의 줄(`_person`), 장면들을 적습니다. 화면을 덮는 `dark`, 자리에 다시 세우는 `put`, 때를 바꾸는 `hour` 도 표에 적는 일입니다. 표로 적을 수 없는 몸짓만 그 맵의 `scripts/world/<stage>.gd` 에 씁니다. 땅에는 그을린 돌(`BAKED` 의 `den_campfire`), 불 밑의 흙(`PATCHES`), 꽃을 비우는 자리(`CLEARING`)가 있어야 합니다.
 - 첫날 밤의 몸짓은 `flower_pass.gd` 에 있습니다: 숫돌의 박자(`STROKE` 1.4초), 던져 넣는 장작, 비춰 보는 칼, 건네고 받는 칼, 훌쩍임에 맞춰 들썩이는 천막, 별이 가득한 하늘로 올라가는 카메라(`SKY`, `LIFT`). 앞의 움직임이 "이 맵 처음부터"에 끼어들지 않게 `enter()` 에서 모두 그칩니다.
 - 토비가 젓는 냄비는 뒤(`camp_pot`)와 앞(`camp_pot_front`)의 두 장이고, 그 사이에 토비가 앉아 국자를 담급니다.
