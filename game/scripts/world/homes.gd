@@ -98,7 +98,7 @@ func _furnish(id: String, prop: Prop) -> void:
 		one.glow.modulate.a = 0.0
 		one.door.add_child(one.glow)
 	if prop.row().get("lit", false):
-		one.lamp = Flame.light(620.0 if plan.has("door") else 420.0, 0.0, WARM)
+		one.lamp = world.glows.lamp(620.0 if plan.has("door") else 420.0, 0.0, WARM)
 		one.lamp.position = prop.position + Vector2(0, 6)
 		one.lamp.enabled = false
 		add_child(one.lamp)

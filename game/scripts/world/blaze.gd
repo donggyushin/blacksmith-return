@@ -19,7 +19,7 @@ func _ready() -> void:
 	glow.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	glow.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	material = glow
-	_lamp = Flame.light(620.0, 0.0, Color("ff8a3a"))
+	_lamp = world.glows.lamp(620.0, 0.0, Color("ff8a3a"))
 	_lamp.enabled = false
 	add_child(_lamp)
 

@@ -62,6 +62,8 @@ var drama := Drama.new()
 var vista: Vista
 ## 바람에 실려 떠다니는 꽃잎과 홀씨, 구름 그림자(맵 json 의 breeze). 없으면 null.
 var breeze: Breeze
+## 굴이 아닌 맵에서 둘레를 비추는 빛.
+var glows := Glows.new()
 ## 숲에 흐르는 안개(맵 json 의 mist). 없으면 null.
 var mist: Mist
 ## 거울처럼 고요한 못. 없는 맵에서는 null 입니다.
@@ -200,6 +202,7 @@ func _ready() -> void:
 	_ground.midday = _data.get("midday", false)
 	_ground.picture = "res://assets/map/%s" % _data.picture
 	_marks.world = self
+	glows.world = self
 	_sorted.y_sort_enabled = true
 	hud.world = self
 	if _data.has("sky"):
@@ -248,6 +251,7 @@ func _ready() -> void:
 		breeze = Breeze.new()
 		add_child(breeze)
 		breeze.setup(_data.breeze)
+	add_child(glows)
 	add_child(_effects)
 	if mist:
 		add_child(mist.over())

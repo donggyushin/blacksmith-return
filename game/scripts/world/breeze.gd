@@ -119,7 +119,7 @@ func setup(zones: Array) -> void:
 		world.move_child(_litter, (world.mist if world.mist else world._marks).get_index())
 	for zone: Dictionary in zones:
 		for sun: Array in zone.get("sun", []):
-			var pool := Flame.light(sun[2] * 3.4, 0.0, SUN)
+			var pool := world.glows.lamp(sun[2] * 3.4, 0.0, SUN)
 			pool.position = Vector2(sun[0], sun[1])
 			pool.enabled = false
 			add_child(pool)
@@ -151,7 +151,7 @@ func step(dt: float, seen: Rect2) -> void:
 		_bright += dt
 	for i in _pools.size():
 		_pools[i].energy = PATCH * smoothstep(0.55, 1.0, _reach(i)) * (1.0 - night)
-		_pools[i].enabled = _pools[i].energy > 0.0 and seen.grow(_suns[i][2] * 1.7).has_point(_pools[i].position)      # 땅은 한 장의 그림이라, 켜진 빛은 멀리 있어도 온 땅에서 셈합니다
+		_pools[i].enabled = _pools[i].energy > 0.0 and seen.grow(_suns[i][2] * 1.7).has_point(_pools[i].position)
 	_seen = seen
 	self_modulate.a = (1.0 - night) * (1.0 - smoothstep(1.7, 2.3, seen.size.x / TILE.x))      # 꽃잎과 나비. 온 마을이 보일 만큼 카메라가 물러나면 점보다 작아져 쉽니다
 	queue_redraw()

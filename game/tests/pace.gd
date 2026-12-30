@@ -5,7 +5,9 @@ extends Node
 ## --fight=2 는 그 싸움을 하는 도중을 잽니다. 주인공은 다치지 않고 가만히 서 있고 동료들이 싸웁니다. --from=that_night 는 이야기의 그 장면에서 첫 말이 떠 있는 동안을 잽니다. --from 에 --at 을 더하면 싸움을 모두 이긴 뒤의 그 자리를 잽니다.
 ## --zoom 은 마을에서 카메라를 그 자리에 두고 멀리 물러나게 하여(1 보다 작으면) 잽니다.
 ## --shots=폴더 를 더하면 잰 화면을 한 장씩 남깁니다.
-## --off=mist;breeze._beams;smoke,lights 는 Fight 의 그 이름의 마디를 감춘 것을, 아무것도 감추지 않은 것과 한 판 안에서 번갈아 잽니다. 무엇이 느린지 하나씩 빼 보며 찾습니다. 쉼표로 이으면 함께 감추고, 점으로 이으면 그 마디 안의 것입니다. _ground 는 땅이고, lights 는 엔진의 빛(PointLight2D)이 아무 데도 닿지 않게 합니다.
+## --off=mist;breeze._beams;smoke,lights 는 Fight 의 그 이름의 마디를 감춘 것을, 아무것도 감추지 않은 것과 한 판 안에서 번갈아 잽니다. 무엇이 느린지 하나씩 빼 보며 찾습니다. 쉼표로 이으면 함께 감추고, 점으로 이으면 그 마디 안의 것입니다. _ground 는 땅이고, lights 는 모든 빛이 아무 데도 닿지 않게 합니다. engine 은 조각으로 그리는 빛(scripts/world/glows.gd)을 모두 예전처럼 엔진의 빛(PointLight2D)으로 되돌립니다.
+## --fire 는 대검을 든 맵(--both, --great)에서 대검이 내내 불타고 발밑의 불길도 타고 있을 때를 봅니다.
+## --same 은 재지 않고, 시간을 멈춘 채 있는 그대로의 그림과 --off 에 적은 것마다의 그림이 얼마나 다른지 견줍니다. --shots 를 더하면 그 그림들도 남깁니다.
 
 const LIMIT := 12.0      # 싸움이나 말이 시작되기를 기다리는 시간
 const ROUNDS := 4        # 번갈아 재는 바퀴 수. 컴퓨터가 빨라졌다 느려졌다 하는 것이 고루 섞입니다
@@ -17,6 +19,9 @@ var _shots := ""
 var _drawing := 0      # 셈을 마치고 그리기 시작한 때
 var _ways: Array = [PackedStringArray()]      # 번갈아 감출 것들. 첫째는 아무것도 감추지 않습니다
 var _hidden: Array = []
+var _masks := {}      # 엔진의 빛 → 본디 닿던 데
+var _fire := false
+var _same := false
 
 
 func _ready() -> void:
@@ -41,6 +46,10 @@ func _ready() -> void:
 			index = int(arg.trim_prefix("--fight="))
 		elif arg.begins_with("--from="):
 			told = true
+		elif arg == "--fire":
+			_fire = true
+		elif arg == "--same":
+			_same = true
 	await get_tree().process_frame
 	world._bot = null
 	for card: String in Coach.CARDS:      # 안내 창이 떴다 사라지면 값이 흔들립니다
@@ -59,7 +68,7 @@ func _ready() -> void:
 	print("PACE 창 %s" % get_window().size)      # --resolution 으로 크게 열어도 모니터보다 커지지는 않습니다. 맥북 화면의 값은 맥북 화면을 켜 두고 잽니다
 	for way: PackedStringArray in _ways:
 		for name in way:
-			if name != "lights" and _find(name) == null:
+			if name not in ["lights", "engine"] and _find(name) == null:
 				print("PACE 감출 것이 없음: ", name)
 	var screen := get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(screen, true)
@@ -68,15 +77,29 @@ func _ready() -> void:
 		world.hero.position = world.settle(spot)
 		if size != 1.0:
 			world.town.look(spot, 0.01, size)
-		await _measure(screen)
+		await _look(screen)
 	if spots.is_empty():
-		await _measure(screen)
+		await _look(screen)
 	get_tree().quit()
 
 
 func _process(_delta: float) -> void:
 	if _safe:
 		world.hero.safe = 1.0
+	if _fire and world:
+		world.hero.heat = 1.0
+		world.hero.ablaze = 5.0
+		for spot in world.flames._spots:
+			spot.t = minf(spot.t, 1.0)
+
+
+func _look(screen: RID) -> void:
+	if _fire:
+		world.flames.line(world.hero.position, Vector2.LEFT)
+	if _same:
+		await _compare()
+	else:
+		await _measure(screen)
 
 
 ## 지금의 화면을 잽니다.
@@ -99,7 +122,7 @@ func _measure(screen: RID) -> void:
 				last = now
 				took[i].send.append(RenderingServer.viewport_get_measured_render_time_cpu(screen))
 			var lights := _lamps().filter(func(one: PointLight2D) -> bool: return one.enabled and one.is_visible_in_tree() and one.range_item_cull_mask > 0)
-			tails[i] = "  묶음 %d 물건 %d 빛 %d" % [Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME), lights.size()]
+			tails[i] = "  묶음 %d 물건 %d 엔진의 빛 %d 조각 %d" % [Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME), lights.size(), world.glows.burning().size() if world.glows.visible else 0]
 			_show()
 	for i in _ways.size():
 		var line := "PACE %s %s" % [world.place, world.hero.position.round()]
@@ -111,6 +134,54 @@ func _measure(screen: RID) -> void:
 	if _shots != "":
 		RenderingServer.force_draw(false)
 		get_viewport().get_texture().get_image().save_png(_shots.path_join("%s_%d_%d.png" % [world.place, world.hero.position.x, world.hero.position.y]))
+
+
+## 있는 그대로의 그림과 --off 에 적은 것마다의 그림을 견줍니다. 시간을 멈춰 두므로 다른 점은 모두 감춘 것 때문입니다.
+func _compare() -> void:
+	await get_tree().create_timer(1.2).timeout
+	Engine.time_scale = 0.0
+	get_tree().paused = true
+	var whole := await _picture([])
+	for way: PackedStringArray in _ways:      # 첫째는 감춘 것이 없는 그림이라, 멈춘 것이 정말 멈춰 있는지 보여 줍니다
+		var other := await _picture(way)
+		var far := _far(whole, other)
+		var id := "+".join(way) if not way.is_empty() else "같은 것을 두 번"
+		print("SAME %s %s  %s: 다른 점 %.2f%%, 2 보다 크게 %.2f%%, 8 보다 크게 %.2f%%, 가장 큰 차이 %d" % [world.place, world.hero.position.round(), id, far[0], far[1], far[2], far[3]])
+		if _shots != "":
+			other.save_png(_shots.path_join("%s_%d_%d_%s.png" % [world.place, world.hero.position.x, world.hero.position.y, "+".join(way) if not way.is_empty() else "whole"]))
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+
+
+func _picture(way: PackedStringArray) -> Image:
+	_hide(way)
+	for i in 3:      # 감추고 보인 것은 다음 장부터 그려집니다
+		await RenderingServer.frame_post_draw
+	var out := get_viewport().get_texture().get_image()
+	out.convert(Image.FORMAT_RGB8)
+	_show()
+	return out
+
+
+## 두 그림에서 [다른 점 %, 2 보다 크게 다른 점 %, 8 보다 크게 다른 점 %, 가장 큰 차이(0~255)].
+func _far(one: Image, two: Image) -> Array:
+	var a := one.get_data()
+	var b := two.get_data()
+	var many := 0
+	var some := 0
+	var wide := 0
+	var most := 0
+	if a != b:
+		for i in range(0, a.size(), 3):
+			var far := maxi(maxi(absi(a[i] - b[i]), absi(a[i + 1] - b[i + 1])), absi(a[i + 2] - b[i + 2]))
+			if far > 0:
+				many += 1
+				most = maxi(most, far)
+				if far > 2:
+					some += 1
+				if far > 8:
+					wide += 1
+	return [300.0 * many / a.size(), 300.0 * some / a.size(), 300.0 * wide / a.size(), most]
 
 
 ## index 번째 싸움의 한가운데. 적이 달려들 때까지 기다립니다.
@@ -141,9 +212,11 @@ func _wait(ready: Callable) -> void:
 ## 빛은 감추어도 장면이 다시 켤 때가 있어, 켜 둔 채 아무 데도 닿지 않게 합니다. 켜져 있기만 한 빛은 시간을 먹지 않습니다.
 func _hide(way: PackedStringArray) -> void:
 	for name in way:
-		if name == "lights":
+		if name in ["lights", "engine"]:
+			world.glows.visible = false
 			for lamp: PointLight2D in _lamps():
-				lamp.range_item_cull_mask = 0
+				_masks[lamp] = lamp.range_item_cull_mask
+				lamp.range_item_cull_mask = 1 if name == "engine" else 0
 			continue
 		var one := _find(name)
 		if one and one.visible:
@@ -152,8 +225,11 @@ func _hide(way: PackedStringArray) -> void:
 
 
 func _show() -> void:
-	for lamp: PointLight2D in _lamps():
-		lamp.range_item_cull_mask = 1
+	world.glows.visible = true
+	for lamp in _masks:
+		if is_instance_valid(lamp):
+			lamp.range_item_cull_mask = _masks[lamp]
+	_masks.clear()
 	for one: Object in _hidden:
 		if is_instance_valid(one):
 			one.visible = true
