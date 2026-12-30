@@ -20,6 +20,8 @@ uniform float flash = 0.0;
 uniform float lit = 0.0;
 uniform vec3 dye = vec3(-1.0, 1.0, 1.0);
 uniform bool line = false;
+uniform vec4 veil = vec4(0.0);
+uniform float gone = 0.0;
 const vec2 BESIDE[12] = vec2[](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0), vec2(2.0, 0.0), vec2(-2.0, 0.0), vec2(0.0, 2.0), vec2(0.0, -2.0), vec2(1.0, 1.0), vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(-1.0, -1.0));
 vec3 to_hsv(vec3 c) { vec4 p = mix(vec4(c.bg, -1.0, 2.0 / 3.0), vec4(c.gb, 0.0, -1.0 / 3.0), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
 	float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-6)), d / (q.x + 1e-6), q.x); }
@@ -35,7 +37,8 @@ void fragment() { if (dye.x >= 0.0) { vec3 hsv = to_hsv(texture(TEXTURE, UV).rgb
 		float side = dFdx(UV.x) < 0.0 ? -1.0 : 1.0; float body = 0.0; float sunny = 0.0;
 		for (int i = 0; i < 12; i++) { float there = step(0.5, texture(TEXTURE, UV + BESIDE[i] * TEXTURE_PIXEL_SIZE).a);
 			body = max(body, there); if (BESIDE[i].x * side + BESIDE[i].y > 0.5) sunny = max(sunny, there); }
-		COLOR = mix(vec4(0.05, 0.03, 0.06, 0.55), vec4(1.0, 0.96, 0.80, 0.85), sunny) * vec4(1.0, 1.0, 1.0, body * tint.a); } }"
+		COLOR = mix(vec4(0.05, 0.03, 0.06, 0.55), vec4(1.0, 0.96, 0.80, 0.85), sunny) * vec4(1.0, 1.0, 1.0, body * tint.a); }
+	COLOR = vec4(mix(COLOR.rgb, veil.rgb, veil.a), COLOR.a * (1.0 - gone)); }"
 
 ## 천천히 걷는 연출(calm)이라도 1초에 이보다 빨리 가면 달리는 그림을 씁니다.
 const CALM := 90.0
@@ -231,6 +234,13 @@ static func _full(texture: Texture2D, side: int) -> bool:
 
 func flash(amount: float) -> void:
 	(_sprite.material as ShaderMaterial).set_shader_parameter("flash", amount)
+
+
+## 안개에 묻힌 모습(world/mist.gd). 몸을 much 만큼 안개 빛깔 color 로 물들이고, faded 만큼 지웁니다. 발밑의 그림자나 곁에 그리는 것은 물들이지 않습니다.
+func veil(color: Color, much: float, faded: float) -> void:
+	var mat := _sprite.material as ShaderMaterial
+	mat.set_shader_parameter("veil", Color(color, much))
+	mat.set_shader_parameter("gone", faded)
 
 
 ## 푸른 몸(색상 170~250도)만 다른 색상으로 돌립니다. 밑그림의 색상은 203도입니다. hue 는 새 색상(도), rich 와 bright 는 채도와 밝기의 배수입니다(슬라임의 색).

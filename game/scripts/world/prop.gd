@@ -186,6 +186,12 @@ func wear(mat: Material) -> void:
 	_sprite.material = mat
 
 
+## 안개 속에 세웁니다(world/mist.gd). 그림과 발밑의 그림자를 같은 재질로 그려, 발이 놓인 자리의 안개에 묻히게 합니다.
+func sink(mat: Material) -> void:
+	material = mat
+	_sprite.material = mat
+
+
 ## 뒤집기 전의 그림과, 놓인 그대로의(뒤집혔으면 뒤집힌) 그림에서 땅에 닿는 점.
 func picture() -> Image:
 	return _image
