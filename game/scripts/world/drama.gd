@@ -1,18 +1,21 @@
 class_name Drama
 extends Node
-## 싸움의 앞뒤에 장면이 나오는 맵의 바탕입니다. 장면은 맵마다 이것을 이어받아 적습니다: unsheathe.gd(들꽃 고개), sack.gd(붉은 안개 숲). 그런 장면이 없는 맵에서는 아무 일도 하지 않습니다.
-## 이어받은 쪽이 적는 것: setup(물건과 층을 미리 만들어 감춰 둠), _open(싸움 앞의 장면), _after(이긴 뒤에 볼 장면), _lay(이미 본 장면까지의 모습), _mind(걸음마다).
+## 싸움의 앞뒤에 장면이 나오는 맵의 바탕입니다. 장면은 맵마다 이것을 이어받아 적습니다: unsheathe.gd(들꽃 고개), sack.gd 와 그것을 이어받은 grove.gd(붉은 안개 숲). 그런 장면이 없는 맵에서는 아무 일도 하지 않습니다.
+## 이어받은 쪽이 적는 것: setup(물건과 층을 미리 만들어 감춰 둠), _open(싸움 앞의 장면), _after(이긴 뒤에 볼 장면), _lay(이미 본 장면까지의 모습), _mind(걸음마다), struck(주인공이 휘두를 때마다).
 ## 검은 띠와 어둠은 Ending 의 것을 빌려 쓰고, 카메라는 여기서 직접 움직입니다(_view. 0초면 뚝 끊어 보임).
 ## 이긴 뒤의 장면을 봤는지는 Passage.tale 에 맵의 이름으로 적습니다(town.gd 와 같은 모양이라 did 로 물을 수 있음). 싸움 앞의 장면은 Fight._seen 이 압니다.
 
 const WALK := 170.0             # 장면에서 걷는 빠르기와 달리는 빠르기
 const RUN := 330.0
+const STRAY := 700.0            # 싸우다가 장면의 자리에서 이보다 멀리 벗어나 이겼으면, 걸어오지 않고 어두워졌다가 그 자리에서 이어집니다(_gather)
 
 var world: Fight
 ## 지금의 장면. 비어 있으면 장면이 아닙니다.
 var beat := ""
 ## 장면 안의 대목. 시험이 읽고 사진을 찍습니다.
 var moment := ""
+## 켜 두면 이 장면은 걸을 때의 거리에서 봅니다(말없이 풍경만 보는 장면). 장면이 시작될 때마다 꺼집니다.
+var afar := false
 var _rules := {}
 var _run := 0
 var _skip := false
@@ -58,6 +61,7 @@ func stop() -> void:
 	_run += 1
 	beat = ""
 	moment = ""
+	afar = false
 	_road.clear()
 	_glides.clear()
 	_looks.clear()
@@ -130,6 +134,11 @@ func _mind(_dt: float) -> void:
 	pass
 
 
+## 싸우다가 주인공이 휘둘렀습니다(판정의 값 rules). fire 면 불타는 대검이나 터진 불입니다. 벨 수 있는 물건이 있는 장면만 적습니다.
+func struck(_blow: Dictionary, _fire := false) -> void:
+	pass
+
+
 # --- 도구 ---
 
 static func _at(pair: Array) -> Vector2:
@@ -148,14 +157,16 @@ func _name(who: Node2D) -> String:
 	return (who as Fellow).id if who is Fellow else "hero"
 
 
-## 장면을 시작합니다. bars 가 아니면 검은 띠는 나중에 스스로 덮습니다.
-func _start(id: String, bars := true) -> int:
+## 장면을 시작합니다. bars 가 아니면 검은 띠는 나중에 스스로 덮습니다. hush 가 아니면 지금 떠 있는 말풍선을 끝까지 둡니다(걸으며 나누던 말을 이어서 할 때).
+func _start(id: String, bars := true, hush := true) -> int:
 	_run += 1
 	beat = id
 	moment = ""
+	afar = false
 	world.over = true
 	world.hero._want = ""
-	world.speech.clear()      # 걸으며 나누던 말이나 싸우며 외치던 말
+	if hush:
+		world.speech.clear()      # 걸으며 나누던 말이나 싸우며 외치던 말
 	for mate in world.party.mates:
 		mate.following = false
 	if bars:      # 싸움 앞의 두 장면
@@ -178,6 +189,7 @@ func _close() -> void:
 	_held.visible = false
 	beat = ""
 	moment = ""
+	afar = false
 	world.ending.walk = Vector2.ZERO
 	world.ending.finish()
 	world.over = false
@@ -233,6 +245,22 @@ func _near_by(who: Node2D, to: Vector2, far: float) -> void:
 			return
 		left -= gap
 		here = way[i]
+
+
+## 이긴 뒤의 장면을 여는 손. 싸우다가 장면의 자리 at 에서 멀리(STRAY) 벗어나 있으면, 어두워졌다가 카메라 see([x, y, 크기])에서 이어집니다. 검은 띠를 덮은(ending.open) 뒤에 부르고, 바로 이어서 _near_by 로 모두를 길목에 세웁니다.
+## 그사이 처음으로 돌아갔으면 false 입니다.
+func _gather(at: Vector2, see: Array, run: int) -> bool:
+	if world.hero.position.distance_to(at) <= STRAY:
+		return true
+	world.ending.dark(1.0, 0.4)
+	if not await _until(world.ending.covered, 1.0, run, true):
+		return false
+	_cam.clear()
+	world.ending.zoom = see[2]
+	world.ending.look = _at(see)
+	world.cut_to(_at(see))
+	world.ending.dark(0.0, 0.7)
+	return true
 
 
 func _walk_to(at: Vector2, pace: float) -> void:

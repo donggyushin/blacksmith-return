@@ -365,7 +365,7 @@ func _ready() -> void:
 	if _data.has("unsheathe"):
 		drama = Unsheathe.new()
 	elif _data.has("sack"):
-		drama = Sack.new()
+		drama = Grove.new()
 	drama.world = self
 	add_child(drama)
 	drama.setup(_data.get("unsheathe", _data.get("sack", {})))
@@ -1101,7 +1101,7 @@ func _follow(dt: float) -> void:
 
 ## 지금 물러나 있을 정도. 장면이 시작되면 천천히 다가가고, 조작이 돌아오면 다시 물러납니다. 화면이 다 어두운 동안에는 바로 옮깁니다.
 func _step_back(dt: float) -> float:
-	var free := not (over or cinema.busy or ending.look != Vector2.ZERO)
+	var free := drama.afar or not (over or cinema.busy or ending.look != Vector2.ZERO)
 	_loose = lerpf(_loose, float(free), 1.0 if ending.covered() or passage.dark() else 1.0 - exp(-LEAN * dt))
 	return lerpf(AWAY, maxf(_roam * _gaze.z, minf(FARTHEST, _roam)), _loose)
 
@@ -1227,10 +1227,10 @@ func chief() -> Chief:
 	return null
 
 
-## 화면 위에 체력 막대를 보일 적: 우두머리나, 깨어난 큰 괴물. 없으면 null.
+## 화면 위에 체력 막대를 보일 적: 우두머리나, 깨어난 큰 괴물과 거미. 없으면 null.
 func big_foe() -> Bandit:
 	for foe in foes:
-		if foe is Chief or (foe is Brute and foe.awake):
+		if foe is Chief or ((foe is Brute or foe is Spider) and foe.awake):
 			return foe
 	return null
 
@@ -1832,6 +1832,7 @@ func hero_strike(rules: Dictionary) -> void:
 	finds.struck(rules)
 	herd.struck(rules)
 	kiln.struck(rules)
+	drama.struck(rules, burning)
 	party.webs.cut(hero.position, hero.facing, rules.reach, rules.arc)
 	if burning:
 		_leave_fire(rules.get("fire", ""))
@@ -1872,6 +1873,7 @@ func hero_release() -> void:
 	finds.struck({"reach": heat.reach, "arc": 360.0})
 	herd.struck({"reach": heat.reach, "arc": 360.0})
 	kiln.struck({"reach": heat.reach, "arc": 360.0})
+	drama.struck({"reach": heat.reach, "arc": 360.0}, true)
 	party.webs.burn(hero.position, heat.reach)
 
 
