@@ -323,6 +323,9 @@ func _ready() -> void:
 	add_child(menu)
 	speech.hud = hud
 	add_child(speech)
+	dialog.veiled = ending.veiling
+	dialog.wearing = town.wearing
+	dialog.papered = func() -> bool: return plan.map.visible
 	add_child(dialog)
 	cinema.world = self
 	add_child(cinema)
@@ -374,11 +377,11 @@ func _ready() -> void:
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--sack", "--forest", "--rim", "--fog", "--mirror", "--pace", "--hitch"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--sack", "--forest", "--rim", "--fog", "--mirror", "--pace", "--hitch", "--covers", "--moods"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
-			if not arg in ["--keys", "--hitch"]:      # 이 둘은 주인공을 움직이지 않습니다
+			if not arg in ["--keys", "--hitch", "--covers"]:      # 이 셋은 주인공을 움직이지 않습니다
 				_bot = test
 	if _data.fights.any(func(rules: Dictionary) -> bool: return rules.enemies.any(func(foe: Array) -> bool: return foe[0] == "chief_flail")):
 		FlailChief.warm()
