@@ -111,7 +111,7 @@ COCOON = {
     "see_enter": [5380, 1450, 1.12], "see_sack": [5290, 1206, 1.0], "see_hung": [5080, 1036, 1.34], "see_squirm": [5072, 1012, 1.6], "see_hush": [5390, 1530, 1.36], "see_drop": [5150, 1378, 1.0], "see_end": [5170, 1424, 1.04],
     "lines": {
         "there": ["priest", "제 감자가 저기 있습니다!"], "what": ["priest", "그런데 그 옆에 대롱대롱 매달린 건……."], "mmph": ["goblin", "읍! 으브브!"], "above": ["elf", "쉿. 위에 있어요."],
-        "free": ["priest", "저 아이들도 풀어 줘야 합니다!"],      # 싸우는 동안. free 는 지음(대본에 없는 말)
+        "free": ["priest", "고치를 끊어 주십시오! 실이 다 이어져 있습니다!"],      # 싸우는 동안. free 는 지음(대본에 없는 말)
         "saved": ["goblin", "사, 살았다!"], "eye": ["goblin", "눈이다, 눈!"],
     },
 }
@@ -148,9 +148,9 @@ FIGHTS = [
     {"name": "den", "apart": True, "enemies": with_old(around(VALE, 440, [36, 74, 4, 114, 156, 278, 204])) + ledge(["sling", 2070, 2972], ["sling", 2236, 2964], ["knife", 2150, 2990]), "scene": {"act": "bait", "in": [640, 2960, 2020, 700]},
      "wake_near": 620, "retry": VALE, "mist": 1.0, "mist_in": [640, 2820, 2020, 1000], "music": ["juggernaut", -9.0, 6.0],
      "lull": [1.2, 2.2], "odds": {"ring": 0.2, "pair": 0.25, "feint": 0.4, "snatch": 0.15}, "more": [4, 3], "den": [[1403, 2918], [1408, 2966]], "chased": [190, 5.0], "lone": {"haste": 3.0, "linger": 1, "most": 4}},
-    # 짙기와 곡, 거리는 임시입니다. in 은 숲의 바닥을 다 덮습니다
+    # 마지막 싸움이라 곡이 다릅니다. in 은 숲의 바닥을 다 덮습니다. again 은 리드를 다시 부르기까지의 시간입니다(rules.gd 의 PARTY.again 대신): 틈이 많은 싸움이라 다른 데보다 깁니다
     {"name": "spider", "apart": True, "enemies": [["spider", *GROVE]], "scene": {"act": "cocoon", "in": [4160, 1000, 1660, 940]},
-     "wake_near": 640, "retry": [5400, 1590], "mist": 0.7, "mist_in": [4160, 1000, 1760, 960], "mist_after": 0.28, "music": ["juggernaut", -9.0, 6.0]},
+     "wake_near": 640, "retry": [5400, 1590], "mist": 0.7, "mist_in": [4160, 1000, 1760, 960], "mist_after": 0.28, "music": ["goliath", -7.0, 6.0], "again": 13.0},
 ]
 # 거울 못에 처음 닿으면 카메라가 말없이 못을 한 번 훑습니다(sack.gd 의 _behold). on 은 서쪽 물가의 네모 [x, y, 너비, 높이], see 는 다 훑은 카메라의 자리와 크기(걸을 때가 1. 못이 모두 보임), 초는 훑는 데 sweep, 머무는 데 rest, 돌아오는 데 back
 POND = {"on": [3330, 2440, 300, 1160], "see": [4540, 3000, 0.9], "sweep": 3.0, "rest": 0.7, "back": 1.2}

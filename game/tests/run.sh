@@ -84,6 +84,7 @@ one "넷이 함께: 큰 괴물" "ALLIES OK" 40000 -- --map=den --allies --party 
 one "넷이 함께: 늑대" "ALLIES OK" 40000 -- --map=den --allies --party --spot=1300,1150 --part=wolf & pids+=($!)
 one "넷이 함께: 늑대 떼의 규칙" "ALLIES OK" 60000 -- --map=red_forest --both --mist=1 --allies --spot=3900,4540 --part=pack & pids+=($!)
 one "늑대굴의 싸움에 끼어든 고블린과 몰아치는 떼의 규칙" "FOREST OK" 40000 -- --map=red_forest --both --forest --part=guests,press & pids+=($!)
+one "거미의 숲에서 고치의 실로 거미를 잡는 규칙과 대검을 피하는 거미" "FOREST OK" 40000 -- --map=red_forest --both --forest --part=threads & pids+=($!)
 one "붉은 안개 숲의 싸움을 모두 읽고 피하는 봇(칼)" "FOREST OK" 60000 -- --map=red_forest --both --forest --slip=0 & pids+=($!)
 one "붉은 안개 숲의 싸움을 모두 읽고 피하는 봇(대검)" "FOREST OK" 60000 -- --map=red_forest --both --forest --slip=0 --arm=great & pids+=($!)
 one "넷이 함께: 붉은 숲의 거미와 새끼들" "ALLIES OK" 60000 -- --map=den --allies --party --spot=1300,1150 --part=spider,litter & pids+=($!)

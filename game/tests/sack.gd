@@ -667,7 +667,7 @@ func _part_pods() -> void:
 		var spider := _spider()
 		_check("%s: 싸움이 시작될 때 고치 셋과 자루가 매달려 있다" % arm, _all_hung())
 		var many := await _cut_down("thief")
-		_check("%s: 고치는 %d번 베면 열린다" % [arm, many], many == (2 if arm == "sword" else 1) and stage._pods.thief.empty)
+		_check("%s: 고치는 %d번 베면 열린다" % [arm, many], many == (4 if arm == "sword" else 2) and stage._pods.thief.empty)
 		_check("곁에 매달린 자루도 함께 떨어진다", not stage._pods.load.visible and stage._sack.visible)
 		await _frames(1)
 		_check("고치 속에서 하던 말은 끊긴다", not world.speech.showing().has(stage._rules.cocoon.lines.mmph[1]))
@@ -717,7 +717,7 @@ func _lend_a_hand(arm: String, spider: Spider) -> void:
 			_shoot("pods_%s_3_stone%d" % [arm, shots.size()])
 		if now < flying:
 			shots.append(world.clock - from)
-			if spider.state == "reel":
+			if spider.state in ["reel", "tumble"] or spider.shaken > 0.0:      # 매달려 있었으면 실이 흔들립니다
 				opened += 1.0
 				_shoot("pods_%s_4_eye%d" % [arm, shots.size()])
 		flying = now
@@ -729,9 +729,9 @@ func _lend_a_hand(arm: String, spider: Spider) -> void:
 			hid = world.clock - from
 			_shoot("pods_%s_5_hide" % arm)
 	print("  돌멩이 %s초, 휘청인 것 %d번, 거미와 가장 가까웠던 거리 %.0f, 말 %s" % [", ".join(shots.map(func(sec: float) -> String: return "%.1f" % sec)), opened, near, heard.keys()])
-	_check("%s: 새총 고블린 둘이 %d번 쏘아 거미가 %d번 휘청인다" % [arm, shots.size(), opened], shots.size() >= 3 and opened >= shots.size() * 0.6)
+	_check("%s: 새총 고블린 둘이 %d번 쏘아 거미가 %d번 휘청이거나 실에서 흔들린다" % [arm, shots.size(), opened], shots.size() >= 3 and opened >= shots.size() * 0.6)
 	_check("%s: 단검 고블린은 자루를 안고 %.1f초 만에 토비의 뒤에 숨는다" % [arm, hid], hid > 0.0 and hid < 9.0 and stage._holder == stage._gang.thief)
-	_check("고블린이 살았다고 외치고, 눈이라고 외친다", heard.has(stage._rules.cocoon.lines.saved[1]) and heard.has(stage._rules.cocoon.lines.eye[1]))
+	_check("고블린이 살았다고 외치고, 눈이라고 외친다", stage._said.has("saved") and heard.has(stage._rules.cocoon.lines.eye[1]))
 	_check("고블린은 물건이나 벽에 걸쳐 서지 않는다", ["sling_a", "sling_b", "thief"].all(func(id: String) -> bool: return world.settle(stage._gang[id].position).distance_to(stage._gang[id].position) < 12.0))
 
 
@@ -744,7 +744,7 @@ func _win_with_all(spider: Spider) -> void:
 	_check_clean("셋을 모두 풀어 준 뒤의 fair")
 
 
-## 싸움이 숲 밖의 남동쪽 길로 흘러 나갔을 때, 셋이 따라와 거드는지.
+## 싸움이 숲 밖의 남동쪽 길로 흘러 나가면 거미는 실을 타고 제 숲으로 돌아가고, 그리로 따라 들어가면 셋이 다시 거듭니다.
 func _drift_away(spider: Spider) -> void:
 	var stage := world.drama
 	var out := world.settle(Vector2(6040, 2545))
@@ -758,9 +758,20 @@ func _drift_away(spider: Spider) -> void:
 		stage._do(stage._out[id], "wait")
 		stage._out[id].next = minf(stage._out[id].next, 6.0)
 	var from := world.clock
+	var grove := _at_grove()
+	var gone := await _until(func() -> bool:
+		world.hero.safe = 1.0
+		spider.hp = 99999.0
+		return spider._high <= 0.0 and Rules.span(spider.position - grove) < float(Rules.SPIDER.roam) + 30.0, 12.0)
+	_shoot("pods_drift_home")
+	_check("숲 밖으로 나가면 거미는 %.1f초 만에 제 숲으로 돌아간다 (한가운데에서 %.0fpx)" % [world.clock - from, Rules.span(spider.position - grove)], gone)
+	world.hero.position = world.settle(grove + Vector2(60, 120))
+	world.party.gather()
+	world.cut_to(world._hero_view())
+	from = world.clock
 	var shots := []
 	var least := INF
-	while world.clock - from < 22.0:
+	while world.clock - from < 26.0:
 		world.hero.safe = 1.0
 		spider.hp = 99999.0
 		var flying: int = stage._stones.size()
@@ -770,8 +781,12 @@ func _drift_away(spider: Spider) -> void:
 			least = minf(least, world.clock - from)
 			_shoot("pods_drift_%d" % shots.size())
 	var apart: float = stage._gang.thief.position.distance_to(_mate("priest").position)
-	_check("싸움이 숲 밖으로 나가면 새총 고블린이 따라와 쏜다 (%.0f초 뒤, 거미에게서 %s px)" % [least, shots], shots.size() >= 2 and shots.max() < 860)
+	_check("숲으로 따라 들어가면 새총 고블린이 다시 쏜다 (%.0f초 뒤, 거미에게서 %s px)" % [least, shots], shots.size() >= 2 and shots.max() < 860)
 	_check("단검 고블린도 토비를 따라온다 (%.0fpx)" % apart, apart < 170.0)
+
+
+func _at_grove() -> Vector2:
+	return Fight._point(world.drama._rules.grove)
 
 
 func _cut_nothing() -> bool:

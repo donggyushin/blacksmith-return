@@ -139,6 +139,16 @@ func struck(_blow: Dictionary, _fire := false) -> void:
 	pass
 
 
+## 싸우는 동안 주인공이 벨 수 있는 물건의 자리. 공격이 적에게 하듯 그쪽으로 돌아서고, 그 앞에서 멈춥니다(fight.gd 의 assist, lunge_room).
+func targets() -> Array[Vector2]:
+	return []
+
+
+## 큰 괴물이 at 의 둘레 reach 에 떨어졌습니다. 그 밑에서 부서질 것이 있는 장면만 적습니다.
+func crushed(_at_: Vector2, _reach: float) -> void:
+	pass
+
+
 # --- 도구 ---
 
 static func _at(pair: Array) -> Vector2:
