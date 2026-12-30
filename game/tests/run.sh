@@ -126,6 +126,7 @@ one "저장과 이어하기(밤의 대장간)" "SAVE OK" 24000 -- --save --part=
 one "저장과 이어하기(들꽃 고개의 두 싸움)" "SAVE OK" 24000 -- --save --part=pass & pids+=($!)
 one "저장과 이어하기(모든 맵)" "SAVE OK" 12000 -- --save --part=maps & pids+=($!)
 one "저장과 이어하기(들꽃 고개의 첫 저녁)" "SAVE OK" 24000 -- --save --part=eve & pids+=($!)
+one "저장과 이어하기(붉은 안개 숲의 감자 자루)" "SAVE OK" 24000 -- --save --part=sack & pids+=($!)
 one "저장과 이어하기(붉은 안개 숲의 둘째 저녁)" "SAVE OK" 24000 -- --save --part=woods & pids+=($!)
 one "조각만 연 판은 저장하지 않음" "SAVE OK" 3000 -- --map=mountain --save & pids+=($!)
 one "여관의 저녁과 잠자리" "INN OK" 9000 -- --map=inn --inn --early --stop & pids+=($!)

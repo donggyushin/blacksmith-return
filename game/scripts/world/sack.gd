@@ -20,6 +20,8 @@ const HASTE := 345.0            # 고블린이 자루를 들고 달리는 빠르
 const COWER := 3.4              # 싸움이 시작된 뒤 토비의 뒤에 웅크리고 있는 시간. 그 뒤에 SLIP 초마다 하나씩 빠져나갑니다
 const SLIP := 0.34
 const ARMS := {"priest": Vector2(-17, -66), "goblin_knife": Vector2(-27, -90)}      # 왼쪽(고블린은 오른쪽)을 볼 때, 자루의 밑이 놓이는 자리. 토비는 가슴에 안고, 고블린은 등짐 위에 얹습니다(머리 뒤로 그림)
+const SPILL := 0.32             # 자루를 든 고블린이 엎어지면 자루가 등에서 머리 앞의 땅으로 굴러떨어지는 시간. 일어나면 그만큼에 걸쳐 도로 짊어집니다
+const AHEAD := Vector2(66, 44)  # 그때 자루가 놓이는 자리. 엎어진 몸의 머리보다 앞입니다
 const POTATO := preload("res://assets/props/potatoes.png")      # 한 칸 16x12
 const SPUDS := {"see": 230.0, "leash": 260.0, "pace": 330.0, "near": 16.0, "aside": 60.0, "air": 0.28, "talk": 3}      # 토비가 감자를 줍는 규칙(_glean): 이만큼 안의 것을 봄, 주인공에게서 이보다 먼 것은 두고 감, 달려가는 빠르기, 닿는 거리, 장면에서 지나가며 줍는 거리, 품으로 튀어 오르는 시간, 말을 꺼내는 개수
 const WINK := {"lap": 3.0, "next": 0.15, "sec": 0.5}      # 감자가 하나씩 반짝이는 것. 이만큼마다 한 번, 앞의 것보다 이만큼 늦게, 이만큼 동안. 동쪽에서 서쪽으로 번져 가 갈 쪽을 알려 줍니다
@@ -37,6 +39,7 @@ var _gang := {}                 # 고블린 셋(GANG 의 이름 → Rascal)
 var _sack := Node2D.new()       # 감자 자루. 든 사람의 발밑에 두고 그림(_bag)만 들어 올립니다. 그 사람에게 붙이면, 싸우던 고블린이 치워질 때 자루까지 사라집니다
 var _bag := Sprite2D.new()
 var _holder: Node2D             # 지금 자루를 든 사람. 없으면 보이지 않습니다
+var _spilt := 0.0               # 자루가 등짐 위(0)에서 앞의 땅(1)까지 굴러 내려온 정도
 var _giggle := -1.0             # 다음 낄낄 소리까지. 음수면 웃지 않습니다
 var _slipping := -1.0           # 싸움이 시작된 뒤의 시간. 음수면 고블린이 곁에 없습니다
 var _trail := Node2D.new()      # 고블린이 흘리고 간 감자
@@ -193,6 +196,7 @@ func _mind(dt: float) -> void:
 			one.step(dt)
 			if world.mist:
 				world.mist.sink(one)
+	_spilt = move_toward(_spilt, 1.0 if _flat() else 0.0, dt / SPILL)
 	_mind_sack()
 	if _giggle >= 0.0:
 		_giggle -= dt
@@ -226,6 +230,7 @@ func _leave() -> void:
 func _carry(who: Node2D) -> void:
 	_flap(false)
 	_holder = who
+	_spilt = 1.0 if _flat() else 0.0
 	_sack.visible = who != null
 	_mind_sack()
 
@@ -234,6 +239,13 @@ func _carry(who: Node2D) -> void:
 func _flap(on: bool) -> void:
 	_waving = on
 	(_gang.thief as Rascal).lofty = 58.0 if on else 0.0
+
+
+## 자루를 든 고블린이 엎어졌거나 나가떨어져 있는지. 싸우는 고블린은 상태로, 이야기 속의 고블린은 몸짓으로 압니다.
+func _flat() -> bool:
+	if not is_instance_valid(_holder):
+		return false
+	return (_holder is Goblin and (_holder as Goblin).state in ["trip", "sprawl", "flung", "lie", "dead"]) or (_holder is Rascal and (_holder as Rascal).staged in ["trip", "down"])
 
 
 func _mind_sack() -> void:
@@ -257,7 +269,11 @@ func _mind_sack() -> void:
 		var swing := sin(world.clock * 8.5)
 		_bag.position = (Vector2(32.0 + 5.0 * swing, -98.0) + figure.position).round()
 		_bag.rotation = 0.30 * swing
-	_sack.modulate = Color.WHITE.lerp(Color(Mist.PALE, 0.0), 1.0 - world.mist.seen(_holder.position)) if world.mist and thief else Color.WHITE
+	if _spilt > 0.0:
+		var x := smoothstep(0.0, 1.0, _spilt)
+		_sack.position += way * AHEAD * x
+		_bag.position = (_bag.position.lerp(Vector2.ZERO, x) - Vector2(0, 26.0 * sin(x * PI))).round()
+	_sack.modulate = Color.WHITE.lerp(Color(Mist.PALE, 0.0), 1.0 - world.mist.seen(_sack.position)) if world.mist and thief else Color.WHITE
 
 
 ## 표의 자리 [x, y, 크기]로 카메라를 옮깁니다.
@@ -548,6 +564,7 @@ func _gone() -> void:
 		if not await _say(line, run):
 			return
 	world.dialog.close()
+	world._camp = _at(_rules.gone.camp)      # 적지 않으면, 바로 껐을 때 길을 건너뛰어 다음 싸움터에서 이어집니다
 	_mark("gone")
 	_close()
 
@@ -1101,6 +1118,7 @@ func _hushed() -> void:
 		if not await _say(line, run):
 			return
 	world.dialog.close()
+	world._camp = _at(_rules.hushed.camp)
 	_mark("hushed")
 	_close()
 

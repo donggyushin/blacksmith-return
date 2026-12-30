@@ -508,6 +508,8 @@ func _part_pods() -> void:
 		_check("빈 고치는 베어도 아무 일이 없다", await _cut_nothing())
 		if arm == "sword":
 			await _drift_away(spider)
+		else:
+			await _win_with_all(spider)
 	# 불을 풀면 둘레의 고치가 한꺼번에 열립니다
 	await _spar("great")
 	hero.position = world.settle((stage._pods.thief as Pod).position + Vector2(-20, 60))
@@ -558,6 +560,15 @@ func _lend_a_hand(arm: String, spider: Spider) -> void:
 	_check("%s: 단검 고블린은 자루를 안고 %.1f초 만에 토비의 뒤에 숨는다" % [arm, hid], hid > 0.0 and hid < 9.0 and stage._holder == stage._gang.thief)
 	_check("고블린이 살았다고 외치고, 눈이라고 외친다", heard.has(stage._rules.cocoon.lines.saved[1]) and heard.has(stage._rules.cocoon.lines.eye[1]))
 	_check("고블린은 물건이나 벽에 걸쳐 서지 않는다", ["sling_a", "sling_b", "thief"].all(func(id: String) -> bool: return world.settle(stage._gang[id].position).distance_to(stage._gang[id].position) < 12.0))
+
+
+## 셋을 모두 풀어 준 채 이기면, 에일라가 활을 쏠 것 없이 바로 모여 쑥덕거립니다.
+func _win_with_all(spider: Spider) -> void:
+	spider.take(9999999.0, Vector2.RIGHT, 0.0, true)
+	_check("셋을 모두 풀어 준 채 이겨도 장면이 나온다", await _until(func() -> bool: return world.drama.beat == "fair", 6.0))
+	var sec := await _watch("fair")
+	_check("자루를 돌려받기까지 %.1f초" % sec, world.drama.did("fair") and sec > 20.0 and sec < 48.0)
+	_check_clean("셋을 모두 풀어 준 뒤의 fair")
 
 
 ## 싸움이 숲 밖의 남동쪽 길로 흘러 나갔을 때, 셋이 따라와 거드는지.
