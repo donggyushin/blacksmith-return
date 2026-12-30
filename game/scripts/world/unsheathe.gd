@@ -20,7 +20,7 @@ const LEAVES := [Color("7fb24a"), Color("4e7f35"), Color("c9d86a")]
 const PETALS := [Color("f4f0e6"), Color("e79ab4"), Color("f2c64a")]
 const FLURRY := [Color("fff6e2"), Color("ff9dbb"), Color("ffd552"), Color("e4f57e"), Color("a9d653"), Color("3c6e2e")]      # 포효에 날리는 꽃잎과 잎. 풀밭 위에서도 보이게 더 또렷합니다
 const HONEYED := [Color("f2b632"), Color("c97f1e"), Color("ffe08a")]
-const BURIED := 86.0            # 꽃인 척하는 동안 땅에 박힌 머리에서 몸통 끝까지(말벌의 그림에서 잰 것)
+const BURIED := Vector2(32, 118)      # 꽃인 척하는 동안 땅에 박힌 머리에서 그림의 발의 자리(Hornet.FOOT)까지
 const GAP := 3.2                # 조작이 돌아온 뒤에 틈이 열려 있는 시간
 const FIRST := 4.0              # 그 틈에 들어간 플레이어의 첫 칼은 이만큼 크게 들어갑니다(한 번만)
 const STAND_BACK := 1.1         # 그동안 동료들은 첫 칼을 플레이어에게 맡깁니다
@@ -330,10 +330,10 @@ func _mind_bloom(dt: float) -> void:
 			_bloom.air = _bloom._high
 			_bloom.staged_frame = int(_act_t * Hornet.FLY_FPS) % 4
 			_bloom.figure.rotation = PI * (1.0 - smoothstep(0.0, 0.8, x))
-			_bloom.figure.position = (root + Vector2(0, BURIED).rotated(_bloom.figure.rotation)) * (1.0 - x) + Vector2(4.0 * sin(_act_t * 9.0), -_bloom._high + 5.0 * sin(_act_t * 7.0) * x)
+			_bloom.figure.position = (root + BURIED.rotated(_bloom.figure.rotation)) * (1.0 - x) + Vector2(4.0 * sin(_act_t * 9.0), -_bloom._high + 5.0 * sin(_act_t * 7.0) * x)
 			return
 	_bloom.figure.rotation = PI + lean
-	_bloom.figure.position = root + Vector2(0, BURIED).rotated(_bloom.figure.rotation)
+	_bloom.figure.position = root + BURIED.rotated(_bloom.figure.rotation)
 
 
 ## 벌집에서 나머지가 날아옵니다.
