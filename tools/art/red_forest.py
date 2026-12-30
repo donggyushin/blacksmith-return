@@ -19,6 +19,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import forest_props
 import journey_ground
+import red_fights
 from journey_ground import smooth
 
 NAME = "red_forest"
@@ -409,6 +410,7 @@ EXITS = [{"at": [1200, 140], "near": 90, "to": "", "unmade": "(셋째 날의 길
 POOL = [3680, 2760, 1680, 560]                         # 거울 못을 담는 네모(짝수로)
 DATA = {"vista": VISTA, "hours": HOURS, "breeze": BREEZE, "music": ["midvinter", -12.0, 8.0], "start": [5300, 5420], "face": [0, -1], "great": True, "party": ["reed", "elf", "priest"], "route": ROUTE, "side": SIDE, "gaze": GAZE, "fights": [], "items": [], "camps": CAMPS, "exits": EXITS,
         "mirror": {"in": POOL, "mask": f"{NAME}_mirror.png", "rafts": 3}, "mist": {"thick": 0.42, "lie": f"{NAME}_lie.png"}, "later": LATER}
+DATA |= red_fights.DATA
 
 
 if __name__ == "__main__":

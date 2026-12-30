@@ -132,3 +132,12 @@
 - 늑대에게 끌려가는 토비와 에일라(`dragged`, 여덟 줄. 줄은 발이 향하는 쪽, 곧 늑대가 있는 쪽)와 거미줄에 감긴 네 사람(`webbed`, 남쪽 한 줄)은 `caught_sheets.py` 가 묶습니다. 물린 발목은 줄마다 늘 같은 자리에 있고, 그 자리와 늑대의 입의 자리(끌고 가는 `tug` 의 장마다)는 `wolf/jaws.json` 에 있습니다. 둘을 한 점에 놓고 늑대를 위에 그리면 꼭 문 것처럼 보입니다. 늑대의 `tug` 를 다시 뽑으면 그 파일의 `JAWS` 도 다시 짚습니다.
 - 둘째 저녁(전설을 들려주는 토비, 밥을 짓는 모루)의 몸짓은 `tale_sheets.py`, 그 물건은 `tale_props.py` 입니다. 장작에 꽂힌 대검(`stuck_great`)과 걸린 냄비(`hung_pot`)는 발이 모두 모닥불의 자리라, 셋을 같은 자리에 놓으면 맞습니다. 대검은 주인공의 대검과 같은 여덟 색이라 `hot_blade.gdshader` 를 그대로 입혀 달아오르게 합니다(손잡이 (24,32), 칼끝 (93,127)). 안개에 비치는 그림자는 `assets/shades/` 이고 codex 가 그린 것(그림 폴더의 `round-2026-12-29-north/evening/codex/`)을 절반으로 줄인 것입니다.
 - 이미 있는 두 자세를 처음과 끝 그림으로 주고 사이를 채워 뽑으면(`animate_image_pixminimax`) 앞뒤 동작과 그대로 이어지고 몸이 돌지 않습니다(리드의 칼 뽑기, 북쪽 찌르기). 다른 자세로 되풀이하는 동작은 그 자세의 상태(`create_character_state`)를 하나 만들어 거기서 뽑습니다.
+
+## 6. 둘째 날 「붉은 안개 숲」 (`red_forest`. 만드는 중)
+
+첫날의 북쪽 끝과는 아직 잇지 않았습니다. 숲만 해 보기: `godot --path game -- --map=red_forest --both`
+
+- 땅의 표는 `tools/art/red_forest.py`, 물건은 `forest_props.py`, 절벽 너머의 안개의 바다는 `forest_views.py` 입니다. 표만 고쳤으면 `red_forest.py x y --tell game/assets/map` 으로 1초 만에 끝납니다. 앞으로 싸우고 이야기할 자리는 그 파일의 `LATER` 에 있습니다.
+- 안개는 `scripts/world/mist.gd` 입니다(쓰는 방법은 그 파일의 맨 위). 맵의 짙기는 맵 json 의 `mist`, 싸우는 동안의 짙기는 싸움의 `mist` 이고, `mist_in` 을 적은 자리에 들어서면 싸움이 시작되기 전부터 짙어집니다. 눈이 빛나는 적(`eyes`)은 아주 묻혀도 옅은 그림자가 남습니다(`SHADOW`).
+- 싸움의 표는 `tools/art/red_fights.py` 입니다. 지금은 첫 빈터의 늑대 넷(하나는 늙은 우두머리)뿐입니다. 난이도 재기: `./game/tests/godot.sh --headless --path game --fixed-fps 60 -- --map=red_forest --party --both --allies --part=bot --tries=6 --slip=0.35 --arm=sword --foes=wolf,wolf,wolf,wolf:old --spot=4300,4560`
+- 모닥불이 안개에 비추는 그림자 인형극(둘째 저녁의 전설)은 `scripts/world/shade_play.gd` 의 `ShadePlay` 입니다. 맵을 열 때 `setup(world, 모닥불의 자리)` 를 부르고 `teller` 에 이야기꾼을 적은 뒤, 대목마다 `cue("rise")` 처럼 부릅니다(대목의 목록은 그 파일의 맨 위). 카메라는 모닥불에서 (30, -260), 크기 0.9 에 두어야 위의 검은 띠에 걸리지 않습니다. 인형은 모두 380px 보다 작아야 합니다.

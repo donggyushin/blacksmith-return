@@ -53,6 +53,7 @@ one "들꽃 고개를 넘는 길" "ROAD OK" 12000 -- --map=flower_pass --road --
 one "들꽃 고개의 곁길 셋" "ROAD OK" 12000 -- --map=flower_pass --road --side --peace & pids+=($!)
 one "들꽃 고개에 갇히는 구석이 없고 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=flower_pass --kiln --part=nook,follow --tries=100 & pids+=($!)
 one "붉은 안개 숲을 지나는 길" "ROAD OK" 16000 -- --map=red_forest --road --peace & pids+=($!)
+one "붉은 안개 숲에 걸어 들어가 늑대 넷과 싸운다" "ROAD OK .* 싸움 1번" 24000 -- --map=red_forest --road --both --arm=great --seed=2 & pids+=($!)
 one "붉은 안개 숲의 곁길 셋" "ROAD OK" 20000 -- --map=red_forest --road --side --peace & pids+=($!)
 one "붉은 안개 숲에 갇히는 구석이 없고 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=red_forest --kiln --part=nook,follow --tries=100 & pids+=($!)
 one "거울 못과 떨어지는 잎" "MIRROR OK" 6000 -- --map=red_forest --mirror & pids+=($!)

@@ -104,7 +104,6 @@ def bowls():
     row.sort(key=lambda s: s[1].start)
     empty = a[row[0]].copy()
     full = empty.copy()
-    rgb = full[..., :3].astype(int)
     yy, xx = np.mgrid[0:full.shape[0], 0:full.shape[1]]
     hollow = (full[..., 3] > 0) & (((xx - (full.shape[1] - 1) / 2) / (full.shape[1] * 0.37)) ** 2 + ((yy - 5.0) / 3.0) ** 2 <= 1)
     full[hollow, :3] = (226, 214, 168)
