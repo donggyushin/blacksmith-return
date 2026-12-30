@@ -29,10 +29,10 @@ NEW = {
     # 늑대굴이 있는 골짜기
     "den_rock": {"size": (560, 400), "foot": (280, 366), "block": box(-272, 274, -120, 16)}, "ledge_rock": {"size": (460, 330), "foot": (230, 300), "see": True}, "ledge_step": {"size": (200, 150), "foot": (100, 110), "radius": 84},
     "spire_a": {"size": (200, 340), "foot": (102, 300), "radius": 88}, "spire_b": {"size": (150, 250), "foot": (74, 222), "radius": 66}, "antler": {"size": (130, 90), "foot": (62, 72), "radius": 0, "see": True},
-    # 거미의 숲. 거미줄은 뒤가 비치므로 사람이 뒤에 있어도 그대로 둡니다. 고치의 발은 매달린 밑의 땅입니다
-    "web_big": {"size": (460, 400), "foot": (230, 386), "radius": 0, "see": True}, "web_mid": {"size": (277, 249), "foot": (141, 300), "radius": 0, "see": True}, "web_torn": {"size": (259, 230), "foot": (120, 300), "radius": 0, "see": True},
+    # 거미의 숲. 거미줄은 뒤가 비치지만 실이 촘촘해, 그대로 두면 뒤에 선 사람이 묻힙니다(hung: 사람이 뒤에 들어서면 옅어짐). 고치의 발은 매달린 밑의 땅입니다
+    "web_big": {"size": (460, 400), "foot": (230, 386), "radius": 0, "hung": True}, "web_mid": {"size": (277, 249), "foot": (141, 300), "radius": 0, "hung": True}, "web_torn": {"size": (259, 230), "foot": (120, 300), "radius": 0, "hung": True},
     "web_floor": {"size": (258, 149), "foot": (126, 80), "radius": 0, "see": True}, "web_tree": {"size": (420, 540), "foot": (207, 500), "radius": 58},
-    "cocoon_a": {"size": (90, 190), "foot": (45, 300), "radius": 0, "see": True}, "cocoon_b": {"size": (110, 220), "foot": (53, 330), "radius": 0, "see": True}, "cocoon_open": {"size": (100, 200), "foot": (50, 310), "radius": 0, "see": True},
+    "cocoon_a": {"size": (90, 190), "foot": (45, 300), "radius": 0, "hung": True}, "cocoon_b": {"size": (110, 220), "foot": (53, 330), "radius": 0, "hung": True}, "cocoon_open": {"size": (100, 200), "foot": (50, 310), "radius": 0, "hung": True},
     # 볼거리와 야영지
     "waystone": {"size": (120, 210), "foot": (60, 180), "radius": 52}, "reed_red_a": {"size": (110, 130), "foot": (54, 118), "radius": 0}, "reed_red_b": {"size": (110, 130), "foot": (44, 118), "radius": 0},
     "shelter_rock": {"size": (620, 380), "foot": (310, 336), "block": [(-306, -50), (-150, -64), (90, -64), (150, -120), (300, -96), (306, 24), (120, 36), (100, -14), (-190, -14), (-200, 36), (-306, 30)]},
