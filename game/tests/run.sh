@@ -3,6 +3,7 @@
 # 한꺼번에 여섯 개까지만 돕니다. 일흔 개를 함께 띄우면 컴퓨터의 부하가 190 까지 올라, 옆에서 도는 다른 세션의 시험이 멈추다시피 합니다(2026-12-29). 바꾸려면 AT_ONCE=4 ./game/tests/run.sh
 # 적은 차례대로 자리를 받습니다. 오래 걸리는 것을 앞에 적습니다.
 # 시험마다 프레임 상한(--quit-after)을 걸어, 오류로 멈춰도 끝나게 합니다.
+# 이야기를 지나가는 시험에 얹은 --covers 는 초상화가 말하는 사람을 가리는 자리를 찾습니다(tests/covers.gd). 하나라도 있으면 그 시험은 실패입니다.
 cd "$(dirname "$0")/../.." || exit 2
 out="$(mktemp -d)"
 mkfifo "$out/turn"; exec 3<>"$out/turn"      # 자리표. 시험마다 한 장을 받아야 시작하고, 끝나면 돌려줍니다
@@ -12,17 +13,17 @@ one() {
   read -r -u 3
   ./game/tests/godot.sh --headless --path game --fixed-fps 60 --quit-after "$frames" "$@" >"$out/$name" 2>&1 3>&-
   echo >&3
-  if grep -q "$want" "$out/$name" && ! grep -q "SCRIPT ERROR" "$out/$name"; then
+  if grep -q "$want" "$out/$name" && ! grep -qE "SCRIPT ERROR|^COVER!" "$out/$name"; then
     echo "통과 $name: $(grep "$want" "$out/$name")"
   else
-    echo "실패 $name"; tail -25 "$out/$name"; return 1
+    echo "실패 $name"; grep "^COVER!" "$out/$name"; tail -25 "$out/$name"; return 1
   fi
 }
 godot --headless --path game --import >/dev/null 2>&1
 pids=()
-one "첫 마을의 첫날부터 북쪽 길에 들어서기까지 한 판으로" "JOURNEY OK" 200000 -- --journey --part=village --to=flower_pass & pids+=($!)
-one "북쪽 길의 첫날을 한 판으로" "JOURNEY OK" 120000 -- --journey --part=flower_pass & pids+=($!)
-one "굴 어귀부터 첫 마을에 닿기까지 한 판으로" "JOURNEY OK" 60000 -- --journey --to=village & pids+=($!)
+one "첫 마을의 첫날부터 북쪽 길에 들어서기까지 한 판으로" "JOURNEY OK" 200000 -- --journey --part=village --to=flower_pass --covers & pids+=($!)
+one "북쪽 길의 첫날을 한 판으로" "JOURNEY OK" 120000 -- --journey --part=flower_pass --covers & pids+=($!)
+one "굴 어귀부터 첫 마을에 닿기까지 한 판으로" "JOURNEY OK" 60000 -- --journey --to=village --covers & pids+=($!)
 one "키와 마우스 입력" "INPUT OK" 2400 -- --map=hideout --keys & pids+=($!)
 one "능숙한 봇" "BOT OK" 9600 -- --map=hideout --bot & pids+=($!)
 one "서툰 봇" "BOT OK" 9600 -- --map=hideout --bot --lazy & pids+=($!)
@@ -31,16 +32,16 @@ one "대검의 네 단" "COMBO OK" 1200 -- --map=den --great --combo & pids+=($!
 one "산속 걷기" "STROLL OK" 3600 -- --stroll & pids+=($!)
 one "지름길과 회복약" "STROLL OK" 5400 -- --stroll --side & pids+=($!)
 one "동굴 첫 방의 잠입" "SNEAK OK" 6000 -- --sneak & pids+=($!)
-one "큰 공터" "DEN OK" 10800 -- --map=cave --den & pids+=($!)
+one "큰 공터" "DEN OK" 10800 -- --map=cave --den --covers & pids+=($!)
 one "큰 공터(서툰 봇)" "DEN OK" 10800 -- --map=cave --den --lazy & pids+=($!)
 one "우두머리와의 싸움" "CHIEF OK" 12000 -- --map=den --fight=1 --chief & pids+=($!)
-one "감옥에서 눈뜨기" "JAIL OK" 4800 -- --map=jail --jail & pids+=($!)
+one "감옥에서 눈뜨기" "JAIL OK" 4800 -- --map=jail --jail --covers & pids+=($!)
 one "새 굴의 잠입" "BURROW OK" 9600 -- --map=jail --burrow & pids+=($!)
-one "T자 굴의 갈림길" "FORK OK" 12000 -- --map=burrow --fork & pids+=($!)
+one "T자 굴의 갈림길" "FORK OK" 12000 -- --map=burrow --fork --covers & pids+=($!)
 one "돌아온 공터" "BACK OK" 7200 -- --map=fork --back & pids+=($!)
 one "보초부터 우두머리까지" "BACK OK" 12000 -- --map=den_back --fight=1 --back & pids+=($!)
-one "우두머리가 돌아오는 장면" "COMEBACK OK" 14000 -- --map=den_back --fight=2 --comeback & pids+=($!)
-one "우두머리를 가두는 장면" "LOCKUP OK" 12000 -- --map=den_back --fight=2 --lockup & pids+=($!)
+one "우두머리가 돌아오는 장면" "COMEBACK OK" 14000 -- --map=den_back --fight=2 --comeback --covers & pids+=($!)
+one "우두머리를 가두는 장면" "LOCKUP OK" 12000 -- --map=den_back --fight=2 --lockup --covers & pids+=($!)
 one "철퇴를 든 우두머리" "FLAIL OK" 12000 -- --map=den_back --fight=2 --flail & pids+=($!)
 one "대검의 열과 불" "FIRE OK" 4200 -- --map=den_back --fight=1 --fire & pids+=($!)
 one "불을 밟은 우두머리" "FIRE OK" 1800 -- --map=den_back --fight=2 --fire & pids+=($!)
@@ -54,7 +55,7 @@ one "들꽃 고개의 곁길 셋" "ROAD OK" 12000 -- --map=flower_pass --road --
 one "들꽃 고개에 갇히는 구석이 없고 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=flower_pass --kiln --part=nook,follow --tries=100 & pids+=($!)
 one "붉은 안개 숲을 지나는 길" "ROAD OK" 16000 -- --map=red_forest --road --peace & pids+=($!)
 one "붉은 안개 숲에 걸어 들어가 감자를 빼앗기고, 미끼에 걸리고, 거미와 싸우고, 자루를 돌려받으며 끝까지 걷는다" "ROAD OK .* 싸움 3번" 60000 -- --map=red_forest --road --both --arm=great --sturdy --seed=5 & pids+=($!)
-one "감자 자루를 빼앗기고, 감자를 주우며 골짜기로 가서 미끼에 걸리고, 거울 못을 지나, 거미의 숲에서 고치를 베고, 자루를 돌려받기까지" "SACK OK" 60000 -- --map=red_forest --sack --part=whole --both & pids+=($!)
+one "감자 자루를 빼앗기고, 감자를 주우며 골짜기로 가서 미끼에 걸리고, 거울 못을 지나, 거미의 숲에서 고치를 베고, 자루를 돌려받기까지" "SACK OK" 60000 -- --map=red_forest --sack --part=whole --both --covers & pids+=($!)
 one "그 일곱 장면에서 쓰러지기와 도중에 처음부터 하기" "SACK OK" 60000 -- --map=red_forest --sack --part=again --both --arm=great & pids+=($!)
 one "그 일곱 장면을 넘기기, 가장자리로 걷기, 싸우며 고치를 베기, 멀리서 이기기" "SACK OK" 50000 -- --map=red_forest --sack --part=skip,edge,pods,stray --both --arm=great & pids+=($!)
 one "붉은 안개 숲의 곁길 셋" "ROAD OK" 20000 -- --map=red_forest --road --side --peace & pids+=($!)
@@ -110,8 +111,9 @@ one "밤새 아무 키나 누르기" "FORGE OK" 40000 -- --map=village_night --f
 one "밤의 곳곳에서 처음부터 다시" "FORGE OK" 40000 -- --map=village_night --forge --again --read=0.05 & pids+=($!)
 one "첫 마을의 셋째 날 아침" "VILLAGE OK" 20000 -- --map=village_morning --village --stop --read=0.05 & pids+=($!)
 one "들꽃 고개의 첫 저녁" "TOWN OK" 30000 -- --map=flower_pass --town --from=arrive --read=0.05 & pids+=($!)
-one "붉은 안개 숲의 둘째 저녁" "TOWN OK" 30000 -- --map=red_forest --town --from=arrive --read=0.05 & pids+=($!)
+one "붉은 안개 숲의 둘째 저녁" "TOWN OK" 60000 -- --map=red_forest --town --from=arrive --covers & pids+=($!)
 one "들꽃 고개를 멈추지 않고 달려도 나누는 말이 끝까지 나온다" "ROAD OK" 12000 -- --map=flower_pass --road --dash --hear=0,2,3,4 & pids+=($!)
+one "초상화의 표정" "MOODS OK" 600 -- --map=den --moods & pids+=($!)
 one "세계의 지도" "WORLD_MAP OK" 2000 res://tests/world_map.tscn & pids+=($!)
 one "시작 화면" "TITLE OK" 1200 -- --title & pids+=($!)
 one "로딩 화면" "LOADING OK" 20000 -- --loading & pids+=($!)

@@ -204,6 +204,7 @@ func _line(who: Node2D, text: String, sec: float, run: int) -> bool:
 func _set_bars(tall: float) -> void:
 	_tall = tall
 	world.speech.bar = tall
+	world.dialog.bar = tall
 	_bars[0].offset_bottom = tall
 	_bars[1].offset_top = -tall
 	visible = tall > 0.0
