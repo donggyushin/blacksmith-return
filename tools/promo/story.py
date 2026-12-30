@@ -12,14 +12,19 @@
             args 는 게임의 인자, size 는 찍는 넓이(맵의 px. 한 번에 넓게 찍어 두고 cuts 에서 오려 씁니다. 맵보다 넓으면 카메라가 맵의 가운데에 서므로 eye 도 그 가운데로 적습니다)
     cuts    컷 [{...}, ...]. at 영상에서 시작하는 때, film 과 from(그 장면의 몇 초부터) 또는 art(일러스트의 파일), cam 카메라 [(컷의 몇 초, x, y, 배율[, 잇는 법]), ...].
             film 의 x, y 는 맵의 자리이고(follow 를 적거나 track 으로 찍었으면 찍을 때의 카메라에서 잰 자리) 배율은 맵의 1px 이 화면에서 몇 px 인지입니다. art 의 x, y 는 그림 안의 0~1 자리이고 배율 1 이 화면을 꽉 채우는 크기입니다.
+            pace 는 from 과 speed 대신 적는 빠르기 표 [(컷의 몇 초, 장면의 몇 초), ...] 입니다. 그 사이는 고르게 흐르고, 소리도 그 빠르기를 따라 다시 놓입니다(플레이 쇼츠. play.py 가 만들어 줍니다)
+            glass 는 따로 그려 둔 화면 틀에서 오려 붙일 조각 [(GLASS 의 이름, x, y, 배율), ...] 입니다
             mix 는 앞 컷에서 서서히 넘어오는 시간, mood 는 MOODS 의 이름, speed 는 빠르기, sound 는 그 장면의 소리 크기(0 이면 없음), dim 은 어둡게 하는 정도 [(초, 0~1), ...]
     lines   자막 [(시작, 끝, 누가, 말), ...]. 누가는 WHO 의 이름이고, "" 이면 이름을 적지 않습니다
-    cards   화면에 크게 얹는 글 [(시작, 끝, 종류, 글[, 누가]), ...]. 종류는 hook(첫머리의 한 줄. 0초에 시작하면 첫 장부터 다 보임), title(끝의 제목. 줄을 바꾸면 그 아래 작은 글), note(때와 곳)
+    cards   화면에 크게 얹는 글 [(시작, 끝, 종류, 글[, 누가]), ...]. 종류는 hook(첫머리의 한 줄. 0초에 시작하면 첫 장부터 다 보임), title(끝의 제목. 줄을 바꾸면 그 아래 작은 글), note(때와 곳), shout(플레이 쇼츠의 굵은 글. 게임의 대사가 아니어도 됨)
     songs   [(파일, 곡의 몇 초부터, 영상의 몇 초에, 길이, 크기, 들어오는 시간, 나가는 시간), ...]
     sounds  덧붙이는 소리 [(파일, 영상의 몇 초에, 크기), ...]
     airs    그 자리의 공기(풀벌레, 물소리, 장작불) [(게임의 소리 이름, 영상의 몇 초에, 길이, 크기), ...]. 짧은 소리도 길이만큼 되풀이됩니다. 음악이 멎는 자리가 아무 소리도 없이 비지 않게 옅게 깝니다
+    dips    음악을 잠깐 눌렀다가 되돌립니다 [(그때, 낮추는 dB, 돌아오는 시간), ...]. 큰 타격이 음악에 묻히지 않습니다
     fades   온 화면을 덮는 어둠이나 빛 [(시작, 끝, 처음의 짙기, 마지막의 짙기[, 색]), ...]. 색을 적으면 어둠 대신 그 빛입니다. curtains 는 글까지 함께 어둡게 합니다
-    그 밖에 sec(길이), scrim(자막 자리의 그늘), hook_y·note_y·sub_y·title_y(글의 높이), loud(소리의 크기, LUFS)
+    over    장마다 부르는 함수 (그림, 영상의 초). 표에서 직접 덧그릴 것이 있을 때 적습니다(슬라임의 수를 세는 숫자)
+    gains   pace 를 적은 컷에서, 소리마다 더하거나 뺄 크기 {게임의 소리 이름: dB}
+    그 밖에 sec(길이), fps(적지 않으면 30. 싸움은 60), scrim(자막 자리의 그늘. [(초, 짙기), ...] 로 적으면 때에 따라 바뀜), hook_y·note_y·sub_y·title_y·shout_y(글의 높이), shout(굵은 글의 크기), loud(소리의 크기, LUFS)
 
 찍은 장면은 표가 그대로이면 다시 찍지 않습니다(CACHE). 게임을 고쳤으면 --again 을 더합니다. 게임을 한꺼번에 둘까지 띄우고 그림도 네 토막으로 나눠 함께 그리는데, --solo 를 더하면 무엇이든 하나씩만 합니다(다른 시험이 도는 컴퓨터에서).
 """
@@ -101,8 +106,10 @@ def shoot(name, film, again=False):
     out.mkdir(parents=True)
     (out / "plan.json").write_text(json.dumps(spec_of(film), ensure_ascii=False))
     fps = film.get("fps", FPS)
+    # 플레이 쇼츠의 소리는 기록(trace.json)에서 다시 놓으므로 엔진에게 영상을 쓰게 하지 않습니다. 그러면 앞부분(skip)을 그리지 않고 달려가 훨씬 빨리 찍습니다
+    movie = ["--disable-vsync"] if "play" in film else ["--write-movie", str(out / "movie.avi")]
     command = [str(GAME / "tests/godot.sh"), "--behind", "--path", str(CACHE / "stage" / f"{film['size'][0]}x{film['size'][1]}"), "--fixed-fps", str(fps), "--quit-after", str(int(film["sec"] * fps) + 60),
-               "--write-movie", str(out / "movie.avi"), "--", *film["args"], "--promo", f"--story={out / 'plan.json'}", f"--frames={out}"]
+               *movie, "--", *film["args"], "--promo", f"--story={out / 'plan.json'}", f"--frames={out}"]
     wrong = lambda: [line for line in (out / "log.txt").read_text().splitlines() if "STORY 식" in line or "SCRIPT ERROR" in line or "Parse Error" in line]
     with open(out / "log.txt", "w") as log:
         game = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
@@ -115,12 +122,12 @@ def shoot(name, film, again=False):
     count = len(list(out.glob("f*.webp")))
     if bad or not count:
         raise SystemExit(f"{name}: 찍지 못했습니다({count}장)\n" + "\n".join(bad[:12] or text.splitlines()[-12:]))
-    # 엔진이 쓴 영상에서는 소리만 꺼냅니다. 첫 장보다 앞의 소리는 버립니다
     first = float(next(line for line in text.splitlines() if line.startswith("STORY first")).split()[2])
-    frames = float(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-count_packets", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", str(out / "movie.avi")], capture_output=True, text=True, check=True).stdout.strip().strip(","))
-    late = frames / fps - count / fps         # 영상의 끝과 저장한 장의 끝은 같습니다
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{max(late, 0):.4f}", "-i", str(out / "movie.avi"), "-vn", "-ar", str(RATE), "-ac", "2", str(out / "sound.wav")], check=True)
-    (out / "movie.avi").unlink()
+    if "play" not in film:      # 엔진이 쓴 영상에서는 소리만 꺼냅니다. 첫 장보다 앞의 소리는 버립니다
+        frames = float(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-count_packets", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", str(out / "movie.avi")], capture_output=True, text=True, check=True).stdout.strip().strip(","))
+        late = frames / fps - count / fps         # 영상의 끝과 저장한 장의 끝은 같습니다
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{max(late, 0):.4f}", "-i", str(out / "movie.avi"), "-vn", "-ar", str(RATE), "-ac", "2", str(out / "sound.wav")], check=True)
+        (out / "movie.avi").unlink()
     (out / "done").write_text(json.dumps({"first": first, "count": count}))
     said = [line[6:] for line in text.splitlines() if line.startswith("STORY say")]
     return f"{name}: {count}장, {first:.2f}초부터 {out}" + "".join("\n    " + s for s in said)
@@ -164,9 +171,14 @@ def tracked(folder):
     return json.loads((folder / "eye.json").read_text())
 
 
+def when(cut, t):
+    """그 컷의 t 초째에 보이는, 장면의 때."""
+    return along(cut["pace"], t)[0] if "pace" in cut else cut.get("from", 0.0) + t * cut.get("speed", 1.0)
+
+
 def film_shot(film, cut, t):
     """그 컷의 t 초째 장."""
-    at = cut.get("from", 0.0) + t * cut.get("speed", 1.0)
+    at = when(cut, t)
     folder = folder_of(film)
     done = json.loads((folder / "done").read_text())
     fps = film.get("fps", FPS)
@@ -225,7 +237,7 @@ def edge_mask(power):
     return Image.fromarray((dark * 255).astype(np.uint8)).resize((W, H), Image.BILINEAR).convert("RGB")
 
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=40)
 def scrim(power):
     """자막이 놓이는 아래쪽을 옅게 어둡게 합니다. 꽃밭처럼 어지러운 땅 위에서도 글이 읽힙니다."""
     y = np.arange(H, dtype=np.float32)
@@ -262,9 +274,27 @@ def dressed(image, mood):
     return image
 
 
+# 화면 틀(1280x720 으로 그린 h00000.webp)에서 오려 쓰는 조각: 왼쪽, 위, 너비, 높이
+GLASS = {"hero": (8, 6, 310, 58), "boss": (366, 18, 548, 60)}
+
+
+def lay_glass(image, film, cut, t):
+    """따로 그려 둔 화면 틀의 조각을 붙입니다. 카메라가 다가가거나 흔들려도 화면에 그대로 붙어 있습니다."""
+    folder = folder_of(film)
+    done = json.loads((folder / "done").read_text())
+    index = min(max(round((when(cut, t) - done["first"]) * film.get("fps", FPS)), 0), done["count"] - 1)
+    glass = Image.open(folder / f"h{index:05d}.webp").convert("RGBA")
+    for name, x, y, size in cut["glass"]:
+        a, b, wide, tall = GLASS[name]
+        part = glass.crop((a, b, a + wide, b + tall)).resize((round(wide * size), round(tall * size)), Image.LANCZOS)
+        image.paste(part, (round(x), round(y)), part)
+
+
 def cut_frame(story, cut, t):
     image = film_shot(story["films"][cut["film"]], cut, t) if "film" in cut else art_shot(cut, t) if "art" in cut else Image.new("RGB", (W, H), cut.get("color", (6, 5, 10)))
     image = dressed(image, cut.get("mood", "night" if "film" in cut else "art" if "art" in cut else "plain"))
+    if cut.get("glass"):
+        lay_glass(image, story["films"][cut["film"]], cut, t)
     if cut.get("dim"):
         k = along([(a, v) for a, v in cut["dim"]], t)[0]
         if k > 0:
@@ -363,6 +393,37 @@ def lay_text(image, layer, boxes, middle, now, start, end, pace, ease=0.28):
     image.paste(layer, (round(middle[0] - layer.width / 2), round(middle[1] - layer.height / 2)), alpha)
 
 
+@lru_cache(maxsize=64)
+def shouted(text, size, color=INK):
+    """싸움 위에 얹는 굵은 글. 밝은 풀밭에서도 불길 위에서도 읽히게 짙은 테를 두릅니다."""
+    f, line = font(size, 850), round(size * 0.075)
+    rows = text.split("\n")
+    pad, gap = 40 + line, round(size * 1.24)
+    image = Image.new("RGBA", (math.ceil(max(f.getlength(row) for row in rows)) + pad * 2, gap * len(rows) + pad * 2), (0, 0, 0, 0))
+    dark = image.copy()
+    for k, row in enumerate(rows):
+        at = (image.width / 2, pad + gap * (k + 0.5))
+        ImageDraw.Draw(dark).text((at[0], at[1] + size * 0.05), row, font=f, fill=(18, 12, 24, 255), stroke_width=line, stroke_fill=(18, 12, 24, 255), anchor="mm")
+        ImageDraw.Draw(image).text(at, row, font=f, fill=(*color, 255), stroke_width=0, anchor="mm")
+    soft = dark.filter(ImageFilter.GaussianBlur(12))
+    return Image.alpha_composite(Image.alpha_composite(soft, dark), image)
+
+
+def stamp(image, layer, middle, size=1.0, power=1.0):
+    """투명한 그림을 가운데(middle)에 놓습니다. size 는 키우는 배수, power 는 짙기."""
+    if power <= 0:
+        return
+    if size != 1:
+        layer = layer.resize((round(layer.width * size), round(layer.height * size)), Image.BICUBIC)
+    alpha = layer.getchannel("A")
+    image.paste(layer, (round(middle[0] - layer.width / 2), round(middle[1] - layer.height / 2)), alpha if power >= 1 else alpha.point(lambda v: int(v * power)))
+
+
+def popped(since, much=0.35, time=0.14):
+    """막 나타난 것이 크게 떴다가 제 크기로 박히는 배수. since 는 나타난 지 몇 초인지."""
+    return 1 + much * max(0.0, 1 - since / time) ** 2
+
+
 def lay_words(story, image, now):
     for start, end, who, text in story.get("lines", []):
         if start <= now < end:
@@ -382,6 +443,8 @@ def lay_words(story, image, now):
                 if under:
                     layer, boxes = written("", under, 36, 500, 60, INK, "", 2)
                     lay_text(image, layer, boxes, (W / 2, y + 92), now, start + 0.35, end, 0, 0.9)
+            elif kind == "shout":       # 플레이 쇼츠의 굵은 글. 박에 맞춰 한꺼번에 박힙니다. 첫 장부터 있는 글은 그대로 서 있습니다
+                stamp(image, shouted(text, story.get("shout", 116)), (W / 2, story.get("shout_y", 430)), popped(now - start) if start > 0 else 1.0, min(1.0, (end - now) / 0.1))
             elif kind == "note":        # 때와 곳을 알리는 작은 글. 화면의 위쪽입니다
                 layer, boxes = written("", text, 50, 560, 76, GOLD, "", 4)
                 lay_text(image, layer, boxes, (W / 2, story.get("note_y", 270)), now, start if start > 0 else -9, end, 0, 0.6)
@@ -409,9 +472,13 @@ def frame(story, index):
         part = max(now - cut["at"], 0) / mix
         image = Image.blend(cut_frame(story, cuts[k - 1], now - cuts[k - 1]["at"]), image, part * part * (3 - 2 * part))
     image = veil(story, image, now, False)
-    if story.get("scrim", 0.34):
-        image = ImageChops.multiply(image, scrim(story.get("scrim", 0.34)))
+    dim = story.get("scrim", 0.34)
+    dim = round(along(dim, now)[0], 2) if isinstance(dim, list) else dim
+    if dim:
+        image = ImageChops.multiply(image, scrim(dim))
     image = veil(story, image, now, True)          # 빛은 자막 자리의 그늘까지 덮습니다
+    if "over" in story:
+        story["over"](image, now)
     lay_words(story, image, now)
     for start, end, a, b in story.get("curtains", []):   # 글까지 함께 어두워짐
         if start <= now <= end:
@@ -454,6 +521,10 @@ def mix(story):
 
     for path, start, at, seconds, gain, fade_in, fade_out in story["songs"]:
         add(audio(path, start, min(seconds, total - at)), at, gain, fade_in, fade_out)
+    for at, deep, back in story.get("dips", []):
+        k, long = round(at * RATE), round(back * RATE)
+        shape = 10 ** (-deep / 20 * (1 - np.linspace(0, 1, long, dtype=np.float32)) ** 1.5)
+        sound[k:k + long] *= shape[:max(0, len(sound) - k), None]
     cuts = story["cuts"]
     for k, cut in enumerate(cuts):
         gain = cut.get("sound", 1.0)
@@ -463,6 +534,10 @@ def mix(story):
         folder = folder_of(film)
         done = json.loads((folder / "done").read_text())
         end = cuts[k + 1]["at"] + max(cuts[k + 1].get("mix", 0), 0.12) if k + 1 < len(cuts) else total
+        if "pace" in cut:
+            for at, clip in replayed(film, cut, end - cut["at"], story.get("gains", {})):
+                add(clip, cut["at"] + at, gain, 0.004, 0.03)
+            continue
         add(audio(folder / "sound.wav", cut.get("from", 0.0) - done["first"], end - cut["at"]), cut["at"], gain, max(cut.get("mix", 0), 0.05), max(cuts[k + 1].get("mix", 0), 0.12) if k + 1 < len(cuts) else 0.8)
     for name, at, seconds, gain in story.get("airs", []):
         one = audio(GAME / f"assets/sfx/{name}.ogg", 0, 60)
@@ -473,6 +548,40 @@ def mix(story):
         path = Path(path) if "/" in str(path) else GAME / f"assets/sfx/{path}.ogg"
         add(audio(path, 0, 60), at, gain, 0.005, 0.05)
     return sound
+
+
+def replayed(film, cut, long, gains):
+    """빠르기를 바꾼 컷(pace)의 소리 [(컷의 몇 초, 소리), ...]. 녹음한 것을 늘이지 않고, 그때 난 소리(trace.json 의 heard)를 파일에서 다시 읽어 영상의 때에 놓습니다.
+    느린 대목에서는 소리도 낮고 길어집니다. gains 는 소리마다 더하거나 뺄 크기(dB)입니다.
+    여럿이 한꺼번에 맞으면 똑같은 소리가 그 수만큼 겹쳐 찢어지게 커지므로, 0.03초 안에 함께 난 같은 소리는 수의 제곱근만큼만 커지게 합니다."""
+    outs, ins = [key[0] for key in cut["pace"]], [key[1] for key in cut["pace"]]
+    out, crowds = [], []
+    for at, name, db, pitch in json.loads((folder_of(film) / "trace.json").read_text())["heard"]:
+        if not ins[0] - 0.4 <= at < ins[-1] or db + gains.get(name, 0) < -40:
+            continue
+        k = min(max(int(np.searchsorted(ins, at, "right")) - 1, 0), len(ins) - 2)
+        speed = (ins[k + 1] - ins[k]) / (outs[k + 1] - outs[k])
+        now = outs[k] + (at - ins[k]) / speed
+        if now >= long - 0.02:
+            continue
+        clip = sfx(name)
+        rate = pitch * min(max(speed, 0.25), 1.6) ** 0.45
+        clip = np.stack([np.interp(np.arange(0, len(clip) - 1, rate), np.arange(len(clip)), clip[:, side]) for side in (0, 1)], axis=1).astype(np.float32)
+        if now < 0:              # 컷이 시작되기 조금 전에 난 소리는 남은 데부터 들립니다
+            clip, now = clip[round(-now * RATE):], 0.0
+        if len(clip) > 400:
+            crowd = next((one for one in crowds if one[0] == name and now - one[1] < 0.03), None)
+            if crowd is None:
+                crowd = [name, now, 0]
+                crowds.append(crowd)
+            crowd[2] += 1
+            out.append((now, clip * 10 ** ((db + gains.get(name, 0)) / 20), crowd))
+    return [(now, clip / crowd[2] ** 0.5) for now, clip, crowd in out]
+
+
+@lru_cache(maxsize=64)
+def sfx(name):
+    return audio(GAME / f"assets/sfx/{name}.ogg", 0, 30)
 
 
 def loudness(sound):
@@ -489,7 +598,7 @@ def jutting(story, sound):
     """효과음이 음악 위로 6dB 넘게 솟는 때 [(초, dB), ...]. 귀로 듣지 못하는 동안의 눈금입니다. 뜻한 소리(칼이 떨어짐, 불이 터짐)가 아니면 그 컷의 sound 를 줄입니다."""
     step = RATE // 2
     level = lambda clip: np.array([10 * np.log10((clip[k:k + step] ** 2).mean() + 1e-9) for k in range(0, len(clip) - step + 1, step)])
-    whole, music = level(sound), level(mix({**story, "cuts": [], "sounds": []}))
+    whole, music = level(sound), level(mix({**story, "cuts": [], "sounds": [], "dips": []}))
     return [(k / 2, round(float(whole[k] - music[k]))) for k in range(len(whole)) if whole[k] - music[k] > 6 and whole[k] > np.median(whole)]
 
 
@@ -521,12 +630,20 @@ def strays(story):
     return out
 
 
-def load(name):
+def module_of(name):
     path = Path(__file__).parent / "stories" / f"{name}.py"
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.STORY
+    return module
+
+
+@lru_cache(maxsize=2)
+def load(name):
+    global FPS
+    story = module_of(name).STORY
+    FPS = story.get("fps", 30)
+    return story
 
 
 def sheet_frame(job):
