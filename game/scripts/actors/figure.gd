@@ -20,6 +20,7 @@ uniform float flash = 0.0;
 uniform float lit = 0.0;
 uniform vec3 dye = vec3(-1.0, 1.0, 1.0);
 uniform bool line = false;
+uniform float hoar = 0.0;
 const vec2 BESIDE[12] = vec2[](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0), vec2(2.0, 0.0), vec2(-2.0, 0.0), vec2(0.0, 2.0), vec2(0.0, -2.0), vec2(1.0, 1.0), vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(-1.0, -1.0));
 vec3 to_hsv(vec3 c) { vec4 p = mix(vec4(c.bg, -1.0, 2.0 / 3.0), vec4(c.gb, 0.0, -1.0 / 3.0), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
 	float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-6)), d / (q.x + 1e-6), q.x); }
@@ -28,6 +29,10 @@ varying vec4 tint;
 void vertex() { tint = COLOR; }
 void fragment() { if (dye.x >= 0.0) { vec3 hsv = to_hsv(texture(TEXTURE, UV).rgb);
 		if (hsv.x > 0.472 && hsv.x < 0.695) COLOR.rgb = to_rgb(vec3(fract(hsv.x + dye.x), min(hsv.y * dye.y, 1.0), min(hsv.z * dye.z, 1.0))) * tint.rgb; }
+	if (hoar > 0.0) { vec3 c = texture(TEXTURE, UV).rgb; float hi = max(c.r, max(c.g, c.b)); float grey = dot(c, vec3(0.30, 0.59, 0.11));
+		float eye = step(0.10, c.b - c.r) * step(0.35, grey); float up = pow(clamp((grey - 0.09) / 0.62, 0.0, 1.0), 0.62);
+		float fur = clamp((0.42 - (hi - min(c.r, min(c.g, c.b))) / max(hi, 0.001)) / 0.12, 0.0, 1.0) * clamp((grey - 0.10) / 0.10, 0.0, 1.0);
+		COLOR.rgb = mix(mix(c, mix(vec3(0.30, 0.33, 0.42), vec3(0.96, 0.98, 0.99), up), fur * hoar), mix(vec3(0.78, 0.36, 0.06), vec3(1.0, 0.86, 0.38), up), eye * hoar) * tint.rgb; }
 	COLOR.rgb = COLOR.rgb * (1.0 + 1.6 * flash) + vec3(0.42, 0.36, 0.28) * flash;
 	float rim = (1.0 - texture(TEXTURE, UV + vec2(0.0, -3.0) * TEXTURE_PIXEL_SIZE).a) + 0.4 * (1.0 - texture(TEXTURE, UV + vec2(0.0, -7.0) * TEXTURE_PIXEL_SIZE).a);
 	COLOR.rgb = COLOR.rgb * (1.0 + 0.9 * lit * vec3(1.0, 0.55, 0.3)) + vec3(2.4, 1.1, 0.35) * min(rim, 1.0) * lit;
@@ -243,6 +248,11 @@ func dye(hue: float, rich: float, bright: float) -> void:
 ## 풀과 꽃도 검은 윤곽으로 그려져 있어, 작고 풀빛인 고블린은 이 선이 없으면 풀숲에 묻힙니다.
 func outline(on := true) -> void:
 	(_sprite.material as ShaderMaterial).set_shader_parameter("line", on)
+
+
+## 하얗게 센 털의 정도 0~1. 채도가 낮은 점(털)만 서리처럼 하얗게 바꾸고, 푸른 눈은 호박색으로 바꿉니다. 붉은 입과 검은 윤곽은 그대로입니다(늙은 늑대. 시트를 따로 두지 않음).
+func hoar(amount: float) -> void:
+	(_sprite.material as ShaderMaterial).set_shader_parameter("hoar", amount)
 
 
 ## 앞쪽(화면 위)의 불빛을 받는 정도. 윤곽 위쪽이 주황으로 밝아집니다.
