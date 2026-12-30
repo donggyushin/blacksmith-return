@@ -22,6 +22,15 @@ static var _bites := {}
 
 ## 늙은 우두머리인지(적의 줄의 {"old": true}).
 var old := false
+## 장면이 숨겨 둔 늑대인지. 그동안에는 눈도 그림도 보이지 않고, 그 자리에서 덤비지도 맞지도 부딪히지도 않습니다. false 로 바꾸면 안개 속에 두 눈이 켜집니다. 싸움이 시작되면 저절로 풀립니다.
+var shut := false:
+	set(value):
+		shut = value
+		visible = not shut and not away
+		if world != null and world.mist != null and shut:
+			world.mist.eyes(self, [])
+		elif not shut and figure.shown[0] != "":
+			_show(0.0)
 ## 함께 뛰는 무리(Pack._surround 의 표). 혼자면 비어 있습니다.
 var gang := {}
 var _spin := 1.0          # 맴도는 쪽
@@ -136,7 +145,11 @@ func rivals(who: Node2D) -> int:
 
 
 func overhead() -> bool:
-	return state in ["strike", "hop"] and not _snapping
+	return shut or state in ["strike", "hop"] and not _snapping
+
+
+func can_be_hit() -> bool:
+	return super() and not shut
 
 
 func soak(damage: float) -> float:
@@ -190,6 +203,13 @@ func deed() -> String:
 
 
 # --- 하는 일 ---
+
+func step(dt: float) -> void:
+	if shut and awake:
+		shut = false
+	if not shut:
+		super(dt)
+
 
 func _live(dt: float) -> void:
 	_bolt_in -= dt

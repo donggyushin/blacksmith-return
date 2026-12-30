@@ -960,6 +960,22 @@ func _part_wolf() -> void:
 	beaten = null
 	var gone := await _until(func() -> bool: return not is_instance_id_valid(id), 4.0)
 	_check("비틀비틀 일어나 숲으로 달아난다", gone and _wolves().size() == 2)
+	# 장면이 숨겨 둔 늑대는 없는 것과 같고, 풀면 그 자리에서 나타납니다
+	await _set_wolves("wolf,wolf", [Vector2(200, 0), Vector2(-200, 0)])
+	var hid := _wolves()[0]
+	var other := _wolves()[1]
+	for wolf: Wolf in [hid, other]:
+		wolf.awake = false
+		wolf.shut = true
+	var lay := hid.position
+	await _frames(40)
+	_check("숨겨 둔 늑대는 보이지도 맞지도 움직이지도 않는다", not hid.visible and not hid.can_be_hit() and hid.overhead() and hid.position == lay)
+	hid.shut = false
+	await _frames(2)
+	_check("풀면 그 자리에서 나타난다", hid.visible and hid.can_be_hit() and hid.position.distance_to(lay) < 4.0 and not other.visible)
+	other.awake = true
+	await _frames(2)
+	_check("싸움이 시작되면 저절로 풀린다", other.visible and not other.shut)
 
 
 # --- 11. 늑대 떼 ---
