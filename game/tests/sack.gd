@@ -70,6 +70,9 @@ func _stand_before(beat: String) -> void:
 	if past.has("hushed"):      # 웃음이 끊긴 뒤, 아직 조용한 숲입니다
 		(world.passage.tale[world.place].done[world.place] as Array).append("hushed")
 		await _until(func() -> bool: return world.fight == 2, 3.0)
+		for foe in world.foes.duplicate():      # 끼어들었던 고블린은 죽지 않습니다. 본디 이 장면이 데려갑니다
+			if foe is Goblin:
+				world.remove(foe)
 		Sound.stop_music(0.0)
 		world.drama._hush = true
 	if past.has("pond"):
