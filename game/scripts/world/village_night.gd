@@ -67,8 +67,6 @@ var _spark := Node2D.new()
 var _spark_t := -1.0
 var _held := Sprite2D.new()      # 손에 든 리드의 칼
 var _chimney := CPUParticles2D.new()      # 굴뚝으로 솟는 불티
-var _ghosts: Array[Node2D] = []
-var _moves: Array[Tween] = []    # 기다리지 않고 저절로 이어지는 움직임들
 var _parted := false             # 박자를 주고받다가 멈춤 화면에 다녀왔는지
 
 
@@ -127,7 +125,7 @@ func enter() -> void:
 	_armed = false
 	_lit = false
 	_t = 0.0
-	_halt()
+	halt()
 	_carry(null, Vector2.ZERO)
 	hooks.fill(Hooks.household() + ["reed"] if town.did("hammer") else _swords(11) + ["reed"] if hung else [])
 	forge.burn(1.0 if lit else 0.0)
@@ -237,7 +235,7 @@ func _caught(run: int) -> bool:
 	if not await town.wait(0.7, run, true):
 		return false
 	Sound.play("cloth_wipe", -6.0)
-	_fade(smith, 0.24)
+	fade_out(smith, 0.24)
 	_stool.visible = true
 	_stand(smith, Vector2(2462, 2652), Vector2.RIGHT)
 	if not await town.wait(0.3, run, true):
@@ -284,15 +282,15 @@ func _hang_all(run: int) -> bool:
 		return false
 	town.look(Vector2(2505, 2434), 1.5, 1.42)
 	for i in HANGS.size():
-		_fade(smith, 0.4)
+		fade_out(smith, 0.4)
 		_stand(smith, Vector2(hooks.spot(i).x, WALL), Vector2.UP)
-		_appear(smith, 0.3)
+		fade_in(smith, 0.3)
 		smith.motion = "hang"
 		if i == 0:      # 카메라가 벽에 닿을 때까지 기다립니다
 			_bundle = _drop(_bundle)
-			_fade(reed, 0.4)
+			fade_out(reed, 0.4)
 			_stand(reed, Vector2(2812, 2700), Vector2(-1, -0.8))
-			_appear(reed, 0.3)
+			fade_in(reed, 0.3)
 			smith.hold = 1
 			if not await town.wait(1.1, run, true):
 				return false
@@ -342,7 +340,7 @@ func _give_up_sword(run: int) -> bool:
 	Sound.play("cloth_wipe", -10.0)
 	if not await _frames(reed, 0, 16, 2.1, run):
 		return false
-	_fade(reed, 0.3)
+	fade_out(reed, 0.3)
 	reed.dress("reed_bare")
 	reed.motion = ""
 	reed.hold = -1
@@ -369,7 +367,7 @@ func _draw_sword(run: int) -> bool:
 	hooks.take(11)
 	Sound.play("sword_hang", -8.0)
 	town.look(at + Vector2(-4, -92), 1.2, 2.1)
-	_fade(smith, 0.35)
+	fade_out(smith, 0.35)
 	_stand(smith, at + Vector2(0, 8), Vector2.DOWN)
 	smith.motion = "look"
 	if not await town.wait(1.1, run, true):
@@ -383,7 +381,7 @@ func _draw_sword(run: int) -> bool:
 func _look_along(run: int) -> bool:
 	var smith: Traveler = town.folk.smith
 	world.dialog.close()
-	_fade(smith, 0.35)
+	fade_out(smith, 0.35)
 	_stand(smith, Vector2(hooks.spot(11).x, WALL), Vector2.UP)
 	smith.motion = "hang"
 	if not await _latch(smith, 11, "reed", 1.1, run):
@@ -540,7 +538,7 @@ func _roar() -> void:
 	world.shake(13.0)
 	_chimney.emitting = false
 	forge.burn(2.6, 0.12)
-	_later(self).tween_callback(forge.burn.bind(1.0, 2.6)).set_delay(0.5)
+	later(self).tween_callback(forge.burn.bind(1.0, 2.6)).set_delay(0.5)
 	world.homes.smoke("smithy", 1.0)
 	for i in 44:
 		world.ember(MOUTH + Vector2(randf_range(-46, 46), randf_range(-26, 20)), Vector2(randf_range(-260, 260), randf_range(-420, -60)))
@@ -554,10 +552,10 @@ func _offer(run: int) -> bool:
 	var hero := world.hero
 	var smith: Traveler = town.folk.smith
 	world.dialog.close()
-	_fade(hero, 0.3)
+	fade_out(hero, 0.3)
 	hero.go_bare()
 	hero.facing = Vector2.RIGHT
-	_appear(hero, 0.3)
+	fade_in(hero, 0.3)
 	Sound.play("cloth_wipe", -9.0)
 	town.send("smith", Vector2(2912, 2666), Vector2.LEFT, 90.0)
 	if not await town.until(town.arrived, 2.0, run):
@@ -572,7 +570,7 @@ func _sledge(run: int) -> bool:
 	town.folk.smith.motion = ""
 	hero.staged = "stagger"
 	hero.staged_frame = 0
-	var bend := _later(hero)
+	var bend := later(hero)
 	bend.tween_method(func(frame: float) -> void: hero.staged_frame = int(frame), 0.0, 7.0, 0.7)
 	bend.tween_callback(func() -> void:
 		Sound.play("hit_heavy", -9.0)
@@ -599,9 +597,9 @@ func _melt_down(run: int) -> bool:
 	town.send("reed", PEDAL, Vector2.LEFT, 150.0)
 	town.look(Vector2(2740, 2500), 1.6, 1.3)
 	_take_down(0)
-	_fade(smith, 0.35)
+	fade_out(smith, 0.35)
 	_stand(smith, Vector2(2830, 2556), Vector2.UP)
-	_appear(smith, 0.35)
+	fade_in(smith, 0.35)
 	smith.motion = "forge"
 	if not await _frames(smith, 0, 8, 1.0, run):
 		return false
@@ -680,17 +678,17 @@ func _play(run: int) -> bool:
 func _line_up() -> void:
 	var smith: Traveler = town.folk.smith
 	var hero := world.hero
-	_halt()
+	halt()
 	smith.dress("smith_apron")
 	if smith.position.distance_to(SMITH) > 4.0 or smith.motion != "tap":
-		_fade(smith, 0.35)
+		fade_out(smith, 0.35)
 		_stand(smith, SMITH, Vector2.LEFT)
-		_appear(smith, 0.35)
+		fade_in(smith, 0.35)
 	if hero.position.distance_to(HERO) > 4.0:
-		_fade(hero, 0.35)
+		fade_out(hero, 0.35)
 		hero.go_bare()
 		hero.position = HERO
-		_appear(hero, 0.35)
+		fade_in(hero, 0.35)
 	hero.facing = Vector2.RIGHT
 	town._pose = ""
 	_armed = true
@@ -836,7 +834,7 @@ func _wake(wake: Dictionary, run: int) -> bool:
 		var at: Array = wake.out[id]
 		_stand(one, Fight._point(at), Vector2(at[2], at[3]))
 		one.visible = true
-		_appear(one, 0.6)
+		fade_in(one, 0.6)
 	for view: Array in wake.get("walk", []):
 		town.look(Fight._point(view), view[3], view[2])
 		if not await town.wait(view[3], run, true):
@@ -932,7 +930,7 @@ func _mind_pedal() -> void:
 	_puff(down)
 	if down:
 		forge.burn(1.5, 0.12)
-		_later(self).tween_callback(forge.burn.bind(1.1, 0.6)).set_delay(0.14)
+		later(self).tween_callback(forge.burn.bind(1.1, 0.6)).set_delay(0.14)
 		if world.eye().distance_to(BELLOWS) < 800.0:
 			Sound.play("bellows", -15.0)
 
@@ -1088,19 +1086,6 @@ func _to_dawn() -> void:
 
 # --- 도구 ---
 
-## 기다리지 않고 저절로 이어질 움직임을 만듭니다. 맵을 처음부터 다시 하거나 망치를 들고 서면 거기서 그칩니다.
-func _later(one: Node) -> Tween:
-	_moves = _moves.filter(func(move: Tween) -> bool: return move.is_valid())
-	_moves.append(one.create_tween())
-	return _moves[-1]
-
-
-func _halt() -> void:
-	for move in _moves:
-		move.kill()
-	_moves.clear()
-
-
 ## 그 자리에 바로 세웁니다.
 func _stand(one: Traveler, at: Vector2, way: Vector2) -> void:
 	one.halt()
@@ -1111,35 +1096,9 @@ func _stand(one: Traveler, at: Vector2, way: Vector2) -> void:
 	town._turned[one.id] = true
 
 
-## 지금 모습을 그 자리에 남겨 sec 초에 걸쳐 흐려지게 합니다. 자리나 옷이 바뀌는 순간이 툭 끊기지 않습니다. 어두운 동안에 바꾸는 것은 보이지 않으므로 그냥 바꿉니다.
-func _fade(one: Node2D, sec: float) -> void:
-	if world.ending.covered():
-		return
-	var ghost := Node2D.new()
-	var figure := Figure.new()
-	ghost.position = one.position
-	ghost.add_child(figure)
-	world.people_layer().add_child(ghost)
-	figure.setup(one.figure.who, true)
-	figure.show_frame(one.figure.shown[0], one.figure.shown[2], one.facing)
-	_ghosts.append(ghost)
-	var out := ghost.create_tween()
-	out.tween_property(ghost, "modulate:a", 0.0, sec)
-	out.tween_callback(func() -> void:
-		_ghosts.erase(ghost)
-		ghost.queue_free())
-
-
-func _appear(one: Node2D, sec: float) -> void:
-	if world.ending.covered():
-		return
-	one.modulate.a = 0.0
-	one.create_tween().tween_property(one, "modulate:a", 1.0, sec)
-
-
 ## 거는 동작의 남은 장을 마저 넘기고 섭니다. 기다리지 않습니다.
 func _ease_down(one: Traveler) -> void:
-	var down := _later(one)
+	var down := later(one)
 	down.tween_property(one, "hold", 16, 0.7)
 	down.tween_callback(func() -> void:
 		if one.motion == "hang":

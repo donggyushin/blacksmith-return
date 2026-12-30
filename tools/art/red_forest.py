@@ -18,6 +18,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import forest_props
+import forest_story
 import journey_ground
 import red_fights
 from journey_ground import smooth
@@ -34,7 +35,7 @@ def up(level, points):
 
 
 # --- 배치 --------------------------------------------------------------------
-FIRE = (2640, 1500)                                    # 둘째 저녁의 모닥불. 둘러앉는 자리와 그림자가 비칠 안개의 벽은 여기서 잽니다(맵 json 의 later.camp)
+FIRE = tuple(forest_story.FIRE)                        # 둘째 저녁의 모닥불. 둘러앉는 자리와 그림자가 비칠 안개의 벽은 여기서 잽니다(맵 json 의 later.camp)
 RIM, HIGH, NORTH, BACK = 160, 200, 380, 520            # 골짜기를 내려다보는 턱, 골짜기의 북쪽과 못의 땅, 거미의 숲과 야영지, 그 뒤의 높은 숲
 # 자리: (x, 화면 y, 높이, 가로 반지름, 세로 반지름)
 SPOTS = {
@@ -117,7 +118,8 @@ LANDMARKS = [
 RING = [("shroom_small_" + "abc"[k % 3], int(6340 + 205 * np.cos(a)), int(4775 + 118 * np.sin(a)), k % 2 == 1) for k, a in enumerate(np.linspace(0, 2 * np.pi, 22, endpoint=False)) if k not in (5, 6)]
 LANDMARKS += RING
 # 땅과 한 몸인 것: (이름, x, 그림의 아래 끝 y). 바위턱은 물건으로 두면 위에 앉은 고블린을 가리고, 바닥의 거미줄은 밟고 선 사람의 발을 가립니다
-BAKED = [("ledge_rock", 2170, 3200), ("web_floor", 4330, 1330), ("web_floor", 5640, 1420), ("web_floor", 4180, 1720), ("web_floor", 5700, 1930), ("den_campfire", FIRE[0], FIRE[1] + 27)]
+BAKED = [("ledge_rock", 2170, 3200), ("web_floor", 4330, 1330), ("web_floor", 5640, 1420), ("web_floor", 4180, 1720), ("web_floor", 5700, 1930),
+    ("den_campfire", FIRE[0], FIRE[1] + 27)]
 # 싸움터와 이야기의 자리(화면). 게임은 읽지 않고, 싸움과 저녁의 표가 씁니다(맵 json 의 later).
 #   in 걸을 수 있는 네모 [왼쪽, 위, 너비, 높이], door 들어서는 자리, next 이긴 뒤 나가는 자리
 #   ledge 고블린이 올라앉는 바위턱 [x, y, 가로 반지름, 세로 반지름](골짜기보다 200 높음), climb 거기로 올라가는 비탈의 밑과 위, den 늑대굴의 입구
@@ -406,11 +408,11 @@ VISTA = {"views": [{"in": [[0, 0, W, H]], "picture": "fog_sea", "at": [2640, 118
 BREEZE = [{"kind": "leaf", "in": [0, 0, W, H]}, {"kind": "shine", "in": [3500, 2300, 2000, 1500]}, {"kind": "snag", "in": [4000, 820, 1960, 1200]}, {"kind": "sky", "in": [1600, 0, 2340, 1240]}]
 # 카메라가 비켜 보는 자리(fight.gd 의 _look_around): 골짜기를 내려다보는 턱, 못의 남쪽 물가와 북쪽 물가, 야영지
 GAZE = [[1620, 4060, 1000, 330, -40, -250, 0.86], [3640, 3230, 1750, 420, 0, -290, 0.86], [3560, 2520, 1900, 330, 0, 130, 0.92], [2150, 1250, 1100, 520, 0, -130, 0.94]]
-EXITS = [{"at": [1200, 140], "near": 90, "to": "", "unmade": "(셋째 날의 길은 아직 만드는 중입니다)"}]
+EXITS = [{"at": [1200, 140], "near": 90, "to": "", "after": "morning", "unmade": "(셋째 날의 길은 아직 만드는 중입니다)"}]
 POOL = [3680, 2760, 1680, 560]                         # 거울 못을 담는 네모(짝수로)
 DATA = {"vista": VISTA, "hours": HOURS, "breeze": BREEZE, "music": ["midvinter", -12.0, 8.0], "start": [5300, 5420], "face": [0, -1], "great": True, "party": ["reed", "elf", "priest"], "route": ROUTE, "side": SIDE, "gaze": GAZE, "fights": [], "items": [], "camps": CAMPS, "exits": EXITS,
         "mirror": {"in": POOL, "mask": f"{NAME}_mirror.png", "rafts": 3}, "mist": {"thick": 0.42, "lie": f"{NAME}_lie.png"}, "later": LATER}
-DATA |= red_fights.DATA
+DATA |= red_fights.DATA | forest_story.DATA
 
 
 if __name__ == "__main__":

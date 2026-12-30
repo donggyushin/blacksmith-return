@@ -2,7 +2,7 @@ extends Node
 ## 나루터까지 가는 길(frontier)을 처음부터 끝까지 걸어 봅니다. 길에서 만난 몬스터와는 싸우고, 끝의 문에서 다음 맵으로 넘어가면 됩니다.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=frontier --road [--shots=폴더]
 ## 길은 맵 json 의 route 이고, --side 를 붙이면 호수로 돌아가는 길(side)을 걷습니다. 끝까지 가면 ROAD OK, 막히면 ROAD FAIL.
-## 길에 있는 이야기(맵 json 의 town)는 이미 한 것으로 칩니다. 걸으며 나누는 말은 마디마다 시작하고 끝난 때와 자리를 적습니다.
+## 길에 있는 이야기(맵 json 의 town)는 이미 한 것으로 치고, 싸움의 앞뒤에 나오는 장면(scripts/world/drama.gd)은 바로 넘깁니다. 걸으며 나누는 말은 마디마다 시작하고 끝난 때와 자리를 적습니다.
 ## --dash --hear=0,2,3 은 어디에도 들르지 않고 가장 짧은 길로 문까지 달려도, 그 차례의 말들이 다음 장면의 자리(싸움의 scene 의 in)에 닿기 전에 끝까지 나오는지 봅니다. 싸움은 하지 않습니다.
 ## --at=x,y;x,y 는 걷지 않고 그 자리들에 서서 한 장씩만 찍습니다(풍경 보기. 적은 나오지 않음). --hour=sunset 은 그 때로 바꿔 놓고(daylight.gd), --wait=3 은 자리마다 그만큼 서 있다가, --bare 는 화면 틀과 안내 창을 감추고, --tilt=250 은 하늘을 그만큼 올려다보고 찍습니다.
 ## 걸리는 시간을 잴 때(measure_road.sh): --arm=sword 는 드는 무기, --shun 은 싸우지 않고 문까지 달아나기, --peace 는 적이 없는 길, --slip=0.3 은 예고를 놓치는 비율, --seed=3 은 운.
@@ -116,6 +116,18 @@ func think(dt: float) -> Vector2:
 			return _end("FAIL 달리는 동안 끝까지 나오지 않은 말 %s" % [lost], 1)
 		return _end("OK %.1f초 싸움 %d번 말 %d마디 남은 말 %d 체력 %d 쓰러짐 %d" % [_time, _fights, _words.size(), left, hero.hp, world.deaths], 0)
 	if not hero.alive():
+		return Vector2.ZERO
+	if world.drama and world.drama.beat != "":      # 싸움의 앞뒤에 나오는 장면은 말마다 바로 넘기고, 끝나면 그 자리에서 가장 가까운 길부터 이어서 걷습니다
+		if world.dialog.open:
+			world.dialog.press()
+		else:
+			world.drama.press()
+		for i in range(_leg, _route.size()):
+			if hero.position.distance_to(_route[i]) < hero.position.distance_to(_route[_leg]):
+				_leg = i
+		_since = 0.0
+		_stuck = 0.0
+		_strayed = true
 		return Vector2.ZERO
 	if _shun:
 		if _time > 120.0:

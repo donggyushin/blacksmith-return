@@ -283,7 +283,9 @@ func _light(dt: float) -> void:
 		if row[0] <= 1.0 and row[1] <= 0.0:
 			_lamps.erase(node)
 		elif node.is_inside_tree():
-			_spots.append(Vector4(node.global_position.x, node.global_position.y, maxf(row[0], 1.0), 1.0))
+			var at := _stands(node)
+			if at:
+				_spots.append(Vector4(at.global_position.x, at.global_position.y, maxf(row[0], 1.0), 1.0))
 	for one: Dictionary in _bursts.duplicate():
 		one.t += dt
 		var part: float = one.t / one.sec
@@ -293,6 +295,14 @@ func _light(dt: float) -> void:
 		var far: float = one.far * minf(one.t / 0.14, 1.0) * (1.0 - smoothstep(0.30, 1.0, part))
 		if far > 4.0:
 			_spots.append(Vector4(one.at.x, one.at.y, far, 1.0 - 0.5 * part))
+
+
+## 그 사람이 지금 나와 있는 모습. 이야기의 장면에서는 함께 걷는 동료를 감춰 두고 같은 이름의 연기하는 사람(town.gd 의 folk)이 나옵니다. 둘 다 보이지 않으면 null 입니다.
+func _stands(node: Node2D) -> Node2D:
+	if node.visible or not node is Fellow:
+		return node
+	var one: Node2D = world.town.folk.get(node.id)
+	return one if one and one.visible else null
 
 
 func _full() -> PackedVector4Array:

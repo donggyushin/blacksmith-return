@@ -184,9 +184,19 @@ func _process(delta: float) -> void:
 		_music.volume_db += _soft - was
 
 
-## 대화의 한 대목에서 배경음악을 db 만큼 낮춥니다(음수). 0 을 주면 천천히 돌아옵니다.
-func soften(db: float) -> void:
+## 대화의 한 대목에서 배경음악을 db 만큼 낮춥니다(음수). 0 을 주면 천천히 돌아옵니다. at_once 면 천천히가 아니라 그 순간에 바뀝니다(모두 뚝 끊기는 자리).
+func soften(db: float, at_once := false) -> void:
 	_soft_want = db
+	if at_once:
+		if _music:
+			_music.volume_db += db - _soft
+		_soft = db
+
+
+## 배경음악과 이어지는 소리(loop)를 그 순간에 모두 멎게 합니다. still(false) 면 멎은 데서부터 다시 흐릅니다. 한 번 나는 소리(play)는 그대로 들려, 고요한 가운데 숟가락 하나 떨어지는 소리에 씁니다.
+func still(on: bool) -> void:
+	for player: AudioStreamPlayer in _loops.values() + ([_music] if _music else []):
+		player.stream_paused = on
 
 
 ## 그 이름의 효과음이 있는지.

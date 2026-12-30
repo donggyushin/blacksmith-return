@@ -14,9 +14,11 @@ const SLOW := 200.0       # 이보다 느리게 가라고 하면, 달리는 그�
 const BOUNCE := 9.0
 const LEAP := 0.42        # 한 번 뛰는 시간
 const REED := 166.0       # 리드의 키. 보폭은 키에 맞춰 늘고 줍니다
-const RATE := {"roar": 10.0, "thump": 10.0, "panic": 10.0, "slam": 9.0, "salute": 9.0, "wave": 11.0, "sit": 5.5, "bang": 10.0, "bow": 9.0, "give": 9.0, "clasp": 9.0, "stop": 7.0, "carve": 8.0, "brush": 9.0, "work": 10.0, "swing": 6.0, "offer": 9.0, "play": 9.0, "stretch": 9.0, "stir": 9.0, "gulp": 9.0, "eat": 6.5, "down": 11.0, "rise": 10.0}      # 1초에 넘기는 장. 적지 않은 동작은 숨쉬기와 같습니다
+const RATE := {"roar": 10.0, "thump": 10.0, "panic": 10.0, "slam": 9.0, "salute": 9.0, "wave": 11.0, "sit": 5.5, "bang": 10.0, "bow": 9.0, "give": 9.0, "clasp": 9.0, "stop": 7.0, "carve": 8.0, "brush": 9.0, "work": 10.0, "swing": 6.0, "offer": 9.0, "play": 9.0, "stretch": 9.0, "stir": 9.0, "gulp": 9.0, "eat": 6.5, "down": 11.0, "rise": 10.0,
+	"flint": 9.0, "chop": 15.0, "stew": 7.0, "loud": 8.0, "grace": 9.0, "spring": 10.0, "cart": 7.0, "high": 9.0, "slurp": 8.0, "settle": 7.0, "sink": 7.0, "paper": 9.0}      # 1초에 넘기는 장. 적지 않은 동작은 숨쉬기와 같습니다
 const TOP := {"sit": 0.6, "wave": 1.2, "stir": 0.6, "hug": 0.6, "gulp": 0.6, "empty": 0.6, "eat": 0.6, "sit_feed": 0.6, "sit_take": 0.6, "down": 0.55}      # 선 키의 이만큼까지 차지하는 동작. 말풍선과 이름표가 그 위에 뜹니다
-const LOOP := {"panic": 3, "slam": 8, "salute": 5, "wave": 2, "bow": 8, "give": 12, "clasp": 8, "stop": 8, "brush": 16, "offer": 7, "stretch": 16, "gulp": 99, "down": 99, "rise": 99}      # 한 번 다 보인 뒤 되풀이할 첫 장. 적지 않으면 처음부터이고, 99 는 마지막 장에 멈춥니다
+const LOOP := {"panic": 3, "slam": 8, "salute": 5, "wave": 2, "bow": 8, "give": 12, "clasp": 8, "stop": 8, "brush": 16, "offer": 7, "stretch": 16, "gulp": 99, "down": 99, "rise": 99,
+	"grace": 99, "spring": 99, "cart": 99, "high": 99, "slurp": 99, "settle": 99, "sink": 99, "paper": 99}      # 한 번 다 보인 뒤 되풀이할 첫 장. 적지 않으면 처음부터이고, 99 는 마지막 장에 멈춥니다
 const CALM_ACTS := ["idle", "sit"]      # 숨만 쉬는 동작. 여럿이 한 박자로 숨 쉬지 않게, 시작한 때가 아니라 저마다의 나이로 셉니다
 
 static var _faces := {}

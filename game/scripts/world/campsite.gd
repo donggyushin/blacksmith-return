@@ -10,6 +10,7 @@ extends Node2D
 const SOUND := -12.0         # 다 타오른 모닥불의 소리
 const WARM := 1.05           # 밤에 둘레를 비추는 세기
 const HALO := 0.30           # 밤의 불 둘레에 번지는 빛의 진하기
+const CLEAR := 380.0         # 다 타오른 불이 걷는 안개의 둘레(바닥의 px. mist.gd)
 
 ## 불의 크기. 0 꺼짐, 0.4 냄비 밑의 작은 불, 1 모닥불.
 var size := 0.0
@@ -23,6 +24,7 @@ var _lamp: PointLight2D
 var _halo := Sprite2D.new()
 var _smoke := Node2D.new()   # 꺼진 불에서 오르는 가는 연기
 var _growing: Tween
+var _crackles := false       # 타는 소리가 흐르는지
 var _t := 0.0
 
 
@@ -102,10 +104,11 @@ func prop(kind: String) -> Prop:
 func burn(to: float, sec := 0.0) -> void:
 	if _growing:
 		_growing.kill()
-	if to > 0.0:
+	if to > 0.0 and not _crackles:
 		Sound.loop("fire_loop", _loud(size), "fire")
-	else:
+	elif to <= 0.0:
 		Sound.stop_loop(maxf(sec, 0.6), "fire")
+	_crackles = to > 0.0
 	if sec <= 0.0:
 		_set_size(to)
 		return
@@ -131,6 +134,8 @@ func _set_size(to: float) -> void:
 	_fire.power = minf(size * 1.4, 1.0)
 	_fire.scale = Vector2(_whole.x * lerpf(0.42, 1.0, size), _whole.y * lerpf(0.5, 1.0, size))
 	Sound.level("fire", _loud(size))
+	if _world.mist:
+		_world.mist.lamp(self, CLEAR * minf(size, 1.0))
 
 
 static func _loud(size_: float) -> float:

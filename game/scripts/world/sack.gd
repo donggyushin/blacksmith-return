@@ -13,6 +13,7 @@ const GANG := {"thief": "goblin_knife", "sling_a": "goblin_sling", "sling_b": "g
 const HASTE := 345.0            # 고블린이 자루를 들고 달리는 빠르기
 const COWER := 3.4              # 싸움이 시작된 뒤 토비의 뒤에 웅크리고 있는 시간. 그 뒤에 SLIP 초마다 하나씩 빠져나갑니다
 const SLIP := 0.34
+const AFAR := 1500.0            # 이긴 뒤의 장면은 빈터에서 이만큼 안에 있을 때만 나옵니다
 const ARMS := {"priest": Vector2(-17, -66), "goblin_knife": Vector2(-27, -90)}      # 왼쪽(고블린은 오른쪽)을 볼 때, 자루의 밑이 놓이는 자리. 토비는 가슴에 안고, 고블린은 등짐 위에 얹습니다(머리 뒤로 그림)
 const POTATO := preload("res://assets/props/potatoes.png")      # 한 칸 16x12
 const SHEETS := [["goblin_knife", "sneak"], ["goblin_knife", "snatch"], ["priest", "panic"], ["goblin_knife", "run"], ["goblin_knife", "tease"], ["goblin_sling", "laugh"], ["goblin_sling", "hurt"], ["goblin_knife", "hurt"],
@@ -83,8 +84,13 @@ func _open(_act: String) -> void:
 
 
 func _after() -> void:
-	if world.fight == 1 and world._seen.has(0) and not did("gone"):
+	if world.fight != 1 or not world._seen.has(0) or did("gone"):
+		return
+	if world.hero.position.distance_to(_at(_rules.middle)) < AFAR:
 		_gone()
+	else:      # 이 장면이 생기기 전의 기록으로 이어 해서 벌써 한참 앞에 있는 사람을 빈터로 되부르지 않습니다
+		_mark("gone")
+		_trail.visible = true
 
 
 ## 늑대는 장면을 보기 전에는 눈을 감고 숨어 있습니다(Wolf.shut).

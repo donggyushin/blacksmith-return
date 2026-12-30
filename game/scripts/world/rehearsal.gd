@@ -208,6 +208,8 @@ static func _happen(what: Variant, worn: Dictionary, acts: Dictionary, out: Dict
 		out["ledger:" + what.read] = true
 	if what.get("music") is Array:
 		out[Sound.MUSIC % what.music[0]] = true
+	for word: String in what.get("words", {}):
+		_happen(what.words[word], worn, acts, out)
 
 
 ## 천천히 걷는 사람은 달리는 그림과 걷는 그림을 둘 다 찾아봅니다(traveler.gd 의 _gait).
