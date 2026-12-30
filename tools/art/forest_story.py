@@ -64,7 +64,7 @@ ARRIVE = [
     {"wait": 0.4},
     {"dark": [1, 0.35], "wait": 0.5, "firm": True},
     {"put": {"hero": at(-214, -10, 1, 0), "reed": at(206, 34, -1, 0), "elf": at(96, -146, -0.6, 0.8), "priest": FLINT}, "motion": {"hero": "", "reed": "sit", "elf": "sit", "priest": "flint"}, "hour": ["dusk", 0], "mist": [MIST, 0],
-     "camp": {"gear": ["pack", "tents"], "fire": [0, 0], "smoke": True}, "do": "lay pot_down sack mushrooms", "view": at(-8, -50, 1.5, 0), "wait": 0.5, "firm": True},      # 놀란 토비가 뒤로 뛸 자리를 비워 두고 앉습니다
+     "camp": {"gear": ["pack", "tents"], "fire": [0, 0], "smoke": True}, "do": "lay pot_down sack mushrooms", "view": at(76, -50, 1.5, 0), "wait": 0.5, "firm": True},      # 놀란 토비가 뒤로 뛸 자리를 비워 두고 앉습니다
     {"dark": [0, 0.5], "wait": 3.2},
     {"do": "light"},
     ["priest", "그, 그 무서운 걸로 밥을 짓습니까?!", "", "hero"],
@@ -116,7 +116,7 @@ LEGEND = [
     {"wait": 1.6},
     ["priest", "키는 집채만 하고, 쇳물을 국처럼 후루룩 마셨고요!", {"motion": {"priest": "high"}, "do": "shade_tall"}, [0, 1]],      # 다 크면 저절로 쇳물을 들이켭니다(shade_drink)
     {"wait": 1.8},
-    ["hero", "……국도 뜨거운 건 못 드셨는데.", {"do": "shade_freeze", "music": "", "view": at(-50, -84, 1.5, 1.0), "wait": 0.9, "firm": True}, [1, 0]],
+    ["hero", "……국도 뜨거운 건 못 드셨는데.", {"do": "shade_freeze", "music": "", "view": at(6, -84, 1.5, 1.0), "wait": 0.9, "firm": True}, [1, 0]],
     ["priest", "네?", "huh", "hero"],
     ["hero", "맨날 다 식은 다음에 드셨어요. ……어? 저 이게 왜 기억나죠?", "", "priest"],
     ["elf", "누가요?", {"wait": 0.3}, "hero"],
@@ -124,7 +124,7 @@ LEGEND = [
     {"do": "hush", "wait": 1.4, "firm": True},           # 아무 소리도 없습니다
     {"do": "spoon", "view": [*TABLE, 0.8]},              # 숟가락이 떨어지고, 모닥불이 톡 튑니다
     ["priest", "죄, 죄송합니다! 제가 집채만 하다고!", "sorry", "hero"],
-    ["hero", "저한테도 집채만 했어요. 다섯 살이었거든요.", {"view": at(-50, -84, 1.5, 1.2)}, "priest"],
+    ["hero", "저한테도 집채만 했어요. 다섯 살이었거든요.", {"view": at(6, -84, 1.5, 1.2)}, "priest"],
     {"do": "shade_child", "music": [*TUNES["father"], 1.6], "view": [*FOG, 2.6], "wait": 6.0, "firm": True},      # 이 저녁에서 가장 오래 머무는 자리
     {"do": "shade_gone", "wait": 3.0, "firm": True},
 ]
@@ -135,7 +135,7 @@ THAT_NIGHT = [
     ["priest", "그런데 그 이야기는, 끝이……. 대장간에 불이 나서, 다 사라졌다고만…….", {"motion": {"priest": "hush"}}, "hero"],
     ["hero", "불이 난 게 아니에요. 지른 거예요.", {"wait": 0.7, "firm": True}, [1, 0]],
     {"view": at(-96, -56, 1.7, 1.6), "motion": {"hero": "paper"}, "sound": ["page_turn", -8.0], "wait": 1.5, "firm": True},
-    ["reed", "왕이 상을 내리고, 일곱 자루까지 맡겼거든. 그 꼴을 못 본 귀족들이 있었어.", {"view": at(0, -76, 1.35, 1.4)}, "priest"],
+    ["reed", "왕이 상을 내리고, 일곱 자루까지 맡겼거든. 그 꼴을 못 본 귀족들이 있었어.", {"view": at(6, -76, 1.35, 1.2), "wait": 1.0}, "priest"],      # 카메라가 물러난 뒤에 말합니다. 바로 말하면 제 초상화가 리드를 가립니다
     ["hero", "눈을 떴더니 벽이 텅 비어 있었어요. 아버지는…….", {"view": at(-70, -60, 1.55, 1.6), "wait": 0.5}, [1, 0]],
     {"view": at(-112, -56, 2.0, 1.6), "do": "palm", "wait": 0.6, "firm": True},
     ["hero", "……이거 하나 들고 나왔어요.", "", [1, 0]],
