@@ -148,14 +148,15 @@ func _name(who: Node2D) -> String:
 	return (who as Fellow).id if who is Fellow else "hero"
 
 
-## 장면을 시작합니다. bars 가 아니면 검은 띠는 나중에 스스로 덮습니다.
-func _start(id: String, bars := true) -> int:
+## 장면을 시작합니다. bars 가 아니면 검은 띠는 나중에 스스로 덮습니다. hush 가 아니면 지금 떠 있는 말풍선을 끝까지 둡니다(걸으며 나누던 말을 이어서 할 때).
+func _start(id: String, bars := true, hush := true) -> int:
 	_run += 1
 	beat = id
 	moment = ""
 	world.over = true
 	world.hero._want = ""
-	world.speech.clear()      # 걸으며 나누던 말이나 싸우며 외치던 말
+	if hush:
+		world.speech.clear()      # 걸으며 나누던 말이나 싸우며 외치던 말
 	for mate in world.party.mates:
 		mate.following = false
 	if bars:      # 싸움 앞의 두 장면

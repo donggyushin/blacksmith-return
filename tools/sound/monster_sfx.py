@@ -161,6 +161,36 @@ def goblin_giggle():
     return finish(out, 0.55)
 
 
+def goblin_laughs():
+    """고블린 셋이 함께 낄낄댑니다. 끝과 처음이 이어져 되풀이되고(Sound.loop), 늘 누군가는 웃고 있어 어디에서 끊어도 웃다가 뚝 그친 것이 됩니다. 셋은 목소리의 높이와 웃는 빠르기가 다릅니다."""
+    dice = np.random.default_rng(12)      # 다른 소리를 만드는 순서에 따라 달라지지 않게 따로 굴립니다
+    seconds = 5.2
+    out = np.zeros(int(RATE * seconds))
+
+    def ring(part, at):      # 끝을 넘는 소리는 처음으로 돌아가 이어집니다
+        spots = (int(RATE * at) + np.arange(len(part))) % len(out)
+        np.add.at(out, spots, part)
+
+    for pitch, pace, vowel, first, loud in ((1.0, 0.112, EE, 0.0, 1.0), (0.80, 0.132, EH, 0.5, 0.85), (1.24, 0.098, EE, 0.28, 0.8)):
+        at = first
+        while at < first + seconds - 0.55:
+            count = int(dice.integers(5, 9))
+            count = min(count, int((first + seconds - at - 0.12) / pace))
+            top = 590 * pitch * dice.uniform(0.95, 1.08)
+            for i in range(count):
+                last = i == count - 1
+                s = 0.17 if last else pace * 0.76
+                f = top * (1.0 + 0.13 * np.sin(np.pi * i / max(count - 1, 1))) * dice.uniform(0.97, 1.03)
+                part = voice([(0, f), (s * 0.3, f * 1.15), (s, f * (0.74 if last else 0.95))], s, vowel, rough=0.02, breath=0.12) * env(s, 0.008, s * 0.95, curve=1.5)
+                ring(part * loud * dice.uniform(0.75, 1.0), at + 0.011)
+                ring(bandpass(noise(0.016), 1800, 5200) * env(0.016, 0.001, 0.014) * 0.7 * loud, at)      # "ㅋ"
+                at += pace * dice.uniform(0.93, 1.09)
+            gasp = 0.13
+            ring(bandpass(noise(gasp), 1400, 4200) * env(gasp, 0.05, 0.08) * 0.10 * loud, at + 0.05)      # 숨을 들이켭니다
+            at += dice.uniform(0.16, 0.30)
+    return (out / np.max(np.abs(out)) * 0.55).astype(np.float32)      # finish 는 끝을 줄여, 되풀이할 때 이음매가 들립니다
+
+
 def goblin_yelp():
     s = 0.30
     x = voice([(0, 640), (0.05, 1020), (0.12, 980), (s, 520)], s, AH, rough=0.03, breath=0.08) * env(s, 0.006, 0.27, curve=1.7)
@@ -257,7 +287,7 @@ def trip():
 
 SOUNDS = {f.__name__: f for f in (
     slime_hop, slime_squash, slime_leap, slime_land, slime_split, slime_hurt, slime_swell, slime_burst, slime_pop,
-    goblin_giggle, goblin_yelp, goblin_dash, goblin_hop, snatch, coins, coin, sling_pull, sling_shot, pebble_hit, sack_drop, trip)}
+    goblin_giggle, goblin_laughs, goblin_yelp, goblin_dash, goblin_hop, snatch, coins, coin, sling_pull, sling_shot, pebble_hit, sack_drop, trip)}
 
 
 def main(args):

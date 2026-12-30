@@ -61,6 +61,8 @@ var _snags: Array[Dictionary] = []
 var _sheet: Texture2D      # 잎의 시트. 잎이 지는 맵에서만 읽습니다
 var _seen := Rect2()
 var _t := 0.0
+## 시간이 흐르는 빠르기. 숲이 숨을 참는 동안(sack.gd 의 hushed) 이야기가 0 으로 두면, 떨어지던 잎이 그 자리에 멈춥니다.
+var pace := 1.0
 
 
 func setup(zones: Array) -> void:
@@ -101,7 +103,7 @@ func setup(zones: Array) -> void:
 
 ## seen 은 지금 화면에 보이는 맵의 자리(Fight.shown).
 func step(dt: float, seen: Rect2) -> void:
-	_t += dt
+	_t += dt * pace
 	_seen = seen
 	self_modulate.a = (1.0 - night) * (1.0 - smoothstep(1.7, 2.3, seen.size.x / TILE.x))      # 꽃잎과 나비. 온 마을이 보일 만큼 카메라가 물러나면 점보다 작아져 쉽니다
 	queue_redraw()
