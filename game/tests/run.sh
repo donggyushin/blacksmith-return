@@ -58,7 +58,7 @@ one "붉은 안개 숲을 지나는 길" "ROAD OK" 16000 -- --map=red_forest --r
 one "붉은 안개 숲에 걸어 들어가 감자를 빼앗기고, 미끼에 걸리고, 거미와 싸우고, 자루를 돌려받으며 끝까지 걷는다" "ROAD OK .* 싸움 3번" 60000 -- --map=red_forest --road --both --arm=great --sturdy --seed=5 & pids+=($!)
 one "감자 자루를 빼앗기고, 감자를 주우며 골짜기로 가서 미끼에 걸리고, 거울 못을 지나, 거미의 숲에서 고치를 베고, 자루를 돌려받기까지" "SACK OK" 60000 -- --map=red_forest --sack --part=whole --both --covers & pids+=($!)
 one "그 일곱 장면에서 쓰러지기와 도중에 처음부터 하기" "SACK OK" 60000 -- --map=red_forest --sack --part=again --both --arm=great & pids+=($!)
-one "그 일곱 장면을 넘기기, 가장자리로 걷기, 싸우며 고치를 베기, 멀리서 이기기" "SACK OK" 50000 -- --map=red_forest --sack --part=skip,edge,pods,stray --both --arm=great & pids+=($!)
+one "그 일곱 장면을 넘기기, 가장자리로 걷기, 돌멩이를 쳐 내라는 귀띔, 싸우며 고치를 베기, 멀리서 이기기" "SACK OK" 60000 -- --map=red_forest --sack --part=skip,edge,stones,pods,stray --both --arm=great & pids+=($!)
 one "붉은 안개 숲의 곁길 셋" "ROAD OK" 20000 -- --map=red_forest --road --side --peace & pids+=($!)
 one "붉은 안개 숲에 갇히는 구석이 없고 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=red_forest --kiln --part=nook,follow --tries=100 & pids+=($!)
 one "거울 못과 떨어지는 잎" "MIRROR OK" 6000 -- --map=red_forest --mirror & pids+=($!)

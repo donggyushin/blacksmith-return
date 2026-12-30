@@ -37,7 +37,7 @@ const FONT := "res://assets/fonts/Hahmlet-Variable.ttf"
 var world: Fight
 ## 지금 보이는 안내의 이름. 없으면 "".
 var now := ""
-## 해냈거나 이미 보여 준 조작.
+## 해냈거나 이미 보여 준 조작. "bat"(날아오는 돌멩이를 쳐 냄)은 안내 창이 없고 동료가 말로 일러 줍니다(party.gd 의 pelted).
 var done := {}
 ## 연출이 누르기를 기다리며 띄운 안내. 연출 중에도, 오래 두어도 닫히지 않습니다.
 var _asked := ""
