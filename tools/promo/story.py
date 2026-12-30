@@ -21,7 +21,7 @@
     fades   온 화면을 덮는 어둠이나 빛 [(시작, 끝, 처음의 짙기, 마지막의 짙기[, 색]), ...]. 색을 적으면 어둠 대신 그 빛입니다. curtains 는 글까지 함께 어둡게 합니다
     그 밖에 sec(길이), scrim(자막 자리의 그늘), hook_y·note_y·sub_y·title_y(글의 높이), loud(소리의 크기, LUFS)
 
-찍은 장면은 표가 그대로이면 다시 찍지 않습니다(CACHE). 게임을 고쳤으면 --again 을 더합니다. 게임을 한꺼번에 둘까지 띄우는데, --solo 를 더하면 하나씩만 띄웁니다.
+찍은 장면은 표가 그대로이면 다시 찍지 않습니다(CACHE). 게임을 고쳤으면 --again 을 더합니다. 게임을 한꺼번에 둘까지 띄우고 그림도 네 토막으로 나눠 함께 그리는데, --solo 를 더하면 무엇이든 하나씩만 합니다(다른 시험이 도는 컴퓨터에서).
 """
 import hashlib
 import importlib.util
@@ -45,8 +45,8 @@ CACHE = Path(os.environ.get("STORY_CACHE", Path.home() / "Library/Caches/blacksm
 W, H, FPS, RATE = 1080, 1920, 30, 48000
 SERIF = str(GAME / "assets/fonts/Hahmlet-Variable.ttf")
 INK, GOLD = (255, 249, 238), (243, 217, 176)
-# 말하는 사람의 이름과 색(scripts/story/names.gd 의 색을 조금 밝힌 것). 주인공은 대장장이에게 이름을 말하기 전까지(ember 편) 소년(hero)이고, 그 뒤로는 모루(moru)입니다
-WHO = {"hero": ("소년", (255, 190, 130)), "moru": ("모루", (255, 190, 130)), "reed": ("리드", (160, 216, 232)), "elf": ("엘프", (190, 232, 198)), "priest": ("성직자", (244, 222, 160)), "chief": ("하겐", (240, 130, 116)),
+# 말하는 사람의 이름과 색(scripts/story/names.gd 의 색을 조금 밝힌 것). 주인공은 대장장이에게 이름을 말하기 전까지(ember 편) 소년(hero)이고, 그 뒤로는 모루(moru)입니다. 엘프와 성직자도 나루터의 밤까지는 elf 와 priest, 이름을 안 뒤(첫 마을부터)로는 ayla 와 toby 입니다
+WHO = {"hero": ("소년", (255, 190, 130)), "moru": ("모루", (255, 190, 130)), "reed": ("리드", (160, 216, 232)), "elf": ("엘프", (190, 232, 198)), "priest": ("성직자", (244, 222, 160)), "ayla": ("에일라", (190, 232, 198)), "toby": ("토비", (244, 222, 160)), "chief": ("하겐", (240, 130, 116)),
        "boss": ("대장 오크", (190, 226, 130)), "orcs": ("오크들", (190, 226, 130)), "runt": ("졸개 오크", (190, 226, 130)), "axe": ("도끼 오크", (190, 226, 130)), "guard": ("보초", (214, 190, 170)),
        "smith": ("대장장이", (208, 217, 226)), "innkeeper": ("여관 주인", (246, 178, 164)), "granny": ("방앗간 할머니", (222, 196, 236)), "kid": ("빵집 막내", (248, 221, 134)), "baker": ("빵집 주인", (240, 206, 152)),
        "herbalist": ("약초 할아버지", (188, 216, 152)), "merchant": ("잡화 상인", (156, 220, 202)), "bandit": ("졸개", (228, 172, 136)), "pot": ("냄비 쓴 졸개", (228, 172, 136)), "": ("", INK)}
@@ -193,6 +193,15 @@ def film_shot(film, cut, t):
         raise SystemExit(f"컷 {cut['at']} 의 {t:.2f}초: 카메라가 찍은 데를 {slip:.0f}px 벗어납니다(왼쪽 {left:.0f}, 위 {top:.0f}, 너비 {wide:.0f}, 높이 {tall:.0f} / 찍은 넓이 {image.size})")
     left, top = min(max(left, 0), image.width - wide), min(max(top, 0), image.height - tall)
     return zoomed(image, left, top, wide, tall)
+
+
+def edges(story):
+    """컷마다 첫 장과 마지막 장을 미리 꺼내 봅니다. 찍은 데를 벗어나는 컷이 있으면 그림을 다 그리기 전에 여기서 멈춥니다."""
+    cuts = story["cuts"]
+    for cut, after in zip(cuts, [*cuts[1:], {"at": story["sec"]}]):
+        if "film" in cut:
+            for t in (0.0, after["at"] + after.get("mix", 0) - cut["at"] - 1 / FPS):
+                film_shot(story["films"][cut["film"]], cut, t)
 
 
 def art_shot(cut, t):
@@ -539,7 +548,8 @@ def main():
     for size in {tuple(f["size"]) for f in story["films"].values()}:
         stage(size)
     films = {n: f for n, f in story["films"].items() if only is None or n in only}
-    with ThreadPoolExecutor(1 if "--solo" in flags else 2) as pool:
+    hands = 1 if "--solo" in flags else 4          # 그림을 함께 그리는 수
+    with ThreadPoolExecutor(min(hands, 2)) as pool:
         for told in pool.map(lambda one: shoot(one[0], one[1], "--again" in flags), films.items()):
             print(told, flush=True)
     if "--shoot" in flags:
@@ -551,11 +561,12 @@ def main():
         print(f"{path}  {len(sound) / RATE:.2f}초  소리 {loudness(sound):.1f} LUFS")
         print(told_of(story, sound))
         return
+    edges(story)
     total = round(story["sec"] * FPS)
     still = next((f.split("=")[1] for f in flags if f.startswith("--still=")), None)
     if still:
         times = [float(v) for v in still.split(",")]
-        with ProcessPoolExecutor(4) as pool:
+        with ProcessPoolExecutor(hands) as pool:
             tiles = list(pool.map(sheet_frame, [(name, min(round(t * FPS), total - 1), 720) for t in times]))
         page = Image.new("RGB", (len(tiles) * 726, tiles[0].height), "#222")
         for k, tile in enumerate(tiles):
@@ -569,7 +580,7 @@ def main():
         a, b, step = (0.0, story["sec"], nums[0]) if len(nums) == 1 else nums
         times = [t for t in np.arange(a, b - 1e-6, step)]
         wide = 270 if len(times) <= 14 else 200
-        with ProcessPoolExecutor(4) as pool:
+        with ProcessPoolExecutor(hands) as pool:
             tiles = list(pool.map(sheet_frame, [(name, min(round(t * FPS), total - 1), wide) for t in times]))
         cols = min(len(tiles), 7 if wide == 270 else 9)
         rows = math.ceil(len(tiles) / cols)
@@ -586,7 +597,7 @@ def main():
     pieces = 4
     marks = [round(total * k / pieces) for k in range(pieces + 1)]
     jobs = [(name, a, b, f"{out}.{k}.mp4") for k, (a, b) in enumerate(zip(marks, marks[1:]))]
-    with ProcessPoolExecutor(pieces) as pool:
+    with ProcessPoolExecutor(hands) as pool:
         parts = list(pool.map(draw, jobs))
     listing = Path(f"{out}.txt")
     listing.write_text("".join(f"file '{Path(p).resolve()}'\n" for p in parts))

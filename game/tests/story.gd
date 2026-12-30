@@ -9,11 +9,12 @@ extends Node
 ##   track  eye 대신, 사람들을 따라가는 카메라 [[이름, ...], 옆으로, 아래로]. 그 사람들의 가운데에서 그만큼 떨어진 자리를 봅니다. 찍은 장마다의 정확한 자리는 eye.json 에 적어 story.py 가 읽습니다
 ##   bot    싸움을 시험 봇에게 맡깁니다 [시험의 이름(chief, flail), 그때부터]
 ##   press  대화 창의 말을 넘기는 때 [초, ...]. 비우면 넘기지 않습니다
+##   read   press 대신, 대화 창의 말마다 머무는 초 [첫 말, 둘째 말, ...]. 앞의 말이 늦어져도 어긋나지 않습니다
 ##   walk   주인공이 걸어갈 자리 [[초, x, y], ...]
 ##   skip, sec  저장하지 않는 앞부분과, 끝나는 때
 ## 화면 틀, 안내, 이름표, 검은 띠, 대화 창, 말풍선, 배경음악은 감춥니다(show 에 적은 것은 남김). 효과음은 --write-movie 가 녹음합니다.
 
-const NAMES := ["world", "hero", "ferry", "camp", "folk", "reed", "ending", "Sound", "town", "stage"]
+const NAMES := ["world", "hero", "ferry", "camp", "folk", "reed", "ending", "Sound", "town", "stage", "party"]
 
 var world: Fight
 var _plan := {}
@@ -23,6 +24,8 @@ var _folder := ""
 var _saving: Array[int] = []
 var _pressed := 0
 var _said := ""
+var _read := 0             # read 의 몇째 말까지 넘겼는지와, 지금 말이 나온 때
+var _said_at := 0.0
 var _heard: Array[String] = []
 var _beat := ""           # 게임의 연출이 지금 어느 마디인지. 바뀔 때마다 기록에 적어, 자를 자리를 찾습니다
 var _held := {}            # hold_frame 으로 붙잡아 둔 [사람, 동작, 장]
@@ -97,12 +100,18 @@ func think(dt: float) -> Vector2:
 		world.dialog.press()
 	if world.dialog.showing() != _said:
 		_said = world.dialog.showing()
+		_said_at = _time
 		print("STORY say %.3f %s" % [_time, _said])
+	var read: Array = _plan.get("read", [])
+	if _read < read.size() and world.dialog.open and not world.dialog.passed and _time - _said_at >= read[_read]:
+		_read += 1
+		world.dialog.press()
+		world.dialog.press()
 	for word: String in world.speech.showing():      # 말풍선의 말은 감추지만, 언제 하는지는 적습니다
 		if not _heard.has(word):
 			_heard.append(word)
 			print("STORY say %.3f %s" % [_time, word])
-	var beat: String = "%s %s %s %s" % [world.ending.beat, world.grasp.beat, world.comeback.beat, world.lockup.beat]
+	var beat: String = "%s %s %s %s %s %s" % [world.ending.beat, world.grasp.beat, world.comeback.beat, world.lockup.beat, world.drama.beat, world.drama.moment]
 	if beat != _beat:
 		_beat = beat
 		print("STORY beat %.3f %s" % [_time, beat])
@@ -189,7 +198,7 @@ func _run(code: String) -> void:
 	if expression.parse(code, NAMES) != OK:
 		printerr("STORY 식을 읽지 못했습니다: ", code, "  ", expression.get_error_text())
 		return
-	expression.execute([world, world.hero, world.ferry, world.ferry.camp, _folk(), _person("reed"), world.ending, Sound, world.town, world.town.stage], self)
+	expression.execute([world, world.hero, world.ferry, world.ferry.camp, _folk(), _person("reed"), world.ending, Sound, world.town, world.town.stage, world.party], self)
 	if expression.has_execute_failed():
 		printerr("STORY 식이 실패했습니다: ", code, "  ", expression.get_error_text())
 
@@ -202,6 +211,8 @@ func _person(id: String) -> Object:
 			return world.chief()
 		"captive":
 			return world.lockup.captive
+	if world.party.on():      # 넷이 함께 걷는 맵. 걷는 동안에는 동료가, 장면에서는 연기하는 사람이 그 사람입니다
+		return world.town.who(id)
 	return _folk().get(id, world.guest)
 
 
@@ -246,6 +257,9 @@ func tell(lines: Array) -> void:
 	world.over = true
 	world.hero.enter("idle")
 	world.ending.walk = Vector2.ZERO
+	for id: String in town.folk:
+		if town._walks(id):      # 함께 걷던 동료를 연기하는 사람으로 바꿔 세웁니다
+			town._trade(id, false)
 	for one: Traveler in town.folk.values():
 		one.halt()
 		one.following = false
@@ -293,6 +307,30 @@ func _keep_time() -> void:
 		_tapped = false
 		_blow += _lap
 		stage._strike(false)
+
+
+# --- 들꽃 고개 ---
+
+## 네 장면(world/unsheathe.gd 의 flower, honey, draw, won) 가운데 하나의 앞에 넷을 세웁니다. 그 앞의 일은 다 한 것으로 칩니다. honey 와 won 은 곧바로, flower 와 draw 는 주인공이 싸움터로 걸어 들어가면(walk) 시작합니다.
+func before(beat: String, at: Vector2, way := Vector2.RIGHT) -> void:
+	var index: int = ["flower", "honey", "draw", "won"].find(beat)
+	world.restart()
+	for i in 3:
+		await get_tree().process_frame
+	for weapon: String in ["sword", "great"]:
+		world.hero.own(weapon)
+	world.hero.cool()
+	world.remarks.skip()
+	if index >= 1:
+		world._seen[0] = true
+		if index >= 2:
+			world.drama._mark("honey")
+		if index >= 3:
+			world._seen[1] = true
+		world.begin(1 if index < 3 else 2, true)
+		world._calm = 0.0
+	stand(world.hero, at, way)
+	world.party.gather()
 
 
 # --- 식에서 부르는 함수 ---
@@ -406,7 +444,7 @@ func clear_foes() -> void:
 	for foe: Bandit in world.foes.duplicate():
 		world.remove(foe)
 	world.fight = world._data.fights.size()
-	world.remarks.setup([])
+	world.remarks.skip()
 
 
 ## 지금 싸움의 적을 그대로 둔 채 보이지만 않게 합니다. 바닥의 시야도 감춥니다.
