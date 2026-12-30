@@ -8,7 +8,7 @@
 CREEKS, LAKES, FORDS, FALLS, LANDMARKS, sunny(land), place(x, y, 햇살), DATA(맵 json 에 그대로 들어갈 것). 없어도 되는 것: STONES, BAKED, PRINTS, GROWTH, ALWAYS, SEEN(연출의 카메라가 가서 더 그려 둘 곳 [(왼쪽, 위, 오른쪽, 아래), ...]. 다섯째 값은 심는 차례이고 없으면 0. SIGHTS),
 ALSO(같은 땅을 쓰는 다른 맵: {이름: DATA 에서 바꿀 것}. 값이 None 인 칸은 뺍니다. trade 는 그 맵에서만 다른 물건으로 바꿀 것 {이름: 바꿀 이름, 치우려면 None}),
 PROPS(journey_props.py 에 없는 물건의 표. village_props.py 를 보기로 씁니다), PATCHES(풀과 흙길 말고 다른 무늬를 깔 자리: {재료의 이름: [[(x, 화면 y), ...], ...]}. 높은 땅이면 점의 셋째 값에 높이를 적습니다),
-BLOCKS(걷지 못하는 자리의 다각형. 화면의 자리), DECKS(물 위에서도 걷는 자리 [왼쪽, 위, 오른쪽, 아래]. 화면의 자리), BAKED(땅과 한 몸으로 굽는 그림 [(이름, x, 아래 끝의 y), ...]. 돌계단이나 다리. 그 위로는 물결이 흐르지 않습니다), BANK(물가에 놓을 것: [(이름들, 놓는 간격 px, 나올 확률), ...]),
+BLOCKS(걷지 못하는 자리의 다각형. 화면의 자리), DECKS(물 위에서도 걷는 자리 [왼쪽, 위, 오른쪽, 아래]. 화면의 자리), BAKED(땅과 한 몸으로 굽는 그림 [(이름, x, 아래 끝의 y), ...]. 돌계단이나 다리. 그 위로는 물결이 흐르지 않습니다), BANK(물가에 놓을 것: [(이름들, 놓는 간격 px, 나올 확률), ...]), DIP(물가가 꺼진 깊이와 그만큼 비스듬히 내려가는 너비. 없으면 (26, 34)),
 TERRACES 의 높이에는 수 대신 땅을 받아 자리마다의 높이를 돌려주는 함수를 적을 수도 있습니다(기울어진 산등성이. kiln.py 의 slope).
 HEDGE(걸을 자리의 가장자리를 따라 놓을 것: [(이름들, 간격, 확률, 가려도 되는 정도), ...]. 풀밭 한가운데에 보이지 않는 벽이 생기지 않게 합니다),
 MOUNDS(완만하게 솟은 둔덕: [(x, v, 가로 반지름, 세로 반지름, 높이), ...]. 걷는 데는 아무 상관이 없고 땅이 너울져 보이게 합니다), finish(land, image, at, spots, shade, grown)(띠를 다 그린 뒤 빛깔을 손봄. grown 은 풀이 난 자리),
@@ -16,7 +16,9 @@ MOUNDS(완만하게 솟은 둔덕: [(x, v, 가로 반지름, 세로 반지름, �
  SEAL(True 이면 물건 사이의 틈이 빠듯한 구석을 걸을 자리에서 뺍니다. seal 이 어디를 뺐는지 적어 줍니다. 물건의 표 props.json 을 먼저 만들어 두어야 합니다),
 sow(image, garden)(물건을 굽기 전에 땅에 아주 작은 것을 흩뿌림), WIND(True 이면 풀이 난 자리를 <이름>_turf.png 로 함께 씁니다. 바람이 지나가는 결은 게임의 assets/shaders/meadow.gdshader),
  RAMPS 의 종류 "grass"(비탈길 곁의 가파른 옆면을 메우는 풀로 덮인 둔치. 낮은 자리를 돋우기만 하고 길은 나지 않습니다. 비탈길보다 먼저 적습니다),
- FLOW(True 이면 물길이 옆으로 흐르는 데를 물의 그림에 적어, 물살도 옆으로 흐르게 합니다).
+ FLOW(True 이면 물길이 옆으로 흐르는 데를 물의 그림에 적어, 물살도 옆으로 흐르게 합니다),
+땅의 빛깔이 전혀 다른 맵이 갈아 끼우는 것(red_forest.py 를 보기로 씁니다. 모두 (land, at, spots, sy, x, ...) 를 받아 띠 하나의 색을 돌려줍니다): turf(풀밭 대신 깔 바닥), dirt(흙길), pool(물낯. 끝에 물의 깊이 deep 과 빛 tone 을 더 받음).
+ HANG(절벽 위에서 늘어지는 풀: (재료의 이름, 빛깔의 배수)), HAZE(절벽 너머로 떨어지며 잠기는 빛깔), WET(False 이면 물의 그림을 비워 물결이 흐르지 않음), export(land, garden, image, out)(그 맵만의 그림을 더 내보냄).
 재료 폴더는 "가:나" 처럼 여럿을 적을 수 있고, 앞에 적은 폴더의 그림을 먼저 씁니다. 아직 그려지지 않은 물건은 PROPS 에 적은 크기의 네모로 놓입니다.
 절벽 너머는 비워 둡니다(투명). 게임이 그 뒤에 멀리 내려다보이는 계곡을 그립니다(scripts/world/vista.gd, tools/art/valley.py).
 눈에 띄는 물건은 LANDMARKS 에 손으로 놓고, 나무·꽃·바위는 GROWTH 의 표대로 흩뿌립니다. 사람이 뒤로 지나갈 수 있는 것은 게임의 물건(props)이 되고,
@@ -202,8 +204,8 @@ class Land:
         for half, points in m.CREEKS:
             d, _ = self.along(points)
             self.carve(L, d + ripple - half)
-        for x, v, rx, rv in m.LAKES:
-            self.carve(L, (np.hypot((X - x) / rx, (V - v) / rv) - 1) * min(rx, rv) + ripple)
+        for one in m.LAKES:                                # 여러 타원을 [ ] 로 묶어 적으면 이어진 못 하나로 한 번만 팝니다
+            self.carve(L, np.minimum.reduce([(np.hypot((X - x) / rx, (V - v) / rv) - 1) * min(rx, rv) for x, v, rx, rv in (one if isinstance(one, list) else [one])]) + ripple)
         few, label, stats, _ = cv2.connectedComponentsWithStats((self.water >= 0).astype(np.uint8))
         for k in range(1, few):                            # 물 가운데 남은 손톱만 한 땅은 물로 메웁니다
             if stats[k, cv2.CC_STAT_AREA] * self.q ** 2 < 9000:
@@ -218,7 +220,8 @@ class Land:
 
     def carve(self, L, d):
         """d 가 0 보다 작은 곳이 물입니다."""
-        L[:] = np.where(self.sky, L, L - 26 * (1 - smooth(d, -4, 34)))
+        deep, wide = getattr(self.m, "DIP", (26, 34))      # 물가가 꺼진 깊이와, 그만큼 비스듬히 내려가는 너비
+        L[:] = np.where(self.sky, L, L - deep * (1 - smooth(d, -4, wide)))
         self.water = np.minimum(self.water, np.where(self.sky, 1e3, d)).astype(np.float32)
 
     def walk(self):
@@ -384,7 +387,7 @@ def band(land, light, y0, y1):
         return noise(x, v, scale, seed)
     # 풀: 버섯의 숲은 깊은 초록 이끼, 언덕과 절벽은 햇살 받은 풀밭
     sunny = at(land.sunny) + 0.30 * spots(60, 23) + 0.16 * spots(13, 24) + 0.08 * spots(4, 25)
-    turf = np.where((sunny > 0.5)[..., None], scatter("t_meadow", sy, x, 45), scatter("t_glade", sy, x, 40))
+    turf = land.m.turf(land, at, spots, sy, x) if hasattr(land.m, "turf") else np.where((sunny > 0.5)[..., None], scatter("t_meadow", sy, x, 45), scatter("t_glade", sy, x, 40))
     # 길: 가장자리가 들쭉날쭉하고, 밟히지 않은 자리에는 풀이 섬처럼 남습니다
     edge = at(land.road) + 9 * spots(72, 16) + 4.5 * spots(15, 17) + 2.0 * spots(5, 18)
     tuft = spots(70, 19) + 0.35 * spots(12, 17) + 0.12 * spots(4, 18)
@@ -393,7 +396,7 @@ def band(land, light, y0, y1):
     verge = (smooth(at(land.road) + 14 * spots(38, 31), -78, -8) * (1 - smooth(sunny, 0.3, 0.7)))[..., None]
     turf = turf * (1 + verge * np.array([0.34, 0.24, 0.05], np.float32))
     path = edge > 6
-    image = np.where(path[..., None], scatter("t_path", sy, x, 50), turf)
+    image = np.where(path[..., None], land.m.dirt(land, at, spots, sy, x) if hasattr(land.m, "dirt") else scatter("t_path", sy, x, 50), turf)
     image = np.where(((edge <= 6) & (edge > -6))[..., None], turf * [0.80, 0.84, 0.80], image)      # 길섶 풀의 그늘
     image = np.where((path & (edge < 11))[..., None], image * [0.76, 0.72, 0.76], image)
     # 광장의 돌바닥, 밀밭, 텃밭처럼 따로 깐 무늬
@@ -426,7 +429,9 @@ def band(land, light, y0, y1):
     hang = np.clip(12 + 9 * rim[0] + 7 * rim[1] + 4 * rim[2], 3, 44) * np.where(tall < 46, 0.5, 1.0)
     hang = np.where(side, 0.0, hang)
     rock = np.where(side[..., None], rock * np.where(see.east[y0:y1], 0.80, 1.10)[..., None], rock)
-    vine = scatter("t_meadow", sy, x, 70) * (1.10 - 0.55 * np.clip(down / np.maximum(hang, 1), 0, 1))[..., None] * (1 - 0.4 * s)
+    grass, tint = getattr(land.m, "HANG", ("t_meadow", None))
+    vine = scatter(grass, sy, x, 70) * (1.10 - 0.55 * np.clip(down / np.maximum(hang, 1), 0, 1))[..., None] * (1 - 0.4 * s)
+    vine = vine if tint is None else vine * np.array(tint, np.float32)
     image = np.where(wall[..., None], np.where((down < hang)[..., None], vine, rock), image)
     brink = ~wall & (at(see.shift(land.L, 9)) < at(land.L) - 26) & ~path
     image = np.where(brink[..., None], image * [1.20, 1.14, 0.95], image)
@@ -441,7 +446,7 @@ def band(land, light, y0, y1):
     near = smooth(30 - deep + 8 * ripple, 0, 34)[..., None]
     pool = pool * (1 - 0.35 * near) + np.array([178, 224, 206]) * 0.35 * near
     pool = np.where(((deep < 2.2) & (deep > 0))[..., None], np.array([206, 240, 234]), pool)
-    image = np.where(wet[..., None], pool * (0.55 + 0.45 * tone), image)
+    image = np.where(wet[..., None], land.m.pool(land, at, spots, sy, x, deep, tone) if hasattr(land.m, "pool") else pool * (0.55 + 0.45 * tone), image)
     fall = np.zeros(wall.shape, bool)
     for fx, half, top, low, *behind in land.m.FALLS:
         from_side = half + 5 * noise(np.zeros_like(x) + np.sign(x - fx) * 40, sy, 34, 32) + 2 * noise(x, sy, 6, 33) - np.abs(x - fx) + 10 * smooth(sy, top, low)
@@ -456,7 +461,7 @@ def band(land, light, y0, y1):
         fall |= pour | (foam > 0.20)
     # 골짜기로 떨어지는 절벽은 아래로 갈수록 멀리 있는 땅의 푸르스름한 빛(valley.py 의 HAZE)에 잠깁니다
     haze = (smooth(-lift, 40, 400) * wall)[..., None]
-    image = image * (1 - 0.72 * haze) + np.array([136, 178, 188]) * 0.72 * haze
+    image = image * (1 - 0.72 * haze) + np.array(getattr(land.m, "HAZE", (136, 178, 188))) * 0.72 * haze
     alpha = np.where(see.open[y0:y1] & ~see.brim[y0:y1], 0.0, 1 - smooth(-lift, 300, 424) * wall)
     if land.turf is not None:
         land.turf[y0:y1] = grown & ~wet & ~fall & (alpha > 0)
@@ -548,7 +553,6 @@ class Garden:
         self.rows.append([name, int(x), int(y), bool(flip)])
 
     def grow(self):
-        W, H = self.m.W, self.m.H
         for name, x, y, flip in self.m.LANDMARKS:
             self.put(name, x, y, flip, max(piece(name)[2], piece(name)[0].shape[1] * 0.30))
         for turn, self.ring in enumerate(self.rings):
@@ -787,6 +791,10 @@ def make(m, kit, out):
     image[hidden & (alpha == 255)] = (52, 86, 44)
     alpha[hidden & (alpha < 255)] = 0
     image[alpha == 0] = 0
+    if hasattr(m, "export"):
+        m.export(land, garden, image, out)
+    if not getattr(m, "WET", True):
+        wet[:] = False
     write(m, [[n, x, y, f, 1.0] for n, x, y, f in live], walk, out)
     Image.fromarray(np.dstack([image, alpha])).save(out / f"{m.NAME}.webp", quality=93, method=4, alpha_quality=100)
     Image.fromarray(wet * (streams(land) if getattr(m, "FLOW", False) else np.uint8(255))).save(out / f"{m.NAME}_water.png", optimize=True)

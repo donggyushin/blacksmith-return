@@ -7,7 +7,7 @@ extends Node2D
 ## 그래서 바닥의 예고는 안개에 가리지 않고, 멀리 선 나무일수록 옅은 형체로 보입니다. 빛나는 눈(eyes)은 모두의 위에 그립니다.
 ##
 ## 맵 json: "mist": {"thick": 걸어 다닐 때의 짙기 0~1, "lie": 안개가 고이는 자리를 그린 회색 그림(assets/map. 없으면 어디나 같음), "pale": 밝은 덩이의 빛깔, "deep": 그늘진 골의 빛깔}
-## 싸움의 줄에 "mist": 1.0 을 적으면 그 싸움 동안 그만큼 짙어지고, 끝나면 돌아옵니다. 이야기가 turn 을 부르면 turn(-1) 을 부를 때까지 그 짙기로 있습니다.
+## 싸움의 줄에 "mist": 1.0 을 적으면 그 싸움 동안 그만큼 짙어지고, 끝나면 돌아옵니다. "mist_in": [왼쪽, 위, 너비, 높이] 를 함께 적으면 거기에 들어설 때부터 짙어집니다. 이야기가 turn 을 부르면 turn(-1) 을 부를 때까지 그 짙기로 있습니다.
 
 const NEAR := 200.0        # 한 사람이 걷는 둘레(바닥의 px). 여기에 선 것이 절반쯤 보입니다
 const ABLAZE := 1.5        # 불타는 대검을 든 동안 넓어지는 배수
@@ -19,6 +19,7 @@ const NET := Vector2i(46, 28)      # 바닥의 안개를 셈하는 그물의 칸
 const PALE := Color("f3dcd6")
 const DEEP := Color("cf9f98")
 const BLINK := 0.13        # 눈을 깜박이는 시간
+const SHADOW := [0.34, 0.70]      # 눈이 빛나는 적이 아주 묻혔을 때 남는 그림자: 안개보다 어두운 만큼, 옅어지는 만큼
 
 var world: Fight
 ## 지금의 짙기 0~1.
@@ -203,8 +204,12 @@ func _glide(to: float, sec: float) -> void:
 ## 이야기가 정하지 않았을 때의 짙기.
 func _own() -> float:
 	var fights: Array = world._data.get("fights", [])
-	if world.fighting and not _fixed and world.fight < fights.size():
-		return fights[world.fight].get("mist", _rest)
+	if _fixed or world.fight >= fights.size():
+		return _rest
+	var row: Dictionary = fights[world.fight]
+	var near: Array = row.get("mist_in", [0, 0, 0, 0])
+	if world.fighting or Rect2(near[0], near[1], near[2], near[3]).has_point(world.hero.position):
+		return row.get("mist", _rest)
 	return _rest
 
 
@@ -287,7 +292,11 @@ func _full() -> PackedVector4Array:
 ## 적 하나를 안개에 묻습니다. 먼저 안개 빛깔의 형체가 되고, 더 묻히면 사라집니다.
 func _veil(foe: Bandit) -> void:
 	var hid := 1.0 - seen(foe.position)
-	foe.figure.veil(DEEP.lerp(PALE, 0.55), minf(hid * 1.2, 0.94), smoothstep(0.50, 0.96, hid))
+	var gone := smoothstep(0.50, 0.96, hid)
+	if _stares.has(foe):      # 눈이 빛나는 것은 아주 묻혀도 옅은 그림자가 남습니다. 눈만 떠 있으면 날리는 낙엽과 섞여 알아보기 어렵습니다
+		foe.figure.veil(DEEP.darkened(SHADOW[0]), minf(hid * 1.2, 0.94), gone * SHADOW[1])
+	else:
+		foe.figure.veil(DEEP.lerp(PALE, 0.55), minf(hid * 1.2, 0.94), gone)
 	foe.self_modulate.a = 1.0 - hid
 
 
@@ -313,11 +322,12 @@ func _draw_eyes() -> void:
 		for spot: Vector2 in row[0]:
 			var at: Vector2 = ((node.global_position + spot) / 2.0).round() * 2.0
 			var dark: Color = (row[1] as Color).darkened(0.62)      # 안개가 밝아, 둘레를 한 겹 어둡게 눌러야 빛이 도드라집니다
-			for ring: Array in [[15, 0.07, dark], [11, 0.13, dark], [8, 0.26, row[1]], [5, 0.62, row[1]]]:
+			for ring: Array in [[20, 0.09, dark], [14, 0.16, dark], [10, 0.34, row[1]], [6, 0.80, row[1]]]:
 				var r: int = ring[0]
 				_blot(at, r, Color(ring[2], ring[1] * power))
-			_eyes.draw_rect(Rect2(at - Vector2(3, 2), Vector2(6, 4)), Color((row[1] as Color).lightened(0.55), power))
-			_eyes.draw_rect(Rect2(at - Vector2(2, 1), Vector2(4, 2)), Color(1.0, 1.0, 1.0, power))
+			_eyes.draw_rect(Rect2(at - Vector2(12, 1), Vector2(24, 2)), Color(row[1], 0.45 * power))
+			_eyes.draw_rect(Rect2(at - Vector2(5, 2), Vector2(10, 4)), Color((row[1] as Color).lightened(0.55), power))
+			_eyes.draw_rect(Rect2(at - Vector2(3, 1), Vector2(6, 2)), Color(1.0, 1.0, 1.0, power))
 
 
 ## 모서리를 두 번 깎은 네모. 겹치면 둥글게 번진 빛처럼 보입니다.

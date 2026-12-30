@@ -6,17 +6,20 @@ extends "res://tests/monsters.gd"
 ## 4. lamp: 걸어 둔 것을 따라다니고, 거두면 도로 찬다. 걸어 둔 것이 사라져도 멈추지 않는다
 ## 5. fire: 불타는 대검을 들면 더 넓게 보이고, 불을 푸는 순간 크게 걷힌다
 ## 6. foes: 안개 속의 적은 형체만 보이다가 사라지고, 다가가면 또렷하다. 눈은 안개에 묻혀도 빛나고, 그 적이 사라지면 함께 꺼진다
-## 7. same: 화면에 그려진 짙기가 seen 과 같다(창을 띄웠을 때만)
+## 7. hero: 아무리 짙어도 주인공은 덮지 않는다. 반투명해지는 것은 맞은 뒤의 깜빡임뿐이다
+## 8. same: 화면에 그려진 짙기가 seen 과 같다(창을 띄웠을 때만. 물건이 있는 자리라야 하므로 --map=flower_pass --spot=3560,2330 에서 봅니다)
 ##   --part=gather,turn    그것만 봅니다.
 ##   --looks --shots=폴더    짙기마다 한 장씩 찍습니다. 적은 --foes 로 세우고, 모두 눈이 빛납니다.
-##   --looks --at=x,y;x,y    그 자리에서 찍습니다. 짙기는 --thick=0.4,1 로 고릅니다.
+##   --looks --at=x,y;x,y    그 자리에서 찍습니다. 짙기는 --thick=0.4,1 로, 하루의 때는 --hour=gold 로 고릅니다.
+##   --looks --ablaze    불타는 대검을 들고 찍습니다. 동료 없이 혼자 찍으려면 --party= 를 더합니다.
+##   --looks --marks --foes=brute,hornet    적마다 공격의 예고를 띄워 놓고 찍습니다. 그 땅과 그 안개에서 붉은 예고가 눈에 띄는지 봅니다.
 ## 손으로 해 보기: godot --path game -- --map=flower_pass --mist=0.9 --foes=goblin_knife,goblin_knife --spot=3560,2330 --both
 
 const EYES := [Vector2(-7, -62), Vector2(7, -62)]
 
 
 func _ready() -> void:
-	_parts = ["gather", "turn", "open", "lamp", "fire", "foes", "same"]
+	_parts = ["gather", "turn", "open", "lamp", "fire", "foes", "hero", "same"]
 	_read_args()
 	await _open(_fights[0] if not _fights.is_empty() else "goblin_knife,goblin_knife")
 	if world.mist == null:
@@ -176,6 +179,52 @@ func _part_foes() -> void:
 	_check("그 적이 사라지면 함께 꺼진다", mist._stares.is_empty())
 
 
+func _part_hero() -> void:
+	await _still([Vector2(900, 0)])
+	var hero := world.hero
+	world.fighting = true
+	hero.safe = 0.0
+	await _frames(2)
+	_check("짙은 안개 속에서 싸우는 동안에도 비치지 않는다", hero.figure.modulate.a == 1.0 and hero.modulate.a == 1.0 and hero.self_modulate.a == 1.0)
+	hero.safe = 1.0
+	var clear := 0
+	for i in 30:
+		await _frames(1)
+		clear += int(hero.figure.modulate.a < 1.0)
+	_check("맞은 뒤에만 깜빡인다. 30장 가운데 비친 것 %d" % clear, clear > 8 and clear < 22)
+	hero.safe = 0.0
+	await _set_up("hornet,hornet", "sword", [Vector2(260, 0), Vector2(-260, 0)])
+	await _frames(30)      # 싸움이 열리는 순간의 0.5초는 맞지 않습니다(Fight.begin). 그동안에도 깜빡입니다
+	var before := hero.hp
+	var struck := 99.0
+	var tally := [0, 0]      # 비친 장, 그 가운데 맞은 적 없이 비친 장
+	for i in 900:
+		await _frames(1)
+		struck = 0.0 if hero.hp < before else struck + 1.0 / 60.0
+		before = hero.hp
+		if hero.figure.modulate.a < 1.0:
+			tally[0] += 1
+			tally[1] += int(struck > Rules.HERO.hurt_safe + 0.05)
+	_check("15초를 싸우는 동안 맞지도 않았는데 비친 장이 없다. 비친 장 %d, 그 가운데 까닭 없는 것 %d" % tally, tally[0] > 0 and tally[1] == 0)
+	await _still([Vector2(900, 0)])
+	if DisplayServer.get_name() != "headless":
+		var chest := Vector2i(world.get_viewport().get_canvas_transform() * (hero.position + Vector2(0, -78)))
+		var inks: Array[Color] = []
+		for thick: float in [0.0, 1.0]:
+			world.mist.turn(thick)
+			await _frames(2)
+			RenderingServer.force_draw(false)
+			var picture := get_viewport().get_texture().get_image()
+			var sum := Color(0, 0, 0, 0)
+			for y in range(-6, 6):
+				for x in range(-6, 6):
+					sum += picture.get_pixelv(chest + Vector2i(x, y)) / 144.0
+			inks.append(sum)
+		var off := maxf(absf(inks[0].r - inks[1].r), maxf(absf(inks[0].g - inks[1].g), absf(inks[0].b - inks[1].b)))
+		_check("안개가 없을 때와 몸의 빛깔이 같다. 어긋난 것 %.3f" % off, off < 0.05)
+	world.fighting = false
+
+
 ## 안개가 없는 화면과 있는 화면을 견주어, 물건마다 밑동이 안개 빛깔로 물든 만큼이 seen 과 맞는지 봅니다.
 func _part_same() -> void:
 	if DisplayServer.get_name() == "headless":
@@ -209,7 +258,10 @@ func _part_same() -> void:
 		var much := clampf((b - a).dot(to) / to.length_squared(), 0.0, 1.2)
 		worst = maxf(worst, absf(much - (1.0 - mist.seen(prop.position))))
 		many += 1
-	_check("그려진 짙기가 seen 과 맞는다. 물건 %d, 가장 어긋난 것 %.2f" % [many, worst], many >= 3 and worst < 0.3)
+	if many < 3:      # 빈 바닥에서는 견줄 수 없습니다. 통과로도 실패로도 적지 않습니다
+		print("건너뜀 그려진 짙기: 이 자리에는 견줄 물건이 %d개뿐입니다. --map=flower_pass --spot=3560,2330 에서 봅니다" % many)
+		return
+	_check("그려진 짙기가 seen 과 맞는다. 물건 %d, 가장 어긋난 것 %.2f" % [many, worst], worst < 0.3)
 
 
 ## 짙기마다 한 장씩 찍습니다.
@@ -223,15 +275,32 @@ func _look() -> void:
 				spots.append(Vector2(float(pair.get_slice(",", 0)), float(pair.get_slice(",", 1))))
 		elif arg.begins_with("--thick="):
 			thick = Array(arg.trim_prefix("--thick=").split(",")).map(func(one: String) -> float: return float(one))
+		elif arg.begins_with("--hour="):
+			world.daylight.turn(arg.trim_prefix("--hour="))
 	world.speech.clear()
 	for i in spots.size():
 		_spot = spots[i]
 		world._data.start = [_spot.x, _spot.y]
 		await _set_up(_fights[0] if not _fights.is_empty() else "goblin_knife,goblin_knife,goblin_knife")
-		world.hero.safe = 99.0
+		if "--ablaze" in OS.get_cmdline_user_args():
+			world.hero.wield("great")
+			world.hero.ablaze = Rules.HEAT.time
+			await _frames(int(Mist.BURST[1] * 60.0) + 40)
 		for foe in world.foes:
 			world.mist.eyes(foe, EYES)
+			foe.awake = "--marks" in OS.get_cmdline_user_args()
 		for much: float in thick:
 			world.mist.turn(much)
 			await _frames(40)
+			if "--marks" in OS.get_cmdline_user_args():
+				for foe in world.foes:
+					if foe is Brute:
+						foe.prey = world.hero
+						foe._begin("sweep")
+					elif foe.has_method("aim"):
+						foe.aim()
+					else:
+						print("  예고를 띄울 줄 모르는 적입니다: %s. --marks 는 brute 와 hornet 처럼 Beast 를 이어받은 적에게만 씁니다" % foe.kind)
+				await _frames(34)
 			await _shoot("fog_%d_%02d" % [i, int(much * 10.0)])
+			print("  짙기 %.1f: 모루의 체력 %d, 맞은 뒤의 깜빡임이 남은 시간 %.2f, 진하기 %.2f" % [much, world.hero.hp, maxf(world.hero.safe, 0.0), world.hero.figure.modulate.a])

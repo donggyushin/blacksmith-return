@@ -67,10 +67,9 @@ def stir(a, k):
     a = a.copy()
     on = a[..., 3] > 0
     last = max(y for y in range(130, 215) if on[y, 156:236].any())
-    y = last
+    top, y = 193.0, last
     while True:      # 끝에서 위로. 막대보다 넓어지는 줄이 주먹입니다
         xs = np.nonzero(on[y, 150:236])[0] + 150
-        run = xs[np.r_[True, np.diff(xs) == 1].cumprod().astype(bool)] if len(xs) else xs
         if len(xs) and np.ptp(xs) > 10:
             break
         a[y, 150:236] = 0
