@@ -1127,7 +1127,7 @@ func _check() -> void:
 	if _data.fights[fight].get("wild", false):
 		_check_wild()
 		return
-	var living := foes.any(func(f: Bandit) -> bool: return f.alive()) or party.coming()
+	var living := foes.any(func(f: Bandit) -> bool: return f.alive() and f.counts()) or party.coming()
 	var nobody := foes.is_empty() and _fallen == 0      # 적이 없는 싸움(장면만 있는 자리)인지. 터진 슬라임은 바로 치워지므로 쓰러진 적이 있었는지도 봅니다
 	if not fighting and (living or nobody):      # 시작하기도 전에 모두 쓰러뜨렸으면 이긴 것으로 보고 아래로 넘어갑니다
 		_present(_data.fights[fight])
@@ -1147,6 +1147,9 @@ func _check() -> void:
 	if living or (chief() != null and not hero.alive()):      # 우두머리와 함께 쓰러졌으면, 일어난 뒤(_retry)에 이긴 것으로 이어집니다
 		return
 	fighting = false
+	for foe in foes:
+		if foe.alive():      # 끼어든 구경꾼은 하던 짓을 멈추고 훔친 것을 흘립니다
+			foe.calm()
 	loot.collect()      # 바닥에 남은 것은 모두 주인공에게 돌아옵니다
 	if fight + 1 < _data.fights.size():
 		var kept := [hero.position, hero.hp, hero.bag, hero.state, hero.t, hero.stage, _camera.position, hero.facing, hero.heat, hero.ablaze]
@@ -1978,16 +1981,29 @@ func launch(arrow: Arrow, foe: Bandit, way: Vector2) -> void:
 func _fly(dt: float) -> void:
 	for arrow: Arrow in _arrows.duplicate():
 		arrow.position += arrow.way * arrow.speed * dt
-		var gone := settle(arrow.position) != arrow.position
-		if Rules.span(arrow.position - hero.position) < hero.radius + 8.0 and hero.safe <= 0.0 and hero.alive():
+		arrow.over -= arrow.speed * dt
+		if arrow.turned(self):
+			continue
+		var gone := arrow.over <= 0.0 and settle(arrow.position) != arrow.position
+		if Rules.span(arrow.position - hero.position) < hero.radius + 8.0 and hero.safe <= 0.0 and hero.alive() and not arrow.spent(self):
 			hero_hit(arrow.damage, arrow.way)
 			arrow.hit(self, true)
 			gone = true
-		elif gone:
+		elif gone or arrow.bumps(self):
 			arrow.hit(self, false)
+			gone = true
 		if gone:
 			_arrows.erase(arrow)
 			arrow.queue_free()
+
+
+## 날아오는 화살과 돌멩이가 주인공에게 닿기까지의 시간들. 비켜 가는 것은 세지 않습니다.
+func shots_due() -> Array[float]:
+	var out: Array[float] = []
+	for arrow in _arrows:
+		if not arrow.spent(self) and Rules.in_lane(arrow.position, arrow.way, hero.position, hero.radius + 30.0, 0.0, 1000.0, 16.0):
+			out.append(Rules.span(hero.position - arrow.position) / arrow.speed)
+	return out
 
 
 ## 칼 든 도적과 단검 든 고블린은 한 번에 한 명씩만 덤빕니다. 싸움에 pincer(확률)가 적혀 있으면 이따금 맞은편의 한 명이 짝이 되어 함께 덤빕니다.

@@ -6,6 +6,12 @@ extends Bandit
 ##
 ## 상태(Bandit 의 것에 더한 것): hop 깡충 물러남, flee 훔친 것을 들고 달아남, tease 돌아서서 놀림, start 놀리다 들켜 화들짝 놀람, giggle 맞히고 킥킥 웃음, away 자루를 흘리고 숲으로 달아남,
 ##   trip 동행의 발에 걸려 앞으로 엎어짐, sprawl 엎어져 별을 봄(이때도 벨 수 있음).
+##
+## 늑대와의 싸움에 끼어든 고블린(적의 줄의 {"guest": true}. 둘째 날의 늑대굴)은 늑대와 한편이 아니라 구경꾼이고, 값은 Rules.GOBLIN_GUEST 입니다. 쓰러지지 않습니다: 맞으면 나동그라져 한참 별을 보다가 벌떡 일어납니다.
+## 늑대가 모두 달아나면 싸움이 끝나고, 고블린은 훔친 것을 흘리고 그 자리에 멈춥니다(calm). 이어지는 장면(world/sack.gd)이 데려갑니다.
+##   새총은 바위턱 위에 올라앉아({"ledge": true}) 내려오지 않고 쏩니다. 돌멩이가 길에 선 늑대를 맞히면 늑대가 움찔합니다(pebble.gd). 에일라의 화살에 맞거나 주인공이 턱 위로 올라오면 쏘지 못합니다.
+##   단검은 턱 위에서 놀리다가 뛰어내려, 안개 속에서 등 뒤로 돌아가 살금살금 다가와 낚아챕니다. 늑대 곁을 지나다가 으르렁 소리에 화들짝 놀라기도 합니다.
+##   상태: vault 턱에서 뛰어내림, topple 턱 위에서 뒤로 나자빠져 별을 봄, rise 벌떡 일어남, cower 턱 위에서 주인공과 마주쳐 움츠림.
 
 const LINES := {      # 초안
 	"grab": ["히히, 내 거다!", "낚았다!", "잘 쓸게~!"],
@@ -17,6 +23,14 @@ const LINES := {      # 초안
 	"away": ["앗, 흘렸다!"],
 	"giggle": ["키키킥!", "맞았다!"],
 	"back": ["오지 마!", "저리 가!"],
+	"wolf": ["히익!", "나, 난 맛없어!", "저기! 저쪽을 물어!"],
+	"topple": ["아이고고!", "으갸갹!"],
+	"again": ["안 아프거든!", "나 여기 있지~!"],
+	"climbed": ["으악, 올라왔다!"],
+	"oops": ["앗, 쟤 말고!", "어이쿠, 미안!"],
+	"served": ["내 돌이잖아!", "그건 안 공평해!"],
+	"vault": ["내 차례다!"],
+	"fair": ["이것도 내 거! 공평하다!"],
 }
 const RUN_LAP := 168.0       # 달리기 한 바퀴(두 걸음)에 가는 거리
 const CREEP_LAP := 74.0      # 살금살금 한 바퀴
@@ -50,6 +64,21 @@ var _rooms := PackedFloat32Array()      # 지금 자리에서 WAYS 의 쪽마다
 var _rooms_at := Vector2.INF
 var _shut := Vector2.ZERO    # 막혀서 잠깐 고르지 않는 쪽
 var _shut_in := 0.0
+var guest := false           # 늑대와의 싸움에 끼어든 고블린
+var ledge := false           # 그 가운데 바위턱 위에 올라앉은 새총
+var _up := false             # 단검 고블린이 아직 바위턱 위에 있는지
+var _bold := false           # 때를 보다가 훔치러 뛰어드는 중인지
+var _daze := 0.0             # 이번에 별을 보는 시간
+var _patience := 0.0         # 줄을 당긴 채 때를 기다리는 남은 시간
+var _spook_in := 0.0         # 다시 늑대에게 놀랄 수 있을 때까지
+var _laugh_in := 0.0         # 다시 웃을 수 있을 때까지
+
+
+func adorn(look: Dictionary) -> void:
+	super(look)
+	ledge = look.get("ledge", false)
+	guest = ledge or look.get("guest", false)
+	_up = guest and not ledge
 
 
 func setup(world_: Fight, kind_: String) -> void:
@@ -68,14 +97,24 @@ func setup(world_: Fight, kind_: String) -> void:
 	_hops = rules.get("hops", 1)
 	_breath = fmod(position.x * 0.011, 1.6)
 	seat = randf() * TAU
+	if guest:
+		_wait = randf_range(Rules.GOBLIN_GUEST.first[0], Rules.GOBLIN_GUEST.first[1]) if knife() else randf_range(0.6, 2.2)
 
 
 func knife() -> bool:
 	return kind == "goblin_knife"
 
 
+func counts() -> bool:
+	return not guest
+
+
+func ambushable() -> bool:
+	return super() and not guest
+
+
 func queues() -> bool:
-	return knife()
+	return knife() and not guest
 
 
 func keeps_turn() -> bool:
@@ -86,8 +125,17 @@ func roams() -> bool:
 	return true
 
 
+func aims() -> float:
+	return position.distance_to(world.hero.position) + 200.0 if ledge else super()
+
+
+## 쏜 돌멩이가 날아가는 빠르기(1초에 px).
+func pace() -> float:
+	return Rules.GOBLIN_GUEST.stone if guest else rules.stone_speed
+
+
 func overhead() -> bool:
-	return state in ["hop", "away", "strike", "trip", "sprawl"]      # 달려드는 동안에는 주인공을 스치고 지나갑니다. 엎어진 몸은 밀지 않습니다
+	return state in ["hop", "away", "strike", "trip", "sprawl", "vault", "topple", "rise"]      # 달려드는 동안에는 주인공을 스치고 지나갑니다. 엎어진 몸은 밀지 않습니다
 
 
 ## 훔친 것을 들고 달아나는 중인지. 돌아서서 놀리는 동안도 셉니다.
@@ -106,7 +154,14 @@ func at_large() -> float:
 
 
 func can_be_hit() -> bool:
-	return alive() and state not in ["lie", "away"]
+	return alive() and state not in ["lie", "away", "vault", "topple", "rise"] and not (guest and state in ["trip", "sprawl"])
+
+
+## 벼르는 것이 at 에 선 사람에게 닿기까지 남은 시간. 벼르지 않으면 INF 입니다. 늑대는 주인공에게 이것과 어중간하게 겹쳐 덤비지 않습니다(Party.clear_of).
+func due(at: Vector2) -> float:
+	if state != "warn" or (ledge and not locked):      # 때를 보며 겨누기만 하는 동안에는 언제 쏠지 모릅니다
+		return INF
+	return rules.warn - t + (float(rules.strike) * 0.5 if knife() else position.distance_to(at) / pace())
 
 
 func marks() -> Array[Dictionary]:
@@ -116,6 +171,8 @@ func marks() -> Array[Dictionary]:
 
 
 func step(dt: float) -> void:
+	if away:
+		return
 	step_body(dt)
 	_wait = maxf(0.0, _wait - dt)
 	_hop_in = maxf(0.0, _hop_in - dt)
@@ -132,17 +189,25 @@ func step(dt: float) -> void:
 	var coming := (_hero_was - hero.position).dot(to.normalized()) / maxf(dt, 0.001) if _hero_was != Vector2.INF else 0.0
 	_chased = move_toward(_chased, 1.0 if coming > 100.0 else 0.0, dt * (6.0 if coming > 100.0 else 2.0))
 	_hero_was = hero.position
+	if guest:
+		_mind_guest(dt)
 	match state:
 		"idle":
 			if awake and hero.alive():
-				if knife():
+				if ledge:
+					_think_ledge(to)
+				elif guest:
+					_think_thief(dt, to)
+				elif knife():
 					_think_knife(dt, to)
 				else:
 					_think_sling(dt, to)
-			elif not awake and Rules.span(_home - position) > 40.0:      # 쫓다가 놓쳤으면 놀던 자리로 돌아갑니다
+			elif not awake and not guest and Rules.span(_home - position) > 40.0:      # 쫓다가 놓쳤으면 놀던 자리로 돌아갑니다
 				facing = (_home - position).normalized()
 				_walk(dt, _home, 0.6)
 		"warn":
+			if ledge and not locked:
+				_hold(dt, to)
 			locked = t >= rules.warn - rules.lock
 			if not locked:
 				facing = to.normalized()
@@ -155,7 +220,7 @@ func step(dt: float) -> void:
 				enter("rest")
 		"rest":
 			if t >= rules.rest:
-				_wait = randf_range(0.1, 0.5)
+				_wait = _pause() if guest else randf_range(0.1, 0.5)
 				enter("idle")
 		"flee":
 			_flee(dt, to)
@@ -178,7 +243,7 @@ func step(dt: float) -> void:
 		"giggle":
 			facing = to.normalized()
 			if t >= rules.giggle:
-				_wait = 0.3
+				_wait = maxf(_wait, 0.3) if guest else 0.3
 				enter("idle")
 		"stagger":
 			if t >= rules.stagger:
@@ -195,8 +260,22 @@ func step(dt: float) -> void:
 		"trip":
 			_tumble(dt)
 		"sprawl":
-			if t >= rules.sprawl:
+			if guest:
+				if t >= _daze:
+					enter("rise")
+			elif t >= rules.sprawl:
 				_wait = 0.4
+				enter("idle")
+		"vault":
+			_vault()
+		"topple":
+			_topple()
+		"rise":
+			_rise()
+		"cower":
+			facing = to.normalized()
+			if Rules.span(to) > float(Rules.GOBLIN_GUEST.climb) + 50.0:
+				_wait = 0.5
 				enter("idle")
 		"away":
 			_way = escape(to, true)
@@ -273,7 +352,9 @@ func _strike() -> void:
 		Sound.play("goblin_dash", -4.0)
 		world.dust(position, 5)
 	else:
-		world.launch(Pebble.new(), self, facing)
+		var stone := Pebble.new()
+		stone.over = _wall_far(facing) if ledge else 0.0
+		world.launch(stone, self, facing)
 		Sound.play("sling_shot", -2.0)
 
 
@@ -285,6 +366,7 @@ func _dash(dt: float) -> void:
 	if not _struck and Rules.span(world.hero.position - position) < rules.wide * 0.5 + world.hero.radius * 0.5:
 		_struck = true
 		if world.hero_hit(rules.damage, facing, 26.0):
+			world.party.note(world.party.struck, "snatch")
 			_grab()
 			return
 	if x >= 1.0:
@@ -302,7 +384,7 @@ func _grab() -> void:
 		_spring(world.hero.position - position)
 		return
 	Sound.play("snatch", -1.0)
-	_shout("grab", 0.0)
+	_shout("fair" if guest and not _said.has("fair") else "grab", 0.0)
 	world.remarks.cue("snatch")
 	enter("flee")
 
@@ -417,6 +499,10 @@ func _drop_and_go() -> void:
 	Sound.play("sack_drop", -1.0)
 	world.loot.drop_sack(stolen, position)
 	stolen = {}
+	if guest:
+		_wait = _pause()
+		enter("idle")
+		return
 	enter("away")
 
 
@@ -438,10 +524,242 @@ func _think_sling(dt: float, to: Vector2) -> void:
 
 ## 쏜 돌멩이가 주인공을 맞혔습니다.
 func scored() -> void:
+	world.party.note(world.party.struck, "stone")
 	if alive() and state in ["strike", "rest", "idle"]:
 		_shout("giggle", 0.0)
 		Sound.play("goblin_giggle", -4.0)
+		_laugh_in = Rules.GOBLIN_GUEST.laugh
 		enter("giggle")
+
+
+# --- 늑대와의 싸움에 끼어든 고블린 ---
+
+## 다음에 쏘거나 훔치러 오기까지 쉬는 시간.
+func _pause() -> float:
+	var every: Array = Rules.GOBLIN_GUEST.steal if knife() else Rules.GOBLIN_GUEST.shoot
+	return randf_range(every[0], every[1])
+
+
+## 둘레의 안개가 걷혀 있어, 겨누고 낄낄대는 것이 보입니다. 단검 고블린은 늑대 곁을 지나다가 놀랍니다.
+func _mind_guest(dt: float) -> void:
+	_spook_in -= dt
+	_laugh_in -= dt
+	if world.mist:
+		world.mist.lamp(self, Rules.GOBLIN_GUEST.lamp[0 if ledge else 1])
+	if not awake or not knife() or _up or _spook_in > 0.0 or state not in ["idle", "flee"]:
+		return
+	for foe in world.foes:
+		if foe is Wolf and (foe as Wolf).snarls_at(self, Rules.GOBLIN_GUEST.near):
+			_spook_in = Rules.GOBLIN_GUEST.scare
+			_bold = false
+			_wait = maxf(_wait, 1.5)
+			_shout("wolf", 2.0)
+			Sound.play("goblin_yelp", -5.0, 0.1)
+			_spring(foe.position - position)
+			return
+
+
+## 턱 위의 새총: 번갈아 가며 겨눕니다(_hold). 주인공이 다치면 배를 잡고 웃느라 잠깐 손을 놓습니다.
+func _think_ledge(to: Vector2) -> void:
+	facing = to.normalized()
+	var d := Rules.span(to)
+	if d < float(Rules.GOBLIN_GUEST.climb) and world.open_line(position, world.hero.position):
+		_shout("climbed", 3.0)
+		Sound.play("goblin_yelp", -3.0, 0.08)
+		enter("cower")
+	elif world.hero.state == "hurt" and _laugh_in <= 0.0:
+		_laugh_in = Rules.GOBLIN_GUEST.laugh
+		_laugh()
+	elif _wait <= 0.0:
+		_patience = randf_range(Rules.GOBLIN_GUEST.hold[0], Rules.GOBLIN_GUEST.hold[1])
+		locked = false
+		enter("warn")
+		Sound.play("sling_pull", -5.0)
+
+
+## 줄을 다 당긴 채 따라 겨누다가, 주인공이 칼을 휘두르느라 멈춰 선 순간에 쏩니다. 오래 기다렸으면 그냥 쏩니다. 늑대의 공격과 어중간하게 겹치면 더 기다립니다.
+func _hold(dt: float, to: Vector2) -> void:
+	var full: float = rules.warn - rules.lock
+	if t < full:
+		return
+	_patience -= dt
+	var ready := _patience <= 0.0 or world.hero.state in ["attack", "release"]
+	if not ready or not world.party.clear_of(null, world.hero, float(rules.lock) + to.length() / pace()):
+		t = full - 0.001
+		return
+	facing = (to + _lead()).normalized()
+
+
+## 칼을 휘두르는 주인공이 이제 내딛을 걸음(화면의 px). 그만큼 앞을 겨눠야 합니다. 선 자리를 겨누면 돌멩이가 늘 등 뒤로 지나갑니다.
+func _lead() -> Vector2:
+	var hero := world.hero
+	var out := hero.slide / Actor.SLIDE_DRAG
+	if hero.state == "attack" and not hero._stepped:
+		out += hero.facing * world.lunge_room(hero.position, hero.facing, hero.blows[hero.stage].lunge)
+	return out
+
+
+## 단검: 턱 위에서 놀리다가(tease 의 그림) 뛰어내립니다. 그 뒤로는 늑대가 도는 자리의 바깥에서 주인공의 등 뒤로 돌아가 때를 보다가, 주인공이 싸우느라 바쁠 때 늑대 사이로 뛰어듭니다.
+func _think_thief(dt: float, to: Vector2) -> void:
+	facing = to.normalized()
+	if _up:
+		if _wait <= 0.0:
+			_leap_down()
+		return
+	if _hop_in <= 0.0 and _sees_heavy(to):
+		_spring(to)
+		return
+	var d := Rules.span(to)
+	var far: float = Rules.GOBLIN_GUEST.lurk
+	if not _bold:
+		_bold = _wait <= 0.0 and (world.hero.state in ["attack", "hurt"] or t > 3.0)
+		seat = rotate_toward(Rules.ground(-to).angle(), Rules.ground(-world.hero.facing).angle(), 0.5)
+		var spot := world.settle(world.hero.position + Rules.screen(Vector2.from_angle(seat)) * far)
+		if position.distance_to(spot) > 30.0:
+			_walk(dt, spot, 1.0 if absf(d - far) > 110.0 else float(rules.creep) / float(rules.speed))
+	elif d > float(rules.start) or not world.open_line(position, world.hero.position):
+		_walk(dt, world.hero.position)
+	elif world.party.clear_of(null, world.hero, float(rules.warn) + float(rules.strike) * 0.5):
+		_bold = false
+		locked = false
+		enter("warn")
+		Sound.play("goblin_giggle", -7.0)
+
+
+## way 쪽으로 가다가 벽이 끝나는 데까지의 거리(화면의 px). 벽이 없으면 0 입니다. 턱에서 쏜 돌멩이는 거기까지 벽 위를 날아가고, 뛰어내리는 고블린은 그 너머에 내려섭니다.
+func _wall_far(way: Vector2) -> float:
+	var out := 0.0
+	var far := position.distance_to(world.hero.position)
+	var d := 0.0
+	while d < far:
+		d += 10.0
+		if not world.open_line(position + way * d, position + way * d):
+			out = d
+	return out + 24.0 if out > 0.0 else 0.0
+
+
+func _leap_down() -> void:
+	_up = false
+	var far := _wall_far(facing)
+	if far <= 0.0:      # 턱이 아닌 데에 세운 것입니다
+		return
+	_hop_from = position
+	_hop_to = world.settle(position + facing * (far + 20.0))
+	_home = _hop_to
+	enter("vault")
+	_shout("vault", 0.0)
+	Sound.play("goblin_hop", -4.0, 0.1)
+
+
+func _vault() -> void:
+	var x := clampf(t / float(Rules.GOBLIN_GUEST.vault), 0.0, 1.0)
+	position = _hop_from.lerp(_hop_to, x)
+	air = 90.0 * 4.0 * x * (1.0 - x)
+	air_speed = 0.0
+	figure.position.y = -air
+	facing = (_hop_to - _hop_from).normalized()
+	if x < 1.0:
+		return
+	air = 0.0
+	figure.position.y = 0.0
+	world.dust(position, 9)
+	Sound.play("fall", -12.0)
+	_wait = randf_range(0.2, 0.8)
+	enter("idle")
+
+
+## 베이거나 화살에 맞았습니다. way 는 맞은 쪽입니다. 단검은 그쪽으로 붕 떠서 엎어지며 훔친 것을 쏟고, 새총은 턱 위에서 뒤로 나자빠집니다.
+func _knock(way: Vector2, cry := "topple") -> void:
+	flash()
+	locked = false
+	slide = Vector2.ZERO
+	air = 0.0
+	air_speed = 0.0
+	_struck = false
+	_bold = false
+	_daze = randf_range(Rules.GOBLIN_GUEST.dizzy[0], Rules.GOBLIN_GUEST.dizzy[1])
+	Sound.play("goblin_yelp", -2.0, 0.1)
+	if ledge:
+		enter("topple")
+		_shout(cry, 0.0)
+		return
+	_way = Rules.ground(way).normalized() if way != Vector2.ZERO else Rules.ground(-facing).normalized()
+	facing = Rules.screen(_way).normalized()
+	enter("trip")
+
+
+func _topple() -> void:
+	var x := minf(t / float(Rules.GOBLIN_GUEST.topple), 1.0)
+	air = 26.0 * sin(minf(x / 0.8, 1.0) * PI)
+	air_speed = 0.0
+	figure.position.y = -air
+	if x >= 0.8 and not _struck:
+		_struck = true
+		world.dust(position, 8)
+		Sound.play("fall", -9.0)
+	if t >= float(Rules.GOBLIN_GUEST.topple) + _daze:
+		enter("rise")
+
+
+## 벌떡 뛰어 일어납니다. 새총은 곧 다시 쏘고, 단검은 멀찍이 물러나 다음 때를 봅니다.
+func _rise() -> void:
+	var x := minf(t / float(Rules.GOBLIN_GUEST.rise), 1.0)
+	air = 30.0 * 4.0 * x * (1.0 - x)
+	air_speed = 0.0
+	figure.position.y = -air
+	if x < 1.0:
+		return
+	air = 0.0
+	figure.position.y = 0.0
+	_wait = _pause() if knife() else 0.8
+	world.dust(position, 3)
+	if awake:
+		_shout("again", 0.0)
+		Sound.play("goblin_giggle", -6.0)
+	enter("idle")
+
+
+## 쏜 돌멩이가 길에 선 늑대를 맞혔습니다.
+func missed() -> void:
+	if guest and state in ["strike", "rest", "idle"]:
+		_shout("oops", 7.0)
+		Sound.play("goblin_yelp", -8.0, 0.1)
+
+
+## 제가 쏜 돌멩이에 도로 맞았습니다. 이미 나자빠져 있으면 그 위로 지나갑니다.
+func served(way: Vector2) -> void:
+	if can_be_hit():
+		_knock(way, "served")
+
+
+func _laugh() -> void:
+	_shout("giggle", 3.0)
+	Sound.play("goblin_giggle", -4.0)
+	enter("giggle")
+
+
+## 불에 데면 다치지 않고 펄쩍 뛰어 물러납니다.
+func sear(damage: float) -> void:
+	if not guest:
+		super(damage)
+		return
+	_seared = 1.0
+	if state in ["idle", "flee", "tease"] and _hop_in <= 0.0:
+		_shout("spill", 1.0)
+		_spring(world.hero.position - position)
+
+
+## 늑대가 모두 달아나 싸움이 끝났습니다. 훔친 것을 흘리고, 하던 짓을 멈춘 채 그 자리에 섭니다. 엎어져 있던 것은 마저 일어납니다.
+func calm() -> void:
+	super()
+	if not guest:
+		return
+	if not stolen.is_empty():
+		world.loot.spill(stolen, position, facing)
+		stolen = {}
+	locked = false
+	if state not in ["vault", "hop", "trip", "sprawl", "topple", "rise"]:
+		enter("idle")
 
 
 # --- 깡충 물러나기 ---
@@ -471,12 +789,16 @@ func _hop() -> void:
 	figure.position.y = 0.0
 	world.dust(position, 3)
 	_wait = maxf(_wait, 0.2)
-	enter("idle")
+	enter("idle" if stolen.is_empty() or not guest else "flee")
 
 
 # --- 맞기 ---
 
 func take(damage: float, way: Vector2, push: float, heavy: bool) -> void:
+	if guest:
+		if can_be_hit():
+			_knock(way)
+		return
 	if state == "hop":
 		air_speed = 0.0
 	locked = false
@@ -552,6 +874,18 @@ func _show(moved: float) -> void:
 			_once("hurt", 0, 1, t / 0.26)
 		"hop":
 			_once("hop", 0, figure.columns("hop") - 1, t / rules.hop_time)
+		"vault":
+			_once("hop", 0, figure.columns("hop") - 1, t / float(Rules.GOBLIN_GUEST.vault))
+		"topple":
+			if t < float(Rules.GOBLIN_GUEST.topple):
+				_once("down", 0, 3, t / float(Rules.GOBLIN_GUEST.topple))
+			else:
+				figure.show_frame("down", 4 + int(t * 9.0) % maxi(figure.columns("down") - 4, 1), facing)
+		"rise":
+			_once("hop", 0, figure.columns("hop") - 1, t / float(Rules.GOBLIN_GUEST.rise))
+		"cower":
+			figure.position.x = roundf(sin(t * 60.0))
+			figure.show_frame("hurt", int(t * 10.0) % 2, facing)
 		"stagger":
 			figure.position.x = roundf(sin(t * 50.0) * 2.0 * (1.0 - t / rules.stagger))
 			_once("hurt", 0, figure.columns("hurt") - 1, t / rules.stagger)
@@ -572,7 +906,9 @@ func _show(moved: float) -> void:
 			figure.show_frame("down", 4 + int(t * 9.0) % whole, facing)
 			figure.modulate.a = 1.0
 		_:
-			if moved > 0.2:
+			if _up and awake:
+				_round("tease", 10.0)
+			elif moved > 0.2:
 				_lap += moved
 				var quick := moved > 2.2
 				var motion := "run" if quick else "sneak"

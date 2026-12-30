@@ -10,6 +10,8 @@ const ALL := ["reed", "elf", "priest"]
 const ROUSED := {"elf": ["벌집을 깨웠어요!"], "priest": ["버, 벌집을 깨웠어요!"], "reed": ["벌집을 깨웠잖아!"]}
 const MORE := {"priest": ["또, 또 나와요!"], "elf": ["벌집에 더 있어요!"], "reed": ["아직 더 있어!"]}      # 벌집에 남아 있던 것들이 나올 때. 초안
 const ROUSE := [0.7, 1.3]      # 울부짖은 뒤 붕 소리가 들리기까지, 날아들기 시작하기까지
+const PACKED := {"elf": ["굴에서 더 나와요!"], "priest": ["느, 늑대가 또 나옵니다!"], "reed": ["굴이 아직 안 비었어!"]}      # 굴에 남아 있던 늑대들이 나올 때. 초안
+const DEN := [0.15, 0.45, 190.0, 2.6]      # 그 첫째가 나오기까지와 하나마다의 사이(초), 그때 굴의 둘레에서 걷히는 안개(px)와 도로 차기까지(초)
 const HUM := -12.0       # 맴도는 왕말벌의 낮은 소리의 크기(dB)
 const CRUMB := 22.0      # 주인공의 발자취를 남기는 간격
 const CRUMBS := 30
@@ -168,12 +170,12 @@ func empty_nest() -> void:
 	_bees = 0
 
 
-## 남은 적이 적어지면 벌집에 있던 것들이 마저 나옵니다(맵 json 의 싸움의 more: [이만큼 남으면, 나올 수]). 싸움마다 한 번입니다.
+## 남은 적이 적어지면 벌집이나 늑대굴에 있던 것들이 마저 나옵니다(맵 json 의 싸움의 more: [이만큼 남으면, 나올 수]). 싸움마다 한 번입니다.
 func _send_more() -> void:
 	if _sent or not world.fighting or world.fight >= world._data.fights.size():
 		return
 	var more: Array = world._data.fights[world.fight].get("more", [])
-	if more.is_empty() or world.foes.filter(func(foe: Bandit) -> bool: return foe.alive()).size() > more[0]:
+	if more.is_empty() or world.foes.filter(func(foe: Bandit) -> bool: return foe.alive() and foe.counts()).size() > more[0]:
 		return
 	_sent = true
 	rouse(more[1])
@@ -191,13 +193,13 @@ func _bring_bees(dt: float) -> void:
 		return
 	var was := _bees_t
 	_bees_t += dt
+	var row: Dictionary = world._data.fights[world.fight] if world.fight < world._data.fights.size() else {}
+	if row.has("den"):
+		_empty_den(row.den, int(row.more[1]), was == 0.0)
+		return
 	if was < ROUSE[0] and _bees_t >= ROUSE[0]:
 		Sound.play("hornet_buzz", -2.0, 0.0)
-		var cries: Dictionary = MORE if _sent else ROUSED
-		for id: String in cries:
-			if up(mate_of(id)):
-				shout(mate_of(id), "roused", cries[id], 0.0)
-				break
+		_cry(MORE if _sent else ROUSED)
 	if _bees_t < ROUSE[1]:
 		return
 	var nest := _nest()
@@ -207,6 +209,27 @@ func _bring_bees(dt: float) -> void:
 		var bee := world.join("hornet", from + Vector2(-26 + 52 * (i % 2), -8 * i)) as Hornet
 		bee.come(world.settle(world.hero.position + Vector2(-130 + 260 * (i % 2), -70 - 90 * floori(i / 2.0))), nest[2])
 	_bees = 0
+
+
+## 서 있는 사람 가운데 앞에 적힌 사람이 외칩니다.
+func _cry(cries: Dictionary) -> void:
+	for id: String in cries:
+		if up(mate_of(id)):
+			shout(mate_of(id), "roused", cries[id], 0.0)
+			return
+
+
+## 굴에 남아 있던 늑대들이 하나씩 뛰어나옵니다. den 은 맵 json 의 싸움의 [굴의 어둠, 나와서 발을 딛는 자리]입니다.
+func _empty_den(den: Array, count: int, first: bool) -> void:
+	var out := Vector2(den[1][0], den[1][1])
+	if first:
+		_cry(PACKED)
+		if world.mist != null:
+			world.mist.open(out, DEN[2], DEN[3])
+	if _bees_t < float(DEN[0]) + float(DEN[1]) * (count - _bees):
+		return
+	_bees -= 1
+	(world.join("wolf", Vector2(den[0][0], den[0][1])) as Wolf).burst(out)
 
 
 ## 싸우는 동안 하늘에 떠 있는 왕말벌이 있으면 낮게 붕붕거립니다. 화면 밖에 있어도 아직 남았다는 것을 압니다.
@@ -321,17 +344,27 @@ func free_to_dive(foe: Beast) -> bool:
 
 
 ## foe 가 지금 벼르기 시작해 sec 뒤에 who 에게 닿아도 되는지. 이미 who 에게 가고 있는 다른 공격과 구르기 한 번으로도 두 번으로도 피할 수 없게 겹치면(PARTY.clash) false 입니다.
-func clear_of(foe: Beast, who: Node2D, sec: float) -> bool:
+func clear_of(foe: Bandit, who: Node2D, sec: float) -> bool:
 	if bound(who) and world.clock - float(ills[who].at) + sec < float(Rules.ILLS.web.grace if who == world.hero else Rules.ILLS.web.spare):      # 막 묶인 사람에게는 빠져나오거나 구해 줄 시간을 줍니다
 		return false
 	for other in world.foes:
 		var beast := other as Beast
 		if beast == null or beast == foe or not beast.alive() or not beast.warning() or (beast.prey != who and not beast.reaches(who.position, 40.0)):
 			continue
-		var off := absf(sec - beast.lands(who))
-		if off > Rules.PARTY.clash[0] and off < Rules.PARTY.clash[1]:
+		if _clashes(sec - beast.lands(who)):
 			return false
+	if who == world.hero:      # 고블린과 돌멩이는 주인공만 노립니다
+		for other in world.foes:
+			if other != foe and other is Goblin and _clashes(sec - (other as Goblin).due(who.position)):
+				return false
+		for due in world.shots_due():
+			if _clashes(sec - due):
+				return false
 	return true
+
+
+func _clashes(off: float) -> bool:
+	return absf(off) > Rules.PARTY.clash[0] and absf(off) < Rules.PARTY.clash[1]
 
 
 ## touch(자리, 몸의 반지름)가 참인 사람을 모두 다치게 합니다. from 에서 밀려나고, but 에 든 사람은 건너뜁니다. 정말 맞은 사람들을 돌려줍니다.

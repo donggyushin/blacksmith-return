@@ -177,6 +177,16 @@ func adorn(look: Dictionary) -> void:
 		cover.append(Fight._point(pair))
 
 
+## 쏘는 적의 겨눈 줄을 바닥에 그리는 길이.
+func aims() -> float:
+	return 640.0
+
+
+## 싸움이 끝났는지 셀 때 세는 적인지. 남의 싸움에 끼어든 구경꾼(goblin.gd 의 guest)만 세지 않습니다.
+func counts() -> bool:
+	return true
+
+
 ## 한 번에 한 명씩 덤비는 차례(Fight.my_turn)를 기다리는 적인지.
 func queues() -> bool:
 	return kind == "sword"
