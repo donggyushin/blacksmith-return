@@ -131,7 +131,7 @@ NIGHT = [
 # 아침. 모두 지음
 MORNING = [
     {"put": {"hero": [4965, 1610, 1, -0.2], "reed": [5300, 1560, -1, 0.2], "elf": [5075, 1660, 1, -0.4], "priest": [5195, 1600, -1, 0.6]}, "motion": {"hero": ""}, "do": "wake",
-     "hour": ["dawn", 0], "camp": {"gear": [], "fire": [0, 0], "smoke": True}, "bare": False, "music": "map", "loop": {"night": ""}, "view": [5120, 1540, 1.1, 0]},
+     "hour": ["dawn", 0], "camp": {"gear": [], "fire": [0, 0], "smoke": True}, "bare": False, "rest": True, "music": "map", "loop": {"night": ""}, "view": [5120, 1540, 1.1, 0]},
     {"dark": [1, 0], "wait": 0.8, "firm": True},
     {"dark": [0, 2.2], "hour": ["morning", 14], "wait": 2.2},
     ["elf", "토비 님, 눈이 퉁퉁 부었어요.", "", "priest"],

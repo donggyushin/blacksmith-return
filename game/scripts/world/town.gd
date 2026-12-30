@@ -44,7 +44,7 @@ extends CanvasLayer
 ##   music [곡, dB, 되돌아갈 초, 커지는 초], "map" 맵의 곡, "" 뚝 끊기    soften dB 또는 [dB, true 면 천천히가 아니라 바로] 곡을 그만큼 낮춤(장면이 끝나면 저절로 돌아옴)    hour [때, 초] 하늘빛(daylight.gd)
 ##   homes [[집, "shut", true, 창 번호(없으면 모두)], [집, "door", true], [집, "light", 0~1, 초], [집, "smoke", 0~1], ...] 창과 문, 불, 굴뚝(homes.gd)
 ##   props {물건: false 치우기, true 도로 놓기, "그림" 다른 그림으로} 맵의 물건(앉은 사람의 그림에 걸상이 들어 있으면 놓인 걸상을 치움)
-##   camp {"gear": [놓아둘 무리, ...], "fire": [크기 0~1, 초]} 야영지(campsite.gd). 적지 않은 무리는 거둡니다    bare true 무기를 내려놓기, false 다시 들기
+##   camp {"gear": [놓아둘 무리, ...], "fire": [크기 0~1, 초]} 야영지(campsite.gd). 적지 않은 무리는 거둡니다    bare true 무기를 내려놓기, false 다시 들기    rest true 하룻밤을 푹 잔 것. 모두의 체력이 다 찹니다
 ##   mist [짙기 0~1, 초] 숲의 안개(mist.gd). -1 은 그 맵의 짙기로 돌아가기
 ##   dark [세기 0~1, 초] 화면을 덮거나(1) 걷기(0). 자리를 옮기거나 때가 바뀌는 사이에 씁니다
 ##   mark 살펴보는 것의 그림(ui/closeup.gd), "" 거두기
@@ -1099,6 +1099,10 @@ func happen(what: Variant, run: int) -> bool:
 			world.hero.sheathe()
 		elif world.hero.held == "" and world.hero.sheathed != "":
 			world.hero.wield(world.hero.sheathed)
+	if what.get("rest", false):
+		world.hero.hp = Rules.HERO.hp
+		for mate in world.party.mates:
+			mate.hp = mate.rules.hp
 	if what.has("mist") and world.mist:
 		world.mist.turn(what.mist[0], what.mist[1])
 	if what.has("dark"):

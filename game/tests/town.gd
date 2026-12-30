@@ -110,8 +110,22 @@ func run() -> void:
 	if world._data.get("town", {}).is_empty() or (_stop and _maps.size() > 1):
 		end("OK 지나온 맵 %s, %.0f초" % [_maps, _clock])
 		return
+	var night := _night()
+	if night != "":      # 지친 채로 저녁을 맞습니다
+		world.hero.hp = 40.0
 	if await stands() and await finish():
+		if night != "" and town.did(night) and world.hero.hp < Rules.HERO.hp:
+			end("FAIL 하룻밤을 잤는데 체력이 %d 그대로임" % world.hero.hp)
+			return
 		await leave()
+
+
+## 하룻밤을 자고 난 장면(일의 rest)의 id. 자지 않는 맵이면 "" 입니다.
+func _night() -> String:
+	for scene: Dictionary in world._data.town.get("scenes", []):
+		if scene.get("talk", []).any(func(line: Variant) -> bool: return line is Dictionary and line.get("rest", false)):
+			return scene.id
+	return ""
 
 
 ## 이 맵에서 할 것을 모두 합니다. between 은 하나를 할 때마다 몇 번째인지로 불러, 거짓이면 그만둡니다. 하다가 다음 맵으로 넘어가도 다 한 것입니다.

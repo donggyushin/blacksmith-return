@@ -184,7 +184,7 @@ LAST = [
 # 대본에 없어 모두 지음. 간밤의 농담(내일 아침밥, 세 그릇째)과 첫날의 짐(여분 담요)을 돌려받고, 셋째 날의 서리를 미리 일러 줍니다
 MORNING = [
     {"dark": [1, 1.2], "soften": LOWER, "wait": 1.8, "firm": True},
-    {**DUSK, "hour": ["dawn", 0], "camp": {"gear": ["tents"], "fire": [0.6, 0]}, "put": {**SEATS, "hero": LADLE, "elf": at(150, -128, 0, -1), "priest": at(-330, 40, 1, 0)}, "motion": {"hero": "stew", "reed": "eat", "elf": "", "priest": ""},
+    {**DUSK, "hour": ["dawn", 0], "rest": True, "camp": {"gear": ["tents"], "fire": [0.6, 0]}, "put": {**SEATS, "hero": LADLE, "elf": at(150, -128, 0, -1), "priest": at(-330, 40, 1, 0)}, "motion": {"hero": "stew", "reed": "eat", "elf": "", "priest": ""},
      "loop": {"pot": SIMMER["pot"], "night": ["morning_birds", -8.0]}, "do": "lay sword pot", "music": "map", "soften": [0, True], "view": at(-10, -80, 1.2, 0)},
     {"dark": [0, 2.2], "hour": ["morning", 16], "wait": 2.4},
     {"go": {"priest": at(-206, 34, 1, -0.4, 230)}, "still": True},
