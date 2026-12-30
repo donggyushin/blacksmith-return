@@ -71,7 +71,7 @@ func setup(world_: Fight, kind_: String) -> void:
 	figure.setup("brute", true)
 	_breath = fmod(position.x * 0.011, 1.6)
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--only="):
+		if arg.begins_with("--only=") and Rules.BRUTE_MOVES.has(arg.trim_prefix("--only=")):      # 시험은 찍을 마디도 같은 이름으로 고릅니다(--only=fight)
 			only = arg.trim_prefix("--only=")
 
 
