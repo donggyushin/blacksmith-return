@@ -114,8 +114,8 @@ cp "$cuts/fix/4_now.png" "$to/ending/cut_now.png"
 # 우두머리가 대검을 놓친 뒤에 나오는 덴 손의 컷
 cp "$art/round-2026-12-23-chief-overpower/codex2/B_front.png" "$to/ending/cut_hand.png"
 cp "$art/round-2026-12-26-grasp/codex/A_grip.png" "$to/ending/cut_grip.png"
-# 대화 창에서 말하는 사람의 초상화
-uv run -q --no-project --with pillow --with numpy python tools/art/faces.py "$art/round-2026-12-30-portraits"
+# 대화 창에서 말하는 사람의 초상화. 앞치마를 두른 대장장이는 게임의 그림에서 오리므로 village_sheets.py 보다 뒤입니다
+uv run -q --no-project --with pillow --with numpy python tools/art/faces.py "$art"
 # 우두머리를 가두는 장면의 컷과, 감방에 앉은 우두머리
 cp "$after/codex2/A_lock.png" "$to/ending/cut_lock.png"
 uv run -q --no-project --with pillow python -I tools/art/chief_sit_sheets.py
