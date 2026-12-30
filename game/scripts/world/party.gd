@@ -14,8 +14,13 @@ const HUM := -12.0       # 맴도는 왕말벌의 낮은 소리의 크기(dB)
 const CRUMB := 22.0      # 주인공의 발자취를 남기는 간격
 const CRUMBS := 30
 
-var world: Fight
+var world: Fight:
+	set(value):
+		world = value
+		pack.world = value
 var mates: Array[Fellow] = []
+## 늑대 떼의 규칙(둘째 날). 늑대가 없는 싸움에서는 아무 일도 하지 않습니다.
+var pack := Pack.new()
 ## 몸에 든 탈. 사람 → {"id": Rules.ILLS 의 이름, "left": 남은 시간, "tick": 다음에 다치기까지}.
 var ills := {}
 ## 이 싸움에서 저마다 준 피해, 받은 피해, 노려진 횟수, 주저앉은 횟수, 일으켜 준 횟수("hero", "reed", …). 시험이 봅니다.
@@ -24,6 +29,7 @@ var suffered := {}
 var aimed := {}
 var downs := {}
 var raised := {}
+var dragged := {}            # 늑대에게 끌려간 횟수
 var struck := {}             # 주인공이 무엇에 몇 번 맞았는지
 var _by: Fellow              # 지금 때리고 있는 동료. null 이면 주인공(과 그 불)입니다
 var _hero_foe := 0           # 주인공이 방금 때린 적의 번호(instance id)와 그때
@@ -118,7 +124,7 @@ func refuse() -> void:
 ## 모두 주인공의 둘레에 모여 서고, 체력이 다 찹니다. 맵에 들어설 때와 싸움을 처음부터 다시 할 때입니다.
 func gather() -> void:
 	calm()
-	for table: Dictionary in [dealt, suffered, aimed, downs, raised, struck]:
+	for table: Dictionary in [dealt, suffered, aimed, downs, raised, dragged, struck]:
 		table.clear()
 	var hero := world.hero
 	_trail.clear()
@@ -142,6 +148,7 @@ func calm() -> void:
 	_hero_foe = 0
 	_bees = 0
 	_sent = false
+	pack.reset()
 
 
 # --- 숲에서 날아드는 왕말벌 ---
@@ -277,8 +284,8 @@ func pick(foe: Beast) -> Node2D:
 	var best: Node2D
 	var least := INF
 	for who in people():
-		var others := world.foes.filter(func(f: Bandit) -> bool: return f != foe and f is Beast and f.alive() and f.awake and (f as Beast).prey == who).size()
-		var cost: float = Rules.span(who.position - foe.position) - float(foe.grudge.get(who, 0.0)) * rules.sting + randf() * rules.luck
+		var others := foe.rivals(who)
+		var cost: float = Rules.span(who.position - foe.position) - float(foe.grudge.get(who, 0.0)) * rules.sting + randf() * rules.luck + foe.taste(who)
 		if who == foe.hunted:
 			cost += foe.hunts * float(rules.repeat)
 		if who == world.hero:
@@ -352,6 +359,11 @@ func blame(foe: Beast, real: float) -> void:
 	if _by == null:
 		_hero_foe = foe.get_instance_id()
 		_hero_foe_at = world.clock
+
+
+## 지금 들어온 칼이나 화살이 동료의 것인지. 맞는 괴물이 물어봅니다.
+func by_mate() -> bool:
+	return _by != null
 
 
 ## 주인공이 요즘 치고 있는 적인지. 리드는 다른 적을 맡습니다.
@@ -487,6 +499,7 @@ func step(dt: float) -> void:
 			shot.queue_free()
 	if not ills.is_empty():
 		_ail(dt)
+	pack.step(dt)
 	_send_more()
 	if _bees > 0:
 		_bring_bees(dt)

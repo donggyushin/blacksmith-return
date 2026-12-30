@@ -26,7 +26,7 @@ const RISE := 0.5         # 일어서는 시간
 const ROOM := 48.0        # 주인공과 이보다 가까우면 비켜섭니다
 const WIDE := 42.0        # 다른 동료와 이만큼은 떨어집니다
 const STILL := [Vector2.ZERO, 0.0]
-const STUCK := ["hurt", "down", "rise", "evade", "back", "hop"]      # 이 동안에는 몸을 던져 피하지 못합니다
+const STUCK := ["hurt", "down", "rise", "evade", "back", "hop", "dragged"]      # 이 동안에는 몸을 던져 피하지 못합니다
 const SETTLE := 0.14      # 내려앉은 자세에서 일어서는 시간
 const STAY := [3.2, 5.2]      # 멀찍이 서는 두 사람이 한자리에 머무는 시간. 지나면 조금 못한 자리라도 옮겨 섭니다
 
@@ -37,6 +37,8 @@ var radius := 20.0
 ## 지금 하는 동작. "" 이면 걷거나 서 있습니다. hurt 움찔함, down 주저앉음, rise 일어섬, chain 이어 치는 중, evade 몸을 던져 피함, back 다 이은 뒤 한 걸음 물러남, settle 그 뒤에 일어섬. 나머지는 사람마다의 것입니다.
 var mode := ""
 var t := 0.0
+## 나를 물고 끌고 가는 늑대(mode 가 dragged 인 동안). 없으면 null.
+var captor: Wolf
 var safe := 0.0           # 맞지 않는 남은 시간
 var air := 0.0            # 뛰어오른 높이. 뛰는 그림이 이미 떠 있어, 그림자를 줄이는 데에만 씁니다
 var lift := 0.0           # 일으켜 세워진 정도 0~1
@@ -82,6 +84,7 @@ func place(at: Vector2, face: Vector2) -> void:
 	_refuge = Vector2.INF
 	_mark = null
 	_menace = null
+	captor = null
 	_evade_in = 0.0
 	_flash = 0.0
 	figure.flash(0.0)
@@ -99,7 +102,7 @@ func standing() -> bool:
 
 
 func can_strike() -> bool:
-	return standing() and mode != "hurt" and super()
+	return standing() and mode not in ["hurt", "dragged"] and super()
 
 
 func strike(foe: Bandit) -> void:
@@ -126,7 +129,7 @@ func _thief() -> Goblin:
 
 ## 맞으면 true, 피했으면 false.
 func take(damage: float, way: Vector2, push: float) -> bool:
-	if not standing() or safe > 0.0 or _blow != "" or (mode == "evade" and t < rules.evade.safe):      # 불려 와 틈을 내는 동안과 몸을 던져 피하는 동안에는 맞지 않습니다
+	if not standing() or safe > 0.0 or _blow != "" or mode == "dragged" or (mode == "evade" and t < rules.evade.safe):      # 불려 와 틈을 내는 동안과 몸을 던져 피하는 동안에는 맞지 않습니다
 		return false
 	hp = maxf(0.0, hp - damage)
 	safe = Rules.PARTY.safe
@@ -141,14 +144,74 @@ func take(damage: float, way: Vector2, push: float) -> bool:
 	if hp > 0.0:
 		_begin("hurt")
 	else:
-		_begin("down")
-		lift = 0.0
-		fallen = 0.0
-		Sound.play("fall", -6.0)
-		world.dust(position, 8)
-		world.party.note(world.party.downs, id)
-		world.party.shout(self, id + "down", _lines("down"), 0.0)
+		_collapse()
 	return true
+
+
+func _collapse() -> void:
+	_begin("down")
+	lift = 0.0
+	fallen = 0.0
+	Sound.play("fall", -6.0)
+	world.dust(position, 8)
+	world.party.note(world.party.downs, id)
+	world.party.shout(self, id + "down", _lines("down"), 0.0)
+
+
+# --- 늑대에게 끌려가기(wolf.gd) ---
+
+## by 가 물고 끌고 갑니다. 그 늑대가 한 대 맞으면 놓여납니다. 끌고 갈 수 없으면 false.
+func seize(by: Wolf) -> bool:
+	if not standing() or _blow != "" or mode == "dragged":
+		return false
+	captor = by
+	slide = Vector2.ZERO
+	air = 0.0
+	_begin("dragged")
+	_part_mist(Rules.WOLF.murk)
+	world.party.note(world.party.dragged, id)
+	world.party.shout(self, id + "seized", _lines("seized"), 0.0)
+	return true
+
+
+## 끌려가 이제 at 에 있습니다. way 는 끌려가는 쪽입니다.
+func hauled(at: Vector2, way: Vector2) -> void:
+	position = at
+	facing = -way.normalized() if way != Vector2.ZERO else facing
+
+
+## 물린 채 조금씩 다칩니다.
+func bleed(damage: float) -> void:
+	hp = maxf(0.0, hp - damage)
+	_flash = 0.7
+	world.party.note(world.party.suffered, id, damage)
+	Sound.play("hurt", -16.0, 0.15)
+	if hp <= 0.0:
+		give_in()
+
+
+## 끌려가는 동안에는 둘레의 안개가 바짝 다가와, 몸부림치는 자리만 작게 보입니다.
+func _part_mist(radius: float) -> void:
+	if world.mist != null:
+		world.mist.lamp(self, radius)
+
+
+## 놓여났습니다.
+func let_go() -> void:
+	captor = null
+	_part_mist(Mist.NEAR)
+	if mode == "dragged":
+		safe = 1.2
+		_free()
+		world.party.shout(self, id + "freed", _lines("thanks"), 0.0)
+
+
+## 아무도 구해 주지 않아 끝내 주저앉습니다.
+func give_in() -> void:
+	captor = null
+	hp = 0.0
+	_part_mist(Mist.NEAR)
+	_collapse()
 
 
 ## 일어섭니다. thanks 는 주인공이 일으켜 준 것이라 고맙다고 합니다.
@@ -273,7 +336,7 @@ func _toward(at: Vector2, dt: float) -> Vector2:
 
 ## 겹치지 않게 비켜섭니다. 주인공의 걸음을 막지 않게 동료가 비키고, 큰 괴물의 몸 안으로는 들어가지 않습니다.
 func _elbow(dt: float) -> void:
-	if mode == "down" or air > 0.0:
+	if mode in ["down", "dragged"] or air > 0.0:
 		return
 	var push := Vector2.ZERO
 	var off := Rules.ground(position - world.hero.position)
@@ -630,7 +693,7 @@ func _worth(at: Vector2, foes: Array, marks: Array, seen: Rect2) -> float:
 	if least < INF:
 		out -= maxf(0.0, least - float(rules.far)) * 0.5
 	var off := Rules.span(at - world.hero.position)
-	out -= maxf(0.0, 150.0 - off) * 0.9 + maxf(0.0, off - 370.0) * 0.9
+	out -= maxf(0.0, 150.0 - off) * 0.9 + maxf(0.0, off - (float(Rules.WOLF.huddle) if world.party.pack.about else 370.0)) * 0.9
 	for mate in world.party.mates:
 		if mate != self:
 			out -= maxf(0.0, 100.0 - Rules.span(at - mate.position)) * 0.8
@@ -721,6 +784,8 @@ func _show() -> void:
 		figure.show_frame("rise", int(t / RISE * figure.columns("rise")), facing)
 	elif mode == "hurt":
 		figure.show_frame("hurt", int(t / Rules.PARTY.hurt * figure.columns("hurt")), facing)
+	elif mode == "dragged":      # 엉덩방아를 찧은 채 끌려가며 버둥거립니다. 따로 뽑은 그림이 없어 주저앉는 그림의 앞부분을 씁니다
+		figure.show_frame("down", [2, 3][int(t * 7.0) % 2], facing)
 	elif mode == "chain":
 		_show_chain()
 	elif mode in ["evade", "back", "settle"]:

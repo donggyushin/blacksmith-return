@@ -11,9 +11,11 @@ extends "res://tests/monsters.gd"
 ## 7. brute, hornet: 공격마다 예고가 넉넉하고, 서 있으면 맞고 비켜서면 맞지 않는다. 바위에 들이받으면 휘청인다. 쏘이면 독이 든다
 ## 8. chain: 리드(칼을 뽑고, 칼집째)와 에일라가 단을 차례로 이어 치고 단마다 닿는다. 적이 저를 노리면 하나나 둘에서 그치고, 치던 적이 쓰러지면 곁의 다른 적으로 잇거나 거둔다. 뛰어올라 쏜 화살 셋은 하늘의 하나를 떨어뜨리고, 남으면 다음 벌로 간다. 떨어진 벌은 주인공에게 남긴다
 ## 9. dodge: 하던 공격을 끊고 닿기 직전에 빠져나와 맞지 않고, 바로 되받아친다. 읽지 못한 것은 맞는다
-## 10. bot: 다 읽고 피하는 봇은 한 대도 맞지 않는다
+## 10. wolf: 늑대 한 마리. 예고 없이 물지 않고, 서 있으면 물리고 비켜서면 물리지 않으며, 물고 난 뒤 내려앉은 동안 벨 수 있다. 속일 때는 다시 온전히 예고한다. 다치면 한 번은 달아났다가 돌아오고, 쓰러지면 일어나 숲으로 달아난다
+## 11. pack: 늑대 떼. 몇 마리만 나서고, 둘이 함께 뛴 것을 피하면 저희끼리 부딪히며, 떨어진 토비를 물고 끌고 가다가 한 대 맞으면 놓는다. 우두머리의 울음은 끊을 수 있고, 마지막 하나는 달아난다
+## 12. bot: 다 읽고 피하는 봇은 한 대도 맞지 않는다
 ##   --party=reed,priest    데려갈 사람을 고릅니다. --party 를 빼면 혼자입니다.
-##   --part=walk,reed,elf,priest,help,hints,brute,hornet,chain,dodge,bot    그것만 봅니다.
+##   --part=walk,reed,elf,priest,help,hints,brute,hornet,chain,dodge,wolf,pack,bot    그것만 봅니다.
 ##   --stages=reed    이어 치는 단과 회피를 하나씩 여덟 방향으로 찍습니다(--shots 와 함께). 단마다 그림 한 장이고, 줄은 방향, 칸은 때입니다. reed:sheathed 는 칼집째, elf 는 활. --cells=12 는 한 줄의 칸 수입니다.
 ##   --part=tally --sec=60 --foes=brute    아무도 막지 않을 때 동료들이 1초에 얼마나 치는지와, 단마다 친 횟수, 피하고 맞은 횟수를 셉니다. 값을 고칠 때 봅니다.
 ##   --film=brute,hornet    그 괴물들과 봇이 싸우는 것을 찍습니다(--shots 와 함께). --every, --sec, --stand, --near 는 monsters.gd 와 같고, --near=reed(elf, priest)는 그 사람의 둘레만 오려 찍습니다. 파일 이름의 끝이 그때 하던 동작입니다.
@@ -28,11 +30,12 @@ const NAMES := {"hero": "모루", "reed": "리드", "elf": "에일라", "priest"
 var _call_in := 0.0
 var _stages := ""
 var _cells := 10
+var _chase := false      # 봇이 맴도는 늑대를 쫓아다님(--chase)
 var _beside := ""        # 그 사람의 둘레만 찍음(--near=reed)
 
 
 func _ready() -> void:
-	_parts = ["walk", "reed", "elf", "priest", "help", "hints", "brute", "hornet", "chain", "dodge", "bot"]
+	_parts = ["walk", "reed", "elf", "priest", "help", "hints", "brute", "hornet", "chain", "dodge", "wolf", "pack", "bot"]
 	_tries = 2
 	_read_args()
 	for arg in OS.get_cmdline_user_args():
@@ -40,6 +43,8 @@ func _ready() -> void:
 			_stages = arg.trim_prefix("--stages=")
 		elif arg.begins_with("--cells="):
 			_cells = int(arg.trim_prefix("--cells="))
+		elif arg == "--chase":
+			_chase = true
 		elif arg.begins_with("--near="):
 			_beside = arg.trim_prefix("--near=")
 			_near = true
@@ -84,6 +89,9 @@ func _beasts(kind: String) -> Array[Beast]:
 func _hold(foe: Beast) -> void:
 	if foe is Brute:
 		(foe as Brute)._pause = 999.0
+	elif foe is Wolf:
+		world.party.pack._lull = 999.0
+		(foe as Wolf)._howl_in = 999.0
 	else:
 		(foe as Hornet)._again = 999.0
 
@@ -482,7 +490,14 @@ func _flee() -> Vector2:
 
 ## 굴러서 닿는 자리가 붉은 자리의 밖인 쪽 가운데 want 에 가장 가까운 쪽. 한 괴물을 피하다가 다른 괴물이 오는 길로 구르지 않습니다. 없으면 0 입니다.
 func _clear_roll(want: Vector2) -> Vector2:
-	for turn: float in [0.0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, PI]:
+	var turns := [0.0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, PI]
+	if world.party.pack.about:      # 늑대는 잇달아 뛰므로, 벽에 막혀 제자리에 남지 않을 쪽을 먼저 고릅니다. 없으면 일어선 뒤에 피할 틈이 있는 자리도 됩니다
+		for spare: float in [INF, Rules.ROLL.time + 0.3]:
+			for turn: float in turns:
+				var at := _rolled(want.rotated(turn))
+				if at.distance_to(world.hero.position) > 150.0 and _soon(at, 4.0) >= spare:
+					return want.rotated(turn)
+	for turn: float in turns:
 		var way := want.rotated(turn)
 		if not _in_danger(_rolled(way), 4.0):
 			return way
@@ -833,7 +848,215 @@ func _part_tally() -> void:
 			print("  %s  1초에 %.1f  받은 피해 %d  가려진 채 친 비율 %d%%  %s" % [NAMES[mate.id], float(world.party.dealt.get(mate.id, 0.0)) / sec, world.party.suffered.get(mate.id, 0.0), roundi(100.0 * seen[0] / seen[1]), acts.get(mate.id, {})])
 
 
-# --- 10. 봇 ---
+# --- 10. 늑대 한 마리 ---
+
+func _wolves() -> Array[Wolf]:
+	return world.party.pack.wolves()
+
+
+## 늑대들을 세우고, 떼의 물결은 멈춰 둡니다. 시험이 하나씩 내보냅니다.
+func _set_wolves(list: String, where: Array, ids: Array = []) -> void:
+	await _set_up(list, "sword", where)
+	_only(ids)
+	for wolf in _wolves():
+		_hold(wolf)
+		wolf._snap_in = 999.0
+		wolf._bolt_in = 999.0
+
+
+func _part_wolf() -> void:
+	var hero := world.hero
+	for dodge: bool in [false, true]:
+		await _set_wolves("wolf", [Vector2(300, 0)])
+		var wolf := _wolves()[0]
+		hero.safe = 0.0
+		await _frames(30)
+		_check("떼가 벼르는 동안에는 덤비지 않는다 (%s)" % wolf.state, wolf.state == "idle")
+		wolf.prey = hero
+		wolf.hunt(null, false)
+		wolf._twice = false
+		await _until(func() -> bool: return wolf.state == "warn", 3.0)
+		var from := world.clock
+		if dodge:
+			await _until(func() -> bool: return wolf.locked, 2.0)
+			_mind = _keep_away
+		else:
+			await _until(func() -> bool: return wolf.locked, 2.0)
+			await _shoot("wolf_aim")
+		await _until(func() -> bool: return wolf.state == "strike", 2.0)
+		var sec := world.clock - from
+		await _frames(9)
+		await _shoot("wolf_leap_%s" % dodge)
+		await _until(func() -> bool: return wolf.state == "low", 1.0)
+		_mind = Callable()
+		if dodge:
+			_check("겨냥이 굳은 뒤에 비켜서면 물리지 않는다 %d" % hero.hp, hero.hp == Rules.HERO.hp)
+			var hp := wolf.hp
+			await _cut(wolf)
+			_check("내려앉은 동안 벨 수 있고, 맞으면 움찔한다 (%s)" % wolf.state, wolf.hp < hp and wolf.state == "stagger")
+			await _shoot("wolf_low")
+		else:
+			_check("서 있으면 물린다 %d, 예고 %.2f초" % [Rules.HERO.hp - hero.hp, sec], hero.hp == Rules.HERO.hp - float(Rules.WOLF.damage) and sec > float(Rules.WOLF.warn) - 0.05)
+	# 달리는 사람은 앞질러 겨눕니다
+	await _set_wolves("wolf", [Vector2(0, 280)])
+	var runner := _wolves()[0]
+	hero.safe = 0.0
+	_move = Vector2.RIGHT
+	runner.prey = hero
+	runner.hunt(null, false)
+	runner._twice = false
+	await _until(func() -> bool: return runner.locked, 4.0)
+	var ahead := (runner.facing.x / maxf(absf(runner.facing.y), 0.01)) * absf(hero.position.y - runner.position.y) + runner.position.x - hero.position.x
+	_check("달리는 사람은 가는 앞을 겨눈다 %d" % ahead, ahead > 30.0)
+	_move = Vector2.ZERO
+	await _until(func() -> bool: return runner.state == "low", 2.0)
+	_check("그때 멈추면 빗나간다 %d" % hero.hp, hero.hp == Rules.HERO.hp)
+	# 속이기: 뛸 듯이 웅크렸다가 옆으로 돌아 다시 웅크립니다. 진짜 예고는 줄지 않습니다
+	await _set_wolves("wolf", [Vector2(300, 0)])
+	var sly := _wolves()[0]
+	hero.safe = 99.0
+	sly.prey = hero
+	sly.hunt(null, true)
+	await _until(func() -> bool: return sly.state == "warn", 3.0)
+	var veered: bool = await _until(func() -> bool: return sly.state == "veer", 1.0)
+	await _frames(8)
+	await _shoot("wolf_veer")
+	await _until(func() -> bool: return sly.state == "warn", 2.0)
+	var begun := world.clock
+	await _until(func() -> bool: return sly.state == "strike", 2.0)
+	_check("속인 뒤에도 다시 온전히 예고하고 뛴다 %.2f초" % (world.clock - begun), veered and world.clock - begun > float(Rules.WOLF.warn) - 0.05)
+	# 웅크린 늑대는 가볍게 한 번 맞아서는 멈추지 않고, 두 번이면 멈춥니다
+	await _set_wolves("wolf", [Vector2(200, 0)])
+	var braced := _wolves()[0]
+	braced.prey = hero
+	braced.hunt(null, false)
+	await _until(func() -> bool: return braced.state == "warn", 3.0)
+	braced.take(10.0, Vector2.RIGHT, 10.0, false)
+	var kept := braced.state == "warn"
+	braced.take(10.0, Vector2.RIGHT, 10.0, false)
+	_check("웅크린 늑대는 칼 한 번에는 버티고 두 번에 멈춘다", kept and braced.state == "stagger")
+	# 쓰러지면 일어나 달아나고, 숲으로 사라집니다
+	await _set_wolves("wolf,wolf,wolf", [Vector2(120, 0), Vector2(-420, 0), Vector2(-420, 120)])
+	var beaten := _wolves()[0]
+	beaten.take(float(Rules.WOLF.hp) * 0.6, Vector2.RIGHT, 40.0, false)
+	_check("크게 다치면 달아나 상처를 핥는다 (%s)" % beaten.state, beaten.state == "nurse")
+	await _until(func() -> bool: return beaten.state != "nurse", 6.0)
+	_check("그러고는 돌아온다 (%s)" % beaten.state, beaten.state == "idle" and beaten.alive())
+	beaten.take(999.0, Vector2.RIGHT, 40.0, false)
+	await _frames(50)
+	await _shoot("wolf_lie")
+	_check("쓰러져 눕는다", not beaten.alive() and beaten.state == "dead" and world.foes.has(beaten))
+	await _until(func() -> bool: return beaten.t > Wolf.BEATEN.fall + Wolf.BEATEN.lie + Wolf.BEATEN.rise + 0.4, 4.0)
+	await _shoot("wolf_flee")
+	var id := beaten.get_instance_id()
+	beaten = null
+	var gone := await _until(func() -> bool: return not is_instance_id_valid(id), 4.0)
+	_check("비틀비틀 일어나 숲으로 달아난다", gone and _wolves().size() == 2)
+
+
+# --- 11. 늑대 떼 ---
+
+func _part_pack() -> void:
+	var hero := world.hero
+	var around := [Vector2(330, 0), Vector2(-330, 0), Vector2(0, 330), Vector2(0, -330)]
+	# 한꺼번에 나서는 수
+	await _set_up("wolf,wolf,wolf,wolf", "sword", around)
+	hero.safe = 999.0
+	var most := 0
+	var on_hero := 0
+	for i in 60 * 14:
+		for mate in world.party.mates:
+			mate.hp = mate.rules.hp
+		for wolf in _wolves():
+			wolf.hp = Rules.WOLF.hp
+		await _frames(1)
+		most = maxi(most, world.party.pack.out())
+		on_hero = maxi(on_hero, world.party.pack.out(hero))
+	_check("한꺼번에 나서는 것은 많아야 %d마리이고, 주인공에게는 %d마리다" % [most, on_hero], most >= 2 and most <= int(Rules.WOLF.most) + 1 and on_hero <= int(Rules.WOLF.on_one) + 1)
+	# 둘이 함께: 가운데에서 구르면 저희끼리 부딪힙니다
+	await _set_wolves("wolf,wolf", [Vector2(300, 0), Vector2(-300, 0)])
+	hero.safe = 99.0
+	var two := _wolves()
+	var gone: Array = world.party.pack._surround(two[0], hero, 2, [two[1]])
+	_check("둘이 한 사람을 에워싼다 %d" % gone.size(), gone.size() == 2)
+	await _until(func() -> bool: return two.all(func(w: Wolf) -> bool: return w.locked), 5.0)
+	var across := absf(angle_difference(Rules.ground(two[0].position - hero.position).angle(), Rules.ground(two[1].position - hero.position).angle()))
+	_check("마주 보고 함께 웅크린다. 벌어진 각도 %d도" % rad_to_deg(across), across > 2.4 and absf(two[0].t - two[1].t) < 0.05)
+	await _shoot("pack_pair")
+	hero.position = world.settle(hero.position + Vector2(0, 150))
+	var crashed: bool = await _until(func() -> bool: return two.all(func(w: Wolf) -> bool: return w.state == "reel"), 2.0)
+	await _frames(6)
+	await _shoot("pack_crash")
+	_check("아무도 물지 못하고 부딪히면 둘 다 비틀거린다", crashed)
+	var hp := two[0].hp
+	two[0].take(10.0, Vector2.RIGHT, 0.0, false)
+	_check("비틀거리는 동안에는 칼이 더 들어간다 %.1f" % (hp - two[0].hp), is_equal_approx(hp - two[0].hp, 10.0 * float(Rules.WOLF.gap_cut)))
+	# 끌고 가기
+	var toby := _mate("priest")
+	if toby != null:
+		for save: bool in [true, false]:
+			await _set_wolves("wolf,wolf", [Vector2(-330, 0), Vector2(420, 260)], ["priest"])
+			var thief := _wolves()[0]
+			hero.safe = 99.0
+			toby.position = world.settle(_spot + Vector2(-190, 0))
+			toby.safe = 0.0
+			_quiet(toby)
+			thief.position = world.settle(_spot + Vector2(-420, 0))
+			thief.prey = toby
+			thief.hunt(null, false)
+			thief._twice = false
+			var taken: bool = await _until(func() -> bool:
+				toby.position = toby.position if toby.mode == "dragged" else world.settle(_spot + Vector2(-190, 0))
+				return toby.mode == "dragged", 5.0)
+			var far := Rules.span(toby.position - hero.position)
+			_check("떨어져 있는 토비를 물고 끌고 간다", taken and thief.dragging() == toby)
+			await _frames(120)
+			await _shoot("pack_drag")
+			_check("사람들에게서 멀어지는 쪽으로 끌려간다 %d → %d" % [far, Rules.span(toby.position - hero.position)], Rules.span(toby.position - hero.position) > far + 100.0)
+			if save:
+				thief.take(10.0, Vector2.LEFT, 10.0, false)
+				await _frames(2)
+				_check("한 대만 때리면 놓는다", toby.mode != "dragged" and toby.standing() and thief.state == "stagger")
+			else:
+				await _until(func() -> bool: return toby.mode == "down", Rules.WOLF.drag + 1.0)
+				_check("그대로 두면 주저앉는다", toby.mode == "down" and thief.dragging() == null)
+		await _set_wolves("wolf", [Vector2(-330, 0)], ["reed"])
+		var reed := _mate("reed")
+		if reed != null:
+			reed.position = world.settle(_spot + Vector2(-190, 0))
+			_check("리드는 끌고 가지 못한다", not _wolves()[0]._carries_off(reed) and not _wolves()[0]._carries_off(hero))
+	# 우두머리의 울음
+	for stop: bool in [true, false]:
+		await _set_wolves("wolf:old,wolf,wolf", [Vector2(300, 0), Vector2(-420, 0), Vector2(-420, 160)])
+		hero.safe = 99.0
+		var elder := _wolves()[0]
+		_check("늙은 우두머리는 체력이 많다 %d" % elder.hp, elder.old and elder.hp == float(Rules.WOLF.old.hp))
+		elder._howl_in = 0.0
+		var howled: bool = await _until(func() -> bool: return elder.state == "howl", 4.0)
+		await _frames(50)
+		await _shoot("pack_howl")
+		if stop:
+			elder.take(10.0, Vector2.RIGHT, 10.0, false)
+			_check("우는 동안 때리면 끊긴다", howled and elder.state == "stagger" and world.party.pack.rage <= 0.0)
+		else:
+			await _until(func() -> bool: return elder.state != "howl", 3.0)
+			_check("끝까지 울면 떼가 사나워진다 %.1f초" % world.party.pack.rage, world.party.pack.rage > 7.0)
+			elder.take(9999.0, Vector2.RIGHT, 10.0, false)
+			_check("우두머리가 쓰러지면 떼가 주춤한다", world.party.pack.rage == 0.0 and world.party.pack.cowed > 2.5)
+	# 마지막 하나
+	await _set_wolves("wolf,wolf,wolf", [Vector2(200, 0), Vector2(-420, 0), Vector2(-420, 160)])
+	hero.safe = 99.0
+	await _frames(4)
+	var three := _wolves()
+	three[0].take(9999.0, Vector2.RIGHT, 10.0, false)
+	three[1].take(9999.0, Vector2.LEFT, 10.0, false)
+	await _frames(20)
+	await _shoot("pack_last")
+	_check("혼자 남은 늑대는 싸우지 않고 달아난다", not three[2].alive())
+	_check("모두 물러가면 싸움이 끝난다", await _until(func() -> bool: return not world.fighting, 6.0))
+
+
+# --- 12. 봇 ---
 
 ## 봇의 한 장. 동료가 주저앉았으면 가서 일으키고, 큰 괴물이 가까우면 리드를 부릅니다. 나머지는 몬스터의 시험과 같습니다.
 func _fight(dt: float) -> Vector2:
@@ -843,7 +1066,8 @@ func _fight(dt: float) -> Vector2:
 		_heed()
 		if world.tandem.on() and world.tandem.wait <= 0.0 and _call_in <= 0.0:
 			for foe in world.foes:
-				if foe is Beast and (foe as Beast).tough() and (foe as Beast).opens() and Rules.span(foe.position - hero.position) < 260.0:
+				var urgent := foe is Wolf and ((foe as Wolf).dragging() != null or (foe as Wolf).howling())
+				if foe is Beast and ((foe as Beast).tough() or urgent) and (foe as Beast).opens() and Rules.span(foe.position - hero.position) < (520.0 if urgent else 260.0):
 					_call_in = 1.0
 					world.tandem.press()
 					break
@@ -857,6 +1081,19 @@ func _fight(dt: float) -> Vector2:
 			var way := _way(fallen.position)
 			return Vector2.ZERO if _in_danger(hero.position + way * 20.0, 14.0) else way
 	return super(dt)
+
+
+## 멀리서 맴도는 늑대는 쫓아 나가지 않습니다. 곁에 왔거나, 나섰거나, 내려앉아 있는 것만 벱니다. --chase 는 가리지 않고 쫓아다니는 사람입니다.
+func _wants(foe: Bandit) -> bool:
+	if _chase or not Pack.lurks(foe):
+		return true
+	return Rules.span(foe.position - world.hero.position) < 150.0
+
+
+## 칠 것이 없으면 일행의 한가운데로 돌아갑니다.
+func _wait_way() -> Vector2:
+	var hub := world.party.pack.hub()
+	return _way(hub) if world.party.pack.about and Rules.span(hub - world.hero.position) > 90.0 else Vector2.ZERO
 
 
 func _part_bot() -> void:
@@ -880,7 +1117,7 @@ func _part_bot() -> void:
 				hits.append(_hits)
 				times.append(snappedf(world.clock - from, 0.1))
 				left.append(int(world.foes.reduce(func(so_far: float, f: Bandit) -> float: return so_far + maxf(f.hp, 0.0), 0.0)) if not good else 0)
-				for name_: String in ["dealt", "aimed", "suffered", "downs", "raised", "struck"]:
+				for name_: String in ["dealt", "aimed", "suffered", "downs", "raised", "dragged", "struck"]:
 					var from_: Dictionary = world.party.get(name_)
 					var to_: Dictionary = tables.get_or_add(name_, {})
 					for id: String in from_:
@@ -890,7 +1127,7 @@ func _part_bot() -> void:
 			print("%s  %s  함께 %s  slip %.2f" % [arm, list, world.party.mates.map(func(m: Fellow) -> String: return m.id), _slip])
 			print("  진 판 %d/%d  걸린 시간 %s  맞은 횟수 %s  졌을 때 남은 체력 %s" % [lost, _tries, times, hits, left])
 			print("  준 피해 %s  노려짐 %s  받은 피해 %s" % [_shares(tables.dealt), _shares(tables.aimed), _shares(tables.suffered)])
-			print("  주저앉음 %s  일으킴 %s  모루가 맞은 것 %s" % [_counts(tables.downs), _counts(tables.raised), tables.struck])
+			print("  주저앉음 %s  일으킴 %s  끌려감 %s  모루가 맞은 것 %s" % [_counts(tables.downs), _counts(tables.raised), _counts(tables.dragged), tables.struck])
 			if _slip == 0.0:
 				_check("다 읽고 피하는 봇은 한 대도 맞지 않는다", hits.max() == 0 and lost == 0)
 

@@ -7,6 +7,7 @@ const CRIES := {      # 모두 초안
 	"drop": ["떨어뜨렸어요!", "지금이에요!", "하나 내려가요!"],
 	"down": ["아야……. 저, 못 일어나겠어요."],
 	"thanks": ["고마워요!"],
+	"seized": ["꺅! 놔, 놔요!"],
 }
 const FAN := [Vector2(0, 5), Vector2(46, 26), Vector2(-46, 26)]      # 한꺼번에 쏜 화살마다: 옆으로 휘는 폭, 솟는 높이
 ## 화살을 놓는 장에서 활을 쥔 자리: 발에서 [옆, 위] px. 시트의 줄(남, 남동, 동, 북동, 북, 북서, 서, 남서)의 차례입니다. 북쪽은 활이 몸에 가려 있어 머리 위로 내보냅니다. 그림을 바꾸면 함께 고칩니다.
@@ -98,6 +99,7 @@ func _choose() -> Bandit:
 			cost -= 570.0 if (foe as Hornet).shaken + _sent(foe) > 0.0 else 420.0
 		if foe.warning():
 			cost -= 240.0
+		cost += Pack.urgency(foe)
 		if world.party.hero_on(foe):
 			cost -= 90.0
 		if cost < least:
@@ -111,7 +113,7 @@ func _mine(foe) -> bool:
 	if not _good(foe):
 		return false
 	if not foe is Hornet or _still_up(foe):
-		return true
+		return not world.party.pack.veiled(foe)
 	return not foe.aloft() and not world.foes.any(_still_up) and (foe == _menace or not world.hero.alive() or Rules.span(foe.position - world.hero.position) > rules.leave)
 
 
