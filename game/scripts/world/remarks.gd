@@ -5,6 +5,7 @@ extends Node
 ##   누가: hero, guest(따라다니는 동행), 또는 함께 걷는 사람의 이름(party.gd 의 reed, elf, priest). 말풍선은 그 사람의 머리 위에 뜹니다.
 ##   셋째 칸을 적으면 그 말을 꺼내는 순간에 벌어지는 일의 이름입니다. told(이름) 을 알리고, 그 뒤로는 past(이름) 이 참입니다(뚝 그치는 새소리).
 ##   after 를 적으면 그 차례의 싸움을 이긴 뒤에만 합니다(0 이 첫 싸움. 넓은 길에서는 무리의 번호). at 이 없고 after 만 있으면 이기자마자 합니다.
+##   when 을 적으면 이야기가 그 일을 알려 준 뒤에만(due) 합니다: potatoes(토비가 셋째 감자를 주움. sack.gd).
 ## 싸우는 동안과 장면이 나오는 동안, 새 맵이 아직 어두운 동안에는 말하지 않습니다. 나누던 말이 싸움에 끊기면, 싸움이 끝난 뒤에 처음부터 한 번 더 합니다(그새 멀리 갔으면 버림).
 ##   cue 를 적으면 걷다가 나누는 말이 아니라, 그 일이 처음 벌어진 순간에 외치는 말입니다. 싸우는 중에도 바로 나옵니다:
 ##   split(칼에 벤 슬라임이 둘로 갈라짐), pack0·pack1·…(넓은 길에서 그 번호의 무리가 처음 덤빔). 부르는 쪽은 cue(이름)입니다.
@@ -21,6 +22,7 @@ var _queue: Array = []
 var _wait := 0.0
 var _now := -1              # 지금 나누는 말의 차례
 var _cut := -1              # 싸움에 끊겨, 끝난 뒤에 다시 할 말의 차례
+var _due := {}              # 이야기가 알려 준 일들(when)
 
 
 func setup(list: Array) -> void:
@@ -34,6 +36,7 @@ func reset() -> void:
 	_wait = 0.0
 	_now = -1
 	_cut = -1
+	_due.clear()
 
 
 ## 길의 도중부터 해 볼 때(--from). 지나온 길의 말은 모두 한 것으로 칩니다.
@@ -100,6 +103,18 @@ func cue(name_: String) -> void:
 		return
 
 
+## name_ 의 일이 벌어졌습니다. 그것을 기다리던 말(when)을 이제 할 수 있습니다. 외치는 말(cue)과 달리, 장면과 싸움이 끝나고 걷는 동안에 나옵니다.
+func due(name_: String) -> void:
+	_due[name_] = true
+
+
+## 나누던 말에서 아직 하지 않은 줄들을 장면에 넘겨줍니다. 장면의 앞에서 마저 하므로 여기서는 다시 하지 않습니다.
+func hand_over() -> Array:
+	var rest := _queue.duplicate()
+	_queue.clear()
+	return rest
+
+
 func _next() -> void:
 	if _cut >= 0 and not said.has(_cut):
 		said[_cut] = true
@@ -110,7 +125,7 @@ func _next() -> void:
 			return
 	for i in _list.size():
 		var talk: Dictionary = _list[i]
-		if talk.has("cue") or said.has(i) or not world.won(talk.get("after", -1)):
+		if talk.has("cue") or said.has(i) or not world.won(talk.get("after", -1)) or (talk.has("when") and not _due.has(talk.when)):
 			continue
 		if talk.has("at") and Rules.span(world.hero.position - Fight._point(talk.at)) > talk.near:
 			continue
