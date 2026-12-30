@@ -102,7 +102,6 @@ func setup(zones: Array) -> void:
 	_glows.material = CanvasItemMaterial.new()
 	_glows.material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	_glows.draw.connect(_fireflies)
-	add_child(_glows)
 	for i in HAZE:
 		_haze.append({"seat": Vector2(dice.randf() * BANK.x, 260.0 * i + dice.randf() * 120.0), "picture": load("res://assets/map/mist_%s.png" % ["b", "c", "a"][i % 3]), "flip": i % 2 == 1})
 	_mist.draw.connect(_morning_mist)
@@ -119,12 +118,17 @@ func setup(zones: Array) -> void:
 		world.move_child(_litter, (world.mist if world.mist else world._marks).get_index())
 	for zone: Dictionary in zones:
 		for sun: Array in zone.get("sun", []):
-			var pool := Flame.light(sun[2] * 3.4, 0.0, SUN)
+			var pool := world.glows.lamp(sun[2] * 3.4, 0.0, SUN)
 			pool.position = Vector2(sun[0], sun[1])
 			pool.enabled = false
 			add_child(pool)
 			_suns.append(sun)
 			_pools.append(pool)
+
+
+## 반딧불이를 그리는 층. 둘레를 비추는 빛(glows.gd)의 위에 붙입니다(fight.gd).
+func over() -> Node2D:
+	return _glows
 
 
 ## 거미의 숲에 빛이 듭니다. 잎은 from 에서 가까운 것부터 하나둘 풀려 떨어지고, 햇살은 한 줄기씩 들어옵니다. 이미 빛이 든 숲이면 그대로 둡니다.
@@ -151,7 +155,7 @@ func step(dt: float, seen: Rect2) -> void:
 		_bright += dt
 	for i in _pools.size():
 		_pools[i].energy = PATCH * smoothstep(0.55, 1.0, _reach(i)) * (1.0 - night)
-		_pools[i].enabled = _pools[i].energy > 0.0 and seen.grow(_suns[i][2] * 1.7).has_point(_pools[i].position)      # 땅은 한 장의 그림이라, 켜진 빛은 멀리 있어도 온 땅에서 셈합니다
+		_pools[i].enabled = _pools[i].energy > 0.0 and seen.grow(_suns[i][2] * 1.7).has_point(_pools[i].position)
 	_seen = seen
 	self_modulate.a = (1.0 - night) * (1.0 - smoothstep(1.7, 2.3, seen.size.x / TILE.x))      # 꽃잎과 나비. 온 마을이 보일 만큼 카메라가 물러나면 점보다 작아져 쉽니다
 	queue_redraw()
@@ -388,7 +392,7 @@ func _shafts() -> void:
 		var come := _reach(i)
 		var foot := Vector2(_suns[i][0], _suns[i][1])
 		var rise := foot.y - _seen.position.y + 20.0
-		if come <= 0.0 or rise <= 0.0 or not _seen.grow_individual(120.0, 0.0, 120.0, 0.0).intersects(Rect2(foot.x - 100.0, foot.y - rise, 200.0 + rise * LEAN, rise)):
+		if come < 0.001 or rise <= 0.0 or not _seen.grow_individual(120.0, 0.0, 120.0, 0.0).intersects(Rect2(foot.x - 100.0, foot.y - rise, 200.0 + rise * LEAN, rise)):
 			continue
 		var power := SHAFT * come * (0.86 + 0.14 * sin(_t * 0.5 + i * 1.9)) * (1.0 - night)
 		var top := foot + Vector2(rise * LEAN, -rise)

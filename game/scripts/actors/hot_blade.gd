@@ -32,7 +32,7 @@ func setup(hero: Hero) -> void:
 	mat.set_shader_parameter("noise", Flame.noise())
 	material = mat
 	visible = false
-	_lamp = Flame.light(430.0, 0.0, Color("ff8a3a"))
+	_lamp = hero.world.glows.lamp(430.0, 0.0, Color("ff8a3a"))
 	_lamp.enabled = false
 	hero.add_child(_lamp)
 

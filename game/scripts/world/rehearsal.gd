@@ -8,7 +8,7 @@ extends RefCounted
 ##    빠뜨린 것이 있어도 예전처럼 쓰는 순간에 읽을 뿐입니다. 무엇을 빠뜨렸는지는 tests/measure_hitch.sh 가 알려 줍니다.
 ##
 ## 2. 셰이더(coat. 맵이 열릴 때 fight.gd 가 부름). 셰이더는 화면에 처음 그려지는 순간에 만들어지고, 그 한 장이 15~80ms 길어집니다. 맵이 열리는 어둠 속에서, 그 맵에 놓인 노드들의 재질을 한 번씩 보이지 않게 그려 만들어 둡니다.
-##    그러니 재질을 입힌 노드는 쓸 때 만들지 말고, setup 에서 만들어 감춰 둡니다.
+##    그러니 재질을 입힌 노드는 쓸 때 만들지 말고, setup 에서 만들어 감춰 둡니다. 재질을 나중에 입히는 것은 coat 보다 먼저 한 번 입힙니다(안개 속의 물건. mist.gd 의 dress).
 
 const ROOM := 64.0      # 읽어 두고 아직 쓰지 않은 시트가 이만큼(MB) 쌓이면 더 읽지 않습니다. 먼저 쓰일 것이 아직 없으면, 가장 나중에 쓰일 것을 놓고 읽습니다
 const STEPS := 3        # 몇 장면 앞까지 볼지
@@ -234,6 +234,10 @@ static func coat(world: Node) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	var found := {"/rect": null, "/line": null, "/shape": null}
+	for shader: Shader in [Flame.WALL, Ending.RING, Ending.GLOW]:      # 터지는 불(Ending.burst)은 그때그때 만드는 것이라 맵에 놓여 있지 않습니다
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		found["%d/rect" % shader.get_instance_id()] = mat
 	_gather(world, found)
 	var under := CanvasLayer.new()
 	under.layer = UNDER
@@ -255,16 +259,27 @@ static func coat(world: Node) -> void:
 		under.queue_free()
 
 
-## node 아래의 재질을 모두 찾아 "셰이더의 이름/그리는 꼴" 마다 하나씩 out 에 적습니다. 셰이더를 입힌 것은 모두 그림이라 네모뿐이고, 정해진 재질(CanvasItemMaterial)을 입힌 것은 선과 다각형으로도 그립니다.
+## node 아래의 재질을 모두 찾아 "셰이더의 이름/그리는 꼴" 마다 하나씩 out 에 적습니다.
 static func _gather(node: Node, out: Dictionary) -> void:
 	if node is CanvasItem and (node.material or node is CPUParticles2D):
 		var mat: Material = node.material
 		var core := _core(mat)
 		var id := "" if core == null else str(core.get_instance_id()) if core is Shader else "%d-%d" % [mat.blend_mode, mat.light_mode]
-		for shape: String in ["grain"] if node is CPUParticles2D else ["rect", "line", "shape"] if mat is CanvasItemMaterial and not node is Sprite2D else ["rect"]:
+		for shape: String in _shapes(node, mat):
 			out[id + "/" + shape] = mat
 	for child in node.get_children():
 		_gather(child, out)
+
+
+## node 가 그리는 꼴. 그림(Sprite2D)은 네모뿐이고, 스스로 그리는 노드는 셰이더를 입혀도 다각형을 그립니다(안개의 그물, 안개 속 물건의 발밑 그림자).
+static func _shapes(node: Node, mat: Material) -> Array:
+	if node is CPUParticles2D:
+		return ["grain"]
+	if node is Sprite2D:
+		return ["rect"]
+	if mat is CanvasItemMaterial:
+		return ["rect", "line", "shape"]
+	return ["rect"] if node is Control else ["rect", "shape"]
 
 
 ## 재질에서 들고 있을 것. 셰이더를 입힌 재질은 맵의 그림을 물고 있을 수 있어 셰이더만 남깁니다.

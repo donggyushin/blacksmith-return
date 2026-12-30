@@ -85,7 +85,7 @@ func setup() -> void:
 			world._patched = false
 	for name: String in ["bellows", "bellows_down"]:
 		_puffs.append(load("res://assets/props/%s.png" % name))
-	_oil = Flame.light(940.0, 0.0, Color("ffb866"))
+	_oil = world.glows.lamp(940.0, 0.0, Color("ffb866"))
 	_oil.position = Vector2(2436, 2536)
 	world.people_layer().add_child(_oil)
 	_spark.z_index = 6
