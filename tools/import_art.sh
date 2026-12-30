@@ -99,6 +99,9 @@ uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/a
 # 그 숲에서 늑대에게 끌려가는 두 사람과 거미줄에 감긴 네 사람. 늑대의 입이 있는 자리(wolf/jaws.json)도 함께 적습니다
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/caught_sheets.py
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/tale_sheets.py
+# 붉은 안개 숲의 물건, 떨어지는 잎, 물에 뜬 낙엽과 벼랑 너머의 안개 바다. 땅은 따로 그립니다(red_forest.py)
+uv run -q --no-project --with pillow --with numpy --with scipy python tools/art/forest_props.py "$north/forest/kit" "$to/props"
+uv run -q --no-project --with pillow --with numpy --with opencv-python-headless python tools/art/forest_views.py "$to"
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/tale_props.py
 cp "$north/evening/codex/table.png" "$to/ending/cut_table.png"
 cuts="$art/round-2026-12-22-memory-cuts"

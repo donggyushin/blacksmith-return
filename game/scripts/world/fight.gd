@@ -64,6 +64,8 @@ var vista: Vista
 var breeze: Breeze
 ## 숲에 흐르는 안개(맵 json 의 mist). 없으면 null.
 var mist: Mist
+## 거울처럼 고요한 못. 없는 맵에서는 null 입니다.
+var mirror: Mirror
 ## 굴뚝과 가마의 연기(맵 json 의 smoke). 없으면 null.
 var smoke: Smoke
 ## 마을의 집들: 창, 덧문, 문, 불(맵 json 의 homes). 없으면 null.
@@ -85,6 +87,7 @@ var _data: Dictionary
 var _open := false
 var _stop := 0.0
 var _shake := 0.0
+var _gaze := Vector3(0.0, 0.0, 1.0)      # 둘러보는 자리에서 카메라가 비켜선 만큼과 크기
 var _turn: Bandit
 var _pair: Bandit         # 맞은편에서 함께 덤비는 짝(싸움의 pincer). 없으면 null
 var _paired := 0.0        # 먼저 닿은 쪽이 짝을 기다린 시간
@@ -121,6 +124,7 @@ var dusk := DUSK
 ## 카메라가 물러나 있는 정도. 장면마다 적은 크기(Ending.zoom, Cinema.zoom)에 모두 똑같이 곱해지므로, 멀고 가까움은 여기서만 고칩니다.
 ## 8/9 이면 맥북을 가득 채운 화면(2880x1800)에서 그림의 한 점이 꼭 2px 이라 고르게 보입니다. 다른 값으로 해 보기: `-- --map=<맵> --away=0.8`
 const AWAY := 8.0 / 9.0
+const GAZE := 1.5          # 둘러보는 자리에서 카메라가 비켜서는 빠르기
 var _away := AWAY
 var _camera := Camera2D.new()
 var _ground := Ground.new()
@@ -215,6 +219,10 @@ func _ready() -> void:
 		_creek = creek.material
 		wet(1.0 if dusk.get_luminance() > 0.97 else 0.0)
 		add_child(creek)
+	if _data.has("mirror"):
+		mirror = Mirror.new()
+		add_child(mirror)
+		mirror.setup(self, _data.mirror)
 	var fog := Mist.of(_data)
 	if not fog.is_empty():      # 땅의 위, 붉은 예고의 밑에 깔립니다
 		mist = Mist.new()
@@ -358,7 +366,7 @@ func _ready() -> void:
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--fog", "--pace", "--hitch"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--fog", "--mirror", "--pace", "--hitch"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -782,6 +790,8 @@ func _process(delta: float) -> void:
 		breeze.step(dt, shown())
 	if mist:
 		mist.step(dt, shown())
+	if mirror:
+		mirror.step(dt, shown())
 	daylight.step(dt)
 	if homes:
 		homes.step(dt)
@@ -1035,14 +1045,28 @@ func _hold_back(rule: Dictionary) -> bool:
 
 ## 주인공을 따라갈 때 카메라가 볼 자리.
 func _hero_view() -> Vector2:
+	var aside := Vector2(_gaze.x, _gaze.y)
 	if ferry.on():
 		return ferry.view()
 	if town.on():
-		return town.view()
-	return hero.position + Vector2(0, -50) + hero.facing * 26.0
+		return town.view() + aside
+	return hero.position + Vector2(0, -50) + hero.facing * 26.0 + aside
+
+
+## 둘러보는 자리(맵 json 의 gaze: [[x, y, 너비, 높이, 옆으로, 아래로, 크기], ...]). 주인공이 그 안에 서 있는 동안 카메라가 그만큼 비켜 보고, 크기만큼 물러나거나 다가갑니다.
+## 고운 못이나 내려다보이는 골짜기처럼, 발밑보다 앞을 보여 주고 싶은 자리에 적습니다. 싸우는 동안에는 비켜 보지 않습니다.
+func _look_around(dt: float) -> void:
+	var want := Vector3(0.0, 0.0, 1.0)
+	if not fighting:
+		for row: Array in _data.get("gaze", []):
+			if Rect2(row[0], row[1], row[2], row[3]).has_point(hero.position):
+				want = Vector3(row[4], row[5], row[6])
+				break
+	_gaze = _gaze.lerp(want, 1.0 - exp(-GAZE * dt))
 
 
 func _follow(dt: float) -> void:
+	_look_around(dt)
 	var look := _hero_view()
 	var quick := 7.0
 	var boss := _looming()
@@ -1052,7 +1076,7 @@ func _follow(dt: float) -> void:
 		look = ending.look
 		quick = 2.6
 	_camera.position = _camera.position.lerp(look, 1.0 - exp(-quick * dt))
-	_camera.zoom = Vector2.ONE * scale_at(ending.zoom)
+	_camera.zoom = Vector2.ONE * scale_at(ending.zoom * (_gaze.z if ending.look == Vector2.ZERO else 1.0))
 	if cinema.busy:
 		_camera.position = cinema.eye
 		_camera.zoom = Vector2.ONE * scale_at(cinema.zoom)

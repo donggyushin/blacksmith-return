@@ -54,19 +54,26 @@ const OF := {
 	# 얼어붙은 호수로 가는 북쪽 길
 	"flower_pass": {"land": "북쪽으로 가는 길", "name": "들꽃 고개", "art": ["flower_pass_a", "flower_pass_b"], "lines": [
 		"도시락 챙겼고, 신발 끈 묶었고, 날씨 좋고. 북쪽으로 출발!"]},
+	"red_forest": {"land": "북쪽으로 가는 길", "name": "붉은 안개 숲", "art": ["red_forest_a", "red_forest_b", "red_forest_c"], "lines": [
+		"아직 여름인데 온 숲이 단풍이다. 안개가 짙으니 다 같이 붙어 가자!"]},
 	# 같은 맵이라도 이야기가 다른 때(at 이 고릅니다)
 	"ferry_night": {"land": "협곡 위", "name": "야영의 밤", "art": ["ferry_night"], "lines": [
 		"배부르고, 불은 따뜻하고, 별은 많다. 오늘은 여기까지!"]},
 	"flower_pass_eve": {"land": "들꽃 고개", "name": "고갯마루의 저녁", "art": ["flower_pass_eve"], "lines": [
 		"저 멀리 반짝이는 게 호수란다. 내일부터 저기까지 걸어야 한다!"]},
+	"red_forest_eve": {"land": "붉은 안개 숲", "name": "숲의 저녁", "art": ["red_forest_eve"], "lines": [
+		"안개는 축축하고, 장작은 다 젖었다. 그래도 저녁은 먹어야지!"]},
 }
 
 
-## to 맵으로 갈 때 보일 것. tale 은 여기까지의 이야기(Passage.tale)입니다. 나루터나 고갯마루에서 야영하는 밤에 이어서 하면 그 밤의 그림이 나옵니다.
+## to 맵으로 갈 때 보일 것. tale 은 여기까지의 이야기(Passage.tale)입니다. 나루터나 고갯마루, 붉은 숲에서 야영하는 밤에 이어서 하면 그 밤의 그림이 나옵니다.
 static func at(to: String, tale := {}) -> Dictionary:
 	if to == "ferry" and str(tale.get("ferry", {}).get("camp", "")) in ["fire", "watch"]:
 		return OF.ferry_night
 	var done: Array = tale.get("flower_pass", {}).get("done", {}).get("flower_pass", [])
 	if to == "flower_pass" and done.has("arrive") and not done.has("night"):
 		return OF.flower_pass_eve
+	done = tale.get("red_forest", {}).get("done", {}).get("red_forest", [])
+	if to == "red_forest" and done.has("arrive") and not done.has("last"):
+		return OF.red_forest_eve
 	return OF.get(to, {})
