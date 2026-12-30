@@ -673,7 +673,7 @@ func _soon(at: Vector2, more := 0.0) -> float:
 			if Rules.in_lane(foe.position, foe.facing, at, hero.radius + 10.0 + more, 0.0, foe.rules.dash + 30.0, foe.rules.wide):
 				out = minf(out, foe.rules.warn - foe.t + 0.05 if foe.state == "warn" else 0.0)
 		elif foe.locked and Rules.in_lane(foe.position, foe.facing, at, hero.radius + 8.0 + more, 0.0, 900.0, 16.0):
-			out = minf(out, foe.rules.warn - foe.t + Rules.span(at - foe.position) / foe.rules.stone_speed)
+			out = minf(out, foe.rules.warn - foe.t + Rules.span(at - foe.position) / ((foe as Goblin).pace() if foe is Goblin else float(foe.rules.stone_speed)))
 	for arrow in world._arrows:
 		if _slip == 0.0 and Rules.in_lane(arrow.position, arrow.way, at, hero.radius + 8.0 + more, 0.0, 900.0, 16.0):
 			out = minf(out, Rules.span(at - arrow.position) / arrow.speed)

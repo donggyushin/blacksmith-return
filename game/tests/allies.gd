@@ -35,6 +35,7 @@ var _stages := ""
 var _cells := 10
 var _chase := false      # 봇이 맴도는 늑대를 쫓아다님(--chase)
 var _alone := false      # 동료 없이 혼자 싸움(--alone). 넷이 함께 가는 맵에서 혼자일 때를 잴 때 씁니다
+var _lost: Array = []    # 이 싸움에 끼지 않는 동료들. 봇이 일으키러 가지 않습니다(forest.gd 의 --without)
 var _beside := ""        # 그 사람의 둘레만 찍음(--near=reed)
 
 
@@ -492,7 +493,8 @@ func _flee() -> Vector2:
 	if _tap > 0.0 or left > float(out[1]) / float(Rules.HERO.speed) + 0.02 or (left > 0.16 and not _set_in(hero.position)):
 		return out[0]
 	var clear := _clear_roll(out[0])
-	if clear == Vector2.ZERO and (left > 0.16 or (world.party.pack.about and _touch_in() > 0.1)):      # 굴러도 나가지 못할 구석이면 닿는 순간까지 기다렸다가 구릅니다
+	var early := _slip == 0.0 and world.party.pack.about and not _set_in(hero.position)      # 다른 늑대가 아직 따라 겨누고 있어, 지금 구르면 일어서는 자리를 물립니다
+	if (clear == Vector2.ZERO or early) and (left > 0.16 or (world.party.pack.about and _touch_in() > 0.1)):      # 굴러도 나가지 못할 구석이면 닿는 순간까지 기다렸다가 구릅니다
 		return out[0]
 	_tap = 0.3
 	hero.press("roll")
@@ -521,6 +523,10 @@ func _touch_in() -> float:
 	for foe in world.foes:
 		if foe is Beast and _fate.get(foe, false) and (foe as Beast).reaches(world.hero.position, world.hero.radius):
 			out = minf(out, (foe as Beast).nears(world.hero))
+	if _slip == 0.0:      # 날아오는 돌멩이도 봅니다(_soon 과 같음)
+		for arrow in world._arrows:
+			if Rules.in_lane(arrow.position, arrow.way, world.hero.position, world.hero.radius + 8.0, 0.0, 900.0, 16.0):
+				out = minf(out, Rules.span(world.hero.position - arrow.position) / arrow.speed)
 	return out
 
 
@@ -1546,7 +1552,7 @@ func _fight(dt: float) -> Vector2:
 					break
 		var fallen: Fellow
 		for mate in world.party.mates:
-			if mate.mode == "down" and (fallen == null or Rules.span(mate.position - hero.position) < Rules.span(fallen.position - hero.position)):
+			if mate.mode == "down" and mate.id not in _lost and (fallen == null or Rules.span(mate.position - hero.position) < Rules.span(fallen.position - hero.position)):
 				fallen = mate
 		if fallen != null and not _alone and not _in_danger(hero.position, 4.0):
 			if Rules.span(fallen.position - hero.position) < 50.0:
@@ -1558,6 +1564,8 @@ func _fight(dt: float) -> Vector2:
 
 ## 멀리서 맴도는 늑대는 쫓아 나가지 않습니다. 곁에 왔거나, 나섰거나, 내려앉아 있는 것만 벱니다. --chase 는 가리지 않고 쫓아다니는 사람입니다.
 func _wants(foe: Bandit) -> bool:
+	if foe is Goblin and world.party.pack.about and ((foe as Goblin).ledge or (foe as Goblin).loose() and Rules.span(foe.position - world.hero.position) > 170.0):      # 바위턱 위의 것과, 훔쳐 달아나는 것은 쫓지 않습니다
+		return false
 	if _chase or not Pack.lurks(foe):
 		return true
 	return Rules.span(foe.position - world.hero.position) < 150.0

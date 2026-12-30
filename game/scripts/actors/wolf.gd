@@ -37,6 +37,7 @@ var greedy := false
 var _met := false         # 맴돌기 시작했는지
 var _hurry := false       # 맴도는 자리로 달려가는 중인지
 var _stare := 0.0         # 멈춰 서서 노려보는 남은 시간(음수면 다음에 멈출 때까지)
+var _snarl := 0.0         # 곁을 지나는 고블린에게 이를 드러내는 남은 시간
 var _feints := false      # 이번에는 속일 셈인지
 var _twice := false       # 내려앉자마자 한 번 더 뛸 셈인지
 var _snapping := false    # 뛰지 않고 제자리에서 무는 중인지
@@ -95,6 +96,18 @@ func setup(world_: Fight, kind_: String) -> void:
 
 
 # --- 밖에서 묻는 것 ---
+
+## 굴의 어둠에서 at 으로 뛰어나와 떼에 섞입니다(Pack 의 more).
+func burst(at: Vector2) -> void:
+	awake = true
+	_hurry = true
+	march = [at]
+	march_pace = rules.speed
+	facing = (at - position).normalized()
+	modulate = Color(0.16, 0.16, 0.22)
+	create_tween().tween_property(self, "modulate", Color.WHITE, 0.4)
+	Sound.play("wolf_growl" if Sound.has("wolf_growl") else "warn", -3.0, 0.1)
+
 
 ## 사람들 앞에 나서 있는지. 한꺼번에 나서는 수를 셀 때 봅니다.
 func hunting() -> bool:
@@ -216,6 +229,7 @@ func step(dt: float) -> void:
 func _live(dt: float) -> void:
 	_bolt_in -= dt
 	_snap_in -= dt
+	_snarl -= dt
 	air = 0.0
 	match state:
 		"idle":
@@ -760,6 +774,26 @@ func flinch(way: Vector2, push: float, heavy: bool) -> void:
 	enter("stagger")
 
 
+## 고블린의 돌멩이에 맞았습니다. 다치지는 않지만 하던 것을 놓칩니다.
+func pelt(way: Vector2) -> void:
+	flash()
+	Sound.play("wolf_yelp" if Sound.has("wolf_yelp") else "goblin_yelp", -3.0, 0.12)
+	flinch(way, 40.0, true)
+
+
+## 고블린 at 이 near 안으로 지나가면 이를 드러내고 으르렁거립니다. 맴도는 동안에만이고, 으르렁거렸으면 true.
+func snarls_at(at: Bandit, near: float) -> bool:
+	if not alive() or not awake or state != "idle" or Rules.span(at.position - position) > near:
+		return false
+	_stare = 0.8
+	_hurry = false
+	_snarl = 0.7
+	if at.position != position:
+		facing = (at.position - position).normalized()
+	Sound.play("wolf_growl" if Sound.has("wolf_growl") else "warn", -4.0, 0.1)
+	return true
+
+
 func fall(way: Vector2, push: float) -> void:
 	_let_go()
 	gang = {}
@@ -855,6 +889,8 @@ func _show(moved: float) -> void:
 				var motion := "run" if moved > 2.6 or state != "idle" else "prowl"
 				var count := maxi(figure.columns(motion), 1)
 				figure.show_frame(motion, int(_lap / float(LAPS[motion]) * count) % count, facing)
+			elif _snarl > 0.0:
+				figure.show_frame("snap", 1 if _snarl > 0.12 else 0, facing)
 			else:
 				figure.show_frame("idle", int(_breath * 7.0) % maxi(figure.columns("idle"), 1), facing)
 	_glow()

@@ -11,7 +11,7 @@ extends RefCounted
 ## 늙은 우두머리가 끝까지 울면 떼가 사나워지고(rage), 우두머리를 잃으면 주춤합니다(cowed). 서 있는 사람이 하나뿐이어도 사나워집니다(bold). 마지막 하나는 싸우지 않고 달아납니다.
 ## 늑대 한 마리의 움직임은 actors/wolf.gd, 값은 rules.gd 의 WOLF 입니다.
 
-const FIRST := ["ring", "snatch", "pair", "feint"]      # 처음 네 물결은 늘 하나씩 보여 줍니다
+const FIRST := ["ring", "snatch", "pair", "feint"]      # 처음 네 물결은 늘 하나씩 보여 줍니다. 싸움에 따로 적은 몫(odds)이 있으면 처음부터 그 몫대로 고릅니다
 const TURNS := [0.0, 0.35, -0.35, 0.7, -0.7]  # 에워쌀 자리가 막혀 있으면 이만큼 돌려 봅니다(라디안)
 const WAYS := 24         # 둘레를 살피는 방향의 수
 const CLOSE := 240.0     # 벽 때문에 이보다 가까이밖에 설 수 없는 쪽은 막힌 것으로 칩니다. 짙은 안개에서 모두 모여 있으면 본디 설 자리가 이만큼 가까우므로, 그때는 거기만 봅니다
@@ -28,6 +28,7 @@ var rage := 0.0
 var cowed := 0.0
 var _lull := 1.0                       # 다음 물결까지
 var _waves := 0
+var wave := ""                         # 방금 나선 물결의 종류(시험이 셉니다)
 var _queue: Array[Dictionary] = []     # 이 물결에서 아직 나서지 않은 늑대들: in 나서기까지, who 노릴 사람(null 이면 나설 때 고름), cover 끌려가는 사람 쪽에서 나와 앞을 막는지
 var _gangs: Array[Dictionary] = []     # 하나씩 뛰는 무리들(_surround 의 표)
 var _many := 0                         # 이 싸움에 나온 늑대의 수
@@ -77,8 +78,10 @@ func step(dt: float) -> void:
 					if wolf.dragging() != null:
 						from = side(hub(), wolf.position)
 			_send(one.who, from)
-	if _queue.is_empty() and all.filter(func(wolf: Wolf) -> bool: return wolf.charging()).size() <= (int(rules.linger) if all.size() > 2 else 0):
-		_lull -= dt * (float(rules.old.haste) if bold() else 1.0)
+	var press := _press()
+	var left := int(press.get("linger", rules.linger)) if all.size() > 2 else 0
+	if _queue.is_empty() and all.filter(func(wolf: Wolf) -> bool: return wolf.charging()).size() <= left:
+		_lull -= dt * float(press.get("haste", rules.old.haste if bold() else 1.0)) * _chased()
 		if _lull <= 0.0 and cowed <= 0.0:
 			_launch(all)
 
@@ -86,6 +89,26 @@ func step(dt: float) -> void:
 ## 떼가 겁 없이 덤비는지: 우두머리의 울음에 사나워졌거나, 서 있는 사람이 하나뿐일 때입니다.
 func bold() -> bool:
 	return rage > 0.0 or world.party.people().size() < 2
+
+
+## 서 있는 사람이 하나뿐일 때 떼가 쉬지 않고 몰아치는 값(haste 쉼이 줄어드는 배수, linger 이만큼 남아 있어도 다음 물결이 옴, most 한 물결에 나서는 수).
+## 싸움의 줄에 lone 을 적은 곳에서만이고, 아니면 비어 있습니다.
+func _press() -> Dictionary:
+	return _own().get("lone", {}) if world.party.people().size() < 2 else {}
+
+
+## 맴돌거나 상처를 핥는 늑대를 주인공이 쫓아가 붙어 있으면, 남은 떼가 기다리지 않고 덤빕니다. 그동안 쉼이 줄어드는 배수이고, 싸움의 줄에 chased [이 거리 안, 배수] 를 적은 곳에서만입니다.
+func _chased() -> float:
+	var own: Array = _own().get("chased", [])
+	if own.is_empty() or not wolves().any(func(wolf: Wolf) -> bool: return wolf.lurking() and Rules.span(wolf.position - world.hero.position) < own[0]):
+		return 1.0
+	return own[1]
+
+
+## 지금 싸움의 줄(맵 json). 쉼(lull), 물결의 몫(odds), 혼자 남았을 때(lone), 쫓길 때(chased)는 싸움마다 달리 적을 수 있습니다.
+func _own() -> Dictionary:
+	var rows: Array = world._data.fights
+	return rows[world.fight] if world.fight < rows.size() else {}
 
 
 ## 아직 싸우는 늑대들.
@@ -119,6 +142,8 @@ static func lurks(foe: Bandit) -> bool:
 ## 동료가 얼마나 서둘러 치러 갈 늑대인지(px 로 치는 몫). 동료를 끌고 가는 것과 우는 것이 먼저이고, 맴도는 것은 나중입니다. 늑대가 아니면 0 입니다.
 ## 끌려간 사람은 주인공이 먼저 구할 수 있게 조금 두었다가 갑니다(WOLF 의 rescue 초). 불러서(called) 보내는 것이면 바로 갑니다.
 static func urgency(foe: Bandit, called := false) -> float:
+	if foe is Goblin and (foe as Goblin).guest and not (foe as Goblin).ledge:      # 훔치러 다니는 것을 쫓다가 흩어지면 늑대에게 당합니다. 코앞까지 온 것만 칩니다
+		return 120.0 if Rules.span(foe.position - foe.world.party.pack.hub()) < Rules.GOBLIN_GUEST.reach else INF
 	var wolf := foe as Wolf
 	if wolf == null:
 		return 0.0
@@ -278,24 +303,30 @@ func ring(from: Vector2, way: Vector2) -> float:
 func _launch(all: Array[Wolf]) -> void:
 	var rules: Dictionary = Rules.WOLF
 	var free: Array = all.filter(func(wolf: Wolf) -> bool: return wolf.state == "idle" and (not wolf.old or all.size() < 3 or randf() < 0.4))
-	_lull = randf_range(rules.lull[0], rules.lull[1]) * (1.0 if all.size() > 2 else 0.6)
-	if free.is_empty() or out() >= int(rules.most):
+	var own := _own()
+	var press := _press()
+	var lull: Array = own.get("lull", rules.lull)
+	_lull = randf_range(lull[0], lull[1]) * (1.0 if all.size() > 2 else 0.6)
+	var most := int(press.get("most", int(rules.most) + int(bold())))
+	if free.is_empty() or out() >= mini(most, int(rules.most)):
 		return
 	free.shuffle()
 	var plan := "ring"
-	if _waves < FIRST.size():
+	if _waves < FIRST.size() and not own.has("odds"):
 		plan = FIRST[_waves]
 	else:
+		var odds: Dictionary = own.get("odds", rules.odds)
 		var luck := randf()
-		for id: String in rules.odds:
-			luck -= float(rules.odds[id])
+		for id: String in odds:
+			luck -= float(odds[id])
 			if luck < 0.0:
 				plan = id
 				break
-		if bold() and plan != "snatch":
+		if bold() and press.is_empty() and plan != "snatch":
 			plan = "pair"
 	_waves += 1
-	var count := mini(free.size(), int(rules.most) + int(bold()) - out())
+	wave = plan
+	var count := mini(free.size(), most - out())
 	if plan == "snatch":
 		if _snatch(free):
 			if count > 1:

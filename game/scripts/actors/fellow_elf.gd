@@ -11,6 +11,7 @@ const CRIES := {      # 모두 초안
 	"thanks": ["고마워요!"],
 	"seized": ["꺅! 놔, 놔요!"],
 	"webbed": ["거미줄이……! 안 풀려요!"],
+	"perched": ["바위 위는 제가 맡을게요!", "저 위의 새총부터요!"],      # 바위턱 위의 새총 고블린을 겨눌 때
 }
 const FAN := [Vector2(0, 5), Vector2(46, 26), Vector2(-46, 26)]      # 한꺼번에 쏜 화살마다: 옆으로 휘는 폭, 솟는 높이
 ## 화살을 놓는 장에서 활을 쥔 자리: 발에서 [옆, 위] px. 시트의 줄(남, 남동, 동, 북동, 북, 북서, 서, 남서)의 차례입니다. 북쪽은 활이 몸에 가려 있어 머리 위로 내보냅니다. 그림을 바꾸면 함께 고칩니다.
@@ -23,6 +24,7 @@ const AHEAD := 26.0      # 화살이 떠나는 바닥의 자리는 몸보다 이
 
 var _hop_in := 0.0
 var _flying := {}        # 화살이 날아가고 있는 적의 번호(instance id) → 그 화살들의 피해
+var _perch_in := 0.0     # 바위턱 위의 새총 고블린을 다시 쏠 때까지
 
 
 func place(at: Vector2, face: Vector2) -> void:
@@ -30,6 +32,12 @@ func place(at: Vector2, face: Vector2) -> void:
 	_again = 1.0
 	_hop_in = 0.0
 	_flying.clear()
+	_perch_in = Rules.GOBLIN_GUEST.notice
+
+
+func step(dt: float) -> void:
+	_perch_in -= dt
+	super(dt)
 
 
 func _lines(key: String) -> Array:
@@ -56,6 +64,8 @@ func _plan(dt: float) -> Array:
 		_mark = _choose()
 		if _mark != null:
 			facing = (_mark.position - position).normalized()
+			if _perched(_mark):
+				world.party.shout(self, "perched", CRIES.perched, 16.0)
 			_chain(0)
 			return STILL
 	return _roam(dt, float(rules.speed) * 0.8)
@@ -99,7 +109,11 @@ func _choose() -> Bandit:
 	var least := INF
 	for foe in world.foes:
 		var cost := Rules.span(foe.position - position)
-		if cost > rules.reach or not _mine(foe):
+		if _perched(foe):
+			if _perch_in > 0.0 or cost > float(Rules.GOBLIN_GUEST.shot) or not _good(foe):
+				continue
+			cost = Rules.GOBLIN_GUEST.cost
+		elif cost > rules.reach or not _mine(foe):
 			continue
 		if _still_up(foe):
 			cost -= 570.0 if (foe as Beast).shaken + _sent(foe) > 0.0 else 420.0
@@ -112,6 +126,11 @@ func _choose() -> Bandit:
 			least = cost
 			best = foe
 	return best
+
+
+## 바위턱 위에 올라앉은 새총 고블린인지. 칼이 닿지 않아 에일라가 맡지만, 늑대가 먼저라 이따금만 쏩니다(Rules.GOBLIN_GUEST).
+func _perched(foe) -> bool:
+	return is_instance_valid(foe) and foe is Goblin and (foe as Goblin).ledge
 
 
 ## 지금 쏠 적인지. 이미 보낸 화살로 떨어질 벌은 더 쏘지 않고, 떨어졌거나 낮게 뜬 벌은 하늘에 다른 벌이 있거나 주인공이 곁에 있으면 주인공에게 남깁니다.
@@ -182,6 +201,8 @@ func _drive(dt: float, row: Dictionary) -> void:
 func _land(row: Dictionary) -> void:
 	if not _good(_mark):
 		return
+	if _perched(_mark):
+		_perch_in = randf_range(Rules.GOBLIN_GUEST.elf[0], Rules.GOBLIN_GUEST.elf[1])
 	var count: int = row.get("arrows", 1)
 	var mark := _mark
 	for i in count:

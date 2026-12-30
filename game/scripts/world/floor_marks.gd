@@ -253,6 +253,6 @@ func _shape(mark: Dictionary, part: float) -> PackedVector2Array:
 func _draw_line(foe: Bandit, ripe: float) -> void:
 	var locked: bool = foe.t >= foe.rules.warn - foe.rules.lock
 	var from := foe.position + foe.facing * 30.0
-	var to := from + foe.facing * 640.0
+	var to := from + foe.facing * foe.aims()
 	draw_line(from, to, Color(0.95, 0.22, 0.12, 0.45 if locked else 0.18), 18.0 if locked else 8.0)
 	draw_line(from, from.lerp(to, ripe), Color(1.0, 0.5, 0.3, 0.5), 3.0)

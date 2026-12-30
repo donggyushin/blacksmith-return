@@ -643,7 +643,7 @@ func _pressed(row: Dictionary) -> bool:
 
 ## 이미 사라진 적도 물어보므로 foe 의 갈래를 적지 않습니다.
 func _good(foe) -> bool:
-	return is_instance_valid(foe) and _counts(foe)
+	return is_instance_valid(foe) and _counts(foe) and (foe.counts() or foe.can_be_hit())      # 엎어져 별을 보는 구경꾼 고블린은 잊습니다
 
 
 # --- 싸우기 ---

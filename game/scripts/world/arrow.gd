@@ -9,7 +9,23 @@ var way := Vector2.RIGHT
 var speed: float = Rules.ARCHER.arrow_speed
 var damage: float = Rules.ARCHER.damage
 var by: Bandit           # 쏜 적
+var over := 0.0          # 이만큼 날아가는 동안은 벽 위를 지나갑니다(높은 데서 내려 쏜 것)
 var _picture: Texture2D
+
+
+## 주인공이 휘두르는 칼에 맞아 방금 되돌아섰는지.
+func turned(_world: Fight) -> bool:
+	return false
+
+
+## 날아가다가 길에 선 다른 적에 맞았는지. 맞았으면 거기서 사라집니다.
+func bumps(_world: Fight) -> bool:
+	return false
+
+
+## 싸움이 끝나 이제 아무도 다치게 하지 않는지.
+func spent(_world: Fight) -> bool:
+	return false
 
 
 func _ready() -> void:

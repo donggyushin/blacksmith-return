@@ -144,7 +144,7 @@ func _choose() -> Bandit:
 	var best: Bandit
 	var least := INF
 	for foe in world.foes:
-		if not _good(foe):
+		if not _good(foe) or (foe is Goblin and (foe as Goblin).ledge):      # 바위턱 위의 것은 에일라에게 맡깁니다
 			continue
 		var cost := Rules.span(foe.position - position)
 		if not foe.can_be_hit():
