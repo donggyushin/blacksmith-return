@@ -215,7 +215,8 @@ func row_frames(motion: String, facing: Vector2) -> int:
 	var key := DIR % [_whose(motion), motion]
 	if not _counts.has(key):
 		_counts[key] = _count(texture, cell(_whose(motion), motion))
-	return _counts[key][_row(facing, _full(texture, cell(_whose(motion), motion)))[0]]
+	var at: int = _row(facing, _full(texture, cell(_whose(motion), motion)))[0]
+	return _counts[key][at] if at < _counts[key].size() else 0      # 앞을 본 한 줄만 있는 시트
 
 
 ## 지금 걸음을 그릴 [동작, 한 바퀴에 가는 거리, 그릴 방향]. 걷는 그림은 아직 남쪽 줄만 있어, 비스듬히 내려갈 때도 남쪽 그림을 씁니다.

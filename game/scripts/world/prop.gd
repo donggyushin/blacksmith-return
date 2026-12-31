@@ -53,6 +53,9 @@ func setup(kind_: String, at: Vector2, flip_: bool, bright := 1.0) -> void:
 	house = row.get("house", false)
 	breaks = row.get("breaks", false)
 	_foot = Vector2(row.foot[0], row.foot[1])
+	if row.get("flat", false):      # 바닥에 깔려 밟고 다니는 것(부서진 문). 그 위에 선 사람보다 먼저 그려지게, 앞뒤를 가리는 점을 그림의 맨 위로 올립니다
+		position.y -= _foot.y
+		_foot.y = 0.0
 	_sprite.texture = load(DIR % (kind + ".png"))
 	if not _images.has(kind):
 		_images[kind] = _sprite.texture.get_image()

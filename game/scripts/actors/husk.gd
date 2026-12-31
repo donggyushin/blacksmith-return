@@ -6,7 +6,7 @@ extends Node2D
 
 const FOOT := {"armour_chief": Vector2(128, 200)}      # 칸 안에서 발이 놓인 자리. 적지 않은 것은 (128, 212) 입니다
 const ZOOM := {"armour_chief": 2.0}
-const LAP := 92.0                       # 걷는 그림의 한 바퀴에 가는 거리(남쪽)
+const LAP := 92.0                       # 걷는 그림의 한 바퀴에 가는 거리(남쪽). 크게 그리는 것은 그만큼 더 갑니다
 const COLD := Color("8fd0ff")
 const HELM := Rect2(179, 182, 39, 39)   # refit 의 첫 장에서, 바닥에 떨어져 있는 투구
 const WORN := Vector2(1, -152)          # 머리에 쓴 투구의 가운데(발에서)
@@ -73,6 +73,11 @@ func arrived() -> bool:
 	return _to == Vector2.INF
 
 
+## 걷던 것을 그만둡니다.
+func halt() -> void:
+	_to = Vector2.INF
+
+
 ## 투구가 떨어져 날아가 구릅니다.
 func lose_helm() -> void:
 	_roll = 0.0
@@ -98,9 +103,11 @@ func step(dt: float) -> void:
 		var go := minf(_pace * dt, gap.length())
 		position += gap.normalized() * go
 		var before := _lap
-		_lap = fposmod(_lap + go / LAP, 1.0)
+		_lap = fposmod(_lap + go / (LAP * figure.zoom), 1.0)
 		if (before < 0.5) != (_lap < 0.5):      # 한 걸음마다 쇠 발소리
-			Sound.play("brute_step", -11.0, 0.08)
+			Sound.play("brute_step", -11.0 if figure.zoom < 1.5 else -2.0, 0.08)
+			if figure.zoom > 1.5:
+				world.shake(4.0)
 		_acts = [_gait, int(_lap * figure.row_frames(_gait, _way(_gait)))]
 		if gap.length() <= go + 0.01:
 			_to = Vector2.INF

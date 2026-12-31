@@ -209,6 +209,8 @@ def row(name, image):
     out = {"foot": foot, "radius": one.get("radius", 0), "cover": False}
     if one.get("see"):
         out["see"] = True
+    if one.get("flat"):
+        out["flat"] = True
     if one.get("hung"):
         out["hung"] = True
     if one.get("house") or one.get("block") and not one.get("see"):
