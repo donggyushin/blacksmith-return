@@ -7,8 +7,9 @@ extends Node2D
 const DIR := "res://assets/characters/%s/%s.png"
 const CELL := 256
 const FOOT := Vector2(128, 200)
-## 칸이 256 이 아닌 시트. 256 칸을 사방으로 똑같이 넓히거나 자른 것이라 발의 자리는 그만큼 옮겨집니다(tools/art/hero_great_sheets.py, chief_flail_sheets.py, monster_sheets.py).
-const CELLS := {"hero_great": 448, "chief_flail": 192, "slime": 160, "slime_small": 160, "goblin_knife": 192, "goblin_sling": 208, "orc_boss": 352, "orc_boss_bare": 352, "orc_axe": 352, "orc_club": 320, "hornet": 192, "spider": 192}
+## 칸이 256 이 아닌 시트. 256 칸을 사방으로 똑같이 넓히거나 자른 것이라 발의 자리는 그만큼 옮겨집니다(tools/art/hero_great_sheets.py, chief_flail_sheets.py, monster_sheets.py, armour_sheets.py).
+## 한 동작만 멀리 뻗으면 "<이름>/<동작>" 으로 그 시트만 넓힙니다.
+const CELLS := {"hero_great": 448, "chief_flail": 192, "slime": 160, "slime_small": 160, "goblin_knife": 192, "goblin_sling": 208, "orc_boss": 352, "orc_boss_bare": 352, "orc_axe": 352, "orc_club": 320, "hornet": 192, "spider": 192, "armour_shield": 272, "armour_spear/thrust": 336}
 ## 줄의 방향. 여덟 줄이면 뒤집지 않습니다(주인공은 장갑이 오른손에만 있음). 그보다 적으면 왼쪽을 뒤집어 씁니다.
 const ROWS_ALL := ["S", "SE", "E", "NE", "N", "NW", "W", "SW"]
 const ROWS_8 := ["S", "SE", "E", "NE", "N"]
@@ -120,7 +121,7 @@ static func warm(who_: String, motion: String) -> bool:
 		_pulled = Engine.get_process_frames()
 		var image: Image = (_sheets[path] if _sheets.has(path) else _ahead[path]).get_image()
 		var out: Array[int] = []
-		_counting[path] = [WorkerThreadPool.add_task(_tally.bind(image, cell(who_), out)), out]
+		_counting[path] = [WorkerThreadPool.add_task(_tally.bind(image, cell(who_, motion), out)), out]
 		return false
 	if not WorkerThreadPool.is_task_completed(_counting[path][0]):
 		return false
@@ -173,7 +174,7 @@ static func drop(who_: String, motion: String) -> void:
 
 static func frames(who_: String, motion: String) -> int:
 	var texture := sheet(who_, motion)
-	return int(texture.get_width() / float(cell(who_))) if texture else 0
+	return int(texture.get_width() / float(cell(who_, motion))) if texture else 0
 
 
 ## 남쪽을 보고 선 첫 장에서 잰 [키, 너비]. 이름표와 말풍선의 높이, 발밑의 그림자에 씁니다.
@@ -186,8 +187,8 @@ static func body(who_: String) -> Array:
 	return [FOOT.y + (side - CELL) * 0.5 - box.position.y, box.size.x]
 
 
-static func cell(who_: String) -> int:
-	return CELLS.get(who_, CELL)
+static func cell(who_: String, motion := "") -> int:
+	return CELLS.get(who_ + "/" + motion, CELLS.get(who_, CELL))
 
 
 ## 그 동작을 누구의 시트로 그릴지.
@@ -203,7 +204,7 @@ func columns(motion: String) -> int:
 ## 그 방향이 시트의 몇째 줄인지. 시트가 없으면 -1. 그림 안의 자리를 찾을 때 씁니다.
 func row(motion: String, facing: Vector2) -> int:
 	var texture := sheet(_whose(motion), motion)
-	return -1 if texture == null else int(_row(facing, _full(texture, cell(_whose(motion))))[0])
+	return -1 if texture == null else int(_row(facing, _full(texture, cell(_whose(motion), motion)))[0])
 
 
 ## 그 방향의 줄에 실제로 그려진 장 수. 시트가 없거나 그 줄이 비어 있으면 0.
@@ -213,8 +214,8 @@ func row_frames(motion: String, facing: Vector2) -> int:
 		return 0
 	var key := DIR % [_whose(motion), motion]
 	if not _counts.has(key):
-		_counts[key] = _count(texture, cell(_whose(motion)))
-	return _counts[key][_row(facing, _full(texture, cell(_whose(motion))))[0]]
+		_counts[key] = _count(texture, cell(_whose(motion), motion))
+	return _counts[key][_row(facing, _full(texture, cell(_whose(motion), motion)))[0]]
 
 
 ## 지금 걸음을 그릴 [동작, 한 바퀴에 가는 거리, 그릴 방향]. 걷는 그림은 아직 남쪽 줄만 있어, 비스듬히 내려갈 때도 남쪽 그림을 씁니다.
@@ -316,8 +317,8 @@ func show_frame(motion: String, frame: int, facing: Vector2) -> void:
 	else:
 		_sprite.texture = texture
 		_sprite.region_enabled = true
-		var side := cell(_whose(motion))
-		var pick := _row(facing, _full(texture, cell(_whose(motion))))
+		var side := cell(_whose(motion), motion)
+		var pick := _row(facing, _full(texture, side))
 		var columns := int(texture.get_width() / float(side))
 		shown = [motion, pick[0], clampi(frame, 0, columns - 1)]
 		_sprite.region_rect = Rect2(shown[2] * side, shown[1] * side, side, side)
