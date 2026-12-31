@@ -831,8 +831,10 @@ func _vigil() -> void:
 		var scene: String = world.town.playing
 		before = looks.call()
 		await _reopen()
-		_check("%s 도중에 껐으면 그 장면을 다시 보고, 싸움은 또 하지 않는다 %s %s" % [scene, world.fight, looks.call()], world.fight == i + 1 and looks.call() == before and not world.fighting and not world.town.did(scene))
+		_check("%s 도중에 껐으면 싸움은 또 하지 않는다 %s" % [scene, world.fight], world.fight == i + 1 and not world.fighting and not world.town.did(scene))
 		await _until(func() -> bool: return world.town.playing == scene)
+		await _frames(10)
+		_check("그 장면을 처음부터 다시 본다 %s %s" % [before, looks.call()], looks.call() == before)
 	await _until(func() -> bool:
 		read.call()
 		return world.town.playing == "" and not world.over)
@@ -1264,7 +1266,7 @@ func _until(done: Callable, sec := 60.0) -> void:
 		await get_tree().process_frame
 		if not world or not is_instance_valid(world) or not world.is_inside_tree():
 			continue
-		if world.place in ["village_night", "red_forest"]:
+		if world.place in ["village_night", "red_forest", "frost_field"]:
 			_swing()
 		if i % 6 == 0:
 			if world.hero.alive() and not world.fighting:
