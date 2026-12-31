@@ -10,6 +10,9 @@ OUT=${1:?"만들 폴더를 적으세요: ./tools/release/windows.sh <폴더>"}
 mkdir -p "$OUT/BlacksmithReturn"
 OUT=$(cd "$OUT" && pwd)
 LOG=$OUT/export.log
+# 땅과 로딩 그림은 이미 줄인 webp 라, 다시 무손실로 담으면(엔진의 기본값) 세 배로 커집니다. 눈으로는 구별되지 않습니다(평균 1.4 단계, 2027-01-01)
+heavy=$(grep -l "compress/mode=0" game/assets/map/*.webp.import game/assets/loading/*.webp.import || true)
+[[ -z $heavy ]] || printf '묶음이 커집니다. 이 파일들의 compress/mode 를 1, compress/lossy_quality 를 0.95 로 고치고 --import 를 돌리세요:\n%s\n' "$heavy"
 if ! ./game/tests/godot.sh --headless --path game --export-release Windows "$OUT/BlacksmithReturn/BlacksmithReturn.exe" > "$LOG" 2>&1 || grep -qE "SCRIPT ERROR|Parse Error" "$LOG" || [[ ! -s "$OUT/BlacksmithReturn/BlacksmithReturn.pck" ]]; then
   echo "내보내지 못했습니다:"
   grep -E "ERROR|Error" "$LOG" | head -20
