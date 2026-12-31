@@ -4,11 +4,11 @@
 
 그림 폴더의 `round-2026-12-29-north/` 에 둘째 날의 모든 것이 있습니다: 계획과 낮의 대사 `PLAN_day2.md`, 저녁의 대본 `SCRIPT_day2.md`(기획자가 전체를 보고 좋다고 한 47줄. 한 글자도 바꾸지 않음), 고른 괴물 `CHOSEN.md`.
 
-만든 데까지(2026-12-31): 둘째 날 전부입니다. 들꽃 고개의 북쪽 끝에서 이어지고, 붉은 어귀 → 첫 빈터의 늑대 떼 → 골짜기의 미끼와 늑대굴 → 뚝 끊긴 웃음 → 거울 못 → 거미의 숲 → 자루를 돌려받는 장면 → 둘째 저녁 → 이튿날 아침의 차례입니다. 북쪽 길로 나가면 "(셋째 날의 길은 아직 만드는 중입니다)"로 끝납니다.
+만든 데까지(2026-12-31): 둘째 날 전부입니다. 들꽃 고개의 북쪽 끝에서 이어지고, 붉은 어귀 → 첫 빈터의 늑대 떼 → 골짜기의 미끼와 늑대굴 → 뚝 끊긴 웃음 → 거울 못 → 거미의 숲 → 자루를 돌려받는 장면 → 둘째 저녁 → 이튿날 아침의 차례입니다. 북쪽 길로 나가면 셋째 날의 「서리 싸움터」(`frost_field`. `docs/north_road_day3.md`)로 넘어갑니다.
 
 ## 1. 해 보기와 시험
 
-- 첫날의 끝부터 이어서: `godot --path game -- --map=flower_pass --both --from=morning`(샘가의 이튿날 아침에서 북쪽으로 나가면 붉은 안개 숲). 이어지는지 보는 시험은 `-- --journey --part=flower_pass --to=red_forest`, 둘째 날을 한 판으로 하는 시험은 `-- --journey --part=red_forest`(약 10분. 장면이나 싸움이 끝날 때마다 껐다 켬. 싸우는 손이 서툴러, 이 맵에서만 체력이 줄지 않게 하고 대검의 불을 풂)입니다. 넷 다 `run.sh` 에 들어 있습니다.
+- 첫날의 끝부터 이어서: `godot --path game -- --map=flower_pass --both --from=morning`(샘가의 이튿날 아침에서 북쪽으로 나가면 붉은 안개 숲). 이어지는지 보는 시험은 `-- --journey --part=flower_pass --to=red_forest`, 둘째 날을 한 판으로 하는 시험은 `-- --journey --part=red_forest --to=frost_field`(약 10분. 장면이나 싸움이 끝날 때마다 껐다 켬. 싸우는 손이 서툴러, 이 맵에서만 체력이 줄지 않게 하고 대검의 불을 풂)입니다. 넷 다 `run.sh` 에 들어 있습니다.
 - 숲 전체: `godot --path game -- --map=red_forest --both`. 곧장 걸으면 55초, 곁길 셋까지 89초입니다(싸움과 말이 없을 때).
 - 감자를 줍는 길과 늑대굴의 미끼부터: `godot --path game -- --map=red_forest --both --fight=1`. 거미의 숲부터: `--fight=2`.
 - 둘째 저녁부터: `godot --path game -- --map=red_forest --both --from=arrive`. 한 대목부터는 `bowls`(그릇 네 개), `grace`(인사), `legend`(그림자 인형극), `that_night`(그날 밤), `cold`(식은 스튜), `last`(그다음), `morning`(이튿날 아침)입니다. 앞의 싸움과 장면은 한 것으로 칩니다. 시험이 읽는 빠르기로 5분 남짓입니다.
