@@ -15,6 +15,7 @@ boot_splash/show_image=false
 
 Controls="*res://scripts/core/controls.gd"
 Sound="*res://scripts/core/sound.gd"
+Screen="*res://scripts/core/screen.gd"
 
 [display]
 

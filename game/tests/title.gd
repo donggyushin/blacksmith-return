@@ -60,6 +60,20 @@ func _settings(shots: String) -> bool:
 	await _click(track.position + Vector2(-10, 8))
 	if not AudioServer.is_bus_mute(AudioServer.get_bus_index("Effects")):
 		return _wrong("0 인데 효과음이 꺼지지 않음")
+	await _tap(KEY_DOWN)      # 전체 화면은 고른 줄에서 Enter 로, 마우스로, 어디서나 F11 로 바뀝니다
+	await _tap(KEY_ENTER)
+	if not Screen.full() or not panel.visible:
+		return _wrong("전체 화면이 켜지지 않음")
+	if shots != "":
+		await _wait(0.2)
+		get_viewport().get_texture().get_image().save_png(shots.path_join("settings_full.png"))
+	await _click(panel._switch().get_center())
+	if Screen.full():
+		return _wrong("마우스로 전체 화면이 꺼지지 않음")
+	await _tap(KEY_F11)
+	await _tap(KEY_F11)
+	if Screen.full() or not panel.visible:
+		return _wrong("F11 로 전체 화면을 켰다 끄지 못함")
 	await _tap(KEY_ESCAPE)
 	if panel.visible or get_viewport().gui_get_focus_owner() != title._items[1]:
 		return _wrong("Esc 로 닫고 설정 단추로 돌아오지 않음")

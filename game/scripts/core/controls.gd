@@ -19,6 +19,7 @@ const KEYS := {
 	"hint": [KEY_H],         # 퍼즐(나룻배)에서 막혔을 때 한 단계씩 듣는 힌트
 	"restart": [KEY_R],      # 끝 화면에서만 읽으므로 기술 키와 겹쳐도 됩니다
 	"pause": [KEY_ESCAPE],
+	"full": [KEY_F11],       # 전체 화면(core/screen.gd)
 }
 
 const WHEEL := [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]
