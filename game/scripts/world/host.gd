@@ -45,6 +45,8 @@ class Suit:
 	var lag := 0.0         # 켜지기까지 남은 시간
 	var clear := 1.0
 	var gone := false      # 싸우러 나갔거나 무너져 자리에 없음
+	var home := Vector2.INF      # 이야기가 데리고 나가 다른 데 서 있는 것(lend)이 본디 서 있던 자리. INF 면 줄에 서 있습니다
+	var front := Vector2.ZERO    # 그것이 보는 쪽
 	var beat := 0.0        # 빛이 저마다 다르게 일렁이게 하는 수
 	var jolt := 0.0        # 두드려져 잘게 떠는 남은 시간
 	var tone := Color.WHITE      # 언덕의 그늘에 선 것은 조금 어둡습니다
@@ -59,7 +61,7 @@ class Rank:
 
 	func _draw() -> void:
 		for suit in suits:
-			if suit.gone:
+			if suit.gone or suit.home != Vector2.INF:
 				continue
 			var cell: Array = Host._table[suit.kind][suit.way].body
 			var sway := Vector2(roundf(3.0 * sin(suit.jolt * 90.0) * suit.jolt / Host.RING), 0.0) if suit.jolt > 0.0 else Vector2.ZERO
@@ -68,7 +70,7 @@ class Rank:
 	func shine() -> void:
 		for suit in suits:
 			var one: Dictionary = Host._table[suit.kind][suit.way]
-			if suit.gone or suit.eyes <= 0.01:
+			if suit.gone or suit.home != Vector2.INF or suit.eyes <= 0.01:
 				continue
 			var head := suit.at - position + Vector2(0, -156)
 			if one.has("eyes"):
@@ -169,7 +171,33 @@ func take(at: Vector2, kind := "") -> Array[Vector2]:
 		return [at, Vector2.UP]
 	best.gone = true
 	home.queue_redraw()
-	return [best.at, Vector2.from_angle(PI * 0.5 - best.way * TAU / 8.0)]
+	return [best.at, best.front if best.home != Vector2.INF else Vector2.from_angle(PI * 0.5 - best.way * TAU / 8.0)]
+
+
+## at 에 가장 가까운 kind 의 갑옷을 이야기가 데리고 나가, to 에서 front 쪽을 보고 서 있습니다. 여기서는 그리지 않습니다(그리는 것은 actors/husk.gd).
+## 싸움이 그 자리에서 갑옷을 부르면(take) 이것이 나오고, 돌려받은 것의 gone 이 켜집니다. 싸움을 다시 하면(restore) 도로 to 에 서 있습니다.
+func lend(at: Vector2, kind: String, to: Vector2, front: Vector2) -> Suit:
+	var best: Suit
+	for rank in _ranks:
+		for suit in rank.suits:
+			if suit.kind == kind and (best == null or suit.at.distance_squared_to(at) < best.at.distance_squared_to(at)):
+				best = suit
+		rank.queue_redraw()
+	if best.home == Vector2.INF:
+		best.home = best.at
+	best.at = to
+	best.front = front
+	return best
+
+
+## 이야기가 데리고 나간 갑옷까지 모두 줄에 세웁니다(맵을 처음부터 다시 할 때).
+func recall() -> void:
+	for rank in _ranks:
+		for suit in rank.suits:
+			if suit.home != Vector2.INF:
+				suit.at = suit.home
+				suit.home = Vector2.INF
+	restore()
 
 
 ## 꺼낸 갑옷을 모두 제자리에 돌려놓습니다(싸움을 다시 시작할 때).
@@ -185,7 +213,7 @@ func rap(at: Vector2) -> void:
 	var best: Suit
 	for rank in _ranks:
 		for suit in rank.suits:
-			if not suit.gone and (best == null or suit.at.distance_squared_to(at) < best.at.distance_squared_to(at)):
+			if not suit.gone and suit.home == Vector2.INF and (best == null or suit.at.distance_squared_to(at) < best.at.distance_squared_to(at)):
 				best = suit
 	if best:
 		best.jolt = RING
@@ -244,5 +272,5 @@ func _hides(suit: Suit, people: Array[Node2D]) -> bool:
 	for one in people:
 		var off := suit.at - one.position
 		if off.y > 0.0 and off.y < 170.0 and absf(off.x) < 62.0:
-			return true
+			return suit.home == Vector2.INF
 	return false
