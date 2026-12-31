@@ -188,6 +188,7 @@ func _toss() -> void:
 	_log = Sprite2D.new()
 	_log.texture = Figure.sheet("reed", "sit_feed")
 	_log.region_enabled = true
+	_log.material = Figure.plain()
 	_log.region_rect = Rect2(LOG.position + Vector2(LET, ROW) * Figure.CELL, LOG.size)
 	world.people_layer().add_child(_log)
 	var from := Vector2(reed.position.x + hand.x, reed.position.y)

@@ -3,6 +3,7 @@
 // 도트와 어울리게 정해 둔 색만 쓰고, 불꽃은 2px 칸으로 끊습니다. 어두운 굴에서도 빛나도록 둘레의 빛을 받지 않습니다.
 shader_type canvas_item;
 render_mode unshaded;
+#include "res://assets/shaders/sheet.gdshaderinc"
 
 uniform sampler2D noise : repeat_enable, filter_nearest;
 uniform float heat = 0.0;         // 달아오른 정도 0~1. 칼끝부터 손잡이 쪽으로 퍼집니다
@@ -52,7 +53,7 @@ int part(vec4 c) {
 
 void fragment() {
 	vec2 at = floor(UV / TEXTURE_PIXEL_SIZE) + 0.5;
-	int what = outside(at) ? 0 : part(textureLod(TEXTURE, at * TEXTURE_PIXEL_SIZE, 0.0));
+	int what = outside(at) ? 0 : part(sheet(TEXTURE, at * TEXTURE_PIXEL_SIZE, TEXTURE_PIXEL_SIZE));
 	vec2 block = floor((at - cell.xy) / 2.0) * 2.0;      // 불꽃과 얼룩은 2px 칸으로 움직입니다
 	float beat = floor(clock * 14.0) / 14.0;
 	vec4 ink = vec4(0.0);
@@ -88,7 +89,7 @@ void fragment() {
 		for (float k = 2.0; k <= TALL; k += 2.0) {
 			float sway = (texture(noise, vec2(from.y * 0.012 + beat * 0.9, from.x * 0.004)).r - 0.5) * 0.55 * k;
 			vec2 root = from + vec2(floor(sway / 2.0) * 2.0, k);
-			int found = outside(root) ? 0 : part(textureLod(TEXTURE, root * TEXTURE_PIXEL_SIZE, 0.0));
+			int found = outside(root) ? 0 : part(sheet(TEXTURE, root * TEXTURE_PIXEL_SIZE, TEXTURE_PIXEL_SIZE));
 			if (found > 0) {
 				float x = root.x - cell.x;
 				float tongue = texture(noise, vec2(x * 0.021, beat * 0.55 + x * 0.004)).r;

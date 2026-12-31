@@ -3,8 +3,11 @@ extends Node2D
 ## 인물의 그림. assets/characters/<이름>/<동작>.png(칸 256, 발 (128,200). 큰 무기를 든 시트는 CELLS)을 읽습니다.
 ## 그 동작의 시트가 아직 없으면 임시 그림(주인공의 서 있는 그림에 색을 입히고 칼을 그린 것)을 씁니다.
 ## 시트가 그 이름의 자리에 들어오면 코드를 고치지 않아도 바뀝니다.
+##
+## 시트는 들여올 때 빈 자리를 빼고 담아 둡니다(addons/sheets/packer.gd). 그래서 시트를 그리는 Sprite2D 에는 늘 그것을 읽을 줄 아는 재질(plain, 또는 sheet.gdshaderinc 를 쓰는 셰이더)을 입히고, 크기는 whole, 그림은 cut 으로 얻습니다.
 
 const DIR := "res://assets/characters/%s/%s.png"
+const TILE := 16      # 담은 시트의 한 타일(packer.gd, sheet.gdshaderinc 와 같은 값)
 const CELL := 256
 const FOOT := Vector2(128, 200)
 ## 칸이 256 이 아닌 시트. 256 칸을 사방으로 똑같이 넓히거나 자른 것이라 발의 자리는 그만큼 옮겨집니다(tools/art/hero_great_sheets.py, chief_flail_sheets.py, monster_sheets.py, armour_sheets.py).
@@ -17,6 +20,7 @@ const ROWS_4 := ["S", "E", "N"]
 const TINT := {"hero": Color.WHITE, "sword": Color(1.0, 0.45, 0.4), "bow": Color(0.5, 0.95, 0.55), "chief": Color(0.40, 0.70, 0.80)}
 
 const FLASH := "shader_type canvas_item;
+#include \"res://assets/shaders/sheet.gdshaderinc\"
 uniform float flash = 0.0;
 uniform float lit = 0.0;
 uniform vec3 dye = vec3(-1.0, 1.0, 1.0);
@@ -32,21 +36,22 @@ vec3 to_hsv(vec3 c) { vec4 p = mix(vec4(c.bg, -1.0, 2.0 / 3.0), vec4(c.gb, 0.0, 
 vec3 to_rgb(vec3 c) { return c.z * mix(vec3(1.0), clamp(abs(fract(c.xxx + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0), c.y); }
 varying vec4 tint;
 void vertex() { tint = COLOR; }
-void fragment() { if (dye.x >= 0.0) { vec3 hsv = to_hsv(texture(TEXTURE, UV).rgb);
+void fragment() { COLOR = tint * sheet(TEXTURE, UV, TEXTURE_PIXEL_SIZE);
+	if (dye.x >= 0.0) { vec3 hsv = to_hsv(sheet(TEXTURE, UV, TEXTURE_PIXEL_SIZE).rgb);
 		if (hsv.x > 0.472 && hsv.x < 0.695) COLOR.rgb = to_rgb(vec3(fract(hsv.x + dye.x), min(hsv.y * dye.y, 1.0), min(hsv.z * dye.z, 1.0))) * tint.rgb; }
-	if (hoar > 0.0) { vec3 c = texture(TEXTURE, UV).rgb; float hi = max(c.r, max(c.g, c.b)); float grey = dot(c, vec3(0.30, 0.59, 0.11));
+	if (hoar > 0.0) { vec3 c = sheet(TEXTURE, UV, TEXTURE_PIXEL_SIZE).rgb; float hi = max(c.r, max(c.g, c.b)); float grey = dot(c, vec3(0.30, 0.59, 0.11));
 		float eye = step(0.10, c.b - c.r) * step(0.35, grey); float up = pow(clamp((grey - 0.09) / 0.62, 0.0, 1.0), 0.62);
 		float fur = clamp((0.42 - (hi - min(c.r, min(c.g, c.b))) / max(hi, 0.001)) / 0.12, 0.0, 1.0) * clamp((grey - 0.10) / 0.10, 0.0, 1.0);
 		COLOR.rgb = mix(mix(c, mix(vec3(0.30, 0.33, 0.42), vec3(0.96, 0.98, 0.99), up), fur * hoar), mix(vec3(0.78, 0.36, 0.06), vec3(1.0, 0.86, 0.38), up), eye * hoar) * tint.rgb; }
 	if (frost > 0.0) { vec2 at = floor(UV / TEXTURE_PIXEL_SIZE); float up = ground.y - mod(at.y, ground.x); float edge = fract(sin(floor(at.x * 0.34) * 12.99) * 43758.5);
-		float iced = clamp((frost * ground.z * 1.12 - up + 9.0 * edge) / 9.0, 0.0, 1.0); float grey = smoothstep(0.03, 0.40, dot(texture(TEXTURE, UV).rgb, vec3(0.30, 0.59, 0.11)));
+		float iced = clamp((frost * ground.z * 1.12 - up + 9.0 * edge) / 9.0, 0.0, 1.0); float grey = smoothstep(0.03, 0.40, dot(sheet(TEXTURE, UV, TEXTURE_PIXEL_SIZE).rgb, vec3(0.30, 0.59, 0.11)));
 		COLOR.rgb = mix(COLOR.rgb, mix(vec3(0.08, 0.14, 0.32), vec3(1.30, 1.55, 1.80), grey) * tint.rgb, floor(iced * 3.0 + 0.5) / 3.0 * (0.66 + 0.24 * frost)); }
 	COLOR.rgb = COLOR.rgb * (1.0 + 1.6 * flash) + vec3(0.42, 0.36, 0.28) * flash;
-	float rim = (1.0 - texture(TEXTURE, UV + vec2(0.0, -3.0) * TEXTURE_PIXEL_SIZE).a) + 0.4 * (1.0 - texture(TEXTURE, UV + vec2(0.0, -7.0) * TEXTURE_PIXEL_SIZE).a);
+	float rim = (1.0 - sheet(TEXTURE, UV + vec2(0.0, -3.0) * TEXTURE_PIXEL_SIZE, TEXTURE_PIXEL_SIZE).a) + 0.4 * (1.0 - sheet(TEXTURE, UV + vec2(0.0, -7.0) * TEXTURE_PIXEL_SIZE, TEXTURE_PIXEL_SIZE).a);
 	COLOR.rgb = COLOR.rgb * (1.0 + 0.9 * lit * vec3(1.0, 0.55, 0.3)) + vec3(2.4, 1.1, 0.35) * min(rim, 1.0) * lit;
-	if (line && texture(TEXTURE, UV).a < 0.5) {
+	if (line && sheet(TEXTURE, UV, TEXTURE_PIXEL_SIZE).a < 0.5) {
 		float side = dFdx(UV.x) < 0.0 ? -1.0 : 1.0; float body = 0.0; float sunny = 0.0;
-		for (int i = 0; i < 12; i++) { float there = step(0.5, texture(TEXTURE, UV + BESIDE[i] * TEXTURE_PIXEL_SIZE).a);
+		for (int i = 0; i < 12; i++) { float there = step(0.5, sheet(TEXTURE, UV + BESIDE[i] * TEXTURE_PIXEL_SIZE, TEXTURE_PIXEL_SIZE).a);
 			body = max(body, there); if (BESIDE[i].x * side + BESIDE[i].y > 0.5) sunny = max(sunny, there); }
 		COLOR = mix(vec4(0.05, 0.03, 0.06, 0.55), vec4(1.0, 0.96, 0.80, 0.85), sunny) * vec4(1.0, 1.0, 1.0, body * tint.a); }
 	COLOR = vec4(mix(COLOR.rgb, veil.rgb, veil.a), COLOR.a * (1.0 - gone)); }"
@@ -60,6 +65,7 @@ static var _counts := {}
 static var _counting := {}    # 뒤에서 장 수를 세는 중인 시트 → [일의 번호, 센 것]
 static var _pulled := -1       # 장 수를 세려고 그림을 도로 꺼낸 마지막 프레임. 여럿을 함께 읽고 있어도 한 프레임에 하나만 꺼냅니다
 static var _shader: Shader
+static var _plain: ShaderMaterial
 
 var who := "hero"
 ## who 에게 그 동작의 시트가 없을 때 대신 쓸 사람. 맨손 주인공(hero_bare)에게 아직 없는 동작은 칼 든 주인공의 것으로 그립니다.
@@ -111,6 +117,51 @@ static func sheet(who_: String, motion: String) -> Texture2D:
 	return _sheets[path]
 
 
+## 시트를 있는 그대로 그리는 재질. 시트의 한 조각을 따로 그리는 노드에 입힙니다.
+static func plain() -> ShaderMaterial:
+	if _plain == null:
+		_plain = ShaderMaterial.new()
+		_plain.shader = load("res://assets/shaders/sheet.gdshader")
+	return _plain
+
+
+## 담은 시트인지.
+static func _packed(texture: Texture2D) -> bool:
+	return texture.has_meta("filled")
+
+
+## 본디 시트의 크기. 담은 시트는 get_size 가 담은 크기입니다.
+static func whole(texture: Texture2D) -> Vector2i:
+	return Vector2i((texture as PortableCompressedTexture2D).size_override if _packed(texture) else texture.get_size())
+
+
+## 시트에서 area 만큼을 오린 그림. 빈 점에는 엔진이 그림을 들여올 때처럼 가장 가까운 빛깔이 들어 있어, 줄이거나 늘여도 가장자리가 검어지지 않습니다. 그림 카드에서 도로 꺼내므로 매 프레임 부르지 않습니다.
+static func cut(texture: Texture2D, area: Rect2i) -> Image:
+	if not _packed(texture):
+		var image := texture.get_image()
+		if image.is_compressed():
+			image.decompress()
+		return image.get_region(area)
+	var near := area.grow(4).intersection(Rect2i(Vector2i.ZERO, whole(texture)))      # 엔진이 빛깔을 찾아보는 거리
+	var out := unpack(texture, near)
+	out.fix_alpha_edges()
+	return out.get_region(Rect2i(area.position - near.position, area.size))
+
+
+## 담은 시트의 타일을 제자리에 다시 놓은 그림.
+static func unpack(texture: Texture2D, area: Rect2i) -> Image:
+	var image := texture.get_image()
+	if image.is_compressed():
+		image.decompress()
+	var out := Image.create_empty(area.size.x, area.size.y, false, image.get_format())
+	for y in range(area.position.y / TILE, ceili(area.end.y / float(TILE))):
+		for x in range(area.position.x / TILE, ceili(area.end.x / float(TILE))):
+			var mark := image.get_pixel(x, y)
+			if mark.a > 0.0:
+				out.blit_rect(image, Rect2i(Vector2i(mark.r8 | ((mark.g8 & 15) << 8), (mark.g8 >> 4) | (mark.b8 << 4)) * TILE, Vector2i.ONE * TILE), Vector2i(x, y) * TILE - area.position)
+	return out
+
+
 ## 시트를 뒤에서 미리 읽고, 줄마다의 장 수도 뒤에서 세어 둡니다. 다 됐으면 true 이고, 그때까지 매 프레임 부릅니다.
 ## 큰 시트는 처음 쓰는 순간에 읽으면 화면이 멈칫하므로, 장면의 중요한 순간에 처음 쓰는 것은 그 앞의 한가한 때에 읽어 둡니다. 이야기의 표로 움직이는 맵에서는 rehearsal.gd 가 저절로 부릅니다.
 static func warm(who_: String, motion: String) -> bool:
@@ -124,12 +175,15 @@ static func warm(who_: String, motion: String) -> bool:
 	if _counts.has(path):
 		return true
 	if not _counting.has(path):
+		var texture: Texture2D = _sheets[path] if _sheets.has(path) else _ahead[path]
+		if _marked(texture, cell(who_, motion)):
+			_counts[path] = _count(texture, cell(who_, motion))
+			return true
 		if _pulled == Engine.get_process_frames():
 			return false
 		_pulled = Engine.get_process_frames()
-		var image: Image = (_sheets[path] if _sheets.has(path) else _ahead[path]).get_image()
 		var out: Array[int] = []
-		_counting[path] = [WorkerThreadPool.add_task(_tally.bind(image, cell(who_, motion), out)), out]
+		_counting[path] = [WorkerThreadPool.add_task(_tally.bind(cut(texture, Rect2i(Vector2i.ZERO, whole(texture))), cell(who_, motion), out)), out]
 		return false
 	if not WorkerThreadPool.is_task_completed(_counting[path][0]):
 		return false
@@ -172,7 +226,12 @@ static func keep(who_: String, motion: String) -> void:
 ## 미리 읽어 두고 아직 쓰지 않은 시트의 크기(MB). 이미 쓴 것이면 0 입니다.
 static func waiting(who_: String, motion: String) -> float:
 	var one: Texture2D = _ahead.get(DIR % [who_, motion])
-	return one.get_width() * one.get_height() * 4 / 1048576.0 if one else 0.0
+	return weight(one) if one else 0.0
+
+
+## 시트가 그림 메모리에서 차지하는 크기(MB).
+static func weight(texture: Texture2D) -> float:
+	return texture.get_width() * texture.get_height() * 4 / 1048576.0
 
 
 ## 미리 읽어 두었지만 쓰지 않고 지나간 시트를 놓아 줍니다.
@@ -195,16 +254,13 @@ static func forget() -> void:
 
 static func frames(who_: String, motion: String) -> int:
 	var texture := sheet(who_, motion)
-	return int(texture.get_width() / float(cell(who_, motion))) if texture else 0
+	return int(whole(texture).x / float(cell(who_, motion))) if texture else 0
 
 
 ## 남쪽을 보고 선 첫 장에서 잰 [키, 너비]. 이름표와 말풍선의 높이, 발밑의 그림자에 씁니다.
 static func body(who_: String) -> Array:
 	var side := cell(who_)
-	var image := sheet(who_, "idle").get_image().get_region(Rect2i(0, 0, side, side))
-	if image.is_compressed():
-		image.decompress()
-	var box := image.get_used_rect()
+	var box := cut(sheet(who_, "idle"), Rect2i(0, 0, side, side)).get_used_rect()
 	return [FOOT.y + (side - CELL) * 0.5 - box.position.y, box.size.x]
 
 
@@ -252,8 +308,16 @@ func gait(facing: Vector2, run_lap: float, walk_lap: float) -> Array:
 
 static func _count(texture: Texture2D, side: int) -> Array[int]:
 	var out: Array[int] = []
-	_tally(texture.get_image(), side, out)
+	if _marked(texture, side):
+		_tally(texture.get_meta("filled"), side / TILE, out)
+	else:
+		_tally(cut(texture, Rect2i(Vector2i.ZERO, whole(texture))), side, out)
 	return out
+
+
+## 그려진 타일의 표만 보고 장 수를 셀 수 있는지. 그러면 그림을 도로 꺼내지 않습니다.
+static func _marked(texture: Texture2D, side: int) -> bool:
+	return _packed(texture) and side % TILE == 0
 
 
 ## 줄마다 그려진 장 수를 out 에 적습니다. 뒤에서도 돕니다(warm).
@@ -267,7 +331,7 @@ static func _tally(image: Image, side: int, out: Array[int]) -> void:
 
 
 static func _full(texture: Texture2D, side: int) -> bool:
-	return texture.get_height() >= ROWS_ALL.size() * side
+	return whole(texture).y >= ROWS_ALL.size() * side
 
 
 func flash(amount: float) -> void:
@@ -327,12 +391,14 @@ func flipped() -> bool:
 func mirror(other: Sprite2D) -> void:
 	for id: String in ["texture", "region_enabled", "region_rect", "centered", "offset", "flip_h", "position", "rotation", "scale"]:
 		other.set(id, _sprite.get(id))
+	if other.material == null or other.material == _plain:
+		other.material = plain() if _packed(_sprite.texture) else null
 
 
 ## 지금 그린 모습을 그대로 베낀 그림 하나. 빠르게 지나간 자리에 남기는 잔상입니다.
 func ghost() -> Sprite2D:
 	var out: Sprite2D = _sprite.duplicate()
-	out.material = null
+	out.material = plain()
 	return out
 
 
@@ -356,7 +422,7 @@ func show_frame(motion: String, frame: int, facing: Vector2) -> void:
 		_sprite.region_enabled = true
 		var side := cell(_whose(motion), motion)
 		var pick := _row(facing, _full(texture, side))
-		var columns := int(texture.get_width() / float(side))
+		var columns := int(whole(texture).x / float(side))
 		shown = [motion, pick[0], clampi(frame, 0, columns - 1)]
 		_sprite.region_rect = Rect2(shown[2] * side, shown[1] * side, side, side)
 		_sprite.flip_h = pick[1]

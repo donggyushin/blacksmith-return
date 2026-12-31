@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://assets/shaders/sheet.gdshaderinc"
 // 거울 못에 비친 사람과, 물에 뜬 낙엽 뗏목(world/mirror.gd). 물이 있는 자리에만 보입니다.
 
 uniform sampler2D mask : filter_linear;
@@ -19,7 +20,7 @@ void fragment() {
 		float row = floor(at.y / 2.0);
 		float t = floor(TIME * 10.0) / 10.0;
 		float sway = 1.7 * sin(row * 0.55 + t * 1.3) + 1.1 * sin(row * 0.21 - t * 0.8);
-		vec4 color = texture(TEXTURE, UV + vec2(floor(sway + 0.5), 0.0) * TEXTURE_PIXEL_SIZE);
+		vec4 color = sheet(TEXTURE, UV + vec2(floor(sway + 0.5), 0.0) * TEXTURE_PIXEL_SIZE, TEXTURE_PIXEL_SIZE);
 		COLOR = vec4(color.rgb * vec3(0.66, 0.72, 0.82) + vec3(0.07, 0.10, 0.12), color.a * deep * tint.a);
 	} else {
 		COLOR.a *= deep;
