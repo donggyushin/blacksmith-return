@@ -85,6 +85,8 @@ func setup(ids: Array) -> void:
 	world.guest = mate_of("reed") if mate_of("reed") else mates[0]
 	if not world._data.get("fights", []).is_empty():
 		for mate in mates:
+			_cold.append([mate.id, "run"])      # 셋이 함께 걷기 시작하는 순간에 한꺼번에 읽으면 그 한 장이 50ms 를 넘습니다
+		for mate in mates:
 			for motion: String in mate.motions():
 				_cold.append([mate.id, motion])
 

@@ -103,6 +103,7 @@ static func column(at: Vector2, half_width: float, tall: float) -> Flame:
 
 
 ## 비스듬한 바닥에 맞게 납작한 빛. wide 는 화면에서의 폭입니다.
+## 굴이 아닌 맵에서 둘레를 비추는 빛은 이것 말고 world.glows.lamp 로 만듭니다(까닭은 glows.gd).
 static func light(wide: float, power_: float, color: Color) -> PointLight2D:
 	if _pool == null:
 		var fade := Gradient.new()

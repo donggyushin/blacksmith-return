@@ -12,6 +12,7 @@ const HUG := [0, 11, 7, 8, 10, 12, 12, 8]      # 꾸러미를 안고 서 있을 
 const HUG_LAP := 118.0      # 안고 걷는 그림(carry.png)의 한 바퀴에 가는 거리와, 그 빠르기(달릴 때의 몫)
 const HUG_PACE := 0.68
 const WEAPONS := {"sword": [Rules.SWORD, "hero"], "great": [Rules.GREATSWORD, "hero_great"]}      # 무기마다의 공격표와 그림
+const HEAVY := {"great": ["roll", "down"]}      # 달리기와 공격 말고도 미리 읽어 둘 동작(_rehearse). 처음 쓰는 순간에 읽으면 그 한 장이 30ms 를 넘는 것만 적습니다
 
 var blows := Rules.SWORD    # 든 무기의 공격표. wield 로 바꿉니다
 var stage := 0          # 지금(또는 방금) 친 단, 0 부터
@@ -36,6 +37,10 @@ var heat := 0.0
 ## 불을 푼 뒤 불타는 대검으로 싸울 남은 시간.
 var ablaze := 0.0
 var _hot := HotBlade.new()      # 달아오른 칼날의 그림
+var _known := ""          # 그림을 미리 읽고 있는 무기
+var _wanted: Array = []   # 그 무기의 미리 읽을 그림(_moves)과, 그 가운데 아직 읽지 않은 것
+var _cold: Array = []
+static var _reading := []      # 지금 뒤에서 읽는 것. 바꿔 들거나 맵이 바뀌어도 마저 받습니다. 맡겨 놓고 받지 않으면 그 그림이 메모리에 그대로 남습니다
 ## 지닌 무기의 이름(sword 칼, great 불의 대검). 우두머리의 방에서 칼을 되찾으면 둘이 되고, 그때부터 바꿔 들 수 있습니다.
 var owned: Array[String] = []
 ## 지금 든 무기. 맨손이면 "" 입니다.
@@ -107,6 +112,42 @@ func cool() -> void:
 	_hot.posing = 0
 
 
+## 든 무기의 달리기와 공격 그림을 뒤에서 하나씩 미리 읽습니다(싸움이 있는 맵에서만). 대검은 시트 하나가 메모리에서 55~74MB 라, 처음 휘두르는 순간에 읽으면 그 한 장이 30~50ms 걸립니다.
+## 자리를 많이 차지하므로 들지 않은 무기의 것은 읽지 않고, 바꿔 들거나 맵을 떠나면 읽어 두고 쓰지 않은 것을 놓아 줍니다. 한 번 쓴 것은 예전처럼 남습니다.
+func _rehearse() -> void:
+	if _known != held:
+		_let_go()
+		_known = held
+		if held != "" and not world._data.get("fights", []).is_empty():
+			_wanted = _moves(held)
+			_cold = _wanted.duplicate()
+	if _reading.is_empty() and not _cold.is_empty():
+		_reading = _cold.pop_front()
+	if _reading.is_empty() or not (Figure.warm(_reading[0], _reading[1]) if _reading[2] else Figure.fetch(_reading[0], _reading[1])):
+		return
+	if _reading not in _wanted:      # 읽는 사이에 바꿔 들었거나 맵이 바뀌었습니다
+		Figure.drop(_reading[0], _reading[1])
+	_reading = []
+
+
+func _let_go() -> void:
+	for one: Array in _wanted:
+		Figure.drop(one[0], one[1])
+	_wanted = []
+	_cold = []
+	_known = ""
+
+
+## 미리 읽을 그림 [시트, 동작, 줄마다의 장 수도 셀지]. 쓰일 차례이고, 맵이 열리면 먼저 달립니다. 공격은 장 수를 쓰지 않아, 그것을 세려고 그림을 도로 꺼내지 않습니다.
+static func _moves(id: String) -> Array:
+	var who: String = WEAPONS[id][1]
+	return [[who, "run", true]] + WEAPONS[id][0].map(func(now: Dictionary) -> Array: return [who, now.motion, false]) + HEAVY.get(id, []).map(func(motion: String) -> Array: return [who, motion, true])
+
+
+func _exit_tree() -> void:
+	_let_go()
+
+
 ## 무기를 얻었습니다.
 func own(id: String) -> void:
 	if not owned.has(id):
@@ -171,6 +212,7 @@ func hold_attack() -> void:
 
 func step(dt: float, move: Vector2, aim: Vector2) -> void:
 	step_body(dt)
+	_rehearse()
 	safe = maxf(0.0, safe - dt)
 	_roll_wait = maxf(0.0, _roll_wait - dt)
 	_grace = maxf(0.0, _grace - dt)

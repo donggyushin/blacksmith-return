@@ -109,16 +109,9 @@ static func warm(who_: String, motion: String) -> bool:
 	if not ResourceLoader.exists(path):
 		return true
 	if not ready(who_, motion):
-		match ResourceLoader.load_threaded_get_status(path):
-			ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:      # 아직 맡기지 않았습니다
-				ResourceLoader.load_threaded_request(path)
-				return false
-			ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-				return false
-			ResourceLoader.THREAD_LOAD_FAILED:                # 쓰는 순간에 예전처럼 읽습니다
-				return true
-		_ahead[path] = ResourceLoader.load_threaded_get(path)
-		return _counts.has(path)      # 그림을 도로 꺼내는 데도 몇 ms 가 걸려, 장 수는 다음 장부터 셉니다
+		if not fetch(who_, motion):
+			return false
+		return _counts.has(path) or not ready(who_, motion)      # 그림을 도로 꺼내는 데도 몇 ms 가 걸려, 장 수는 다음 장부터 셉니다
 	if _counts.has(path):
 		return true
 	if not _counting.has(path):
@@ -134,6 +127,23 @@ static func warm(who_: String, motion: String) -> bool:
 	WorkerThreadPool.wait_for_task_completion(_counting[path][0])
 	_counts[path] = _counting[path][1]
 	_counting.erase(path)
+	return true
+
+
+## 시트를 뒤에서 미리 읽기만 합니다. 줄마다의 장 수(row_frames)를 쓰지 않는 동작(주인공의 공격)은 warm 대신 이것으로 충분합니다. 다 됐으면 true 이고, 그때까지 매 프레임 부릅니다.
+static func fetch(who_: String, motion: String) -> bool:
+	var path := DIR % [who_, motion]
+	if ready(who_, motion) or not ResourceLoader.exists(path):
+		return true
+	match ResourceLoader.load_threaded_get_status(path):
+		ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:      # 아직 맡기지 않았습니다
+			ResourceLoader.load_threaded_request(path)
+			return false
+		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return false
+		ResourceLoader.THREAD_LOAD_FAILED:                # 쓰는 순간에 예전처럼 읽습니다
+			return true
+	_ahead[path] = ResourceLoader.load_threaded_get(path)
 	return true
 
 
