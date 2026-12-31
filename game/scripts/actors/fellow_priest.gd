@@ -11,6 +11,8 @@ const CRIES := {      # 모두 초안
 	"thanks": ["고, 고맙습니다!"],
 	"seized": ["으아아! 끌려가요!"],
 	"webbed": ["으악, 모, 못 움직이겠어요!"],
+	"excuse": ["시, 실례합니다……! 장작 좀 넣겠습니다!", "자, 잠시만요. 지나가겠습니다……!", "조, 조금만 비켜 주십시오……!"],      # 불을 쬐는 갑옷들 사이로 장작을 넣을 때
+	"spill": ["아앗, 장작이!"],      # 장작을 안고 가다 달아날 때
 }
 const HAND := 104.0      # 약병이 손을 떠나는 높이
 const CHEST := 70.0
@@ -19,6 +21,9 @@ const PANIC := {"start": 3, "fps": 10.0}      # 달아나는 그림(panic)은 �
 var _scared := 0.0
 var _dash_t := 0.0       # 달아나기 시작한 뒤의 시간
 var _whom: Node2D        # 약병을 받을 사람
+var _pile := Vector2.INF      # 불을 지키는 싸움에서 장작을 가지러 갈 더미
+var _laden := false      # 장작을 안고 있는지
+var _bundle: Sprite2D    # 안은 장작의 그림
 
 
 func place(at: Vector2, face: Vector2) -> void:
@@ -26,6 +31,8 @@ func place(at: Vector2, face: Vector2) -> void:
 	_again = rules.first
 	_scared = 0.0
 	_whom = null
+	_pile = Vector2.INF
+	_carry(false)
 
 
 func _lines(key: String) -> Array:
@@ -42,6 +49,12 @@ func _plan(dt: float) -> Array:
 		_scared = rules.calm
 	if _scared > 0.0:
 		_dash_t += dt
+		if _laden:
+			_carry(false)
+			world.dust(position, 6)
+			Sound.play("fall", -10.0)
+			world.party.shout(self, "spill", CRIES.spill, 9.0)
+		_pile = Vector2.INF
 		return _run_away(dt)
 	var hurt := _to_raise()
 	if hurt != null:
@@ -59,7 +72,45 @@ func _plan(dt: float) -> Array:
 			_begin("toss")
 			world.party.shout(self, "toss", CRIES.toss, 4.0)
 			return STILL
+	if world.hearth != null and world.hearth.on():
+		return _errand(dt)
 	return _roam(dt, float(rules.speed) * 0.8)
+
+
+## 불 당번. 구석의 장작 더미에서 한 아름 안고 와 화로에 넣습니다(world/hearth.gd). 적이 붙으면 떨어뜨리고 달아나므로, 지켜 줘야 불이 이어집니다.
+func _errand(dt: float) -> Array:
+	var hearth := world.hearth
+	if _laden:
+		var stove := hearth.stoke_spot(position)
+		if position.distance_to(stove) < 16.0:
+			facing = (hearth.at - position).normalized()
+			_begin("stoke")
+			if hearth.guests() > 0:
+				world.party.shout(self, "excuse", CRIES.excuse, 7.0)
+			return STILL
+		return [_toward(stove, dt), float(rules.speed) * float(rules.laden)]
+	if _pile == Vector2.INF:
+		_pile = hearth.pile(position)
+		if _pile == Vector2.INF:
+			return _roam(dt, float(rules.speed) * 0.8)
+	var spot := _pile + Rules.screen(Rules.ground(hearth.at - _pile).normalized()) * 66.0
+	if position.distance_to(spot) < 16.0:
+		facing = (_pile - position).normalized()
+		_begin("gather")
+		return STILL
+	return [_toward(spot, dt), rules.speed]
+
+
+func _carry(on: bool) -> void:
+	_laden = on
+	if _bundle == null:
+		if not on:
+			return
+		_bundle = Sprite2D.new()
+		_bundle.texture = load("res://assets/props/firewood.png")
+		_bundle.scale = Vector2.ONE * 0.56
+		add_child(_bundle)
+	_bundle.visible = on
 
 
 ## 저를 노리는 적이 가까이 다가왔는지.
@@ -143,6 +194,20 @@ func _act(dt: float) -> void:
 				world.glow(mate.position)
 				Sound.play("potion", -9.0)
 				_free()
+		"gather", "stoke":
+			if world.hearth == null or not world.hearth.on() or _menaced():
+				_free()
+				return
+			if t < float(rules[mode]):
+				return
+			if mode == "gather":
+				_carry(true)
+				_pile = Vector2.INF
+				Sound.play("roll", -13.0, 0.2)
+			else:
+				_carry(false)
+				world.hearth.log_on()
+			_free()
 		_:
 			super(dt)
 
@@ -167,11 +232,17 @@ func _show() -> void:
 		var count := maxi(figure.row_frames("panic", facing), PANIC.start + 1)
 		var shot := int(_dash_t * PANIC.fps)
 		figure.show_frame("panic", shot if shot < PANIC.start else PANIC.start + (shot - PANIC.start) % (count - PANIC.start), facing)
+	if _laden:      # 두 팔에 안은 장작. 뒤를 보고 있으면 몸에 가립니다
+		_bundle.position = Vector2(facing.x * 18.0, -78.0 + facing.y * 5.0)
+		_bundle.show_behind_parent = facing.y < -0.3
+		_bundle.modulate = figure.modulate
 
 
 func _show_act() -> void:
 	if mode == "toss":
 		_swing("toss", [rules.windup, 0.05, float(rules.back) * 0.5, float(rules.back) * 0.5])
+	elif mode in ["gather", "stoke"]:      # 허리를 굽혀 줍거나 넣습니다
+		_shot("bless", "raise", sin(minf(t / float(rules[mode]), 1.0) * PI))
 	elif t < 0.3:
 		_shot("bless", "raise", t / 0.3)
 	else:

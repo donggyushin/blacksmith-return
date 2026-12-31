@@ -589,6 +589,7 @@ func _fight(_dt: float) -> Vector2:
 			worth -= 400.0
 		if foe is Beast and (foe as Beast).gap > 0.0:      # 틈이 난 괴물부터 벱니다
 			worth -= 260.0
+		worth += _taste(foe)
 		if worth < least:
 			least = worth
 			target = foe
@@ -596,7 +597,7 @@ func _fight(_dt: float) -> Vector2:
 		return _wait_way()
 	var to := target.position - hero.position
 	var reach := 104.0 if hero.held == "sword" else 170.0
-	if hero.can_release() and Rules.span(to) < Rules.HEAT.reach:
+	if hero.can_release() and _may_burn() and Rules.span(to) < Rules.HEAT.reach:
 		hero.press("skill_1")
 	if Rules.span(to) < reach:
 		if _tap <= 0.0 and not _coming(hero.position):
@@ -612,6 +613,16 @@ func _fight(_dt: float) -> Vector2:
 
 ## 봇이 지금 치러 갈 적인지. 넷이 함께 싸우는 시험(allies.gd)이 멀리서 맴도는 늑대를 뺍니다.
 func _wants(_foe: Bandit) -> bool:
+	return true
+
+
+## 봇이 칠 적을 고를 때 foe 를 이만큼 더 먼 것으로 칩니다. 불을 지키는 시험(vigil.gd)이 불가의 갑옷부터 치게 합니다.
+func _taste(_foe: Bandit) -> float:
+	return 0.0
+
+
+## 대검의 불을 지금 풀어도 되는지. 불을 지키는 시험은 화로 곁에서만 풉니다.
+func _may_burn() -> bool:
 	return true
 
 

@@ -410,7 +410,7 @@ SUN = [[4716, 1506, 150], [5250, 1290, 120], [4540, 1330, 110], [5480, 1530, 130
 BREEZE = [{"kind": "leaf", "in": [0, 0, W, H]}, {"kind": "shine", "in": [3500, 2300, 2000, 1500]}, {"kind": "snag", "in": [4000, 820, 1960, 1200], "sun": SUN}, {"kind": "sky", "in": [1600, 0, 2340, 1240]}]
 # 카메라가 비켜 보는 자리(fight.gd 의 _look_around): 골짜기를 내려다보는 턱, 못의 남쪽 물가와 북쪽 물가, 야영지
 GAZE = [[1620, 4060, 1000, 330, -40, -250, 0.86], [3640, 3230, 1750, 420, 0, -290, 0.86], [3560, 2520, 1900, 330, 0, 130, 0.92], [2150, 1250, 1100, 520, 0, -130, 0.94]]
-EXITS = [{"at": [1200, 140], "near": 90, "to": "", "after": "morning", "unmade": "(셋째 날의 길은 아직 만드는 중입니다)"}]
+EXITS = [{"at": [1200, 140], "near": 90, "to": "frost_field", "after": "morning"}]
 POOL = [3680, 2760, 1680, 560]                         # 거울 못을 담는 네모(짝수로)
 DATA = {"vista": VISTA, "hours": HOURS, "breeze": BREEZE, "music": ["midvinter", -12.0, 8.0], "start": [5300, 5420], "face": [0, -1], "great": True, "party": ["reed", "elf", "priest"], "route": ROUTE, "side": SIDE, "gaze": GAZE, "fights": [], "items": [], "camps": CAMPS, "exits": EXITS,
         "mirror": {"in": POOL, "mask": f"{NAME}_mirror.png", "rafts": 3}, "mist": {"thick": 0.42, "lie": f"{NAME}_lie.png"}, "later": LATER}

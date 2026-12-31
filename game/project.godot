@@ -7,6 +7,7 @@ config/use_custom_user_dir=true
 config/custom_user_dir_name="blacksmith-return"
 run/main_scene="res://scenes/title.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
+config/icon="res://assets/icon.png"
 boot_splash/bg_color=Color(0.05, 0.04, 0.04, 1)
 boot_splash/show_image=false
 
@@ -14,6 +15,7 @@ boot_splash/show_image=false
 
 Controls="*res://scripts/core/controls.gd"
 Sound="*res://scripts/core/sound.gd"
+Screen="*res://scripts/core/screen.gd"
 
 [display]
 
