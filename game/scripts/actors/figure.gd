@@ -180,6 +180,19 @@ static func drop(who_: String, motion: String) -> void:
 	_ahead.erase(DIR % [who_, motion])
 
 
+## 다 쓴 시트를 놓아 줍니다. 아직 그 그림으로 서 있는 사람이 있으면 그 사람이 붙잡고 있어, 다시 불러도 파일을 새로 읽지 않습니다.
+static func let_go(who_: String, motion: String) -> void:
+	_sheets.erase(DIR % [who_, motion])
+	drop(who_, motion)
+
+
+## 맵을 떠나며 모두 놓아 줍니다(fight.gd). 다음 맵에 나오는 사람의 것은 그 맵이 열리는 어둠 속에서 다시 읽습니다.
+## 놓지 않으면, 처음부터 이어서 하는 사람에게는 지나온 모든 맵의 시트가 쌓입니다. 시트를 모두 펼치면 6GB 라 메모리가 모자라는 PC 에서는 게임이 멈춥니다.
+static func forget() -> void:
+	_sheets.clear()
+	_ahead.clear()
+
+
 static func frames(who_: String, motion: String) -> int:
 	var texture := sheet(who_, motion)
 	return int(texture.get_width() / float(cell(who_, motion))) if texture else 0
