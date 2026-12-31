@@ -248,8 +248,7 @@ SUNRISE = [
     {"dark": [1, 0.35], "music": "", "wait": 0.5, "firm": True},
     {"bare": False, "camp": COLD, "motion": {"reed": "", "elf": "", "priest": ""}, "put": {"hero": by(150, 66, -1, -0.2), "reed": by(46, 176, -1, -0.6), "elf": by(248, -44, -1, 0), "priest": by(222, 146, -1, -0.4)}, "hour": ["frost", 0], "do": "beaten", "loop": {"march": ["armour_march", -15.0], "wind": ["wind_hush", -15.0]}, "view": by(-40, -84, 1.08, 0), "wait": 0.4, "firm": True},
     {"dark": [0, 0.5], "wait": 1.1, "firm": True},
-    {"do": "kneel"},                                   # 대장이 도끼에 기대어 무릎을 꿇습니다. 그래도 갑옷들은 멈추지 않고 불로 걸어옵니다
-    {"wait": 0.4, "firm": True},
+    {"wait": 1.0, "firm": True},                       # 대장은 싸움의 끝에서 꿇은 그대로입니다. 그래도 갑옷들은 멈추지 않고 불로 걸어옵니다
     {"view": by(-40, -56, 0.8, 3.0), "wait": 3.0, "firm": True},      # 물러나면, 벽의 틈마다 갑옷들이 아직도 걸어 들어오고 있습니다
     {"music": [*SONG, 0.05], "do": "song", "hour": ["first", 6.0], "loop": {"march": ["armour_march", -24.0]}, "view": [*GLASS, 0]},      # 캄캄한 색유리
     {"do": "beat 2.2"},

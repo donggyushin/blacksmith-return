@@ -247,7 +247,6 @@ func act(what: String, run: int) -> bool:
 		"breach": _breach()
 		"summon": return await _summon(run)
 		"beaten": _beaten()
-		"kneel": return await _kneel(run)
 		"song": _hear()
 		"glass": later().tween_property(_dawn, "pane", 1.0, 4.4)
 		"spill": _spill()
@@ -983,19 +982,21 @@ func _wheel(one: Husk, ways: Array, run: int) -> bool:
 
 # --- 11. 해돋이 ---
 
-## 마지막 싸움이 끝난 자리. 대장이 불 앞에 버티고 서 있고, 벽의 틈마다 갑옷들이 아직도 걸어 들어옵니다.
+## 마지막 싸움이 끝난 자리. 대장은 싸움에서 진 그대로 도끼에 기대어 무릎을 꿇고 있고, 벽의 틈마다 갑옷들이 아직도 걸어 들어옵니다.
 func _beaten() -> void:
 	_dim = EMBER
 	_suit = null
 	_guest.visible = false
+	for foe: Bandit in world.foes.duplicate():      # 싸움이 남긴 것은 치우고, 장면의 갑옷들이 대신 섭니다
+		world.remove(foe)
 	_chief.position = Fight._point(_rules.knees)
 	_chief.facing = EAST
 	_chief.halt()
 	_chief.modulate = Color.WHITE
 	_chief.visible = true
-	_chief.lit = EYES
-	_chief.pose("kneel", 0)
-	_gather(9.0)
+	_chief.lit = EYES * 0.55
+	_chief.pose("kneel", 7)
+	_gather(7.9)
 
 
 ## 갑옷들이 sec 초 뒤에 제자리에 닿도록 놓고 걸립니다. 아직 틈을 들어서지 않았을 것은 그때까지 감춰 둡니다.
@@ -1015,22 +1016,6 @@ func _gather(sec: float) -> void:
 			later(one).tween_callback(func() -> void:
 				one.visible = true
 				one.walk(stop, TRUDGE)).set_delay(sec - room / TRUDGE)
-
-
-## 대장이 비틀, 도끼에 기대어 무릎을 꿇습니다.
-func _kneel(run: int) -> bool:
-	for row: Array in [[0, 0.5], [1, 0.16], [2, 0.14], [3, 0.12], [4, 0.14], [5, 0.12], [6, 0.12], [7, 0.4]]:
-		_chief.pose("kneel", row[0])
-		if row[0] == 1:
-			Sound.play("armour_creak", -3.0, 0.0)
-		elif row[0] == 3:
-			Sound.play("chief_kneel", -1.0, 0.0)
-			world.shake(9.0)
-			world.dust(_chief.position + Vector2(20, 0), 10)
-			later().tween_property(_chief, "lit", EYES * 0.55, 1.2)
-		if not await town.wait(row[1], run, true):
-			return false
-	return true
 
 
 ## 곡이 시작됩니다. 보이지 않는 사이에 들판의 줄을 다시 채워, 모두 불을 바라보고 서 있게 합니다.
