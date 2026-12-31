@@ -6,9 +6,12 @@ extends "res://tests/allies.gd"
 ##   mix 는 칼로 싸우다가 불이 작아지면 대검으로 바꿔 들고, 불을 살리고 나면 도로 칼을 드는 사람입니다. sword 는 끝까지 칼만 드는 사람입니다.
 ##   --alone 은 동료 없이 혼자, --how=guard 는 불가에만 붙어 있는 사람, --how=chase 는 불을 보지 않고 가까운 것부터 때려잡는 사람입니다.
 ##   --trace 는 5초마다 온기와 갑옷들의 상태를 적습니다.
+##   --part=stray    벽 바깥으로 밀려난 갑옷이 모서리에 걸리지 않고 스스로 돌아오는지, 두 틈의 바깥에 세워 봅니다. --box=x0,y0,x1,y1,간격 은 다른 자리입니다.
 ##   --film=fight --every=0.5 --sec=60 --shots=폴더    봇이 싸우는 것을 찍습니다. --go=x,y;x,y 를 더하면 싸우지 않고 그 자리들을 차례로 걸으며 찍고(카메라 보기), --on=20 이면 이긴 뒤의 장면을 말을 넘기며 20초 더 찍습니다.
 ##   "--set=steal:0.04;most:6;armour_shield.hp:260"    파일을 고치지 않고 Rules.HEARTH 와 ARMOUR 의 값을 바꿔 잽니다. --come=<JSON> 은 갑옷이 들어오는 차례를 바꿉니다.
 ## 밤이 장면과 싸움으로 차례차례 이어지는지, 쓰러지면 그 싸움부터 다시 하는지는 tests/frost.gd(--part=night)가 봅니다.
+
+const INSIDE := Vector2(3500, 2560)      # 마당에서 뛰어드는 문 안쪽
 
 var _bout := 1           # 지금 보는 싸움(--fight)
 var _how := ""
@@ -21,6 +24,7 @@ var _spent := {}         # 봇이 무엇을 하며 시간을 썼는지: 일 → 
 var _chore := ""
 var _go: Array[Vector2] = []      # 싸우지 않고 걸어 볼 자리들(--go)
 var _on := 0.0           # 이긴 뒤에도 더 찍을 시간(--on)
+var _boxes := [[3400, 1460, 4480, 1530, 60], [4220, 1520, 4340, 1520, 20], [2390, 1800, 2460, 2700, 60]]      # 갑옷을 세워 볼 자리(--box): 왼쪽 위, 오른쪽 아래, 간격
 
 
 func _ready() -> void:
@@ -46,6 +50,8 @@ func _ready() -> void:
 				_go.append(Vector2(float(pair.get_slice(",", 0)), float(pair.get_slice(",", 1))))
 		elif arg.begins_with("--on="):
 			_on = float(arg.trim_prefix("--on="))
+		elif arg.begins_with("--box="):
+			_boxes = [Array(arg.trim_prefix("--box=").split(",")).map(func(s: String) -> int: return int(s))]
 		elif arg.begins_with("--come="):
 			world._data.fights[_bout].hearth.come = JSON.parse_string(arg.trim_prefix("--come="))
 		elif arg.begins_with("--set="):
@@ -100,6 +106,11 @@ func _fight(dt: float) -> Vector2:
 		if (hero.held == "sword" and fire.warmth < 0.42) or (hero.held == "great" and fire.warmth > 0.6 and hero.ablaze <= 0.0 and not hero.can_release()):
 			_tap = 0.3
 			hero.press("swap")
+	if fire._call > 0.8 and hero.alive():      # 마당에서는 리드가 부르면 문으로 뛰어듭니다. 외침을 듣고 돌아서기까지가 0.8초입니다
+		_heed()
+		if not _in_danger(hero.position, 4.0) and hero.state != "bound":
+			_spend("안으로", dt)
+			return _safe_way(INSIDE)
 	if _how == "" and fire.on() and hero.alive() and not fire.frozen():
 		_heed()
 		if not _in_danger(hero.position, 4.0) and hero.state != "bound":
@@ -297,7 +308,7 @@ func _finish(_index := 0, sec := 240.0) -> bool:
 			next += _every if _every > 0.0 else 5.0
 			print("  %5.1f초  온기 %.2f(둘레 %d)  모루 %d %s  %s" % [world.clock - from, world.hearth.warmth, world.hearth.reach(), world.hero.hp,
 				" ".join(world.party.mates.map(func(m: Fellow) -> String: return "%s %d%s" % [NAMES[m.id], m.hp, "(" + m.mode + ")" if m.mode != "" else ""])),
-				" ".join(world.hearth.armours().map(func(foe: Armour) -> String: return "%s:%s:%d@%d" % [foe.kind.trim_prefix("armour_"), foe.state, foe.hp, Rules.span(foe.position - world.hearth.at)]))])
+				" ".join(world.hearth.armours().map(func(foe: Armour) -> String: return "%s:%s:%d@%d(%d,%d)" % [foe.kind.trim_prefix("armour_"), foe.state, foe.hp, Rules.span(foe.position - world.hearth.at), foe.position.x, foe.position.y]))])
 			print("         봇 %s %s %s 추위 %.2f" % [_chore, world.hero.position.round(), world.hero.state, world.hearth.frost.much(world.hero)])
 	_mind = Callable()
 	_move = Vector2.ZERO
@@ -361,6 +372,52 @@ func _part_measure() -> void:
 		if _slip == 0.0 and not _alone and _how == "":
 			_check("다 읽고 피하는 봇은 한 대도 맞지 않는다", hits.max() == 0)
 			_check("다 읽고 피하는 봇이 불도 지켜 낸다", out + fell < _tries)
+
+
+## 맞아서 틈 밖으로 날아간 갑옷이 돌아오지 못하면, 마지막 하나가 남은 채 불이 꺼질 때까지 싸움이 끝나지 않습니다.
+func _part_stray() -> void:
+	await _face("sword")
+	_only([])
+	var fire := world.hearth
+	fire._due = [[1000.0, "armour_shield", 0]]      # 올 것이 남아 있어야 이긴 것으로 넘어가지 않습니다
+	for foe in world.foes.duplicate():
+		world.remove(foe)
+	var spots: Array[Vector2] = []
+	for box: Array in _boxes:
+		for y in range(box[1], box[3] + 1, box[4]):
+			for x in range(box[0], box[2] + 1, box[4]):
+				if world.settle(Vector2(x, y)).distance_to(Vector2(x, y)) < 6.0:
+					spots.append(Vector2(x, y))
+	var stuck: Array[String] = []
+	var count := spots.size()
+	var late := 0.0
+	while not spots.is_empty():
+		var out := {}      # 아직 불가에 닿지 못한 갑옷 → 세운 자리
+		for i in mini(12, spots.size()):
+			var spot: Vector2 = spots.pop_at(i * 41 % spots.size())      # 서로 밀지 않게 떨어진 자리부터 고릅니다
+			var foe := world.join("armour_spear" if i % 2 == 1 else "armour_shield", spot) as Armour
+			foe.awake = true
+			foe.bout = world.fight
+			foe.number = world.foes.size()
+			out[foe] = spot
+		var from := world.clock
+		while not out.is_empty() and world.clock - from < 40.0:
+			fire.warmth = 1.0
+			fire._t = 0.0
+			world.hero.hp = Rules.HERO.hp
+			world.hero.position = Vector2(4300, 2600)
+			await _frames(1)
+			for foe: Armour in out.keys():
+				if Rules.span(foe.position - fire.at) < fire.reach():
+					late = maxf(late, world.clock - from)
+					out.erase(foe)
+					world.remove(foe)
+		for foe: Armour in out:
+			stuck.append("%s→%s" % [out[foe], foe.position.round()])
+			world.remove(foe)
+		await _frames(2)
+	print("  세워 본 자리 %d, 가장 늦게 온 것 %.1f초, 오지 못한 것 %d %s" % [count, late, stuck.size(), " ".join(stuck)])
+	_check("벽 바깥으로 밀려난 갑옷이 모두 스스로 돌아온다", stuck.is_empty() and count > 0)
 
 
 ## 싸우지 않고 _go 의 자리들을 차례로 걷습니다. 다치지 않습니다.

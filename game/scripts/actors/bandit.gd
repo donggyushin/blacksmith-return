@@ -60,6 +60,7 @@ var away := false:
 		away = value
 		visible = not value
 var _mired := 0.0         # 물건에 걸려 제자리걸음을 한 시간
+var hugs := false         # 걷다가 벽의 모서리에 닿으면 따라 미끄러지는지(Fight.settle 의 close). 끄면 느린 걸음은 모서리에 걸려 제자리걸음을 합니다
 var _detour: Array[Vector2] = []      # 돌아가는 길
 var _astray := 0.0        # 그 길로 들어선 뒤의 시간
 var _tough := 0.0         # 이 적만의 체력(적의 줄의 {"hp": 86}). 0 이면 규칙의 값
@@ -548,7 +549,7 @@ func _walk(dt: float, spot: Vector2, pace := 1.0) -> void:
 	var way := (spot - position).normalized() + world.apart(self)
 	var before := position
 	var far := float(rules.speed) * pace * dt
-	position = world.settle(position + way.limit_length(1.0) * far)
+	position = world.settle(position + way.limit_length(1.0) * far, hugs)
 	if kind not in ["sword", "bow"]:
 		return
 	# 가마 같은 큰 물건 뒤로 밀려나면 곧장 걸어서는 나오지 못합니다. 제자리걸음을 하면 돌아가는 길을 찾습니다
