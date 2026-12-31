@@ -121,6 +121,8 @@ func watch() -> bool:
 			if left < 0.0:
 				return end("FAIL %d번째 싸움이 시작되지 않음(%s)" % [i, where()])
 			await frames(1)
+		if world.hero.ablaze > 0.0:
+			return end("FAIL %s 앞의 장면에서도 대검이 내내 불타고 있음" % bouts[i].name)
 		await frames(2)
 		var start := fire.warmth
 		var bad := _amiss(i)
@@ -147,12 +149,14 @@ func watch() -> bool:
 				return false
 		else:
 			await frames(30)
+			world.hero.wield("great")      # 불타는 대검으로 이긴 것으로 칩니다. 이어지는 장면에서는 그 불이 꺼져 있어야 합니다
+			world.hero.ablaze = 9.0
 			fire.win()
 		if not await wait_for("싸움이 끝나기", func() -> bool: return world.fight > i, 3.0):
 			return false
 		if world.foes.any(func(foe: Bandit) -> bool: return foe.alive() and foe is Armour and (foe as Armour).staged == ""):
 			return end("FAIL 끝난 싸움의 갑옷이 아직 움직임")
-	return await settled()
+	return await settled() and ((world.hero.ablaze <= 0.0 and world.hero.heat <= 0.0) or end("FAIL 해돋이가 다 지났는데도 대검이 달아 있음"))
 
 
 ## i 번째 싸움이 막 시작됐을 때, 불과 문이 표에 적은 모습이 아니면 그 말을 돌려줍니다.

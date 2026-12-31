@@ -1,26 +1,27 @@
 extends "res://tests/ferry.gd"
-## 막힌 굴 입구에서 나루터와 첫 마을을 지나 북쪽 길의 둘째 날까지를 사람처럼 한 판으로 이어 해 봅니다.
+## 막힌 굴 입구에서 나루터와 첫 마을을 지나 북쪽 길의 셋째 날까지를 사람처럼 한 판으로 이어 해 봅니다.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --journey [--shots=폴더]
 ## 시작 화면의 "이어하기" → cave_back(더미를 태움) → mountain_back(지도를 펴고 길을 고름) → frontier(싸우며 걸음) → ferry(한 번 밀리고, 두 번 건넌 뒤 막힘)
 ## → frontier_back(슬라임을 잡음) → ferry(끝까지 건너고, 오크들을 보내고, 하룻밤 자고, 아침에 동쪽 끝까지) → 첫 마을의 일곱 맵(할 이야기를 모두 하고, 숯가마에서 싸움)
-## → flower_pass, red_forest(넷이 함께 싸우며 걷고, 하룻밤씩 야영함). 방향키와 Q, W, E, A, M, H, I, 1, Space 만 누릅니다.
+## → flower_pass, red_forest(넷이 함께 싸우며 걷고, 하룻밤씩 야영함) → frost_field(다리의 얼음을 녹이고, 해가 뜰 때까지 예배당의 불을 지킴). 방향키와 Q, W, E, A, M, H, I, 1, Space 만 누릅니다.
 ## 맵마다 따로 하는 시험은 보지 못하는, 맵을 넘어갈 때의 일을 봅니다(_arrive): 짐·무기·체력·본 안내가 그대로인지, 바로 저장됐는지, 로딩 화면에 그 맵의 그림이 나오는지,
 ## 카메라가 주인공에게 있고 튀지 않는지, 그 맵의 곡이 흐르는지, 동행이 곁의 걸을 수 있는 자리에 서 있는지.
 ## 맵마다 한 번씩 도중에 껐다 켜, 시작 화면의 "이어하기"로 이어 갑니다. 끝까지 가면 JOURNEY OK, 어긋나면 JOURNEY FAIL.
 ##   --part=frontier   그 맵부터 시작합니다. ferry_again 은 슬라임을 잡아 온 나루터입니다.
-##   --to=village      그 맵에 들어서는 것까지만 봅니다. 자동 시험은 --to=village, --part=village --to=flower_pass, --part=flower_pass --to=red_forest, --part=red_forest --to=frost_field 의 넷으로 나눠 함께 돌립니다.
+##   --to=village      그 맵에 들어서는 것까지만 봅니다. 자동 시험은 --to=village, --part=village --to=flower_pass, --part=flower_pass --to=red_forest, --part=red_forest --to=frost_field, --part=frost_field 의 다섯으로 나눠 함께 돌립니다.
 ##   --every=0.15      맵이 바뀌는 앞뒤를 그 간격(초)으로 촘촘히 찍습니다.
 ##   --again           마을에서 이야기 하나를 마칠 때마다 껐다 켭니다(적지 않으면 맵마다 한 번). 장면이 바꾼 모습을 이어 할 때의 표(town 의 states)에 빠뜨리면 여기서 걸립니다.
 
 const Saves := preload("res://tests/save.gd")
 const Nights := preload("res://tests/camp.gd")
-const Walkers := preload("res://tests/town.gd")
+const Walkers := preload("res://tests/frost.gd")      # 마을의 손(tests/town.gd)에, 다리의 얼음을 녹이는 것을 더한 것입니다
 const Kilns := preload("res://tests/kiln.gd")
 const TOWNS := ["village", "inn", "village_day", "kiln", "village_night", "inn_morning", "village_morning", "flower_pass", "red_forest", "frost_field"]      # 이야기를 town 의 표로 적은 맵
 ## 싸우며 걷는 북쪽 길의 맵에서 차례로 나오는 장면(싸움 앞의 것과 이긴 뒤의 것)과, 곧장 달려도 끝까지 들려야 하는 걸으며 나누는 말(remarks 의 번호). 비켜선 자리의 말은 놓칠 수 있어 뺍니다.
 const NORTH := {
 	"flower_pass": {"beats": ["flower", "honey", "draw", "won"], "heard": [0, 2, 3, 4]},
 	"red_forest": {"beats": ["snatch", "gone", "bait", "hushed", "pond", "cocoon", "fair"], "heard": [0], "sturdy": true},      # sturdy: 이 손은 곧장 다가가 베고 구를 뿐이라 여기서는 집니다. 끝까지 이어지는지만 보므로, 싸우는 동안 체력이 줄지 않습니다(난이도는 forest.gd)
+	"frost_field": {"sturdy": true},      # 이야기와 싸움이 번갈아 나와 _on_frost_field 가 지나갑니다. 화로의 불도 그 싸움을 시작할 때보다 작아지지 않습니다(난이도는 vigil.gd)
 }
 const STEPS := ["cave_back", "mountain_back", "frontier", "ferry", "frontier_back", "ferry_again"] + TOWNS
 const UNLIT := ["inn_morning"]      # 이야기가 어둠에서 이어져, 로딩 그림 없이 열리는 맵
@@ -31,7 +32,7 @@ const MISS := 0.3          # 적의 예고를 놓치는 비율. 사람처럼 가
 var title: Title
 var _saves := Saves.new()
 var _nights: Nights      # 나루터의 하룻밤을 지나가는 손(tests/camp.gd)
-var _walker: Walkers     # 마을의 맵을 지나가는 손(tests/town.gd)
+var _walker: Walkers     # 마을과 북쪽 길의 이야기를 지나가는 손
 var _failed := 0
 var _over := false
 var _hp := 97.0            # 맵을 넘을 때마다 다른 체력으로 넘어갑니다
@@ -305,6 +306,48 @@ func _go_north(map: String) -> bool:
 	return true
 
 
+## 북쪽 길의 셋째 날. 언덕마루를 넘고, 다리를 막은 얼음을 대검의 불로 녹이고, 예배당에서 밤새 불을 지키며 이야기와 싸움을 번갈아 지나갑니다.
+## 낮의 두 자리에서 한 번씩 껐다 켭니다. 밤의 싸움과 장면마다 껐다 켜는 것은 tests/save.gd 의 vigil 이고, 싸움을 이긴 것으로 넘기며 장면만 보는 것은 tests/frost.gd 입니다.
+func _on_frost_field() -> bool:
+	await _walker.finish(func(_many: int) -> bool: return not world.town.did("anyone"))
+	if _over or not world.town.did("anyone"):
+		return false
+	await _resume("언덕마루의 장면을 본 뒤")
+	if not await _walker.melt():
+		return false
+	await _frames(60)
+	await _resume("다리의 얼음을 녹인 뒤")
+	_check("이어해도 녹인 얼음이 다시 막지 않는다", world.barricade.open)
+	if not await _walker.finish():      # 마당의 저녁. 추운 손님의 장면이 끝나면 첫 싸움입니다
+		return false
+	var bouts: Array = world._data.fights
+	for i in bouts.size():
+		if not await _read_on(func() -> bool: return world.fighting and world.fight == i, "%s 싸움" % bouts[i].name):
+			return false
+		if bouts[i].hearth.get("yard", false):      # 싸우다가, 리드가 부르면 문 안으로 뛰어듭니다
+			await _battle(func() -> bool: return world.hearth._call >= 0.0)
+			if _over or not await _walker.go(func() -> Vector2: return Vector2(3500, 2560), func() -> bool: return world.fight > i, 20.0):
+				return false
+		else:
+			await _battle()
+		if _over:
+			return false
+		_shoot("won_" + bouts[i].name)
+	return await _read_on(func() -> bool: return world.town.did(world._data.town.scenes[-1].id), "떠나는 아침")
+
+
+## 나오는 장면을 읽어 넘기며 done 이 될 때까지.
+func _read_on(done: Callable, what: String, sec := 20.0) -> bool:
+	while not done.call():
+		if not await _walker.settled():
+			return false
+		sec -= get_process_delta_time()      # 읽는 시간은 세지 않습니다
+		if sec <= 0.0:
+			return _end("FAIL %s 까지 이어지지 않음(%s)" % [what, _walker.where()])
+		await _frames(1)
+	return true
+
+
 ## 장면이 끝나 다시 움직일 수 있을 때까지. 대화 창의 말은 읽고 넘기고, 말풍선은 흘러가게 둡니다.
 func _story(sec := 90.0) -> bool:
 	_let_go()
@@ -320,12 +363,12 @@ func _story(sec := 90.0) -> bool:
 	return true
 
 
-## 첫 마을의 맵 하나. 할 이야기를 모두 하고 나갑니다. 첫 이야기가 끝난 뒤에(이야기가 하나뿐이면 나가기 전에) 한 번 껐다 켭니다. 붉은 안개 숲의 북쪽 끝이 지금 만든 길의 끝입니다.
+## 이야기를 town 의 표로 적은 맵 하나. 할 이야기를 모두 하고 나갑니다. 첫 이야기가 끝난 뒤에(이야기가 하나뿐이면 나가기 전에) 한 번 껐다 켭니다. 서리 싸움터의 북쪽 끝이 지금 만든 길의 끝입니다.
 func _live_in(map: String) -> void:
 	if map == "kiln":
 		_over = not await _on_kiln()
 		return
-	if NORTH.has(map) and not await _go_north(map):
+	if NORTH.get(map, {}).has("beats") and not await _go_north(map):
 		_over = true
 		return
 	if _walker == null:
@@ -334,6 +377,9 @@ func _live_in(map: String) -> void:
 		_walker._shots = _shots
 		add_child(_walker)
 	_take_over()
+	if map == "frost_field" and not await _on_frost_field():
+		_over = true
+		return
 	var quits := [0]
 	var again := func(many: int) -> bool:
 		if quits[0] > 0 and not _often:
@@ -582,8 +628,8 @@ func _beside(at: Vector2) -> Vector2:
 
 
 ## 싸움이 끝날 때까지 가까운 적에게 다가가 벱니다. 예고가 보이면 옆으로 구르지만 가끔 놓칩니다. 체력이 낮으면 회복약을 마십니다.
-## 부를 수 있는 싸움이면 리드를 부르고, 리드가 만든 틈의 적부터 벱니다.
-func _battle() -> void:
+## 부를 수 있는 싸움이면 리드를 부르고, 리드가 만든 틈의 적부터 벱니다. enough 를 적으면 그것이 맞을 때 싸우다 맙니다.
+func _battle(enough := Callable()) -> void:
 	var hero := world.hero
 	var start := _clock
 	var read := {}         # 적마다 지금의 예고를 읽었는지
@@ -592,7 +638,7 @@ func _battle() -> void:
 	var road: Array[Vector2] = []      # 적이 물건 뒤에 있을 때 돌아가는 길
 	var look := 0.0
 	_shoot("fight")
-	while world.fighting or not hero.alive():
+	while (world.fighting or not hero.alive()) and not (enough.is_valid() and enough.call()):
 		await _frames(1)
 		rest -= get_process_delta_time()
 		if _clock - start > (300.0 if world.party.on() else 150.0):      # 넷이 함께인 싸움은 쓰러져 몇 번 다시 할 수 있습니다
@@ -608,7 +654,9 @@ func _battle() -> void:
 		fell = false
 		if NORTH.get(world.place, {}).get("sturdy", false):
 			hero.hp = Rules.HERO.hp
-		if hero.state == "bound":      # 거미줄에 묶였으면 눌러서 끊습니다
+			if world.hearth:
+				world.hearth.warmth = maxf(world.hearth.warmth, world.hearth.rules.start)
+		if hero.state == "bound":      # 거미줄에 묶였거나 꽁꽁 얼었으면 눌러서 끊습니다
 			_let_go()
 			if rest <= 0.0:
 				rest = 0.15

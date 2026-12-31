@@ -70,6 +70,7 @@ const GUARD := [Vector2(-178, 146), Vector2(182, 150), Vector2(-296, 200), Vecto
 const LAND := Vector2(-58, 56)      # 편지를 낚아챈 토비가 내려서는 자리(리드에게서)
 # 해돋이
 const EMBER := 0.2                     # 날이 밝을 때 남아 있는 작은 불
+const COOL := 7.0                      # 밤새 달아올랐던 대검이 식는 시간
 const EAST := Vector2.RIGHT
 ## 해가 뜰 때까지도 불을 쬐러 걸어 들어오는 갑옷들(CROWD 의 차례) [멈춰 서는 자리(불에서), 걸어온 쪽, 틈에서 거기까지의 거리]. 서쪽 틈으로 셋, 북쪽 틈으로 둘, 부서진 문으로 셋입니다. 틈을 막 들어설 때부터 보입니다
 const GATHER := [[Vector2(-590, -46), Vector2(-1, 0.1), 900.0], [Vector2(-470, 118), Vector2(-1, -0.04), 900.0], [Vector2(-700, 84), Vector2(-1, 0), 900.0], [Vector2(470, -262), Vector2(0.40, -0.92), 290.0], [Vector2(558, -392), Vector2(0.24, -0.97), 150.0], [Vector2(-96, 252), Vector2(0.1, 1), 900.0], [Vector2(172, 296), Vector2(-0.4, 0.92), 900.0], [Vector2(404, 206), Vector2(-0.68, 0.73), 900.0]]
@@ -177,6 +178,10 @@ func finished(id: String) -> void:
 
 
 func step(dt: float) -> void:
+	if town.playing != "":
+		world.hero.douse()      # 싸움에서 타던 대검의 불을 거둡니다. 장면 동안에는 불이 줄지 않아, 그대로 두면 내내 타고 있습니다
+	if town.playing == "sunrise":      # 물결 사이의 틈에서는 달아오른 열이 다음 싸움으로 이어지고, 다 끝난 아침에는 식습니다
+		world.hero.heat = maxf(0.0, world.hero.heat - dt / COOL)
 	_song += dt
 	_dawn.step(dt)
 	_fly(dt)
