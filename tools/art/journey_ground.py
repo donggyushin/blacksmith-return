@@ -17,8 +17,8 @@ MOUNDS(완만하게 솟은 둔덕: [(x, v, 가로 반지름, 세로 반지름, �
 sow(image, garden)(물건을 굽기 전에 땅에 아주 작은 것을 흩뿌림), WIND(True 이면 풀이 난 자리를 <이름>_turf.png 로 함께 씁니다. 바람이 지나가는 결은 게임의 assets/shaders/meadow.gdshader),
  RAMPS 의 종류 "grass"(비탈길 곁의 가파른 옆면을 메우는 풀로 덮인 둔치. 낮은 자리를 돋우기만 하고 길은 나지 않습니다. 비탈길보다 먼저 적습니다),
  FLOW(True 이면 물길이 옆으로 흐르는 데를 물의 그림에 적어, 물살도 옆으로 흐르게 합니다),
-땅의 빛깔이 전혀 다른 맵이 갈아 끼우는 것(red_forest.py 를 보기로 씁니다. 모두 (land, at, spots, sy, x, ...) 를 받아 띠 하나의 색을 돌려줍니다): turf(풀밭 대신 깔 바닥), dirt(흙길), pool(물낯. 끝에 물의 깊이 deep 과 빛 tone 을 더 받음).
- HANG(절벽 위에서 늘어지는 풀: (재료의 이름, 빛깔의 배수)), HAZE(절벽 너머로 떨어지며 잠기는 빛깔), WET(False 이면 물의 그림을 비워 물결이 흐르지 않음), export(land, garden, image, out)(그 맵만의 그림을 더 내보냄).
+땅의 빛깔이 전혀 다른 맵이 갈아 끼우는 것(red_forest.py 를 보기로 씁니다. 모두 (land, at, spots, sy, x, ...) 를 받아 띠 하나의 색을 돌려줍니다): turf(풀밭 대신 깔 바닥), dirt(흙길), pool(물낯. 끝에 물의 깊이 deep 과 빛 tone 을 더 받음). 이 밖에 pave(이름, sy, x)(PATCHES 의 무늬를 까는 방법), rock(바위의 색)(절벽의 빛깔을 바꿈).
+ HANG(절벽 위에서 늘어지는 풀: (재료의 이름, 빛깔의 배수)), HAZE(절벽 너머로 떨어지며 잠기는 빛깔), WET(False 이면 물의 그림을 비워 물결이 흐르지 않음), still(land)(물 가운데 얼어 있어 물결이 흐르지 않는 자리. frost_field.py), export(land, garden, image, out)(그 맵만의 그림을 더 내보냄).
 재료 폴더는 "가:나" 처럼 여럿을 적을 수 있고, 앞에 적은 폴더의 그림을 먼저 씁니다. 아직 그려지지 않은 물건은 PROPS 에 적은 크기의 네모로 놓입니다.
 절벽 너머는 비워 둡니다(투명). 게임이 그 뒤에 멀리 내려다보이는 계곡을 그립니다(scripts/world/vista.gd, tools/art/valley.py).
 눈에 띄는 물건은 LANDMARKS 에 손으로 놓고, 나무·꽃·바위는 GROWTH 의 표대로 흩뿌립니다. 사람이 뒤로 지나갈 수 있는 것은 게임의 물건(props)이 되고,
@@ -271,7 +271,7 @@ def plan(m, out):
     color = np.where(see.wall[..., None], [104, 92, 108], color)
     color = np.where(see.at(land.wet)[..., None], [70, 176, 190], color)
     color = np.where(see.open[..., None], [176, 208, 246], color)
-    for name, tint in (("t_wheat", (226, 190, 84)), ("t_garden", (122, 96, 62)), ("t_cobble", (190, 176, 160)), ("t_soot", (88, 66, 62))):
+    for name, tint in (("t_wheat", (226, 190, 84)), ("t_garden", (122, 96, 62)), ("t_cobble", (190, 176, 160)), ("t_soot", (88, 66, 62)), ("t_slab", (176, 178, 192))):
         if name in land.patch:
             color = np.where(((see.at(land.patch[name]) > 0) & ~see.wall)[..., None], tint, color)
     color = np.where(((see.at(land.road) > 6) & ~see.wall & ~see.open & ~see.at(land.wet))[..., None], color * 0.5 + np.array([196, 150, 96]) * 0.5, color)
@@ -402,7 +402,7 @@ def band(land, light, y0, y1):
     # 광장의 돌바닥, 밀밭, 텃밭처럼 따로 깐 무늬
     for name, field in land.patch.items():
         rim = at(field) + (3.0 * spots(26, 41) + 1.6 * spots(7, 42) if name != "t_cobble" else 7 * spots(40, 43) + 4 * spots(13, 44))
-        cover = tile(name, sy, x) if name in ("t_wheat", "t_garden") else scatter(name, sy, x, 58, 460)      # 이랑이 있는 무늬는 결이 어긋나지 않게 그대로 이어 깝니다
+        cover = land.m.pave(name, sy, x) if hasattr(land.m, "pave") else tile(name, sy, x) if name in ("t_wheat", "t_garden") else scatter(name, sy, x, 58, 460)      # 이랑이 있는 무늬는 결이 어긋나지 않게 그대로 이어 깝니다
         image = np.where((rim > 0)[..., None], cover, image)
         image = np.where(((rim > 0) & (rim < 5))[..., None], image * [0.72, 0.70, 0.74], image)
         image = np.where(((rim <= 0) & (rim > -7))[..., None], image * [0.82, 0.84, 0.82], image)
@@ -423,6 +423,8 @@ def band(land, light, y0, y1):
     # 절벽: 바위 그림을 높이에 맞춰 붙이고, 위에는 풀이 늘어집니다
     up, down, tall = np.maximum(lift - foot, 0), np.maximum(ledge - lift, 0), ledge - foot
     rock = tile("t_cliff", 3000 - lift, x + (ledge > 260) * 310 + (ledge > 370) * 170)
+    if hasattr(land.m, "rock"):
+        rock = land.m.rock(rock)
     face = (1.02 + 0.42 * at(light.face)) * (0.66 + 0.34 * smooth(up, 0, 70)) * np.where(tall < 40, 0.86, 1.0)
     rock = rock * face[..., None] * (np.array([1.05, 1.0, 0.98]) * (1 - 0.5 * s) + np.array([0.70, 0.74, 0.94]) * 0.5 * s)
     rim = noise(x, np.zeros_like(x), 26, 20), noise(x, np.zeros_like(x), 7, 21), noise(x, np.zeros_like(x), 3, 22)
@@ -795,6 +797,8 @@ def make(m, kit, out):
         m.export(land, garden, image, out)
     if not getattr(m, "WET", True):
         wet[:] = False
+    if hasattr(m, "still"):
+        wet &= ~m.still(land)
     write(m, [[n, x, y, f, 1.0] for n, x, y, f in live], walk, out)
     Image.fromarray(np.dstack([image, alpha])).save(out / f"{m.NAME}.webp", quality=93, method=4, alpha_quality=100)
     Image.fromarray(wet * (streams(land) if getattr(m, "FLOW", False) else np.uint8(255))).save(out / f"{m.NAME}_water.png", optimize=True)

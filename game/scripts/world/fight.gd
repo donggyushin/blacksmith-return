@@ -30,7 +30,7 @@ var save := Save.new()
 var stroll := Stroll.new()
 ## 동행이 보초들의 등을 돌려 놓는 놀이(맵 json 의 싸움의 lure).
 var lure := Lure.new()
-## 굴 입구를 막은 나무 더미(맵 json 의 barricade).
+## 굴 입구를 막은 나무 더미(맵 json 의 barricade). "ice" 가 적혀 있으면 다리를 막은 얼음덩이(thaw.gd)입니다.
 var barricade := Barricade.new()
 ## 달아오른 대검을 쥐는 장면(맵 json 의 싸움의 grasp).
 var grasp := Grasp.new()
@@ -68,6 +68,10 @@ var glows := Glows.new()
 var mist: Mist
 ## 거울처럼 고요한 못. 없는 맵에서는 null 입니다.
 var mirror: Mirror
+## 들판에 줄지어 선 빈 갑옷 수백 벌(맵 json 의 host). 없으면 null.
+var host: Host
+## 추운 땅에서 사람들의 입에서 나는 김(맵 json 의 breath). 없으면 null.
+var breath: Breath
 ## 굴뚝과 가마의 연기(맵 json 의 smoke). 없으면 null.
 var smoke: Smoke
 ## 마을의 집들: 창, 덧문, 문, 불(맵 json 의 homes). 없으면 null.
@@ -263,6 +267,14 @@ func _ready() -> void:
 		prop.setup(row[0], Vector2(row[1], row[2]), row.size() > 3 and row[3], row[4] if row.size() > 4 else 1.0)
 		_sorted.add_child(prop)
 		props.append(prop)
+	if _data.has("host"):
+		host = Host.new()
+		add_child(host)
+		host.setup(_data.host, self)
+	if _data.has("breath"):
+		breath = Breath.new()
+		add_child(breath)
+		breath.setup(self)
 	if _data.has("smoke"):
 		smoke = Smoke.new()
 		add_child(smoke)
@@ -610,6 +622,8 @@ func begin(index: int, going_on := false) -> void:
 		set_door(false)
 	_camera.position = hero.position
 	lure.reset(self, _data.fights[index].get("lure", {}) if index < _data.fights.size() else {})
+	if _data.get("barricade", {}).get("ice", false) and not barricade is Thaw:
+		barricade = Thaw.new()
 	barricade.reset(self, _data.get("barricade", {}))
 	var list: Array = _data.fights[index].enemies if index < _data.fights.size() else []
 	for i in list.size():
@@ -820,6 +834,10 @@ func _process(delta: float) -> void:
 		homes.step(dt)
 	if smoke:
 		smoke.step(dt, shown())
+	if host:
+		host.step(dt)
+	if breath:
+		breath.step(dt, shown())
 	remarks.step(dt)
 	_see_through(real)
 	_pick_up()
