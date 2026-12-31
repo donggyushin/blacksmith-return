@@ -92,8 +92,9 @@ func _errand(dt: float) -> Array:
 		return [_toward(stove, dt), float(rules.speed) * float(rules.laden)]
 	if _pile.is_empty() or _pile.left == 0:
 		_pile = hearth.pile(position)
-		if _pile.is_empty():      # 태울 것이 다 떨어졌습니다
-			return _roam(dt, float(rules.speed) * 0.8)
+		if _pile.is_empty():      # 태울 것이 다 떨어졌으면 불가를 지킵니다
+			var by := hearth.stoke_spot(position)
+			return [_toward(by, dt), float(rules.speed) * 0.8] if position.distance_to(by) > 16.0 else STILL
 	if position.distance_to(_pile.by) < 16.0:
 		facing = (_pile.at - position).normalized()
 		_begin("gather")

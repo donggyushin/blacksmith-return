@@ -207,8 +207,12 @@ func _finish(_index := 0, sec := 240.0) -> bool:
 	var next := 0.0
 	_mind = _fight
 	while world.fight == _bout and world.clock - from < sec and world.deaths == deaths:
+		var before := _hits
 		await _frames(1)
 		_tune()
+		if _slip == 0.0 and _hits > before:      # 다 읽는 봇이 맞았으면, 그 순간의 예고를 모두 적습니다
+			print("  맞음 %.1f초 %s %s %s 추위 %.2f | %s" % [world.clock - from, world.hero.position.round(), world.hero.state, _chore, world.hearth.frost.much(world.hero),
+				" ".join(world.hearth.armours().filter(func(foe: Armour) -> bool: return foe.warning() or foe.state == "strike").map(func(foe: Armour) -> String: return "%s:%s:%s %.2f초 @%s→%s" % [foe.kind.trim_prefix("armour_"), foe.move, foe.state, foe.t, foe.position.round(), foe.facing.snapped(Vector2(0.01, 0.01))]))])
 		_least = minf(_least, world.hearth.warmth)
 		if _trace and world.clock - from >= next:
 			next += _every if _every > 0.0 else 5.0

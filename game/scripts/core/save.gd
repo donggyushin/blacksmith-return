@@ -274,5 +274,5 @@ func _win() -> void:
 			world.remove(foe)
 	world.party.empty_nest()
 	if world.hearth:
-		world.hearth.win()
+		world.hearth.win(true)
 	world.fighting = true
