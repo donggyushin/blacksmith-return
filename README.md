@@ -159,7 +159,7 @@ godot --path game
 ```
 
 > [!WARNING]
-> `GAME_DESIGN.md` 와 `docs/` 에는 뒷이야기가 적혀 있습니다. 게임을 먼저 즐기고 싶다면 열지 않는 편이 좋습니다.
+> `GAME_DESIGN.md`, `CLAUDE.md`, `docs/` 에는 뒷이야기가 적혀 있습니다. 게임을 먼저 즐기고 싶다면 열지 않는 편이 좋습니다.
 
 <br>
 
