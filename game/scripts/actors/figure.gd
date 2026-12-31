@@ -73,6 +73,8 @@ var size := 1.0
 var foot := FOOT
 ## 시트를 몇 배로 키워 그릴지. 낮은 해상도로 그린 인물은 2 입니다.
 var zoom := 1.0
+## 그림을 몇 배로 밝게 그릴지. 눈밭의 밤에 우리 편 사람만 밝힙니다(world/daylight.gd 의 LIFT).
+var lift := Color.WHITE
 ## 지금 그린 [시트의 동작, 줄, 칸]. 그림 안의 자리(칼끝 등)를 찾을 때 씁니다. 임시 그림이면 ["", 0, 0].
 var shown := ["", 0, 0]
 
@@ -309,7 +311,7 @@ func show_frame(motion: String, frame: int, facing: Vector2) -> void:
 		_sprite.region_enabled = false
 		_sprite.offset = Vector2(-still.get_width() * 0.5, -still.get_height() + 6)
 		_sprite.flip_h = facing.x < -0.05
-		_sprite.self_modulate = TINT.get(who, Color.WHITE)
+		_sprite.self_modulate = TINT.get(who, Color.WHITE) * lift
 		_sprite.rotation = spin + lean * (signf(facing.x) if absf(facing.x) > 0.2 else 0.0)
 		_sprite.scale = Vector2(1.0 / squeeze, squeeze) * size
 		_sprite.position = Vector2(0, -80) + Vector2(0, 80).rotated(_sprite.rotation) if spin != 0.0 else Vector2.ZERO
@@ -324,7 +326,7 @@ func show_frame(motion: String, frame: int, facing: Vector2) -> void:
 		_sprite.region_rect = Rect2(shown[2] * side, shown[1] * side, side, side)
 		_sprite.flip_h = pick[1]
 		_sprite.offset = -foot - Vector2.ONE * (side - CELL) * 0.5
-		_sprite.self_modulate = Color.WHITE
+		_sprite.self_modulate = lift
 		_sprite.rotation = 0.0
 		_sprite.scale = Vector2.ONE * zoom
 		_sprite.position = Vector2.ZERO
