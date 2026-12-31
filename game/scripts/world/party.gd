@@ -418,6 +418,11 @@ func by_mate() -> bool:
 	return _by != null
 
 
+## 지금 들어온 칼이나 화살의 주인.
+func striker() -> Node2D:
+	return _by if _by != null else world.hero
+
+
 ## 주인공이 요즘 치고 있는 적인지. 리드는 다른 적을 맡습니다.
 func hero_on(foe: Bandit) -> bool:
 	return foe.get_instance_id() == _hero_foe and world.clock - _hero_foe_at < 2.5
