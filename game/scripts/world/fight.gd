@@ -178,6 +178,11 @@ var _seen := {}
 var _heard := {}
 
 
+## 맵을 떠납니다. 아래에 놓인 것들이 모두 떠난 뒤에 불립니다.
+func _exit_tree() -> void:
+	Figure.forget()
+
+
 func _ready() -> void:
 	var map: String = Passage.brought.map if Passage.crossed() else FIRST_MAP
 	for arg in OS.get_cmdline_user_args():

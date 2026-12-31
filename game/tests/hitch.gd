@@ -15,11 +15,13 @@ var _clock := 0.0
 var _many := 0
 var _took: Array[float] = []
 var _slow := {"보이는 동안": [], "가려진 동안": []}
-var _sheets := 0
+var _sheets := {}       # 여기서 이미 본 시트
 var _sounds := 0
 var _known := {}        # 바로 앞 장에서, 미리 읽혀 있던 시트
 var _cold: Array[String] = []
-var _memory := 0.0
+var _memory := 0.0      # 그림이 차지하는 메모리(MB): 맵이 열린 뒤, 가장 많을 때
+var _most := 0.0
+var _fullest := ""
 
 
 func _ready() -> void:
@@ -37,17 +39,21 @@ func _process(_delta: float) -> void:
 	var ms := (now - _was) / 1000.0
 	_was = now
 	_many += 1
-	var used: Array = Figure._sheets.keys().slice(_sheets).filter(func(path: String) -> bool: return Figure._sheets[path] != null)
+	var used: Array = Figure._sheets.keys().filter(func(path: String) -> bool: return Figure._sheets[path] != null and not _sheets.has(path))
 	var name_of := func(path: String) -> String: return path.get_slice("characters/", 1).trim_suffix(".png")
 	if _many > OPENING and world.town.on():
 		_cold.append_array(used.filter(func(path: String) -> bool: return not _known.has(path)).map(name_of))
 	_known = Figure._ahead.duplicate()
 	var fresh: Array = used.map(name_of) + Sound._streams.keys().slice(_sounds)
-	_sheets = Figure._sheets.size()
+	for path: String in used:
+		_sheets[path] = true
 	_sounds = Sound._streams.size()
 	if _many <= OPENING:
 		_memory = _held()
 		return
+	if _held() > _most:
+		_most = _held()
+		_fullest = _weigh()
 	_clock += ms / 1000.0
 	_took.append(ms)
 	if ms < _over:
@@ -62,11 +68,28 @@ func _exit_tree() -> void:
 		return
 	_took.sort()
 	var seen: Array = _slow["보이는 동안"]
-	print("HITCH 맵 %s: %.0fms 넘게 멈칫한 것이 보이는 동안 %d번(가장 긴 것 %.0fms), 가려진 동안 %d번. 한 장의 가운데 %.1fms, 95%%째 %.1fms. 그림 메모리 %.0fMB 에서 %.0fMB 로" % [
-		world.place, _over, seen.size(), seen.max() if not seen.is_empty() else 0.0, _slow["가려진 동안"].size(), _took[_took.size() / 2], _took[int(_took.size() * 0.95)], _memory, _held()])
+	print("HITCH 맵 %s: %.0fms 넘게 멈칫한 것이 보이는 동안 %d번(가장 긴 것 %.0fms), 가려진 동안 %d번. 한 장의 가운데 %.1fms, 95%%째 %.1fms. 그림 메모리 %.0fMB 에서 많게는 %.0fMB" % [
+		world.place, _over, seen.size(), seen.max() if not seen.is_empty() else 0.0, _slow["가려진 동안"].size(), _took[_took.size() / 2], _took[int(_took.size() * 0.95)], _memory, _most])
+	print("HITCH 가장 많을 때의 시트 %s: %s" % [world.place, _fullest])
 	if not _cold.is_empty():
 		print("HITCH 미리 읽지 않고 쓴 시트 %s: %s" % [world.place, ", ".join(_cold)])
 
 
 func _held() -> float:
 	return Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0
+
+
+## 지금 붙잡고 있는 시트의 크기를 모두 더한 것과, 큰 사람부터 몇.
+func _weigh() -> String:
+	var by := {}
+	var all := 0.0
+	for held: Dictionary in [Figure._sheets, Figure._ahead]:
+		for path: String in held:
+			if held[path] != null:
+				var mb: float = held[path].get_width() * held[path].get_height() * 4 / 1048576.0
+				var who := path.get_slice("characters/", 1).get_slice("/", 0)
+				by[who] = by.get(who, 0.0) + mb
+				all += mb
+	var names := by.keys()
+	names.sort_custom(func(a: String, b: String) -> bool: return by[a] > by[b])
+	return "모두 %.0fMB. %s" % [all, ", ".join(names.slice(0, 12).map(func(who: String) -> String: return "%s %.0f" % [who, by[who]]))]

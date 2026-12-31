@@ -34,7 +34,7 @@ func _ready() -> void:
 			for file in DirAccess.get_files_at(folder):
 				if file.ends_with(".png") and file.left(1).is_valid_int():
 					_styles.append(folder.path_join(file))
-		elif not (arg in TESTS or arg.get_slice("=", 0) in ["--shots", "--part", "--to", "--every", "--time", "--again", "--covers", "--all", "--over"]):
+		elif not (arg in TESTS or arg.get_slice("=", 0) in ["--shots", "--part", "--to", "--every", "--time", "--again", "--covers", "--all", "--hitch", "--over"]):
 			get_tree().change_scene_to_file.call_deferred(GAME)
 			return
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
