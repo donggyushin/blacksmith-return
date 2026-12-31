@@ -64,5 +64,6 @@ part 1 --to=village & pids+=($!)
 part 2 --part=village --to=flower_pass & pids+=($!)
 part 3 --part=flower_pass --to=red_forest & pids+=($!)
 part 4 --part=red_forest --to=frost_field & pids+=($!)
+part 5 --part=frost_field & pids+=($!)
 for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
 [[ $failed == 0 ]] && echo "처음부터 끝까지 이어졌습니다" || { echo "실패: $OUT/journey_*.log"; exit 1; }

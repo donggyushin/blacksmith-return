@@ -57,7 +57,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ["--to=village", "--part=village --to=flower_pass", "--part=flower_pass --to=red_forest", "--part=red_forest --to=frost_field"]
+        part: ["--to=village", "--part=village --to=flower_pass", "--part=flower_pass --to=red_forest", "--part=red_forest --to=frost_field", "--part=frost_field"]
     steps:
       - name: 이어서 하기
         env:
