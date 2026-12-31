@@ -1,0 +1,77 @@
+# 올릴 zip 을 진짜 Windows 에서 열어 봅니다. try-windows 가지에만 두고, 보고 나면 가지째 지웁니다(tools/release/on_windows.sh).
+name: try-windows
+on:
+  push:
+    branches: [try-windows]
+permissions:
+  contents: write      # 아직 공개하지 않은(draft) release 의 파일을 내려받는 데 필요합니다
+defaults:
+  run:
+    shell: pwsh
+env:
+  GH_TOKEN: ${{ github.token }}
+  TAG: v0.1.0
+jobs:
+  look:                # 받는 사람처럼 압축을 풀어 켜 보고, 화면을 찍습니다
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: 내려받아 압축 풀기
+        run: |
+          gh release download $env:TAG --repo $env:GITHUB_REPOSITORY --pattern '*-windows.zip' --dir dl
+          Expand-Archive dl/BlacksmithReturn-windows.zip -DestinationPath .
+          Get-ChildItem BlacksmithReturn | Format-Table Name, Length
+          New-Item -ItemType Directory out | Out-Null
+      - name: 맵마다 몇 초씩 찍기
+        run: |
+          foreach ($name in 'title', 'mountain', 'cave', 'frontier', 'village', 'red_forest', 'frost_field') {
+            $map = if ($name -eq 'title') { '' } else { "-- --map=$name --both" }
+            $p = Start-Process BlacksmithReturn/BlacksmithReturn.exe -ArgumentList "--audio-driver Dummy --resolution 960x540 --write-movie $PWD\out\$name.avi --fixed-fps 10 --quit-after 60 $map" -PassThru -RedirectStandardOutput out/$name.txt -RedirectStandardError out/${name}_err.txt
+            if (-not $p.WaitForExit(300000)) { $p.Kill(); "$name TIMEOUT"; exit 1 }
+            "$name exit $($p.ExitCode)"
+          }
+      - name: 그냥 켜기(전체 화면)
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shoot($name) {
+            $box = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $image = New-Object System.Drawing.Bitmap $box.Width, $box.Height
+            [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($box.Location, [System.Drawing.Point]::Empty, $box.Size)
+            $image.Save("$PWD\out\$name.png")
+          }
+          $p = Start-Process BlacksmithReturn/BlacksmithReturn.exe -PassThru
+          Start-Sleep 25
+          Shoot 'desk_title'
+          [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+          Start-Sleep 35
+          Shoot 'desk_game'
+          if ($p.HasExited) { '게임이 스스로 꺼졌습니다'; exit 1 }
+          $p.Kill()
+          Get-Content "$env:APPDATA\blacksmith-return\logs\godot.log" | Select-Object -First 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: look, path: out, retention-days: 1 }
+  journey:             # 시험까지 담은 묶음(test.pck)으로 처음부터 끝까지 이어서 해 봅니다
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["--to=village", "--part=village --to=flower_pass", "--part=flower_pass --to=red_forest", "--part=red_forest --to=frost_field"]
+    steps:
+      - name: 이어서 하기
+        env:
+          BLACKSMITH_TEST: 1
+        run: |
+          gh release download $env:TAG --repo $env:GITHUB_REPOSITORY --dir dl
+          Expand-Archive dl/BlacksmithReturn-windows.zip -DestinationPath .
+          New-Item -ItemType Directory trial | Out-Null
+          Copy-Item BlacksmithReturn/BlacksmithReturn.exe trial/trial.exe
+          Move-Item dl/test.pck trial/trial.pck
+          $clock = [Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process trial/trial.exe -ArgumentList '--headless --audio-driver Dummy --fixed-fps 60 --quit-after 200000 -- --journey ${{ matrix.part }}' -PassThru -RedirectStandardOutput log.txt -RedirectStandardError err.txt
+          if (-not $p.WaitForExit(3000000)) { $p.Kill(); 'TIMEOUT' }
+          "$([int]$clock.Elapsed.TotalSeconds)초"
+          Get-Content log.txt | Select-Object -Last 25
+          Get-Content err.txt | Select-String 'SCRIPT ERROR|Failed loading|Cannot open file' | Select-Object -First 10
+          if (-not (Select-String -Path log.txt -Pattern '^JOURNEY OK' -Quiet)) { exit 1 }
