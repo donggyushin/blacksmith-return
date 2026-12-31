@@ -5,6 +5,7 @@ extends Node
 ## 끝까지 가면 TOWN OK 와 장면마다 걸린 시간을 적고, 막히면 TOWN FAIL. 맵마다 따로 볼 것이 있는 시험(village.gd)은 이것을 이어받아 run 만 고쳐 쓰고 손은 빌려 씁니다.
 ##   --read=0.5   말마다 읽는 시간(초). -1 이면 글자 수만큼(사람이 읽는 빠르기의 길이를 잴 때).   --every=0.1   촘촘히 찍음. --beat=welcome 을 더하면 그 장면이 나오는 동안만.   --stop   맵이 바뀌면 멈춤.
 ##   --until=scale   그 장면이나 이야기가 끝나면 멈춤. 게임의 --from=smithy(그 앞부터 시작함. town.gd 의 _skip_to)와 함께 쓰면 한 대목만 봅니다.
+##   --cross   나가는 문을 지나 다음 맵이 열리는 데까지만 봅니다. 앞 맵을 도중부터 열었어도(--from) 넘어온 맵은 처음부터이고 저절로 환해져야 합니다. 창을 띄우면 로딩 화면도 게임과 똑같이 지납니다.
 ##   --trace=<파일>   장면이나 말풍선이 나오는 동안 매 장의 모습(사람마다 동작과 장과 자리, 카메라, 어둠, 대사)을 한 줄씩 적습니다. 연출의 코드를 옮기거나 다듬은 뒤 앞뒤를 견줄 때 씁니다(same_play.sh).
 
 const STEP := 12.0      # 가려는 자리에 이만큼 가까우면 다 온 것으로 봅니다
@@ -27,6 +28,7 @@ var _beat := ""
 var _read := 0.5
 var _stop := false
 var _until := ""
+var _cross := false
 var _next := 0.0
 var _down: Array[Key] = []
 ## 말풍선과 대화 창에 나온 말들.
@@ -54,6 +56,9 @@ func _ready() -> void:
 			_trace = FileAccess.open(arg.trim_prefix("--trace="), FileAccess.WRITE)
 		elif arg == "--stop":
 			_stop = true
+		elif arg == "--cross":
+			_cross = true
+			Loading.quick = DisplayServer.get_name() == "headless"
 	await frames(1)
 	world._bot = null      # 사람과 똑같이 키 입력으로 움직입니다
 	town = world.town
@@ -110,7 +115,15 @@ func run() -> void:
 	if world._data.get("town", {}).is_empty() or (_stop and _maps.size() > 1):
 		end("OK 지나온 맵 %s, %.0f초" % [_maps, _clock])
 		return
+	if _cross:
+		if _maps.size() > 1:
+			await _crossed()
+		elif await finish():
+			await leave()
+		return
 	var night := _night()
+	if town.playing == night:      # 자고 일어나는 장면부터 열어(--from=morning) 체력은 이미 찼습니다
+		night = ""
 	if night != "":      # 지친 채로 저녁을 맞습니다
 		world.hero.hp = 40.0
 	if await stands() and await finish():
@@ -118,6 +131,22 @@ func run() -> void:
 			end("FAIL 하룻밤을 잤는데 체력이 %d 그대로임" % world.hero.hp)
 			return
 		await leave()
+
+
+## 넘어온 맵이 처음부터, 환하게 열렸는지.
+func _crossed() -> void:
+	await frames(240)
+	shoot("crossed")
+	await frames(2)
+	var over: Array = town.story().get("done", {}).get(world.place, [])
+	if not over.is_empty():
+		end("FAIL 막 넘어온 %s 에서 보지도 않은 장면을 본 것으로 침: %s" % [world.place, over])
+	elif world.passage.dark() or world.ending.veiling():
+		end("FAIL 막 넘어온 %s 의 화면이 어두운 채임" % world.place)
+	elif world.hero.position.distance_to(Fight._point(world._data.start)) > 40.0:
+		end("FAIL 막 넘어온 %s 의 처음이 아닌 데 서 있음: %s" % [world.place, world.hero.position.round()])
+	else:
+		end("OK %s, 넘어온 맵이 처음부터 환하게 열림" % [_maps])
 
 
 ## 하룻밤을 자고 난 장면(일의 rest)의 id. 자지 않는 맵이면 "" 입니다.

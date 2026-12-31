@@ -76,6 +76,12 @@ func reopen() -> void:
 	_dawning = true
 
 
+## 이 맵을 길을 지나 넘어왔거나 이어하기로 열었는지. 그러면 도중부터 해 보려고 적은 인자(--map, --fight, --from)를 쓰지 않습니다.
+## 다음 맵에도 이름이 같은 장면이 있을 수 있기 때문입니다. 들꽃 고개를 --from=morning 으로 열고 넘어가면, 붉은 안개 숲도 이튿날 아침(morning)의 앞까지 다 본 것이 되어 밤의 어둠에서 멈췄습니다.
+static func crossed() -> bool:
+	return brought.get("map", "") != ""
+
+
 ## 짐을 챙겨 로딩 화면으로 넘어갑니다.
 func _leave(to: String) -> void:
 	_pack(to, world.hero.hp)

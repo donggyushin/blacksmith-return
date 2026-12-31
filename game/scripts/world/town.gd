@@ -273,7 +273,7 @@ func _pick_up() -> void:
 	if _rules.get("bare", false):
 		world.hero.sheathe()
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--from="):
+		if arg.begins_with("--from=") and not Passage.crossed():
 			_skip_to(arg.trim_prefix("--from="))
 	if world.party.on():      # 야영하다가 맵을 처음부터 다시 했으면 감춰 둔 동료들이 있습니다
 		for mate in world.party.mates:
@@ -299,7 +299,7 @@ func _pick_up() -> void:
 func _skip_to(id: String) -> void:
 	var rows: Array = _rules.get("scenes", []) + _rules.folk.filter(func(row: Dictionary) -> bool: return row.has("talk"))
 	var to := rows.find_custom(func(row: Dictionary) -> bool: return row.id == id)
-	if to < 0:      # 다음 맵까지 이어 하면 그 맵은 처음부터입니다
+	if to < 0:
 		return
 	world.remarks.skip()
 	if rows[to].has("start"):

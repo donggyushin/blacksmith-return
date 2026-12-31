@@ -172,12 +172,9 @@ var _heard := {}
 
 
 func _ready() -> void:
-	var map: String = Passage.brought.get("map", "")
-	var given := map
-	if map == "":
-		map = FIRST_MAP
+	var map: String = Passage.brought.map if Passage.crossed() else FIRST_MAP
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--map=") and given == "":
+		if arg.begins_with("--map=") and not Passage.crossed():
 			map = arg.trim_prefix("--map=")
 		elif arg.begins_with("--away="):
 			_roam = float(arg.trim_prefix("--away="))
@@ -378,9 +375,9 @@ func _ready() -> void:
 	drama.setup(_data.get("unsheathe", _data.get("sack", {})))
 	menu.restart.connect(restart)
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--fight=") and given == "":      # 길을 지나 넘어온 맵에는 쓰지 않습니다
+		if arg.begins_with("--fight=") and not Passage.crossed():
 			_first = clampi(int(arg.trim_prefix("--fight=")), 0, _data.fights.size() - 1)
-		elif arg.begins_with("--from=") and given == "" and Town.tells(_data.get("town", {}), arg.trim_prefix("--from=")):      # 그 장면은 싸움을 모두 이긴 뒤의 것입니다
+		elif arg.begins_with("--from=") and not Passage.crossed() and Town.tells(_data.get("town", {}), arg.trim_prefix("--from=")):      # 그 장면은 싸움을 모두 이긴 뒤의 것입니다
 			_first = _data.fights.size()
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
