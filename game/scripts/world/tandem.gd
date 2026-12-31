@@ -59,7 +59,7 @@ func _nearest(from: Vector2, reach: float, toward: Vector2, skip: Array) -> Band
 			continue
 		var to := Rules.ground(foe.position - from)
 		var cost := to.length()
-		if cost > reach:
+		if cost > reach + (300.0 if foe is ArmourChief and (foe as ArmourChief).inhaling() else 0.0):      # 화로 너머에서 불러도 입김은 막으러 갑니다
 			continue
 		if toward != Vector2.ZERO:
 			cost += absf(toward.angle_to(to)) * float(Rules.CALL.turn)

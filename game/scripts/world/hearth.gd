@@ -7,12 +7,13 @@ extends Node2D
 ## chapel 이 없는 맵에는 만들지 않습니다(Fight.hearth 가 null).
 ##
 ## 싸움의 줄의 hearth 에 적는 것(tools/art/frost_night.py). 값은 Rules.HEARTH 이고, 여기에 같은 이름을 적으면 그 싸움에서만 그 값을 씁니다(most, start, fade 등).
-##   come     갑옷이 들어오는 차례 [초, 종류, 틈의 차례]. 활 갑옷(armour_bow)의 셋째 칸은 창의 차례입니다
+##   come     갑옷이 들어오는 차례 [초, 종류, 틈의 차례]. 활 갑옷(armour_bow)의 셋째 칸은 창의 차례이고, 대장(armour_chief)의 셋째 칸은 설 자리 [x, y] 입니다
 ##   door     그 싸움 동안의 큰 문: "open", "shut", "broken"
 ##   yard     true 면 화로가 없는 마당의 싸움입니다. come 의 셋째 칸은 줄지어 선 자리 [x, y] 이고, 무너뜨려도 다시 일어나므로 문 안으로 뛰어들면 끝납니다
 ##   dwindle  true 면 앞의 장면 동안 불이 start 까지 사그라듭니다. 적지 않으면 start 보다 작을 때만 거기까지 살아납니다
 ##   frost    true 면 추위가 켜집니다(frost.gd). 둘레 밖에 오래 있으면 얼어붙습니다
 ##   lift     카메라가 이만큼(px) 더 위를 봅니다. 깨진 창에 선 활 갑옷이 보이게 합니다
+##   frail    틈과 문으로 들어오는 갑옷의 체력에 곱하는 값. 대장이 깃발로 부르는 갑옷은 무릅니다
 ##   wood     남아 있는 장작 더미 [더미의 차례, 장작의 수], ... 하나 남은 더미는 부서진 의자 하나로 보이고, 다 쓴 더미와 적지 않은 더미는 자리에서 없어집니다. 적지 않으면 넷 다 있고 바닥나지 않습니다
 ##            앞의 장면이 화면을 다 덮은 사이에 놓이므로, 싸움이 시작되는 순간에 의자가 바뀌어 보이지 않습니다
 ## 장면에서 부르는 것(world/frost_field.gd): kindle() 불 붙이기, swing("shut") 문 닫기, batter() 밖에서 문을 한 번 들이받기, swing("broken") 문이 부서지기. 싸움이 시작되거나 이어 할 때는 줄에 적은 모습으로 저절로 맞춥니다.
@@ -38,6 +39,9 @@ const SILL := [-52.0, 18.0]      # 닫힌 문이 막는 자리의 위와 아래(
 const PANE := {"stand": -45.0, "within": 14.0, "from": -330.0}      # 활 갑옷이 창 너머에 서는 자리, 창 바로 안쪽의 바닥, 어둠에서 나타나는 자리(창 밑에서 아래로)
 const TAKEN := 3.0       # 창이 다 차 있으면 활 갑옷은 이만큼 뒤에 다시 옵니다
 const LAST := "pew_b"    # 장작이 하나 남은 더미의 물건(부서진 의자 하나)
+const DOORWAY := [-20.0, 330.0]      # 부서진 문으로 들어오는 틈: 안쪽과, 갑옷이 나타나는 바깥(문의 자리에서 아래로)
+const LORDLY := 0.25     # 대장과 싸우는 동안 카메라가 대장 쪽으로 더 가는 몫
+const BOWED := 1.4       # 대장이 무릎을 다 꿇기까지. 그 뒤에 싸움이 끝납니다
 
 ## 꺼져 있던 화로에 불이 붙었습니다.
 signal kindled
@@ -55,13 +59,15 @@ var gaps: Array[Vector2] = []
 var panes: Array[Vector2] = []
 ## 추위와 얼음 화살(frost.gd).
 var frost := Frost.new()
+## 대장이 내려찍은 자리에서 솟아 나가는 얼음 가시(spikes.gd).
+var spikes := Spikes.new()
 var _floor := PackedVector2Array()      # 방의 바닥. 적지 않았으면 비어 있고, 어디나 방 안으로 봅니다
 var _from: Array[Vector2] = []      # 틈마다 갑옷이 나타날 바깥 자리. 적지 않은 틈은 INF
 ## 장작 더미마다: at 자리, by 토비가 서서 줍는 자리, left 남은 장작(음수면 바닥나지 않음), props 그 자리의 물건 [의자 무더기, 하나 남은 의자], sizes 그 물건들의 크기.
 var wood: Array[Dictionary] = []
 ## 불이 꺼진 뒤의 시간. 음수면 타고 있습니다.
 var out := -1.0
-## 셈(시험이 읽습니다): 손 내민 갑옷과 둘레에 든 갑옷에게 빼앗긴 온기, 저절로 준 온기, 장작·대검의 불·맞은 갑옷(spill)·녹은 갑옷(back)이 돌려준 온기, 장작의 수, 더미를 친 수, 더미가 다른 갑옷을 친 수, 다시 일어난 수, 녹은 수.
+## 셈(시험이 읽습니다): 손 내민 갑옷과 둘레에 든 갑옷에게 빼앗긴 온기, 저절로 준 온기, 장작·대검의 불·맞은 갑옷(spill)·녹은 갑옷(back)이 돌려준 온기, 장작의 수, 더미를 친 수, 더미가 다른 갑옷을 친 수, 다시 일어난 수, 녹은 수, 대장의 입김(breath)과 가시(spike)에 식은 온기, 입김을 끊은 수(choked), 꽂힌 깃발(planted)과 부러뜨린 깃발(broke).
 var tally := {}
 ## 처음 보는 일마다 한 번씩 하는 말 가운데 이미 한 것. 싸움을 다시 해도 되풀이하지 않습니다.
 var said := {}
@@ -92,6 +98,9 @@ var _call := -1.0        # 마당에서 안으로 뛰어들라고 외친 뒤의 
 var _busy := false       # 싸우는 중이었는지
 var _rim := 0.0          # 바닥의 둘레가 보이는 정도. 싸우는 동안에만 보입니다
 var _laid := -1          # 몇 번째 싸움의 장작이 놓여 있는지
+var _door_gap := -1      # 부서진 문으로 들어오는 틈의 차례
+var _bowing := 0.0       # 대장이 무릎을 꿇고 있는 남은 시간
+var _linger := false     # 막 이겨서, 이어지는 장면이 화면을 다 덮기를 기다리는 동안. 카메라가 화로를 보던 그대로 있습니다
 
 
 func setup(data: Dictionary) -> void:
@@ -106,6 +115,8 @@ func setup(data: Dictionary) -> void:
 		_floor.append(Fight._point(pair))
 	frost.world = world
 	frost.hearth = self
+	spikes.world = world
+	spikes.hearth = self
 	for pair: Array in data.get("wood", []):
 		wood.append({"at": Fight._point(pair), "by": Vector2.INF, "left": -1, "props": [], "sizes": []})
 	_outside = data.get("outside", OUTSIDE)
@@ -113,6 +124,9 @@ func setup(data: Dictionary) -> void:
 	lit = not _unlit
 	if data.has("door"):
 		_gate = Vector3(data.door[0], data.door[1], data.door[2])
+		_door_gap = gaps.size()
+		gaps.append(Vector2(_gate.x, _gate.y + DOORWAY[0]))
+		_from.append(Vector2(_gate.x, _gate.y + DOORWAY[1]))
 	_flame = Flame.column(Vector2(0, -12), TALL[1][1] * 1.3, TALL[0][1] * 1.4)
 	_flame.lamp = Flame.light(1500.0, 1.2, Color("ff964a"))
 	_flame.lamp.position = Vector2(0, -30)
@@ -129,6 +143,8 @@ func setup(data: Dictionary) -> void:
 			for motion: String in Armour.MOTIONS[row[1]]:
 				if not _ahead.has([row[1], motion]):
 					_ahead.append([row[1], motion])
+			if row[1] == "armour_chief":      # 깃발을 쪼개는 데 오래 걸려 미리 해 둡니다
+				Shards.pieces("ice_banner", IceBanner.ART.get_image())
 	_show()
 
 
@@ -139,6 +155,11 @@ func _exit_tree() -> void:
 ## 지금 불을 지키며 싸우는 중인지. 마당의 싸움이나, 물결 사이의 장면에서는 아닙니다.
 func on() -> bool:
 	return world.fighting and lit and not _row.is_empty() and not _yard
+
+
+## 카메라가 화로를 함께 담고 있어야 하는지. 싸우는 동안과, 이긴 뒤 화면이 어두워질 때까지입니다.
+func watched() -> bool:
+	return on() or _linger
 
 
 ## 이 싸움의 줄에 id 가 켜져 있는지.
@@ -163,12 +184,67 @@ func reach() -> float:
 
 ## spot 이 따뜻한 둘레의 안인지.
 func warm(spot: Vector2) -> bool:
-	return on() and out < 0.0 and Rules.span(spot - at) <= reach()
+	return on() and out < 0.0 and Rules.span(spot - at) <= reach() and not iced(spot)
+
+
+## 이 방에 있는 대장. 싸우는 중이거나, 져서 도끼에 기대어 무릎을 꿇고 있습니다. 없으면 null. 해돋이의 장면이 씁니다.
+func warlord() -> ArmourChief:
+	for foe in world.foes:
+		if foe is ArmourChief:
+			return foe
+	return null
+
+
+## 서 있는 얼음 깃발들. 먼저 꽂은 것이 앞입니다.
+func banners() -> Array[IceBanner]:
+	var list: Array[IceBanner] = []
+	for foe in world.foes:
+		if foe is IceBanner and foe.alive():
+			list.append(foe)
+	return list
+
+
+## spot 이 얼음 깃발의 둘레라, 불가라도 얼어 있는지.
+func iced(spot: Vector2) -> bool:
+	for flag in banners():
+		if Rules.span(spot - flag.position) <= flag.reach():
+			return true
+	return false
+
+
+## 대장이 spot 에 깃발을 꽂았습니다. 이미 most 개가 서 있으면 먼저 꽂은 것이 부서집니다.
+func hoist(spot: Vector2) -> void:
+	var up := banners()
+	if up.size() >= int(Rules.ICE_BANNER.most):
+		up[0].shatter()
+	var flag := world.join("ice_banner", spot)
+	flag.bout = world.fight
+	flag.number = world.foes.size()
+	tally.planted += 1
+	explain("banner", ["elf", "깃발 둘레가 얼어붙어요!"], ["reed", "깃발부터 부러뜨려!"])      # 지음
+
+
+## 대장이 무릎을 꿇었습니다. 다른 갑옷은 치지만 않을 뿐 여전히 불로 걸어오고, 무릎을 다 꿇으면 싸움이 끝납니다.
+func finish() -> void:
+	_due.clear()
+	_bowing = BOWED
+	hush()
+	spikes.clear()
+	for flag in banners():
+		flag.shatter()
+	for foe in armours():
+		if not foe is ArmourChief:
+			foe.plod()
+
+
+## 이 싸움이 다 끝나 가는지(대장이 무릎을 꿇었거나, 마당에서 안으로 뛰어들었음). 이때부터는 아무도 외치지 않고, 바닥의 예고도 그리지 않습니다.
+func _over() -> bool:
+	return _past or _bowing > 0.0
 
 
 ## 아직 나오지 않은 갑옷이나, 다시 일어날 쇳더미, 녹고 있는 갑옷이 남아 있는지. 그동안은 싸움이 끝나지 않습니다.
 func coming() -> bool:
-	return not _row.is_empty() and not _past and (_yard or not _due.is_empty() or world.foes.any(func(foe: Bandit) -> bool: return foe is Armour and foe.state in ["heap", "melt"]))
+	return not _row.is_empty() and not _past and (_yard or _bowing > 0.0 or not _due.is_empty() or world.foes.any(func(foe: Bandit) -> bool: return foe is Armour and foe.state in ["heap", "melt"]))
 
 
 ## 이 싸움에서 할 일을 다 했는지. 그러면 적이 남아 있어도 싸움이 끝납니다.
@@ -176,14 +252,25 @@ func past() -> bool:
 	return _past
 
 
-## 이 싸움을 이긴 것으로 합니다: 남은 갑옷을 모두 치웁니다(저장한 자리에서 이을 때와 시험). dark 면 화면이 아직 어두운 때라, 장작도 곧바로 다음 싸움의 것으로 놓습니다.
+## 이 싸움을 이긴 것으로 합니다: 남은 갑옷을 모두 치우고, 대장은 무릎을 꿇려 둡니다(저장한 자리에서 이을 때와 시험). dark 면 화면이 아직 어두운 때라, 장작도 곧바로 다음 싸움의 것으로 놓습니다.
 func win(dark := false) -> void:
 	_past = true
 	if dark:
 		_lay_wood()
+	spikes.clear()
 	for foe: Bandit in world.foes.duplicate():
-		if foe is Armour:
+		if foe is IceBanner or (foe is Armour and not foe is ArmourChief):
 			world.remove(foe)
+	for row: Array in _row.get("come", []):
+		if row[1] != "armour_chief":
+			continue
+		var lord := warlord()
+		if lord == null:      # 이어 할 때는 아직 들어서지 않았습니다
+			lord = world.join(row[1], Fight._point(row[2]))
+			lord.awake = true
+			lord.bout = world.fight
+			lord.facing = Vector2.UP
+		lord.kneel_now()
 
 
 func armours() -> Array[Armour]:
@@ -219,7 +306,9 @@ func reset(going_on: bool) -> void:
 	_seats.clear()
 	_low = 0.0
 	frost.clear()
-	tally = {"nipped": 0, "seized": 0, "steal": 0.0, "sap": 0.0, "bowled": 0, "fade": 0.0, "log": 0.0, "flare": 0.0, "spill": 0.0, "back": 0.0, "logs": 0, "knocked": 0, "rose": 0, "melted": 0}
+	spikes.clear()
+	_bowing = 0.0
+	tally = {"nipped": 0, "seized": 0, "steal": 0.0, "sap": 0.0, "bowled": 0, "fade": 0.0, "log": 0.0, "flare": 0.0, "spill": 0.0, "back": 0.0, "logs": 0, "knocked": 0, "rose": 0, "melted": 0, "breath": 0.0, "spike": 0.0, "choked": 0, "planted": 0, "broke": 0}
 	if not going_on or out >= 0.0:
 		warmth = rules.start
 		_shown = warmth
@@ -333,7 +422,7 @@ func feed(much: float, why: String) -> void:
 
 ## 온기가 much 만큼 줄어듭니다. 다하면 불이 꺼집니다.
 func chill(much: float, why: String) -> void:
-	if out >= 0.0:
+	if out >= 0.0 or _over():      # 대장이 무릎을 꿇은 뒤에는 꺼지지 않습니다
 		return
 	tally[why] += minf(much, warmth)
 	warmth = maxf(0.0, warmth - much)
@@ -347,6 +436,7 @@ func _go_out() -> void:
 	Sound.play("quench", -2.0, 0.0)
 	Sound.play("fire_out", -3.0, 0.0)
 	Sound.stop_loop(0.5, "hearth")
+	Sound.stop_loop(0.5, "breath")
 	world.deaths += 1
 
 
@@ -391,11 +481,15 @@ func step(dt: float) -> void:
 			warmth = rules.start
 	elif not busy() and not _row.is_empty() and lit and (_row.get("dwindle", false) or warmth < float(rules.start)):
 		warmth = move_toward(warmth, rules.start, dt * 0.07)
+	_linger = (_linger or (_busy and not busy() and lit and not _yard)) and not busy() and not world.ending.covered()
 	_busy = busy()
 	if not busy():
 		for foe in armours():
-			if foe.bout < world.fight:
+			if foe.bout < world.fight and not foe.tame:
 				foe.stop()
+	elif _bowing > 0.0:
+		_bowing -= dt
+		_past = _bowing <= 0.0
 	elif world.hero.alive() and not _past:
 		_t += dt
 		_send()
@@ -406,6 +500,7 @@ func step(dt: float) -> void:
 			chill(float(rules.fade) * dt, "fade")
 			_worry(dt)
 	_spread(dt)
+	spikes.step(dt)
 	frost.step(dt)
 	_show()
 
@@ -426,7 +521,10 @@ func _mind_yard(dt: float) -> void:
 
 ## 카메라가 볼 자리. 주인공을 따라가되 화로 쪽으로 붙들려, 불이 늘 화면 안에 있습니다.
 func view(look: Vector2) -> Vector2:
-	return at + VIEW - Vector2(0, _row.get("lift", 0.0)) + (look - at) * Vector2(0.42, 0.40)
+	var lord := warlord()
+	var toward := (lord.position - at) * LORDLY if lord != null and watched() else Vector2.ZERO
+	var eye := at + VIEW - Vector2(0, _row.get("lift", 0.0)) + (look - at) * Vector2(0.42, 0.40) + toward
+	return eye.clamp(world.hero.position - Vector2(500, 370), world.hero.position + Vector2(680, 330))      # 부서진 문 밖까지 나가도 주인공은 화면 안에 있고, 오른쪽 아래의 단축 칸에 가리지 않습니다
 
 
 # --- 갑옷이 들어오는 차례 ---
@@ -462,6 +560,7 @@ func _step_out(kind: String, spot: Vector2) -> void:
 	foe.awake = true
 	foe.bout = world.fight
 	foe.number = world.foes.size()
+	foe._show(0.0)      # 첫 한 장에 임시 그림이 보이지 않게 합니다
 	Sound.play("armour_creak", -4.0, 0.1)
 
 
@@ -495,6 +594,9 @@ func bring(kind: String, which: int) -> Armour:
 	foe.awake = true
 	foe.bout = world.fight
 	foe.number = world.foes.size()
+	if float(rules.frail) != 1.0:
+		foe.rules = foe.rules.merged({"hp": roundf(float(foe.rules.hp) * float(rules.frail))}, true)
+		foe.hp = foe.rules.hp
 	foe.come_in(which, [gap, gap - Rules.screen(way * INSIDE)])
 	return foe
 
@@ -694,6 +796,9 @@ func _spread(dt: float) -> void:
 		if not _waved.has(foe) and Rules.span(foe.position - at) < far:
 			_waved[foe] = true
 			foe.scald()
+	for flag in banners():
+		if Rules.span(flag.position - at) < far:
+			flag.melt()
 	frost.scorch(far)
 	if _wave > float(rules.wave_time) + 0.25:
 		_wave = -1.0
@@ -752,12 +857,12 @@ func _worry(dt: float) -> void:
 ## 동료 id 가 외칩니다. 같은 갈래(key)의 말은 every 초에 한 번입니다. 싸움이 벌어진 동안에만 합니다.
 func say(id: String, key: String, lines: Array, every: float) -> bool:
 	var mate := world.party.mate_of(id)
-	return mate != null and world.party.up(mate) and world.party.shout(mate, "hearth_" + key, lines, every, Speech.reading(lines[0]))
+	return mate != null and not _over() and world.party.up(mate) and world.party.shout(mate, "hearth_" + key, lines, every, Speech.reading(lines[0]))
 
 
 ## 처음 보는 일에 한 번만 하는 두 마디. 앞의 말이 끝날 때쯤 뒤의 사람이 받습니다.
 func explain(key: String, first: Array, then: Array) -> void:
-	if said.has(key) or _telling > 0.0:      # 말이 겹치면 다음에 그 일이 또 벌어질 때 합니다
+	if said.has(key) or _telling > 0.0 or _over():      # 말이 겹치면 다음에 그 일이 또 벌어질 때 합니다
 		return
 	said[key] = true
 	_telling = Speech.reading(first[1]) + Speech.reading(then[1]) + 1.0
@@ -769,16 +874,24 @@ func explain(key: String, first: Array, then: Array) -> void:
 		world.speech.say(two, then[1], Speech.reading(first[1]) * 0.75, Speech.reading(then[1]) + 0.4)
 
 
+## 하던 말을 그치고 말풍선을 거둡니다. 그 일이 벌써 지나가 버렸을 때 부릅니다.
+func hush() -> void:
+	_telling = 0.0
+	world.speech.clear()
+
+
 ## 바닥에 그리는 것(floor_marks.gd): 따뜻한 둘레, 번져 나가는 온기, 다시 일어날 쇳더미에 남은 시간.
 func paint(on_: CanvasItem) -> void:
 	if out >= 0.0:
 		return
 	if _rim > 0.0:
 		_paint_rim(on_)
+	for flag in banners():
+		flag.paint(on_)
 	if _call >= 0.0 and not _past and busy():
 		_paint_way_in(on_)
 	frost.paint(on_)
-	if busy():
+	if busy() and not _over():
 		for heap in armours():
 			if heap.state == "heap":
 				heap.paint_rise(on_)

@@ -524,7 +524,7 @@ func restart() -> void:
 func _retry() -> void:
 	loot.refund()      # 빼앗긴 것과 바닥에 남은 것은 쓰러져도 잃지 않습니다
 	var rules: Dictionary = _data.fights[fight] if fight < _data.fights.size() else {}
-	if fighting and chief() != null and not chief().alive():
+	if fighting and _lord() != null and not _lord().alive():
 		hero.hp = Rules.HERO.hp
 		hero.enter("idle")
 		return
@@ -704,7 +704,7 @@ func blades_in(index: int) -> int:
 	return _data.fights[index].enemies.filter(func(row: Array) -> bool: return row[0] == "sword").size() if gives_up(index) else 0
 
 
-## 맵 json 에 적힌 이름의 적. chief 는 대검을 든 우두머리, chief_flail 은 철퇴를 들고 돌아온 우두머리, slime 과 goblin_knife, goblin_sling 은 길에서 만나는 몬스터, brute 와 hornet, wolf 는 북쪽 길에서 넷이 함께 싸우는 괴물입니다.
+## 맵 json 에 적힌 이름의 적. chief 는 대검을 든 우두머리, chief_flail 은 철퇴를 들고 돌아온 우두머리, slime 과 goblin_knife, goblin_sling 은 길에서 만나는 몬스터, brute 와 hornet, wolf 는 북쪽 길에서 넷이 함께 싸우는 괴물입니다. armour_ 로 시작하는 것은 얼어붙은 갑옷과 그 대장이고, ice_banner 는 대장이 꽂는 얼음 깃발입니다.
 static func _new_foe(kind: String) -> Bandit:
 	match kind:
 		"chief":
@@ -727,6 +727,10 @@ static func _new_foe(kind: String) -> Bandit:
 			return Spiderling.new()
 		"armour_shield", "armour_spear", "armour_bow":
 			return Armour.new()
+		"armour_chief":
+			return ArmourChief.new()
+		"ice_banner":
+			return IceBanner.new()
 	return Bandit.new()
 
 
@@ -1170,7 +1174,7 @@ func _follow(dt: float) -> void:
 	var boss := _looming()
 	if boss != null:
 		look = _fit_both(look, boss.position)
-	if hearth and hearth.on():
+	if hearth and hearth.watched():
 		look = hearth.view(look)
 	if ending.look != Vector2.ZERO:
 		look = ending.look
@@ -1234,7 +1238,7 @@ func _check() -> void:
 				_gate.visible = true
 				Sound.play("gate", -3.0)
 		return
-	if living or (chief() != null and not hero.alive()):      # 우두머리와 함께 쓰러졌으면, 일어난 뒤(_retry)에 이긴 것으로 이어집니다
+	if living or (_lord() != null and not hero.alive()):      # 우두머리와 함께 쓰러졌으면, 일어난 뒤(_retry)에 이긴 것으로 이어집니다
 		return
 	fighting = false
 	for foe in foes:
@@ -1321,10 +1325,18 @@ func chief() -> Chief:
 	return null
 
 
-## 화면 위에 체력 막대를 보일 적: 우두머리나, 깨어난 큰 괴물과 거미. 없으면 null.
+## 쓰러져도 치우지 않고 무릎을 꿇은 채 남는 적: 우두머리나, 깃발을 멘 대장. 없으면 null. 함께 쓰러졌으면 진 것으로 하지 않습니다.
+func _lord() -> Bandit:
+	for foe in foes:
+		if foe is Chief or foe is ArmourChief:
+			return foe
+	return null
+
+
+## 화면 위에 체력 막대를 보일 적: 우두머리나 깃발을 멘 대장이나, 깨어난 큰 괴물과 거미. 없으면 null.
 func big_foe() -> Bandit:
 	for foe in foes:
-		if foe is Chief or ((foe is Brute or foe is Spider) and foe.awake):
+		if foe is Chief or foe is ArmourChief or ((foe is Brute or foe is Spider) and foe.awake):
 			return foe
 	return null
 

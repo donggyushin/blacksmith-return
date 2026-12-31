@@ -19,6 +19,7 @@ var _cold := {}          # 사람 → 얼마나 얼었는지 0~1
 var _spared := {}        # 사람 → 다시 얼지 않는 남은 시간
 var _bolts: Array[Bolt] = []
 var _creak := 0.0
+var _gusts := {}          # 이번 장에 대장의 입김을 맞은 사람. 그동안에는 불가에 있어도 녹지 않습니다
 
 
 ## 날아가는 얼음 화살 하나. 자리(position)는 바닥의 자리이고 그림만 high 만큼 올립니다.
@@ -85,6 +86,16 @@ func bite(who: Node2D, amount: float) -> void:
 		_seize(who)
 
 
+## 대장의 입김을 맞는 동안 조금씩 업니다. 불가에 있어도 녹지 않습니다. 대검이 불타고 있는 주인공은 얼지 않습니다.
+func gust(who: Node2D, amount: float) -> void:
+	if not on() or not world.party.up(who) or world.party.bound(who) or _spared.get(who, 0.0) > 0.0 or (who == world.hero and world.hero.ablaze > 0.0):
+		return
+	_gusts[who] = true
+	_cold[who] = _cold.get(who, 0.0) + amount
+	if _cold[who] >= 1.0:
+		_seize(who)
+
+
 ## 토비의 약이나 불로 몸이 바로 녹습니다.
 func thaw(who: Node2D) -> void:
 	if _cold.has(who):
@@ -130,7 +141,7 @@ func step(dt: float) -> void:
 		if not is_instance_valid(who):
 			_cold.erase(who)
 			continue
-		if not frozen(who) and (who != hero or hearth.warm(hero.position) or hero.ablaze > 0.0 or not on()):
+		if not _gusts.erase(who) and not frozen(who) and (who != hero or hearth.warm(hero.position) or hero.ablaze > 0.0 or not on()):
 			_cold[who] = maxf(0.0, _cold[who] - dt / float(Rules.CHILL.thaw if who == hero or not on() else Rules.CHILL.mate))
 		(who.get("figure") as Figure).frost(1.0 if frozen(who) else clampf((_cold[who] - float(Rules.CHILL.show)) / (1.0 - float(Rules.CHILL.show)), 0.0, 1.0) * NECK)
 		if _cold[who] <= 0.0 and not frozen(who):

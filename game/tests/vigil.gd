@@ -6,7 +6,7 @@ extends "res://tests/allies.gd"
 ##   mix 는 칼로 싸우다가 불이 작아지면 대검으로 바꿔 들고, 불을 살리고 나면 도로 칼을 드는 사람입니다. sword 는 끝까지 칼만 드는 사람입니다.
 ##   --alone 은 동료 없이 혼자, --how=guard 는 불가에만 붙어 있는 사람, --how=chase 는 불을 보지 않고 가까운 것부터 때려잡는 사람입니다.
 ##   --trace 는 5초마다 온기와 갑옷들의 상태를 적습니다.
-##   --film=fight --every=0.5 --sec=60 --shots=폴더    봇이 싸우는 것을 찍습니다.
+##   --film=fight --every=0.5 --sec=60 --shots=폴더    봇이 싸우는 것을 찍습니다. --go=x,y;x,y 를 더하면 싸우지 않고 그 자리들을 차례로 걸으며 찍고(카메라 보기), --on=20 이면 이긴 뒤의 장면을 말을 넘기며 20초 더 찍습니다.
 ##   "--set=steal:0.04;most:6;armour_shield.hp:260"    파일을 고치지 않고 Rules.HEARTH 와 ARMOUR 의 값을 바꿔 잽니다. --come=<JSON> 은 갑옷이 들어오는 차례를 바꿉니다.
 ## 밤이 장면과 싸움으로 차례차례 이어지는지, 쓰러지면 그 싸움부터 다시 하는지는 tests/frost.gd(--part=night)가 봅니다.
 
@@ -19,6 +19,8 @@ var _numb := false       # 봇이 몸을 녹이러 불가로 돌아가는 중인
 var _mix := false        # 칼로 싸우다가 불이 작아지면 대검으로 바꿔 드는 봇인지(--arm=mix)
 var _spent := {}         # 봇이 무엇을 하며 시간을 썼는지: 일 → 초
 var _chore := ""
+var _go: Array[Vector2] = []      # 싸우지 않고 걸어 볼 자리들(--go)
+var _on := 0.0           # 이긴 뒤에도 더 찍을 시간(--on)
 
 
 func _ready() -> void:
@@ -39,6 +41,11 @@ func _ready() -> void:
 		elif arg.begins_with("--near="):
 			_beside = arg.trim_prefix("--near=")
 			_near = true
+		elif arg.begins_with("--go="):
+			for pair: String in arg.trim_prefix("--go=").split(";"):
+				_go.append(Vector2(float(pair.get_slice(",", 0)), float(pair.get_slice(",", 1))))
+		elif arg.begins_with("--on="):
+			_on = float(arg.trim_prefix("--on="))
 		elif arg.begins_with("--come="):
 			world._data.fights[_bout].hearth.come = JSON.parse_string(arg.trim_prefix("--come="))
 		elif arg.begins_with("--set="):
@@ -88,6 +95,7 @@ func _face(arm: String) -> void:
 func _fight(dt: float) -> Vector2:
 	var fire := world.hearth
 	var hero := world.hero
+	_tune()
 	if _mix and fire.on() and hero.alive() and hero.state in ["idle", "attack"] and _tap <= 0.0:
 		if (hero.held == "sword" and fire.warmth < 0.42) or (hero.held == "great" and fire.warmth > 0.6 and hero.ablaze <= 0.0 and not hero.can_release()):
 			_tap = 0.3
@@ -97,6 +105,7 @@ func _fight(dt: float) -> Vector2:
 		if not _in_danger(hero.position, 4.0) and hero.state != "bound":
 			var way := _tend(fire, hero)
 			if way != Vector2.INF:
+				_call_in -= dt
 				_spend(_chore, dt)
 				return way
 	_spend("묶임" if hero.state == "bound" else "피하기" if _in_danger(hero.position, 4.0) else "싸움", dt)
@@ -113,7 +122,7 @@ func _soon(at: Vector2, more := 0.0) -> float:
 	var out := INF
 	for foe in world.foes:
 		if _fate.get(foe, false) and (foe as Beast).reaches(at, world.hero.radius + more):
-			out = minf(out, (foe as Armour).flies_to(at, 1.0) if foe is Armour and foe.move == "loose" else (foe as Beast).left())
+			out = minf(out, (foe as Armour).flies_to(at, 1.0) if foe is Armour and foe.move in ["loose", "chop"] else (foe as Beast).left())
 	return out
 
 
@@ -128,6 +137,9 @@ func _tend(fire: Hearth, hero: Hero) -> Vector2:
 	_chore = "몸 녹이기"
 	if _numb and not fire.warm(hero.position):
 		return _safe_way(fire.at)
+	var lord := fire.warlord()
+	if lord != null and lord.inhaling() and lord.state == "breathe" and (_slip == 0.0 or lord.t > 0.45):      # 여느 사람은 입김을 보고 나서 움직입니다
+		return _choke(lord, hero)
 	_chore = "불 살리기"
 	if hero.can_release() and (fire.warmth < 0.62 or fire.guests() > 1):
 		if Rules.span(fire.at - hero.position) < float(fire.rules.near) - 40.0:
@@ -155,6 +167,33 @@ func _tend(fire: Hearth, hero: Hero) -> Vector2:
 	return _safe_way(best.position - home * 62.0)
 
 
+## 대장이 화로에 입김을 뿜고 있습니다. 리드를 부르고, 김이 지나는 줄 밖의 옆구리로 돌아가 벱니다.
+func _choke(lord: ArmourChief, hero: Hero) -> Vector2:
+	_chore = "입김 끊기"
+	_call()
+	var to := lord.position - hero.position
+	if Rules.span(to) < (112.0 if hero.held == "sword" else 170.0):
+		if _tap <= 0.0:
+			_tap = 0.1 if _slip == 0.0 else 0.22
+			hero.press("attack")
+		return to.normalized() * 0.01
+	var side := Rules.ground(lord.facing).normalized().orthogonal()
+	if side.dot(Rules.ground(hero.position - lord.position)) < 0.0:
+		side = -side
+	return _safe_way(lord.position + Rules.screen(side) * 92.0)
+
+
+## 대장과 싸울 때는 휘두르며 내딛는 자리까지 봅니다. 넓은 쓸기의 가장자리에서 제 발로 들어가지 않게 합니다.
+func _coming(at: Vector2) -> bool:
+	return super(at) or (world.hearth.warlord() != null and super(at + world.hero.facing * 34.0))
+
+
+## 대장과 싸울 때는, 입김을 끊어야 할 때와 다음 입김이 멀었을 때만 리드를 부릅니다.
+func _spends(_foe: Bandit) -> bool:
+	var lord := world.hearth.warlord()
+	return lord == null or lord.inhaling() or lord._blow_in > 9.0
+
+
 ## 불가에 다가온 갑옷이 없으면 깨진 창으로 가서, 창 너머에 선 활 갑옷을 벱니다. 갈 일이 없으면 INF.
 func _to_window(fire: Hearth, hero: Hero, cold: float) -> Vector2:
 	if cold > 0.45 or fire.armours().any(func(foe: Armour) -> bool: return foe.alive() and foe.post < 0 and Rules.span(foe.position - fire.at) < 420.0):
@@ -174,19 +213,60 @@ func _to_window(fire: Hearth, hero: Hero, cold: float) -> Vector2:
 
 
 func _safe_way(at: Vector2) -> Vector2:
-	var way := _way(at)
+	var way := _round(_way(at))
 	return Vector2.ZERO if _in_danger(world.hero.position + way * 20.0, 14.0) else way
 
 
+## 대장의 큰 몸이 가는 길을 막고 있으면 옆으로 돌아갑니다. 그러지 않으면 불가로 돌아가려다 그 자리에서 얼어붙습니다.
+func _round(way: Vector2) -> Vector2:
+	var lord := world.hearth.warlord()
+	if lord == null or way == Vector2.ZERO:
+		return way
+	var to := Rules.ground(lord.position - world.hero.position)
+	var go := Rules.ground(way).normalized()
+	if to.length() > lord.radius + 70.0 or go.dot(to.normalized()) < 0.45:
+		return way
+	var side := to.normalized().orthogonal()
+	return Rules.screen(side if side.dot(go) >= 0.0 else -side).normalized()
+
+
+## 다 읽는 봇은, 아직 겨누고 있는 갑옷이 구르는 사람을 따라 돌아 닿을 자리로는 구르지 않습니다. 대장의 도끼를 피하다가 창 앞에서 일어서지 않게 합니다.
+func _clear_roll(want: Vector2) -> Vector2:
+	if _slip == 0.0:
+		for turn: float in [0.0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, PI]:
+			var at := _rolled(want.rotated(turn))
+			if not _in_danger(at, 4.0) and not _followed(at):
+				return want.rotated(turn)
+	return super(want)
+
+
+func _followed(at: Vector2) -> bool:
+	for foe in world.foes:
+		if not foe is Armour or not _fate.get(foe, false) or not foe.warning() or foe.locked or (foe as Armour).left() > 0.7:
+			continue
+		var now: Dictionary = (foe as Armour)._now()
+		var to := Rules.ground(at - foe.position)
+		var turns: float = foe.rules.turn * 1.6 * maxf(0.0, (foe as Armour).left() - float(now.lock))
+		if to.length() < float(now.get("far", now.get("reach", 0.0))) + world.hero.radius and absf(Rules.ground(foe.facing).angle_to(to)) < turns + 0.3:
+			return true
+	return false
+
+
 func _taste(foe: Bandit) -> float:
+	if foe is IceBanner:
+		return -140.0
 	if _how == "chase" or not foe is Armour or not world.hearth.on():
 		return 0.0
+	if foe is ArmourChief:      # 무릎을 꿇었으면 무엇보다 먼저 벱니다
+		return -500.0 if foe.gap > 0.0 or foe.inhaling() else 60.0
 	return -320.0 if foe.state == "warm" else Rules.span(foe.position - world.hearth.at) * 0.35
 
 
 func _wants(foe: Bandit) -> bool:
 	if foe is Armour and foe.post >= 0:
 		return false
+	if foe is ArmourChief and _how == "" and not (foe.soft() or foe.gap > 0.0):      # 밖에서 단단한 대장은 쫓아가지 않고 불가에서 기다립니다
+		return Rules.span(foe.position - world.hero.position) < 130.0
 	return Rules.span(foe.position - world.hearth.at) < 230.0 if _how == "guard" else super(foe)
 
 
@@ -209,10 +289,9 @@ func _finish(_index := 0, sec := 240.0) -> bool:
 	while world.fight == _bout and world.clock - from < sec and world.deaths == deaths:
 		var before := _hits
 		await _frames(1)
-		_tune()
 		if _slip == 0.0 and _hits > before:      # 다 읽는 봇이 맞았으면, 그 순간의 예고를 모두 적습니다
 			print("  맞음 %.1f초 %s %s %s 추위 %.2f | %s" % [world.clock - from, world.hero.position.round(), world.hero.state, _chore, world.hearth.frost.much(world.hero),
-				" ".join(world.hearth.armours().filter(func(foe: Armour) -> bool: return foe.warning() or foe.state == "strike").map(func(foe: Armour) -> String: return "%s:%s:%s %.2f초 @%s→%s" % [foe.kind.trim_prefix("armour_"), foe.move, foe.state, foe.t, foe.position.round(), foe.facing.snapped(Vector2(0.01, 0.01))]))])
+				" ".join(world.hearth.armours().filter(func(foe: Armour) -> bool: return foe.warning() or foe.state in ["strike", "rest"]).map(func(foe: Armour) -> String: return "%s:%s:%s %.2f초 @%s→%s" % [foe.kind.trim_prefix("armour_"), foe.move, foe.state, foe.t, foe.position.round(), foe.facing.snapped(Vector2(0.01, 0.01))]))])
 		_least = minf(_least, world.hearth.warmth)
 		if _trace and world.clock - from >= next:
 			next += _every if _every > 0.0 else 5.0
@@ -274,6 +353,8 @@ func _part_measure() -> void:
 		for sec: int in times:
 			played += absf(sec)
 		print("  봇이 쓴 시간(100초에) %s" % " ".join(_spent.keys().map(func(id: String) -> String: return "%s %.0f" % [id, _spent[id] / played * 100.0])))
+		if sums.planted + sums.breath > 0.0:
+			print("  대장 한 판 평균: 입김에 식음 %.2f 가시에 식음 %.2f 입김을 끊음 %.1f 깃발 %.1f(부러뜨림 %.1f)" % [sums.breath, sums.spike, sums.choked, sums.planted, sums.broke])
 		if sums.nipped + sums.seized > 0.0:
 			print("  추위 한 판 평균: 서리에 맞음 %.1f 꽁꽁 얼어붙음 %.1f" % [sums.nipped, sums.seized])
 		print("  준 피해 %s(모루 1초에 %.0f)  주저앉음 %s  일으킴 %s  모루가 맞은 것 %s" % [_shares(tables.dealt), float(tables.dealt.get("hero", 0.0)) / played, _counts(tables.downs), _counts(tables.raised), tables.struck])
@@ -282,15 +363,38 @@ func _part_measure() -> void:
 			_check("다 읽고 피하는 봇이 불도 지켜 낸다", out + fell < _tries)
 
 
+## 싸우지 않고 _go 의 자리들을 차례로 걷습니다. 다치지 않습니다.
+func _wander(_dt: float) -> Vector2:
+	var hero := world.hero
+	hero.hp = Rules.HERO.hp
+	if _go.size() > 1 and hero.position.distance_to(_go[0]) < 24.0:
+		_go.pop_front()
+	return _safe_way(_go[0]) if hero.position.distance_to(_go[0]) > 20.0 else Vector2.ZERO
+
+
 ## 봇이 싸우는 것을 찍습니다.
 func _roll() -> void:
 	await _face(_arms[0])
-	_mind = _fight
+	_mind = _fight if _go.is_empty() else _wander
 	var next := 0.0
 	var shot := 0
-	var from := world.clock
-	while world.clock - from < _sec and world.fight == _bout:
-		if world.clock - from >= next:
+	var spent := 0.0
+	var won := -1.0      # 이긴 뒤로 지난 시간
+	while won < _on and (won >= 0.0 or spent < _sec):
+		if world.fight != _bout:
+			if won < 0.0:
+				_mind = Callable()
+				won = 0.0
+			for beat: float in [0.0, 0.1]:      # 1.4초마다 Q 를 눌렀다 떼어, 이어지는 장면의 말을 넘깁니다
+				if fposmod(won - beat, 1.4) < get_process_delta_time():
+					var event := InputEventKey.new()
+					event.keycode = KEY_Q
+					event.physical_keycode = KEY_Q
+					event.pressed = beat == 0.0
+					Input.parse_input_event(event)
+			won += get_process_delta_time()
+		spent += get_process_delta_time()
+		if spent >= next:
 			next += _every
 			shot += 1
 			if _trace:      # 어느 장에 무엇이 있는지 적어 둡니다

@@ -583,6 +583,7 @@ const HEARTH := {
 	"bowl": 700.0, "trip": 1.1,      # 이 빠르기(1초의 px)보다 빨리 미끄러지는 더미가 서 있는 갑옷에 부딪히면, 그 갑옷이 trip 초 휘청입니다
 	"most": 7,            # 한꺼번에 방 안에 있는 갑옷의 수(쇳더미도 셈). 싸움의 줄에 most 를 적으면 그것
 	"quick": 0.8,         # 방이 비면 다음 갑옷은 이만큼 안에 들어섭니다
+	"frail": 1.0,         # 틈과 문으로 들어오는 갑옷의 체력에 곱하는 값
 }
 ## 불을 지키는 밤의 추위(world/frost.gd). 싸움의 줄의 hearth 에 frost 를 적은 싸움에서만 켜집니다. 얼마나 얼었는지는 0~1 이고, 다 차면 꽁꽁 얼어붙습니다(ILLS.chill).
 const CHILL := {
@@ -617,6 +618,21 @@ const ARMOUR := {
 		"again": 2,           # 같은 사람을 이만큼 잇달아 쏘고 나면 다시 고릅니다
 		"seen": 1000.0,       # 창에 선 것은 에일라가 이만큼 떨어져서도 쏩니다
 	},
+	# 깃발을 멘 대장(actors/armour_chief.gd). 불을 쬐지 않고 사람을 노립니다. 따뜻한 둘레 밖에서는 얼음이 단단해 guard 만큼만 들어가고, 안에서는 다 들어갑니다. 쓰러져도 무너지지 않고 무릎을 꿇습니다
+	"armour_chief": {
+		"hp": 4000, "speed": 105.0, "radius": 46.0, "turn": 2.0, "anger": 3.4, "leash": 2000.0, "bother": 2000.0, "hold": 118.0,
+		"rest": [0.7, 1.2], "hot_rest": [0.35, 0.75],      # 공격과 공격 사이. 체력이 half 아래로 내려간 뒤에는 뒤의 것
+		"rise": 5.0, "half": 0.5, "heft": 0.0, "guard": 0.5, "wide": 360.0, "gap": 1.6, "pierce": 2.8,
+		"broken": 1.4, "steady": 2.5,      # 입김이 아닐 때 휘청이는 시간은 길어야 broken 이고, 그 뒤 steady 초는 다시 휘청이지 않습니다
+		"first": ["chop", "sweep", "breath", "plant"],      # 처음 네 번은 늘 하나씩 보여 줍니다
+		"close": 215.0,       # 이보다 가까우면 주로 쓸고, 멀면 주로 내려찍습니다
+		"patience": 4.0,      # 이만큼 걸어도 치지 못하면 다시 고릅니다
+		"blow": [12.0, 16.0], "plant": [14.0, 19.0],      # 다음 입김까지와 다음 깃발까지
+		"sap": 0.035, "numb": 0.5,      # 둘레 안에 서 있기만 해도 1초에 이만큼 불을 식히고, 맞으면 numb 초는 식히지 못합니다
+		"spill": 0.03,        # 입김으로 빼앗은 온기는 맞을 때마다 이만큼씩 불로 돌아갑니다
+		"scorched": 0.8, "weak": 4.0,      # 화로에서 번진 온기(W)에 휘청이는 시간과, 그 뒤 어디서나 얼음이 무른 시간
+		"moves": [],          # 고르는 것은 armour_chief.gd 의 _pick
+	},
 }
 ## 갑옷의 공격. warn, lock, strike, rest, reach, arc, far, wide, damage, push 의 뜻은 CHIEF_MOVES 와 같습니다. fits 는 이만큼 가까우면 시작하는 거리, quick 은 이어 칠 때의 벼르는 시간(그 사이에서 고름), step 은 치며 내딛는 거리입니다.
 ## chill 은 맞은 사람이 한꺼번에 어는 만큼입니다(CHILL. 추위가 켜진 싸움에서만).
@@ -629,7 +645,16 @@ const ARMOUR_MOVES := {
 	"shaft": {"warn": 0.62, "quick": [0.62, 0.62], "lock": 0.16, "strike": 0.12, "rest": 0.8, "reach": 128.0, "arc": 240.0, "damage": 10, "push": 190.0, "fits": 112.0, "step": 0.0},
 	# 얼음 화살: 방을 가로지르는 가는 줄. 놓은 뒤에는 1초에 pace 만큼 날아가 처음 만난 사람에게 박히고, 화로의 불 위를 지나면 녹습니다(world/frost.gd)
 	"loose": {"warn": 1.15, "quick": [1.15, 1.15], "lock": 0.30, "strike": 0.16, "rest": 0.6, "far": 1250.0, "wide": 40.0, "damage": 14, "push": 60.0, "fits": 1250.0, "step": 0.0, "pace": 1150.0, "chill": 0.36},
+	# 대장. chop 의 axe 는 도끼가 직접 닿는 거리이고, 그 앞은 얼음 가시가 pace 로 far 까지 솟아 나갑니다. stuck 은 도끼가 박혀 있는 동안(벨 틈), cool 은 가시가 화로에 닿을 때 불이 식는 만큼, again 은 이어 칠 때 벼르는 시간입니다
+	"chop": {"warn": 1.05, "lock": 0.35, "strike": 0.16, "rest": 1.25, "far": 420.0, "wide": 84.0, "axe": 185.0, "pace": 1500.0, "damage": 26, "push": 130.0, "step": 0.0, "fits": 390.0, "chill": 0.30, "stuck": 1.1, "cool": 0.04, "again": [0.75, 0.75]},
+	"sweep": {"warn": 1.0, "again": [0.50, 0.85], "lock": 0.30, "strike": 0.16, "rest": 0.9, "reach": 230.0, "arc": 200.0, "damage": 20, "push": 150.0, "step": 50.0, "fits": 185.0, "chill": 0.15},
+	# stand 는 화로에서 이만큼 떨어져 서서 한다는 뜻, aside 는 자루가 닿은 데서 깃발이 솟는 자리까지(대장의 바깥쪽으로), tough 는 입김을 끊는 데 드는 피해, kneel 은 끊겨서 무릎을 꿇고 있는 시간입니다
+	"plant": {"warn": 1.1, "lock": 0.40, "strike": 0.20, "rest": 0.9, "reach": 120.0, "arc": 360.0, "damage": 14, "push": 120.0, "step": 0.0, "fits": 400.0, "chill": 0.30, "aside": 34.0, "stand": 270.0},
+	# chill 은 맞고 있는 사람이 1초에 어는 만큼, cool 은 불이 1초에 식는 만큼입니다
+	"breath": {"warn": 1.1, "lock": 0.50, "strike": 3.2, "rest": 0.7, "far": 460.0, "wide": 120.0, "damage": 0, "push": 0.0, "step": 0.0, "fits": 430.0, "chill": 0.62, "cool": 0.07, "tough": 140.0, "kneel": 2.6, "stand": 330.0},
 }
+## 대장이 꽂는 얼음 깃발(actors/ice_banner.gd). reach 는 불가라도 얼어붙는 둘레의 반지름(바닥의 px), grow 는 그만큼 번지는 데 걸리는 시간, arrow 는 에일라의 화살이 더 들어가는 몫, most 는 한꺼번에 서 있는 수입니다.
+const ICE_BANNER := {"hp": 56, "radius": 26.0, "reach": 210.0, "grow": 0.35, "arrow": 2.0, "most": 2}
 ## 값을 바꾸면 tools/art/cave.py 의 같은 값도 바꾸고 다시 돌립니다. 숨어 갈 길이 남는지와 난이도(--plan)를 거기서 잽니다.
 ## 눈치채지 못한 적의 시야. 바닥의 노란 부채꼴과 판정이 같은 값을 읽습니다. 벽 너머는 보지 못합니다.
 const SIGHT := {

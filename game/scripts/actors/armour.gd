@@ -37,6 +37,7 @@ const MOTIONS := {
 	"armour_shield": ["walk", "strike", "still", "fall", "bash", "warm"],
 	"armour_spear": ["walk", "thrust", "still", "fall", "shaft", "warm"],
 	"armour_bow": ["walk", "shoot", "still", "fall", "warm"],
+	"armour_chief": ["walk", "still", "chop", "sweep", "plant", "breath", "kneel"],      # 대장은 armour_chief.gd
 }
 const TUMBLE := 0.42      # 창턱을 넘어 방 안으로 떨어지는 시간
 const HOLD_OUT := 3       # 불 쬐는 그림에서, 이 장부터는 손가락만 움직이며 되풀이됩니다
@@ -70,6 +71,9 @@ var _path_in := 0.0
 var _late := 0.0          # 불가에 다 와서 자리를 잡지 못한 시간
 var _visor := Node2D.new()      # 투구 속의 빛
 var _lit := 0.0           # 그 빛의 세기(0~1)
+var glint := 0.0          # 대장이 깃발을 꽂은 순간 눈이 번쩍이는 남은 시간
+var bright := 1.0         # 눈빛에 곱하는 몫. 두 배로 크게 그린 대장은 작게 적습니다
+var tame := false         # 대장이 무릎을 꿇은 뒤. 사람은 거들떠보지 않고 불로만 걸어갑니다
 
 static var _eyes := {}    # 종류 → glow.json
 static var _disc: GradientTexture2D
@@ -146,9 +150,22 @@ func stop() -> void:
 	_visor.queue_redraw()
 
 
+## 대장이 무릎을 꿇었습니다. 하던 공격을 거두고, 사람은 거들떠보지 않은 채 불로 걷던 걸음을 그대로 걷습니다. 이 밤의 갑옷을 멈추는 것은 해입니다(장면 sunrise).
+func plod() -> void:
+	if staged != "" or state == "melt":
+		return
+	tame = true
+	prey = null
+	world.hearth.frost.hush(self)
+	if state in ["warn", "strike", "rest", "reel"]:
+		gap = 0.0
+		locked = false
+		enter("idle")
+
+
 ## 불 지키기가 켜져 있으면 그 화로, 아니면 null. 화로가 없는 곳에서는 사람을 노립니다.
 func _fire() -> Hearth:
-	return world.hearth if world.hearth != null and world.hearth.on() else null
+	return world.hearth if world.hearth != null and (tame or world.hearth.on()) else null
 
 
 # --- 막고 맞기 ---
@@ -185,19 +202,24 @@ func take(damage: float, way: Vector2, push: float, heavy: bool) -> void:
 		_anger = rules.anger
 	var fire := _fire()
 	if fire != null:
-		_numb = fire.rules.numb
+		_numb = rules.get("numb", fire.rules.numb)
 	if fire != null and heat > 0.0:      # 빼앗은 온기가 맞을 때마다 불티로 튀어 불로 돌아갑니다
-		var much := minf(heat, fire.rules.spill)
+		var much := minf(heat, rules.get("spill", fire.rules.spill))
 		heat -= much
 		fire.feed(much, "spill")
 		_return_embers(fire, 5)
 	var last := mine and world.hero.state == "attack" and world.hero.stage == world.hero.blows.size() - 1
 	super(damage, way, push, heavy)
-	if alive() and last and _steady <= 0.0 and state not in ["reel", "rise"]:
+	if last and _breaks():
 		open_up(rules.broken, true, way)
 		if rules.has("guard"):
 			Sound.play("disarm", -4.0, 0.05)
 			world.chips(position + Vector2(0, -core) + facing * 24.0, 12, 0.9, way)
+
+
+## 주인공이 이어 치는 마지막 단에 휘청일지.
+func _breaks() -> bool:
+	return alive() and _steady <= 0.0 and state not in ["reel", "rise"]
 
 
 func flinch(way: Vector2, push: float, _heavy: bool) -> void:
@@ -388,11 +410,13 @@ func _leave_fire() -> void:
 # --- 싸울 사람 고르기 ---
 
 func _angry() -> bool:
-	return _anger > 0.0 and is_instance_valid(_foe) and world.party.up(_foe) and Rules.span(_foe.position - position) < float(rules.leash)
+	return not tame and _anger > 0.0 and is_instance_valid(_foe) and world.party.up(_foe) and Rules.span(_foe.position - position) < float(rules.leash)
 
 
 ## 싸울 사람: 저를 때린 사람이 먼저이고, 없으면 바로 앞을 막아선 사람입니다. 둘 다 없으면 null(불로 갑니다).
 func _quarrel() -> Node2D:
+	if tame:
+		return null
 	if _angry():
 		return _foe
 	var best: Node2D
@@ -492,7 +516,9 @@ func _advance(dt: float) -> void:
 ## 창 너머에 서서 방 안의 사람을 하나씩 겨눕니다. 저를 벤 사람이 있으면 그 사람이 먼저입니다.
 func _keep_post(dt: float) -> void:
 	_wait = maxf(0.0, _wait - dt)
-	if _angry():
+	if tame:
+		prey = null
+	elif _angry():
 		prey = _foe
 	elif _volley <= 0 or not world.party.up(prey) or not _open_to(prey):
 		prey = _someone()
@@ -823,7 +849,15 @@ func _shine(dt: float) -> void:
 			want = 0.0
 		"rise":
 			want = 1.0 - absf(t / RISE * 2.0 - 1.4)
-	_lit = move_toward(_lit, clampf(want, 0.0, 1.0), dt * 6.0)
+		"breathe":
+			want = 1.0
+		"kneel":
+			want = 0.3
+	want *= bright
+	glint = maxf(0.0, glint - dt)
+	if glint > 0.0 and alive():
+		want = 1.0
+	_lit = move_toward(_lit, clampf(want, 0.0, 1.0), dt * (14.0 if glint > 0.0 else 6.0))
 	_visor.queue_redraw()
 
 
@@ -835,7 +869,7 @@ func _eye() -> Vector2:
 	if figure.shown[1] >= rows.size() or figure.shown[2] >= rows[figure.shown[1]].size() or rows[figure.shown[1]][figure.shown[2]] == null:
 		return Vector2.INF
 	var at: Array = rows[figure.shown[1]][figure.shown[2]]
-	return Vector2(at[0], at[1]) - FOOT - Vector2.ONE * (Figure.cell(kind, figure.shown[0]) - Figure.CELL) * 0.5 + figure.position
+	return (Vector2(at[0], at[1]) - figure.foot - Vector2.ONE * (Figure.cell(kind, figure.shown[0]) - Figure.CELL) * 0.5) * figure.zoom + figure.position
 
 
 func _draw_visor() -> void:
@@ -855,7 +889,7 @@ func _draw_visor() -> void:
 		_disc.fill_to = Vector2(1.0, 0.5)
 	var color := COLD.lerp(HOT, clampf(heat / 0.12, 0.0, 1.0))
 	for ring: Array in [[Vector2(30, 14), 0.9], [Vector2(74, 50), 0.42], [Vector2(150, 110), 0.16]]:
-		var size: Vector2 = ring[0] * lerpf(0.75, 1.25, _lit)
+		var size: Vector2 = ring[0] * lerpf(0.75, 1.25, _lit) * figure.zoom
 		_visor.draw_texture_rect(_disc, Rect2(eye - size * 0.5, size), false, Color(color, float(ring[1]) * _lit * modulate.a))
 
 

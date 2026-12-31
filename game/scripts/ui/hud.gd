@@ -324,7 +324,7 @@ func _hearth() -> void:
 	var beat := 0.5 + 0.5 * sin(world.clock * 11.0)
 	var guests := fire.guests()
 	var wide := 236.0
-	var bar := Rect2(roundf((_face.size.x - wide) * 0.5) + 10.0, 40.0 - roundf(10.0 * (1.0 - _fire_in)), wide, 6.0)
+	var bar := Rect2(roundf((_face.size.x - wide) * 0.5) + 10.0, 40.0 + roundf(44.0 * _boss_in) - roundf(10.0 * (1.0 - _fire_in)), wide, 6.0)
 	var fade := _fire_in
 	_face.draw_rect(bar.grow(1.0), Color(0.05, 0.03, 0.05, 0.78 * fade))
 	_face.draw_rect(Rect2(bar.position, Vector2(roundf(wide * _fire_lag), bar.size.y)), Color(0.62, 0.86, 1.0, 0.85 * fade))      # 막 빼앗긴 만큼은 푸르게 남았다가 사라집니다

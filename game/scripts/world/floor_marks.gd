@@ -79,7 +79,7 @@ func _draw_catch(mate: Companion) -> void:
 func _draw_beast(foe: Beast) -> void:
 	if foe.gap > 0.0 and foe.alive():
 		_draw_left(foe, foe.gap / foe.gap_full, foe.radius + 26.0)
-	if world.party.on() and foe.alive() and foe.warning() and world.party.up(foe.prey):
+	if world.party.on() and foe.alive() and foe.warning() and foe.singles() and world.party.up(foe.prey):
 		var beat := 0.5 + 0.5 * sin(world.clock * 16.0)
 		for layer: Array in [[Color(0.20, 0.03, 0.02, 0.6), 6.0], [Color(1.0, 0.36, 0.22, 0.65 + 0.35 * beat), 3.0]]:
 			for i in 4:
@@ -192,6 +192,13 @@ func _draw_marks(foe: Bandit) -> void:
 			continue
 		var hot: bool = mark.get("hot", false)
 		var whole := _shape(mark, 1.0)
+		if mark.get("cold", false):      # 대장의 입김: 다치지는 않고 얼어붙는 자리라 푸르게 그립니다
+			draw_colored_polygon(whole, Color(0.45, 0.74, 1.0, 0.16))
+			draw_colored_polygon(_shape(mark, maxf(ripe, 0.05)), Color(0.62, 0.86, 1.0, 0.20))
+			whole.append(whole[0])
+			draw_polyline(whole, Color(0.03, 0.10, 0.22, 0.60), 7.0)
+			draw_polyline(whole, Color(0.78, 0.93, 1.0, 0.85), 3.0)
+			continue
 		if hot:
 			draw_colored_polygon(whole, Color(1.0, 0.5, 0.1, 0.10))
 			whole.append(whole[0])

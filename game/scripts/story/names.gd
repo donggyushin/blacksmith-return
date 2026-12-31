@@ -30,6 +30,7 @@ const WHO := {
 	# 북쪽 길의 괴물. 체력 막대에만 나옵니다. 부르는 말은 초안입니다
 	"brute": {"name": "숲에서 나온 괴물", "color": Color("9aa58a"), "left": false},
 	"spider": {"name": "붉은 숲의 거미", "color": Color("b06a5a"), "left": false},      # 제안
+	"armour_chief": {"name": "깃발을 멘 대장", "color": Color("8fb4d8"), "left": false},      # 제안(대본의 말)
 	"goblin": {"name": "고블린", "color": Color("b9c46a"), "left": false},      # 감자 자루를 훔친 셋 가운데 단검을 든 고블린
 }
 const NIGHT := ["fire", "watch", "morning", "gone"]      # 나루터에서 이름을 나눈 뒤의 대목(camp.gd 의 part)

@@ -1,6 +1,6 @@
 """서리 싸움터(frost_field)의 물건을 게임에 넣고 assets/props/props.json 에 더합니다. 표의 칸은 마을의 물건(village_props.py)과 같고, 그림을 다듬는 방법은 숲의 것(forest_props.py)과 같습니다.
 
-    uv run --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python tools/art/frost_props.py <재료 폴더(round-2026-12-29-north/frost/kit)> game/assets/props
+    uv run --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python tools/art/frost_props.py <재료 폴더들(round-2026-12-29-north 의 frost/kit:forest/kit:frost/captain)> game/assets/props
 
 놓는 자리는 frost_field.py 의 LANDMARKS 와 GROWTH, 예배당의 짜임은 그 파일의 WALLS 입니다. 아직 그려지지 않은 물건은 적어 둔 크기의 네모로 놓입니다.
 비스듬한 벽은 그림 한 장을 세로로 잘라(SLICES) 여러 물건으로 놓습니다. 한 장으로 두면 앞뒤를 가르는 줄이 하나뿐이라, 벽을 따라 걷는 사람이 벽을 뚫고 보이거나 벽 뒤로 사라집니다.
@@ -47,6 +47,9 @@ NEW = {
     "waystone_rime": {"size": (120, 210), "foot": (60, 180), "radius": 52},      # 서리를 뒤집어쓴 이정표. 붉은 숲의 것(waystone)을 hoar 가 얼립니다
     "yard_fire": {"size": (130, 62), "foot": (60, 29), "radius": 0, "see": True},      # 마당에 새로 두른 불자리(den_campfire). 불꽃보다 뒤에 그려지게 발을 위로 올려 적습니다
     "great_flat": {"size": (89, 92), "foot": (6, 84), "radius": 0, "see": True},      # 엎드린 모루의 곁에 누운 대검(stuck_great 를 눕힌 것). 발은 자루의 끝입니다
+    # 얼음 대장의 것: 땅에서 솟는 얼음 깃발(actors/ice_banner.gd)과 내려찍은 자리에서 한 줄로 솟는 가시(world/spikes.gd). 맵에는 놓지 않고 싸움이 꺼내 씁니다
+    "ice_banner": {"size": (110, 190), "foot": (55, 182), "radius": 26, "see": True},
+    "spike_a": {"size": (40, 60), "foot": (20, 57), "radius": 0, "see": True}, "spike_b": {"size": (48, 80), "foot": (24, 77), "radius": 0, "see": True}, "spike_c": {"size": (56, 100), "foot": (28, 97), "radius": 0, "see": True}, "spike_d": {"size": (64, 120), "foot": (32, 117), "radius": 0, "see": True},
     "bridge_stone": {"size": (460, 600), "foot": (230, 590), "see": True}, "fall_frozen": {"size": (440, 480), "foot": (220, 440), "radius": 0, "see": True},
 }
 KIT = {"army_tent_a": "tent_a", "army_tent_b": "tent_b"}      # 게임의 이름과 재료의 이름이 다른 것. tent_a 와 tent_b 는 나루터의 천막이 쓰고 있습니다

@@ -246,7 +246,7 @@ FRONT = [[5129, 1206], [5252, 1207]]                   # 하나, 둘. 맨 앞줄
 NEARBY = [5196, 1118, 1.12]                            # 그 둘을 담는 카메라
 SUNRISE = [
     {"dark": [1, 0.35], "music": "", "wait": 0.5, "firm": True},
-    {"bare": False, "camp": COLD, "motion": {"reed": "", "elf": "", "priest": ""}, "put": {"hero": by(150, 66, -1, -0.2), "reed": by(46, 176, -1, -0.6), "elf": by(248, -44, -1, 0), "priest": by(222, 146, -1, -0.4)}, "hour": ["frost", 0], "do": "beaten", "loop": {"march": ["armour_march", -15.0], "wind": ["wind_hush", -15.0]}, "view": by(-40, -84, 1.08, 0), "wait": 0.4, "firm": True},
+    {"bare": False, "camp": COLD, "motion": {"reed": "", "elf": "", "priest": ""}, "put": {"hero": by(150, 66, -1, -0.2), "reed": by(46, 176, -1, -0.6), "elf": by(292, -92, -1, 0), "priest": by(222, 146, -1, -0.4)}, "hour": ["frost", 0], "do": "beaten", "loop": {"march": ["armour_march", -15.0], "wind": ["wind_hush", -15.0]}, "view": by(-40, -84, 1.08, 0), "wait": 0.4, "firm": True},      # 에일라는 모루가 어깨에 멘 대검의 끝에서 떨어져 섭니다
     {"dark": [0, 0.5], "wait": 1.1, "firm": True},
     {"wait": 1.0, "firm": True},                       # 대장은 싸움의 끝에서 꿇은 그대로입니다. 그래도 갑옷들은 멈추지 않고 불로 걸어옵니다
     {"view": by(-40, -56, 0.8, 3.0), "wait": 3.0, "firm": True},      # 물러나면, 벽의 틈마다 갑옷들이 아직도 걸어 들어오고 있습니다
