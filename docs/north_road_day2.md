@@ -206,7 +206,7 @@
 - 곡: 숲 `midvinter`, 늑대와의 두 싸움 `juggernaut`, 거미와의 싸움 `goliath`(첫날의 큰 괴물과 같음), 눈이 켜질 때 `drums_of_the_deep`, 전설 `there_was_a_time`(새로 넣음), 아버지와 아이의 그림자부터 그날 밤까지 `world_op2_box`, "화덕을 녹여서"부터 밤이 깊을 때까지 `with_these_hands`, 밥은 첫날과 같은 `gentle_brew`. 자리는 모두 제안이고, 사람이 이 자리에서 듣지 않았습니다.
 - 새 소리도 모두 사람이 듣지 않았습니다. 크기와 고요한 자리는 찍은 소리를 숫자로만 보았습니다.
 - 거미 아홉, 거미줄 다섯, 새끼 거미 셋의 소리는 PixelLab 의 소리 만들기로 뽑아 다듬은 것입니다(2026-12-31, 16회). 그림 폴더의 `round-2026-12-29-north/sound/spider/pick.py game` 으로 다시 만들고, 이어 듣기는 그 폴더의 `all.wav` 입니다. 사람이 아직 듣지 않았습니다.
-- 사진은 그림 폴더의 `round-2026-12-29-north/forest/shots/` 에 있습니다: 고블린의 이야기 `goblin_1_trail.jpg`, `goblin_2_hushed.jpg`, `goblin_3_cocoon.jpg`, `goblin_4_fair.jpg`, 거미가 쓰러진 뒤의 빛 `light_1.jpg`~`light_3.jpg`. 기획자는 골짜기부터의 세 걸음과 거미와의 싸움을 아직 해 보지 않았습니다.
+- 사진은 그림 폴더의 `round-2026-12-29-north/forest/shots/` 에 있습니다: 고블린의 이야기 `goblin_1_trail.jpg`, `goblin_2_hushed.jpg`, `goblin_3_cocoon.jpg`, `goblin_4_fair.jpg`, 거미가 쓰러진 뒤의 빛 `light_1.jpg`~`light_3.jpg`. 기획자가 둘째 날을 끝까지 해 보고 "난이도는 딱 좋았어. 재미있더라."라고 했습니다(2027-01-01). 세 싸움의 값은 그대로 둡니다.
 - 세계의 지도에는 붉은 숲이 그려져 있지 않습니다. 자리(`Atlas`)만 있습니다.
 
 ## 10. 한 장에 걸리는 시간 (2026-12-31)
