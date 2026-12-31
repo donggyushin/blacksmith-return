@@ -22,7 +22,7 @@ const HOURS := {
 	"dawn": [Color(1.0, 0.93, 0.80), 0.0, 1.0, 0.0],
 	"morning": [Color(1.0, 0.96, 0.87), 0.0, 0.12, 0.0],      # 해가 들어 안개가 거의 걷힌 뒤
 }
-## 그때에 우리 편 사람들만 더 밝게 보이는 만큼. 눈밭의 밤에는 땅이 사람보다 밝아서, 그대로 두면 싸우는 넷이 푸른 갑옷들 사이에 까맣게 묻힙니다. 화로에 불이 붙으면 그 불빛이 비추므로 거둡니다.
+## 그때에 우리 편 사람들만 더 밝게 보이는 만큼. 눈밭의 밤에는 땅이 사람보다 밝아서, 그대로 두면 싸우는 넷이 푸른 갑옷들 사이에 까맣게 묻힙니다. 화로의 불빛이 닿는 데서는 거둡니다(_unlit).
 const LIFT := {"frost": Color(1.62, 1.42, 1.22)}
 
 var world: Fight
@@ -100,7 +100,7 @@ func step(dt: float) -> void:
 
 ## 우리 편 사람들의 밝기를 그때의 것으로 much(0~1)만큼 옮깁니다.
 func _raise(much: float) -> void:
-	var want: Color = Color.WHITE if world.hearth and world.hearth.lit else LIFT.get(hour, Color.WHITE)
+	var want: Color = LIFT.get(hour, Color.WHITE)
 	if _lift == want and want == Color.WHITE:
 		return
 	_lift = want if much >= 1.0 or _lift.is_equal_approx(want) else _lift.lerp(want, much)
@@ -108,7 +108,15 @@ func _raise(much: float) -> void:
 	ours.append_array(world.party.mates)
 	ours.append_array(world.town.folk.values())
 	for one: Node2D in ours:
-		one.figure.lift = _lift
+		one.figure.lift = Color.WHITE.lerp(_lift, _unlit(one.position))
+
+
+## 화로의 불빛이 at 에 닿지 않는 만큼(0~1). 불이 붙지 않았거나 화로가 없으면 1 입니다.
+func _unlit(at: Vector2) -> float:
+	if world.hearth == null or not world.hearth.lit:
+		return 1.0
+	var reach := world.hearth.reach()
+	return smoothstep(reach * 0.75, reach * 1.35 + 1.0, Rules.span(at - world.hearth.at))
 
 
 func _now() -> Array:
