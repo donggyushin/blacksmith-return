@@ -28,6 +28,8 @@ var house := false
 var breaks := false
 ## 부서졌는지. 부서진 동안은 보이지 않고, 몸도 시야도 막지 않습니다.
 var broken := false
+## 사람을 가려 비치고 있는지. 도로 진해지는 동안에도 켜져 있습니다.
+var veiled := false
 
 var _sprite := Sprite2D.new()
 var _lit: Sprite2D        # 창과 등에 불이 켜진 자리만 그린 그림(props.json 의 lit). shine 이 켜고 끕니다
@@ -90,6 +92,11 @@ func hides(at: Vector2) -> bool:
 	return covered >= HIDDEN
 
 
+## area 안의 누군가를 가릴 수도 있는 자리에 있는지. hides 를 묻기 전에 먼 물건을 빨리 거릅니다.
+func beside(area: Rect2) -> bool:
+	return not see and position.y > area.position.y and position.y - _foot.y <= area.end.y and absf(position.x - area.get_center().x) <= area.size.x * 0.5 + _image.get_width()
+
+
 ## 그림이 맵에서 차지하는 자리.
 func frame() -> Rect2:
 	return Rect2(position - _foot, _image.get_size())
@@ -129,6 +136,7 @@ func shine(much: float) -> void:
 
 func fade(clear: bool, dt: float) -> void:
 	_sprite.modulate.a = move_toward(_sprite.modulate.a, CLEAR if clear else 1.0, dt * 4.0)
+	veiled = _sprite.modulate.a < 1.0
 
 
 ## 줄기나 바위 속으로 들어온 자리를 밖으로 밀어냅니다. body 는 사람의 반지름.

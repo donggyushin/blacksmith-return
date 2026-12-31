@@ -17,6 +17,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import frost_night
 import frost_props
 import frost_story
 import journey_ground
@@ -510,8 +511,8 @@ ICE = {"ice": True, "at": [2300, 3716], "wide": 330, "deep": 96, "whole": "ice_h
 # 해가 뜰 때 색유리의 빛이 눕는 자리, 돌바닥의 다각형. 예배당의 짜임(WALLS, CHAPEL)을 옮기면 함께 고칩니다
 ALTAR = {"hearth": [HX, HY], "room": [HX - 1000, HY - 530, 2050, 1090], "door": [HX, HY + 570, 260], "gaps": [[HX - 1000, HY + 70, HX - 1260, HY + 70], [HX + 600, HY - 515, HX + 560, HY - 800]], "panes": [[HX - 300, HY - 530], [HX + 300, HY - 530]],
          "wood": [[HX - 470, HY - 400], [HX + 880, HY - 210], [HX - 780, HY + 440], [HX + 790, HY + 440]], "perch": [HX - 760, HY - 330, 95], "light": [HX - 430, HY - 530, 1440, 860],
-         "floor": [[int(x), int(y)] for x, y in ROOM]}
-DATA = {"vista": VISTA, "barricade": ICE, "chapel": ALTAR, "hours": HOURS, "gaze": GAZE, "breeze": BREEZE, "breath": True, "exits": EXITS, "music": ["midvinter", -12.0, 8.0], "start": [1000, 5480], "face": [0, -1], "great": True, "party": ["reed", "elf", "priest"], "fights": [], "items": [["potion", 1420, 4300], ["potion", 6190, 3990]], "camps": CAMPS, "route": ROUTE, "host": lines(), **frost_story.DATA}
+         "floor": [[int(x), int(y)] for x, y in ROOM], "unlit": True}      # unlit: 밤에 모루가 대검의 불을 옮겨 붙이기 전까지는 꺼져 있습니다
+DATA = {"vista": VISTA, "barricade": ICE, "chapel": ALTAR, "hours": HOURS, "gaze": GAZE, "breeze": BREEZE, "breath": True, "exits": EXITS, "music": ["midvinter", -12.0, 8.0], "start": [1000, 5480], "face": [0, -1], "great": True, "party": ["reed", "elf", "priest"], "fights": frost_night.fights(HX, HY), "items": [["potion", 1420, 4300], ["potion", 6190, 3990]], "camps": CAMPS, "route": ROUTE, "host": lines(), **frost_story.DATA, "town": frost_night.fill(frost_story.TOWN)}
 
 
 def annotate(path):
