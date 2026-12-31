@@ -1,12 +1,14 @@
 class_name Settings
 extends CanvasLayer
-## 설정 창. 지금은 소리의 크기 셋(전체, 배경음악, 효과음)뿐입니다. 시작 화면과 멈춤 화면이 함께 씁니다.
+## 설정 창. 소리의 크기 셋(전체, 배경음악, 효과음)과 전체 화면입니다. 시작 화면과 멈춤 화면이 함께 씁니다.
 ## ↑↓ 로 고르고 ←→ 로 바꾸며, 마우스로는 막대를 누르거나 끕니다. Esc 나 "닫기"로 닫습니다. 바꾼 값은 바로 들리고, 닫을 때 저장됩니다.
 
 signal closed
 
 const ROWS := [["all", "전체 소리"], ["music", "배경음악"], ["effects", "효과음"]]
-const PANEL := Vector2(620, 372)
+const FULL := 3            # 소리 셋의 아래에 있는 "전체 화면"의 줄
+const SHUT := 4            # 그 아래의 "닫기"
+const PANEL := Vector2(620, 428)
 const TRACK := Rect2(206, 0, 300, 16)      # 판 안에서 막대의 왼쪽 끝과 크기
 const TOP := 132.0                         # 첫 줄의 가운데 높이
 const GAP := 56.0
@@ -24,6 +26,7 @@ var _strong: FontVariation
 var _board := StyleBoxTexture.new()
 var _gem: Texture2D          # 붙잡아 두지 않으면 그리기 전에 사라져 흰 네모로 나옵니다
 var _held := -1            # 마우스로 끌고 있는 줄
+var _full := false         # 지금 그려 둔 전체 화면의 켬과 끔
 
 
 func _ready() -> void:
@@ -61,6 +64,12 @@ func close() -> void:
 	closed.emit()
 
 
+## 전체 화면은 F11 로도, 게임 밖에서도 바뀝니다.
+func _process(_delta: float) -> void:
+	if visible and _full != Screen.full():
+		_face.queue_redraw()
+
+
 ## 열려 있는 동안에는 뒤의 단추가 함께 움직이지 않게 입력을 모두 여기서 받습니다.
 func _input(event: InputEvent) -> void:
 	if not visible:
@@ -68,12 +77,14 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	if event is InputEventMouse:
 		_mouse(event)
-	elif event.is_action_pressed("pause") or (event.is_action_pressed("ui_accept") and chosen == ROWS.size()):
+	elif event.is_action_pressed("pause") or (event.is_action_pressed("ui_accept") and chosen == SHUT):
 		close()
+	elif chosen == FULL and (event.is_action_pressed("ui_accept") or event.is_action_pressed("left") or event.is_action_pressed("right")):
+		Screen.fill(not Screen.full())
 	elif event.is_action_pressed("up", true):
-		chosen = posmod(chosen - 1, ROWS.size() + 1)
+		chosen = posmod(chosen - 1, SHUT + 1)
 	elif event.is_action_pressed("down", true):
-		chosen = posmod(chosen + 1, ROWS.size() + 1)
+		chosen = posmod(chosen + 1, SHUT + 1)
 	elif chosen < ROWS.size() and event.is_action_pressed("left", true):
 		_change(chosen, Sound.levels[ROWS[chosen][0]] - 1)
 	elif chosen < ROWS.size() and event.is_action_pressed("right", true):
@@ -90,15 +101,19 @@ func _mouse(event: InputEventMouse) -> void:
 			if _shut().has_point(at):
 				close()
 				return
+			if _switch().grow_individual(16, 18, 60, 18).has_point(at):
+				chosen = FULL
+				Screen.fill(not Screen.full())
+				return
 			for i in ROWS.size():
 				if _track(i).grow_individual(16, 18, 16, 18).has_point(at):
 					_held = i
 	elif _held < 0:
-		for i in ROWS.size():
+		for i in FULL + 1:
 			if absf(at.y - _track(i).get_center().y) < GAP * 0.5 and absf(at.x - _face.size.x * 0.5) < PANEL.x * 0.5:
 				chosen = i
 		if _shut().has_point(at):
-			chosen = ROWS.size()
+			chosen = SHUT
 	if _held >= 0:
 		chosen = _held
 		_change(_held, roundi((at.x - _track(_held).position.x) / TRACK.size.x * Sound.STEPS))
@@ -120,6 +135,11 @@ func _corner() -> Vector2:
 
 func _track(row: int) -> Rect2:
 	return Rect2(_corner() + Vector2(TRACK.position.x, TOP + row * GAP - TRACK.size.y * 0.5), TRACK.size)
+
+
+## 전체 화면을 켜고 끄는 자리.
+func _switch() -> Rect2:
+	return Rect2(_track(FULL).position, Vector2(64, TRACK.size.y))
 
 
 ## "닫기"의 자리.
@@ -152,12 +172,31 @@ func _paint() -> void:
 		var number := str(level * 100 / Sound.STEPS)
 		var end := corner.x + PANEL.x - 46
 		_write(_strong, Vector2(end - _strong.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x, middle + 7), number, 20, INK if here else DIM)
+	_paint_full(corner)
 	var shut := _shut()
-	var on := chosen == ROWS.size()
+	var on := chosen == SHUT
 	var word := _strong.get_string_size("닫기", HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 	_write(_strong, Vector2(shut.get_center().x - word * 0.5, shut.get_center().y + 8), "닫기", 22, INK if on else DIM)
 	if on:
 		_gem_mark(Vector2(shut.get_center().x - word * 0.5 - 20, shut.get_center().y))
+
+
+func _paint_full(corner: Vector2) -> void:
+	_full = Screen.full()
+	var here := chosen == FULL
+	var box := _switch()
+	var middle := box.get_center().y
+	if here:
+		_gem_mark(Vector2(corner.x + 40, middle))
+	_write(_body, Vector2(corner.x + 62, middle + 8), "전체 화면", 22, INK if here else DIM)
+	_face.draw_rect(box.grow(3), GOLD if here else Color("5a4636"))
+	_face.draw_rect(box, (Color("d08a3c") if here else Color("8f6334")) if _full else Color("1b1412"))
+	var knob := Rect2(Vector2(box.end.x - 12 if _full else box.position.x, middle - 15), Vector2(12, 30))
+	_face.draw_rect(knob.grow(3), Color("1b1412"))
+	_face.draw_rect(knob, INK if here else DIM)
+	_write(_body, Vector2(box.end.x + 20, middle + 7), "F11", 18, DIM)
+	var word := "켬" if _full else "끔"
+	_write(_strong, Vector2(corner.x + PANEL.x - 46 - _strong.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x, middle + 7), word, 20, INK if here else DIM)
 
 
 ## 고른 줄의 왼쪽에 놓이는 작은 마름모. 시작 화면의 것과 같습니다.

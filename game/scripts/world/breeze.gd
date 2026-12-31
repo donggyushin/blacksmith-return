@@ -7,7 +7,7 @@ extends Node2D
 ##   leaf 우듬지에서 팔랑이며 떨어져 땅에 눕는 붉은 잎, shine 그 잎에 비스듬한 햇살까지 드는 자리(거울 못), snag 거미줄에 걸려 허공에 멈춘 잎(거미의 숲),
 ##   rime 언 들판의 공기에서 천천히 내려앉으며 반짝이는 얼음 가루(서리 싸움터).
 ## 나비는 petal 과 pollen 의 자리에, 비스듬한 햇살은 spore 의 자리(숲)에만 있습니다. 저마다 정해진 넓이마다 되풀이되는 무늬이고 화면에 보이는 것만 그리므로(_spots), 맵이 넓거나 카메라가 물러나도 됩니다.
-## 밤에는(night) 모두 쉬고 반딧불이가 날아다니며, 이른 아침에는(dawn) 어디에나 비스듬한 햇살이 들고 옅은 안개가 낍니다(world/camp.gd).
+## 밤에는(night) 모두 쉬고 반딧불이가 날아다닙니다. 언 들판(rime)에는 반딧불이가 없고, 얼음 가루가 별빛에 반짝입니다. 이른 아침에는(dawn) 어디에나 비스듬한 햇살이 들고 옅은 안개가 낍니다(world/camp.gd).
 ## snag 의 "sun": [[x, y, 너비], ...] 은 거미가 쓰러진 뒤(brighten) 햇살이 한 줄기씩 닿는 바닥의 자리입니다. 그때 허공에 멈춰 있던 잎도 하나둘 풀려 떨어지고, 그 뒤로는 leaf 의 자리처럼 잎이 집니다.
 
 const TILE := Vector2(1500, 900)      # 떠다니는 것들의 무늬가 되풀이되는 넓이
@@ -26,6 +26,7 @@ const SPORE := [Color("ffdf9a"), Color("a6f2e4"), Color("ffc9b0")]
 const PETAL := [Color("ffd3e0"), Color("ffb7cd"), Color("fff3f6")]
 const POLLEN := [Color("fff2b8"), Color("ffffff")]
 const RIME := [Color("ffffff"), Color("e2f2ff"), Color("fff4d6")]
+const STARLIT := Color("c4deff")      # 밤의 얼음 가루
 const LEAFY := ["leaf", "shine"]
 const LEAF := 24          # 잎의 시트(assets/map/leaves.png. tools/art/forest_props.py)의 한 칸. 줄은 잎의 종류, 칸은 뒤집히는 차례입니다
 const FALLING := 54       # 떨어지는 잎
@@ -208,7 +209,7 @@ func _draw() -> void:
 			elif kind == "petal":
 				gone = Vector2(38.0 * _t * mote.pace + sway * 20.0, 24.0 * _t * mote.pace)
 			elif kind == "rime":
-				gone = Vector2(9.0 * _t * mote.pace + sway * 12.0, 15.0 * _t * mote.pace)
+				gone = _sink(mote)
 			var home := (gone + TILE * 0.5).posmodv(TILE) - TILE * 0.5      # 무엇인지는 떠나온 자리에서 정해, 떠가는 동안 바뀌지 않습니다
 			for at in _spots(mote.seat + gone):
 				if kind_at(at - home) == kind:
@@ -303,17 +304,26 @@ func _mote(kind: String, at: Vector2, mote: Dictionary) -> void:
 			var side := int(fposmod(_t * 3.0 * mote.pace + mote.turn, 3.0))      # 팔랑이며 도는 세 모습
 			draw_rect(Rect2(at, [Vector2(6, 2), Vector2(4, 4), Vector2(2, 6)][side]), skin)
 			draw_rect(Rect2(at, Vector2(2, 2)), skin.darkened(0.14))
-		"rime":      # 거의 보이지 않다가, 볕을 받는 짧은 순간에만 십자로 반짝입니다
-			var beat := pow(maxf(0.0, sin(_t * 1.6 * mote.pace + mote.turn * 3.0)), 5.0)
-			var ice: Color = RIME[mote.tint % RIME.size()]
-			draw_rect(Rect2(at, Vector2(2, 2)), Color(ice, 0.34 + 0.66 * beat))
-			if beat > 0.35:
-				var long := 4.0 if beat > 0.8 and mote.tint % 3 == 0 else 2.0
-				draw_rect(Rect2(at - Vector2(long, 0), Vector2(long * 2.0 + 2.0, 2)), Color(ice, 0.62 * beat))
-				draw_rect(Rect2(at - Vector2(0, long), Vector2(2, long * 2.0 + 2.0)), Color(ice, 0.62 * beat))
+		"rime":
+			_glint(self, at, mote, RIME[mote.tint % RIME.size()], 1.0)
 		"pollen":
 			var beat := 0.5 + 0.5 * sin(_t * 2.3 * mote.pace + mote.turn)
 			draw_rect(Rect2(at, Vector2(2, 2)), Color(POLLEN[mote.tint % POLLEN.size()], 0.25 + 0.6 * beat))
+
+
+## 얼음 가루 하나. 거의 보이지 않다가, 빛을 받는 짧은 순간에만 십자로 반짝입니다.
+func _glint(on: Node2D, at: Vector2, mote: Dictionary, ice: Color, much: float) -> void:
+	var beat := pow(maxf(0.0, sin(_t * 1.6 * mote.pace + mote.turn * 3.0)), 5.0)
+	on.draw_rect(Rect2(at, Vector2(2, 2)), Color(ice, (0.34 + 0.66 * beat) * much))
+	if beat > 0.35:
+		var long := 4.0 if beat > 0.8 and mote.tint % 3 == 0 else 2.0
+		on.draw_rect(Rect2(at - Vector2(long, 0), Vector2(long * 2.0 + 2.0, 2)), Color(ice, 0.62 * beat * much))
+		on.draw_rect(Rect2(at - Vector2(0, long), Vector2(2, long * 2.0 + 2.0)), Color(ice, 0.62 * beat * much))
+
+
+## 얼음 가루가 처음 자리에서 흘러온 만큼.
+func _sink(mote: Dictionary) -> Vector2:
+	return Vector2(9.0 * _t * mote.pace + sin(_t * 0.9 * mote.pace + mote.turn) * 12.0, 15.0 * _t * mote.pace)
 
 
 func _cloud_shadows() -> void:
@@ -337,17 +347,25 @@ func _drift(on: Node2D, row: Dictionary, gone: Vector2, tile: Vector2, grow: Vec
 		on.draw_texture_rect(row.picture, Rect2(at - size * 0.5, turned), false, tint)
 
 
-## 천천히 떠다니며 저마다 켜졌다 꺼지는 반딧불이.
+## 천천히 떠다니며 저마다 켜졌다 꺼지는 반딧불이와, 언 들판의 밤에 반짝이는 얼음 가루.
 func _fireflies() -> void:
 	if night <= 0.0:
 		return
+	if _zones.any(func(zone: Dictionary) -> bool: return zone.kind == "rime"):
+		var much := night * (1.0 - smoothstep(1.7, 2.3, _seen.size.x / TILE.x))
+		for mote in _motes if much > 0.0 else []:
+			var gone := _sink(mote)
+			var home := (gone + TILE * 0.5).posmodv(TILE) - TILE * 0.5
+			for at in _spots(mote.seat + gone):
+				if kind_at(at - home) == "rime":
+					_glint(_glows, at, mote, STARLIT, much)
 	for fly in _flies:
 		var beat := pow(maxf(0.0, sin(_t * 1.15 * fly.pace + fly.turn * 3.0)), 1.6) * night
 		if beat < 0.03:
 			continue
 		var way := Vector2(sin(_t * 0.23 * fly.pace + fly.turn) * 120.0 + sin(_t * 0.71 + fly.turn * 2.0) * 26.0, cos(_t * 0.31 * fly.pace + fly.turn) * 58.0 + sin(_t * 0.93 * fly.pace) * 14.0)
 		for at in _spots(fly.seat + way):
-			if kind_at(at - way) == "sky":
+			if kind_at(at - way) in ["sky", "rime"]:
 				continue
 			for ring: Array in ([[11, 0.06], [7, 0.12], [4, 0.24]] if fly.big else [[7, 0.08], [4, 0.18]]):
 				var r: int = ring[0]

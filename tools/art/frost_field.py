@@ -172,7 +172,7 @@ ARMY = [
 STEP = (112, 76)                                       # 옆 사람과의 사이, 뒷줄과의 사이
 # 따로 떨어져 선 갑옷: (종류, x, y, 방향)
 LONE = [("spear", 3700, 5078, "north"), ("shield", 4030, 5118, "north-west"), ("bow", 4300, 5142, "north"),
-        ("shield", 4230, 3130, "north"), ("spear", 4090, 2880, "north-west"), ("shield", 4330, 3370, "north-east"), ("spear", 2870, 2850, "north"), ("shield", 2960, 3330, "north-west"), ("bow", 3930, 3392, "north")]
+        ("shield", 4230, 3130, "north"), ("spear", 4090, 2880, "south"), ("shield", 4330, 3370, "north-east"), ("spear", 2870, 2850, "north"), ("shield", 2960, 3330, "north-west"), ("bow", 3930, 3392, "north")]
 
 
 def squads():

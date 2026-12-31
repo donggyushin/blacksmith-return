@@ -8,7 +8,7 @@ extends "res://tests/ferry.gd"
 ## 카메라가 주인공에게 있고 튀지 않는지, 그 맵의 곡이 흐르는지, 동행이 곁의 걸을 수 있는 자리에 서 있는지.
 ## 맵마다 한 번씩 도중에 껐다 켜, 시작 화면의 "이어하기"로 이어 갑니다. 끝까지 가면 JOURNEY OK, 어긋나면 JOURNEY FAIL.
 ##   --part=frontier   그 맵부터 시작합니다. ferry_again 은 슬라임을 잡아 온 나루터입니다.
-##   --to=village      그 맵에 들어서는 것까지만 봅니다. 자동 시험은 --to=village, --part=village --to=flower_pass, --part=flower_pass --to=red_forest, --part=red_forest 의 넷으로 나눠 함께 돌립니다.
+##   --to=village      그 맵에 들어서는 것까지만 봅니다. 자동 시험은 --to=village, --part=village --to=flower_pass, --part=flower_pass --to=red_forest, --part=red_forest --to=frost_field 의 넷으로 나눠 함께 돌립니다.
 ##   --every=0.15      맵이 바뀌는 앞뒤를 그 간격(초)으로 촘촘히 찍습니다.
 ##   --again           마을에서 이야기 하나를 마칠 때마다 껐다 켭니다(적지 않으면 맵마다 한 번). 장면이 바꾼 모습을 이어 할 때의 표(town 의 states)에 빠뜨리면 여기서 걸립니다.
 
@@ -16,7 +16,7 @@ const Saves := preload("res://tests/save.gd")
 const Nights := preload("res://tests/camp.gd")
 const Walkers := preload("res://tests/town.gd")
 const Kilns := preload("res://tests/kiln.gd")
-const TOWNS := ["village", "inn", "village_day", "kiln", "village_night", "inn_morning", "village_morning", "flower_pass", "red_forest"]      # 이야기를 town 의 표로 적은 맵
+const TOWNS := ["village", "inn", "village_day", "kiln", "village_night", "inn_morning", "village_morning", "flower_pass", "red_forest", "frost_field"]      # 이야기를 town 의 표로 적은 맵
 ## 싸우며 걷는 북쪽 길의 맵에서 차례로 나오는 장면(싸움 앞의 것과 이긴 뒤의 것)과, 곧장 달려도 끝까지 들려야 하는 걸으며 나누는 말(remarks 의 번호). 비켜선 자리의 말은 놓칠 수 있어 뺍니다.
 const NORTH := {
 	"flower_pass": {"beats": ["flower", "honey", "draw", "won"], "heard": [0, 2, 3, 4]},

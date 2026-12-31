@@ -33,6 +33,8 @@ var _next := 0.0
 var _down: Array[Key] = []
 ## 말풍선과 대화 창에 나온 말들.
 var _heard: Array[String] = []
+var _aims: PackedStringArray = ["high", "hit"]      # 활을 어떻게 쏠지(_aim_bow)
+var _loosed := 0
 var _line := ""              # 대화 창에 지금 나온 말과, 그 말이 나오기 시작한 때
 var _line_at := 0.0
 
@@ -50,6 +52,8 @@ func _ready() -> void:
 			_beat = arg.trim_prefix("--beat=")
 		elif arg.begins_with("--read="):
 			_read = float(arg.trim_prefix("--read="))
+		elif arg.begins_with("--aim="):
+			_aims = arg.trim_prefix("--aim=").split(",")
 		elif arg.begins_with("--until="):
 			_until = arg.trim_prefix("--until=")
 		elif arg.begins_with("--trace=") and _trace == null:
@@ -325,7 +329,7 @@ func settled(sec := 400.0) -> bool:
 			await tap(KEY_Q)
 		elif _shop() and _shop().asking:
 			await _trade(_shop())
-		elif town.stage and town.stage.get("mode") in ["light", "answer", "bowls"]:
+		elif town.stage and town.stage.get("mode") in ["light", "answer", "bowls", "bow"]:
 			await _work()
 		elif not world.over and not world.cinema.busy and not world.passage.dark() and world.hud.visible:
 			return true
@@ -366,6 +370,9 @@ func _trade(shop: Shop) -> void:
 ## 이야기 도중에 손으로 하는 일. 밤의 대장간(world/village_night.gd)에서는 화덕 앞에서 불을 풀고 대장장이가 짚은 박자대로 치며(일부러 어긋나 보는 것은 tests/forge.gd), 붉은 숲의 저녁(world/red_forest.gd)에서는 장작에 불을 풀고 그릇을 놓습니다.
 func _work() -> void:
 	var stage := town.stage
+	if stage.mode == "bow":
+		await _aim_bow(stage)
+		return
 	await frames(int(_read * 60.0) + 4)
 	if stage.mode == "light":
 		shoot("light")
@@ -387,6 +394,28 @@ func _work() -> void:
 		await frames(3)
 		_send(KEY_Q, false)
 	await frames(3)
+
+
+## 활을 한 번 쏩니다(서리 싸움터). 누르고 있다가, 조준점이 뜻한 데에 왔을 때 뗍니다.
+## --aim=short,high,low,hit 처럼 차례로 적습니다: 덜 당기고 놓기, 투구 위로, 가슴에, 맞히기. 마지막 것은 되풀이합니다.
+func _aim_bow(stage: Stage) -> void:
+	if not stage.asking:
+		return
+	await frames(int(_read * 60.0) + 6)
+	shoot("bow_ask")
+	var how := _aims[mini(_loosed, _aims.size() - 1)]
+	_loosed += 1
+	_send(KEY_Q, true)
+	for i in 1200:
+		await frames(1)
+		if gone() or stage.mode != "bow":
+			break
+		var there: bool = {"short": stage._drawn > 0.4, "high": stage._drawn >= 1.0 and stage._aim < -stage._slack - 10.0, "low": stage._drawn >= 1.0 and stage._aim > stage._slack + 10.0, "hit": stage._drawn >= 1.0 and absf(stage._aim) < 8.0}[how]
+		if there:
+			break
+	shoot("bow_" + how)
+	_send(KEY_Q, false)
+	await frames(2)
 
 
 ## 고를 일들(lines) 가운데 고를 것. 통하는 방법으로 한 번 깎고 삽니다. 달리 사 보는 시험(village.gd)은 이것만 고쳐 씁니다.

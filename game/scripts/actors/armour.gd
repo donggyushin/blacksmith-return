@@ -106,6 +106,7 @@ func stop() -> void:
 	if staged != "" or state == "melt":
 		return
 	var lying := state == "heap"
+	enter("idle")      # 하던 공격의 예고도 거둡니다
 	march.clear()
 	modulate.a = 1.0
 	staged = "fall" if lying else "still"

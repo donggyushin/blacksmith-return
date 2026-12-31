@@ -23,7 +23,7 @@ godot --headless --path game --import >/dev/null 2>&1
 pids=()
 one "첫 마을의 첫날부터 북쪽 길에 들어서기까지 한 판으로" "JOURNEY OK" 200000 -- --journey --part=village --to=flower_pass --covers & pids+=($!)
 one "북쪽 길의 첫날을 한 판으로" "JOURNEY OK" 120000 -- --journey --part=flower_pass --to=red_forest --covers & pids+=($!)
-one "북쪽 길의 둘째 날을 한 판으로" "JOURNEY OK" 150000 -- --journey --part=red_forest --covers & pids+=($!)
+one "북쪽 길의 둘째 날을 한 판으로" "JOURNEY OK" 150000 -- --journey --part=red_forest --to=frost_field --covers & pids+=($!)
 one "굴 어귀부터 첫 마을에 닿기까지 한 판으로" "JOURNEY OK" 60000 -- --journey --to=village --covers & pids+=($!)
 one "키와 마우스 입력" "INPUT OK" 2400 -- --map=hideout --keys & pids+=($!)
 one "능숙한 봇" "BOT OK" 9600 -- --map=hideout --bot & pids+=($!)

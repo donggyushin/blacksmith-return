@@ -109,7 +109,7 @@ row = village_props.row
 
 
 def main():
-    import frost_field      # 벽을 자르는 자리(SLICES)가 거기 있습니다
+    import frost_field      # noqa: F401  벽을 자르는 자리(SLICES)를 이 파일이 적어 줍니다
     kit, to = [Path(one) for one in sys.argv[1].split(":")], Path(sys.argv[2])
     table = json.loads((to / "props.json").read_text())
     find = lambda name: next((k / f"{name}.png" for k in kit if (k / f"{name}.png").exists()), None)
