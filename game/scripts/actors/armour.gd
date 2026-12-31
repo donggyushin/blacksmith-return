@@ -73,6 +73,7 @@ var _visor := Node2D.new()      # 투구 속의 빛
 var _lit := 0.0           # 그 빛의 세기(0~1)
 var glint := 0.0          # 대장이 깃발을 꽂은 순간 눈이 번쩍이는 남은 시간
 var bright := 1.0         # 눈빛에 곱하는 몫. 두 배로 크게 그린 대장은 작게 적습니다
+var tame := false         # 대장이 무릎을 꿇은 뒤. 사람은 거들떠보지 않고 불로만 걸어갑니다
 
 static var _eyes := {}    # 종류 → glow.json
 static var _disc: GradientTexture2D
@@ -149,9 +150,22 @@ func stop() -> void:
 	_visor.queue_redraw()
 
 
+## 대장이 무릎을 꿇었습니다. 하던 공격을 거두고, 사람은 거들떠보지 않은 채 불로 걷던 걸음을 그대로 걷습니다. 이 밤의 갑옷을 멈추는 것은 해입니다(장면 sunrise).
+func plod() -> void:
+	if staged != "" or state == "melt":
+		return
+	tame = true
+	prey = null
+	world.hearth.frost.hush(self)
+	if state in ["warn", "strike", "rest", "reel"]:
+		gap = 0.0
+		locked = false
+		enter("idle")
+
+
 ## 불 지키기가 켜져 있으면 그 화로, 아니면 null. 화로가 없는 곳에서는 사람을 노립니다.
 func _fire() -> Hearth:
-	return world.hearth if world.hearth != null and world.hearth.on() else null
+	return world.hearth if world.hearth != null and (tame or world.hearth.on()) else null
 
 
 # --- 막고 맞기 ---
@@ -396,11 +410,13 @@ func _leave_fire() -> void:
 # --- 싸울 사람 고르기 ---
 
 func _angry() -> bool:
-	return _anger > 0.0 and is_instance_valid(_foe) and world.party.up(_foe) and Rules.span(_foe.position - position) < float(rules.leash)
+	return not tame and _anger > 0.0 and is_instance_valid(_foe) and world.party.up(_foe) and Rules.span(_foe.position - position) < float(rules.leash)
 
 
 ## 싸울 사람: 저를 때린 사람이 먼저이고, 없으면 바로 앞을 막아선 사람입니다. 둘 다 없으면 null(불로 갑니다).
 func _quarrel() -> Node2D:
+	if tame:
+		return null
 	if _angry():
 		return _foe
 	var best: Node2D
@@ -500,7 +516,9 @@ func _advance(dt: float) -> void:
 ## 창 너머에 서서 방 안의 사람을 하나씩 겨눕니다. 저를 벤 사람이 있으면 그 사람이 먼저입니다.
 func _keep_post(dt: float) -> void:
 	_wait = maxf(0.0, _wait - dt)
-	if _angry():
+	if tame:
+		prey = null
+	elif _angry():
 		prey = _foe
 	elif _volley <= 0 or not world.party.up(prey) or not _open_to(prey):
 		prey = _someone()

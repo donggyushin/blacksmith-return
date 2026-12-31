@@ -100,6 +100,7 @@ var _rim := 0.0          # 바닥의 둘레가 보이는 정도. 싸우는 동�
 var _laid := -1          # 몇 번째 싸움의 장작이 놓여 있는지
 var _door_gap := -1      # 부서진 문으로 들어오는 틈의 차례
 var _bowing := 0.0       # 대장이 무릎을 꿇고 있는 남은 시간
+var _linger := false     # 막 이겨서, 이어지는 장면이 화면을 다 덮기를 기다리는 동안. 카메라가 화로를 보던 그대로 있습니다
 
 
 func setup(data: Dictionary) -> void:
@@ -154,6 +155,11 @@ func _exit_tree() -> void:
 ## 지금 불을 지키며 싸우는 중인지. 마당의 싸움이나, 물결 사이의 장면에서는 아닙니다.
 func on() -> bool:
 	return world.fighting and lit and not _row.is_empty() and not _yard
+
+
+## 카메라가 화로를 함께 담고 있어야 하는지. 싸우는 동안과, 이긴 뒤 화면이 어두워질 때까지입니다.
+func watched() -> bool:
+	return on() or _linger
 
 
 ## 이 싸움의 줄에 id 가 켜져 있는지.
@@ -218,7 +224,7 @@ func hoist(spot: Vector2) -> void:
 	explain("banner", ["elf", "깃발 둘레가 얼어붙어요!"], ["reed", "깃발부터 부러뜨려!"])      # 지음
 
 
-## 대장이 무릎을 꿇었습니다. 다른 갑옷도 그 자리에 멈추고, 무릎을 다 꿇으면 싸움이 끝납니다.
+## 대장이 무릎을 꿇었습니다. 다른 갑옷은 치지만 않을 뿐 여전히 불로 걸어오고, 무릎을 다 꿇으면 싸움이 끝납니다.
 func finish() -> void:
 	_due.clear()
 	_bowing = BOWED
@@ -228,7 +234,12 @@ func finish() -> void:
 		flag.shatter()
 	for foe in armours():
 		if not foe is ArmourChief:
-			foe.stop()
+			foe.plod()
+
+
+## 이 싸움이 다 끝나 가는지(대장이 무릎을 꿇었거나, 마당에서 안으로 뛰어들었음). 이때부터는 아무도 외치지 않고, 바닥의 예고도 그리지 않습니다.
+func _over() -> bool:
+	return _past or _bowing > 0.0
 
 
 ## 아직 나오지 않은 갑옷이나, 다시 일어날 쇳더미, 녹고 있는 갑옷이 남아 있는지. 그동안은 싸움이 끝나지 않습니다.
@@ -411,7 +422,7 @@ func feed(much: float, why: String) -> void:
 
 ## 온기가 much 만큼 줄어듭니다. 다하면 불이 꺼집니다.
 func chill(much: float, why: String) -> void:
-	if out >= 0.0 or _bowing > 0.0 or _past:      # 대장이 무릎을 꿇은 뒤에는 꺼지지 않습니다
+	if out >= 0.0 or _over():      # 대장이 무릎을 꿇은 뒤에는 꺼지지 않습니다
 		return
 	tally[why] += minf(much, warmth)
 	warmth = maxf(0.0, warmth - much)
@@ -470,10 +481,11 @@ func step(dt: float) -> void:
 			warmth = rules.start
 	elif not busy() and not _row.is_empty() and lit and (_row.get("dwindle", false) or warmth < float(rules.start)):
 		warmth = move_toward(warmth, rules.start, dt * 0.07)
+	_linger = (_linger or (_busy and not busy() and lit and not _yard)) and not busy() and not world.ending.covered()
 	_busy = busy()
 	if not busy():
 		for foe in armours():
-			if foe.bout < world.fight:
+			if foe.bout < world.fight and not foe.tame:
 				foe.stop()
 	elif _bowing > 0.0:
 		_bowing -= dt
@@ -510,7 +522,7 @@ func _mind_yard(dt: float) -> void:
 ## 카메라가 볼 자리. 주인공을 따라가되 화로 쪽으로 붙들려, 불이 늘 화면 안에 있습니다.
 func view(look: Vector2) -> Vector2:
 	var lord := warlord()
-	var toward := (lord.position - at) * LORDLY if lord != null and on() else Vector2.ZERO
+	var toward := (lord.position - at) * LORDLY if lord != null and watched() else Vector2.ZERO
 	var eye := at + VIEW - Vector2(0, _row.get("lift", 0.0)) + (look - at) * Vector2(0.42, 0.40) + toward
 	return eye.clamp(world.hero.position - Vector2(500, 370), world.hero.position + Vector2(680, 330))      # 부서진 문 밖까지 나가도 주인공은 화면 안에 있고, 오른쪽 아래의 단축 칸에 가리지 않습니다
 
@@ -845,12 +857,12 @@ func _worry(dt: float) -> void:
 ## 동료 id 가 외칩니다. 같은 갈래(key)의 말은 every 초에 한 번입니다. 싸움이 벌어진 동안에만 합니다.
 func say(id: String, key: String, lines: Array, every: float) -> bool:
 	var mate := world.party.mate_of(id)
-	return mate != null and world.party.up(mate) and world.party.shout(mate, "hearth_" + key, lines, every, Speech.reading(lines[0]))
+	return mate != null and not _over() and world.party.up(mate) and world.party.shout(mate, "hearth_" + key, lines, every, Speech.reading(lines[0]))
 
 
 ## 처음 보는 일에 한 번만 하는 두 마디. 앞의 말이 끝날 때쯤 뒤의 사람이 받습니다.
 func explain(key: String, first: Array, then: Array) -> void:
-	if said.has(key) or _telling > 0.0:      # 말이 겹치면 다음에 그 일이 또 벌어질 때 합니다
+	if said.has(key) or _telling > 0.0 or _over():      # 말이 겹치면 다음에 그 일이 또 벌어질 때 합니다
 		return
 	said[key] = true
 	_telling = Speech.reading(first[1]) + Speech.reading(then[1]) + 1.0
@@ -879,7 +891,7 @@ func paint(on_: CanvasItem) -> void:
 	if _call >= 0.0 and not _past and busy():
 		_paint_way_in(on_)
 	frost.paint(on_)
-	if busy():
+	if busy() and not _over():
 		for heap in armours():
 			if heap.state == "heap":
 				heap.paint_rise(on_)

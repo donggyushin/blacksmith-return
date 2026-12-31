@@ -6,7 +6,7 @@ extends "res://tests/allies.gd"
 ##   mix 는 칼로 싸우다가 불이 작아지면 대검으로 바꿔 들고, 불을 살리고 나면 도로 칼을 드는 사람입니다. sword 는 끝까지 칼만 드는 사람입니다.
 ##   --alone 은 동료 없이 혼자, --how=guard 는 불가에만 붙어 있는 사람, --how=chase 는 불을 보지 않고 가까운 것부터 때려잡는 사람입니다.
 ##   --trace 는 5초마다 온기와 갑옷들의 상태를 적습니다.
-##   --film=fight --every=0.5 --sec=60 --shots=폴더    봇이 싸우는 것을 찍습니다. --go=x,y;x,y 를 더하면 싸우지 않고 그 자리들을 차례로 걸으며 찍습니다(카메라 보기).
+##   --film=fight --every=0.5 --sec=60 --shots=폴더    봇이 싸우는 것을 찍습니다. --go=x,y;x,y 를 더하면 싸우지 않고 그 자리들을 차례로 걸으며 찍고(카메라 보기), --on=20 이면 이긴 뒤의 장면을 말을 넘기며 20초 더 찍습니다.
 ##   "--set=steal:0.04;most:6;armour_shield.hp:260"    파일을 고치지 않고 Rules.HEARTH 와 ARMOUR 의 값을 바꿔 잽니다. --come=<JSON> 은 갑옷이 들어오는 차례를 바꿉니다.
 ## 밤이 장면과 싸움으로 차례차례 이어지는지, 쓰러지면 그 싸움부터 다시 하는지는 tests/frost.gd(--part=night)가 봅니다.
 
@@ -20,6 +20,7 @@ var _mix := false        # 칼로 싸우다가 불이 작아지면 대검으로 
 var _spent := {}         # 봇이 무엇을 하며 시간을 썼는지: 일 → 초
 var _chore := ""
 var _go: Array[Vector2] = []      # 싸우지 않고 걸어 볼 자리들(--go)
+var _on := 0.0           # 이긴 뒤에도 더 찍을 시간(--on)
 
 
 func _ready() -> void:
@@ -43,6 +44,8 @@ func _ready() -> void:
 		elif arg.begins_with("--go="):
 			for pair: String in arg.trim_prefix("--go=").split(";"):
 				_go.append(Vector2(float(pair.get_slice(",", 0)), float(pair.get_slice(",", 1))))
+		elif arg.begins_with("--on="):
+			_on = float(arg.trim_prefix("--on="))
 		elif arg.begins_with("--come="):
 			world._data.fights[_bout].hearth.come = JSON.parse_string(arg.trim_prefix("--come="))
 		elif arg.begins_with("--set="):
@@ -210,8 +213,43 @@ func _to_window(fire: Hearth, hero: Hero, cold: float) -> Vector2:
 
 
 func _safe_way(at: Vector2) -> Vector2:
-	var way := _way(at)
+	var way := _round(_way(at))
 	return Vector2.ZERO if _in_danger(world.hero.position + way * 20.0, 14.0) else way
+
+
+## 대장의 큰 몸이 가는 길을 막고 있으면 옆으로 돌아갑니다. 그러지 않으면 불가로 돌아가려다 그 자리에서 얼어붙습니다.
+func _round(way: Vector2) -> Vector2:
+	var lord := world.hearth.warlord()
+	if lord == null or way == Vector2.ZERO:
+		return way
+	var to := Rules.ground(lord.position - world.hero.position)
+	var go := Rules.ground(way).normalized()
+	if to.length() > lord.radius + 70.0 or go.dot(to.normalized()) < 0.45:
+		return way
+	var side := to.normalized().orthogonal()
+	return Rules.screen(side if side.dot(go) >= 0.0 else -side).normalized()
+
+
+## 다 읽는 봇은, 아직 겨누고 있는 갑옷이 구르는 사람을 따라 돌아 닿을 자리로는 구르지 않습니다. 대장의 도끼를 피하다가 창 앞에서 일어서지 않게 합니다.
+func _clear_roll(want: Vector2) -> Vector2:
+	if _slip == 0.0:
+		for turn: float in [0.0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, PI]:
+			var at := _rolled(want.rotated(turn))
+			if not _in_danger(at, 4.0) and not _followed(at):
+				return want.rotated(turn)
+	return super(want)
+
+
+func _followed(at: Vector2) -> bool:
+	for foe in world.foes:
+		if not foe is Armour or not _fate.get(foe, false) or not foe.warning() or foe.locked or (foe as Armour).left() > 0.7:
+			continue
+		var now: Dictionary = (foe as Armour)._now()
+		var to := Rules.ground(at - foe.position)
+		var turns: float = foe.rules.turn * 1.6 * maxf(0.0, (foe as Armour).left() - float(now.lock))
+		if to.length() < float(now.get("far", now.get("reach", 0.0))) + world.hero.radius and absf(Rules.ground(foe.facing).angle_to(to)) < turns + 0.3:
+			return true
+	return false
 
 
 func _taste(foe: Bandit) -> float:
@@ -340,9 +378,23 @@ func _roll() -> void:
 	_mind = _fight if _go.is_empty() else _wander
 	var next := 0.0
 	var shot := 0
-	var from := world.clock
-	while world.clock - from < _sec and world.fight == _bout:
-		if world.clock - from >= next:
+	var spent := 0.0
+	var won := -1.0      # 이긴 뒤로 지난 시간
+	while won < _on and (won >= 0.0 or spent < _sec):
+		if world.fight != _bout:
+			if won < 0.0:
+				_mind = Callable()
+				won = 0.0
+			for beat: float in [0.0, 0.1]:      # 1.4초마다 Q 를 눌렀다 떼어, 이어지는 장면의 말을 넘깁니다
+				if fposmod(won - beat, 1.4) < get_process_delta_time():
+					var event := InputEventKey.new()
+					event.keycode = KEY_Q
+					event.physical_keycode = KEY_Q
+					event.pressed = beat == 0.0
+					Input.parse_input_event(event)
+			won += get_process_delta_time()
+		spent += get_process_delta_time()
+		if spent >= next:
 			next += _every
 			shot += 1
 			if _trace:      # 어느 장에 무엇이 있는지 적어 둡니다

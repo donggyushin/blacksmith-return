@@ -1174,7 +1174,7 @@ func _follow(dt: float) -> void:
 	var boss := _looming()
 	if boss != null:
 		look = _fit_both(look, boss.position)
-	if hearth and hearth.on():
+	if hearth and hearth.watched():
 		look = hearth.view(look)
 	if ending.look != Vector2.ZERO:
 		look = ending.look
