@@ -1,7 +1,7 @@
 extends Node
 ## 칼과 불의 대검을 바꿔 드는 시험.  ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=lair --swap [--shots=폴더]
 ## 우두머리의 방: 하나뿐이면 바뀌지 않음 → 칼을 되찾고 하던 말이 끝나면 안내가 한 번 나옴 → 달리며, 휘두르며 바꿔 듦 → 구르기·맞기·불을 푸는 동안에는 바뀌지 않음 → 대검의 열이 남음
-## → 막힌 입구: 들고 온 그대로이고, 불타는 시간은 칼을 들어도 흐르며, 불은 대검으로 벤 것에만 붙음 → 산속: 적과 싸우며 바꿔 치고, 쓰러지면 그 싸움을 시작할 때 든 것부터 듦 → 큰 공터: 다음 싸움으로 이어짐.
+## → 막힌 입구: 들고 온 그대로이고, 불타는 시간은 칼을 들어도 흐르며, 불은 대검으로 벤 것에만 붙음 → 산속: 든 무기의 그림만 미리 읽혀 있고, 적과 싸우며 바꿔 치고, 쓰러지면 그 싸움을 시작할 때 든 것부터 듦 → 큰 공터: 다음 싸움으로 이어짐.
 ## 끝까지 맞으면 SWAP OK, 어긋나면 SWAP FAIL. 키와 휠은 tests/keys.gd 가, 저장하고 이어하기는 tests/save.gd 가 봅니다.
 ## 바뀐 직후의 그림을 여덟 방향으로 보기:  ... -- --map=den --both --swap --around --shots=폴더
 ##   줄은 S SE E NE N NW W SW, 칸은 바꾸기 바로 전과 그 뒤의 프레임(FRAMES)입니다. 서서(stand)와 달리며(run), 칼로(sword)와 대검으로(great) 바꾼 네 장이 나옵니다.
@@ -249,6 +249,7 @@ func _mountain() -> void:
 	var hero := world.hero
 	_check("칼만 들려 주는 맵에도, 대검을 든 채 두 자루를 지니고 선다", hero.held == "great" and hero.owned == ["great", "sword"] and hero.figure.who == "hero_great" and hero.heat == Rules.HEAT.start)
 	world._seen[0] = true      # 보초를 비추는 연출은 다른 시험이 봅니다
+	await _ahead()
 	hero.position = Fight._point(world._data.fights[0].retry)
 	world.foes[0].awake = true
 	await _until(func() -> bool: return world.fighting)
@@ -308,6 +309,25 @@ func _mountain() -> void:
 	await _hold("sword")
 	world.passage.carry("den", hero.hp)
 	await gone
+
+
+## 싸움이 있는 맵에서는 든 무기의 그림이 미리 읽히고, 들지 않은 무기의 것은 읽는 도중에 바꿔 들었어도 남지 않습니다(hero.gd 의 _rehearse).
+func _ahead() -> void:
+	var path := func(one: Array) -> String: return Figure.DIR % [one[0], one[1]]
+	for id: String in ["sword", "great"]:
+		await _hold("great" if id == "sword" else "sword")
+		await _frames(2)
+		await _hold(id)
+		await _frames(1)
+		for i in 2000:      # 뒤에서 읽는 것은 시험의 시계보다 느립니다
+			if world.hero._cold.is_empty() and Hero._reading.is_empty():
+				break
+			OS.delay_msec(5)
+			await _frames(1)
+		var waits := Hero._moves(id).filter(func(one: Array) -> bool: return Figure.waiting(one[0], one[1]) > 0.0)
+		var left := Hero._moves(world.hero.other()).filter(func(one: Array) -> bool: return ResourceLoader.has_cached(path.call(one)) and not Figure._sheets.has(path.call(one)))
+		_check("%s: 든 무기의 그림은 모두 읽혀 있고(미리 읽은 것 %d개), 들지 않은 무기의 쓰지 않은 그림은 남지 않는다 %s" % [id, waits.size(), left], \
+			Hero._moves(id).all(func(one: Array) -> bool: return Figure.ready(one[0], one[1])) and not waits.is_empty() and left.is_empty())
 
 
 ## 싸우다 to 로 바꿔 들고 쓰러집니다. 쓰러져 있는 동안에는 바뀌지 않습니다.
