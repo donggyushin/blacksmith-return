@@ -234,7 +234,8 @@ static func coat(world: Node) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	var found := {"/rect": null, "/line": null, "/shape": null}
-	for shader: Shader in [Flame.WALL, Ending.RING, Ending.GLOW]:      # 터지는 불(Ending.burst)은 그때그때 만드는 것이라 맵에 놓여 있지 않습니다
+	# 그때그때 만드는 것이라 맵에 놓여 있지 않습니다: 터지는 불(Ending.burst), 잔상(Figure.ghost), 북쪽 하늘이 처음 열릴 때 구름 그림자에 입히는 것(Breeze.aloft)
+	for shader: Shader in [Flame.WALL, Ending.RING, Ending.GLOW, Figure.plain().shader, Breeze.ON_GROUND]:
 		var mat := ShaderMaterial.new()
 		mat.shader = shader
 		found["%d/rect" % shader.get_instance_id()] = mat
