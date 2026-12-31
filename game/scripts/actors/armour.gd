@@ -37,6 +37,7 @@ const MOTIONS := {
 	"armour_shield": ["walk", "strike", "still", "fall", "bash", "warm"],
 	"armour_spear": ["walk", "thrust", "still", "fall", "shaft", "warm"],
 	"armour_bow": ["walk", "shoot", "still", "fall", "warm"],
+	"armour_chief": ["walk", "still", "chop", "sweep", "plant", "breath", "kneel"],      # 대장은 armour_chief.gd
 }
 const TUMBLE := 0.42      # 창턱을 넘어 방 안으로 떨어지는 시간
 const HOLD_OUT := 3       # 불 쬐는 그림에서, 이 장부터는 손가락만 움직이며 되풀이됩니다
@@ -70,6 +71,8 @@ var _path_in := 0.0
 var _late := 0.0          # 불가에 다 와서 자리를 잡지 못한 시간
 var _visor := Node2D.new()      # 투구 속의 빛
 var _lit := 0.0           # 그 빛의 세기(0~1)
+var glint := 0.0          # 대장이 깃발을 꽂은 순간 눈이 번쩍이는 남은 시간
+var bright := 1.0         # 눈빛에 곱하는 몫. 두 배로 크게 그린 대장은 작게 적습니다
 
 static var _eyes := {}    # 종류 → glow.json
 static var _disc: GradientTexture2D
@@ -185,19 +188,24 @@ func take(damage: float, way: Vector2, push: float, heavy: bool) -> void:
 		_anger = rules.anger
 	var fire := _fire()
 	if fire != null:
-		_numb = fire.rules.numb
+		_numb = rules.get("numb", fire.rules.numb)
 	if fire != null and heat > 0.0:      # 빼앗은 온기가 맞을 때마다 불티로 튀어 불로 돌아갑니다
-		var much := minf(heat, fire.rules.spill)
+		var much := minf(heat, rules.get("spill", fire.rules.spill))
 		heat -= much
 		fire.feed(much, "spill")
 		_return_embers(fire, 5)
 	var last := mine and world.hero.state == "attack" and world.hero.stage == world.hero.blows.size() - 1
 	super(damage, way, push, heavy)
-	if alive() and last and _steady <= 0.0 and state not in ["reel", "rise"]:
+	if last and _breaks():
 		open_up(rules.broken, true, way)
 		if rules.has("guard"):
 			Sound.play("disarm", -4.0, 0.05)
 			world.chips(position + Vector2(0, -core) + facing * 24.0, 12, 0.9, way)
+
+
+## 주인공이 이어 치는 마지막 단에 휘청일지.
+func _breaks() -> bool:
+	return alive() and _steady <= 0.0 and state not in ["reel", "rise"]
 
 
 func flinch(way: Vector2, push: float, _heavy: bool) -> void:
@@ -823,7 +831,15 @@ func _shine(dt: float) -> void:
 			want = 0.0
 		"rise":
 			want = 1.0 - absf(t / RISE * 2.0 - 1.4)
-	_lit = move_toward(_lit, clampf(want, 0.0, 1.0), dt * 6.0)
+		"breathe":
+			want = 1.0
+		"kneel":
+			want = 0.3
+	want *= bright
+	glint = maxf(0.0, glint - dt)
+	if glint > 0.0 and alive():
+		want = 1.0
+	_lit = move_toward(_lit, clampf(want, 0.0, 1.0), dt * (14.0 if glint > 0.0 else 6.0))
 	_visor.queue_redraw()
 
 
@@ -835,7 +851,7 @@ func _eye() -> Vector2:
 	if figure.shown[1] >= rows.size() or figure.shown[2] >= rows[figure.shown[1]].size() or rows[figure.shown[1]][figure.shown[2]] == null:
 		return Vector2.INF
 	var at: Array = rows[figure.shown[1]][figure.shown[2]]
-	return Vector2(at[0], at[1]) - FOOT - Vector2.ONE * (Figure.cell(kind, figure.shown[0]) - Figure.CELL) * 0.5 + figure.position
+	return (Vector2(at[0], at[1]) - figure.foot - Vector2.ONE * (Figure.cell(kind, figure.shown[0]) - Figure.CELL) * 0.5) * figure.zoom + figure.position
 
 
 func _draw_visor() -> void:
@@ -855,7 +871,7 @@ func _draw_visor() -> void:
 		_disc.fill_to = Vector2(1.0, 0.5)
 	var color := COLD.lerp(HOT, clampf(heat / 0.12, 0.0, 1.0))
 	for ring: Array in [[Vector2(30, 14), 0.9], [Vector2(74, 50), 0.42], [Vector2(150, 110), 0.16]]:
-		var size: Vector2 = ring[0] * lerpf(0.75, 1.25, _lit)
+		var size: Vector2 = ring[0] * lerpf(0.75, 1.25, _lit) * figure.zoom
 		_visor.draw_texture_rect(_disc, Rect2(eye - size * 0.5, size), false, Color(color, float(ring[1]) * _lit * modulate.a))
 
 

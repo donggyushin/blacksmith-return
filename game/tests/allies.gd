@@ -1542,14 +1542,7 @@ func _fight(dt: float) -> Vector2:
 				_tap = 0.15
 				hero.press("attack")
 			return Vector2.ZERO
-		if world.tandem.on() and world.tandem.wait <= 0.0 and _call_in <= 0.0:
-			for foe in world.foes:
-				var urgent := foe is Wolf and ((foe as Wolf).dragging() != null or (foe as Wolf).howling())
-				var worth: bool = foe is Beast and ((foe as Beast).tough() or (foe is Spider and foe.gap <= 0.0))
-				if foe is Beast and (worth or urgent) and (foe as Beast).opens() and Rules.span(foe.position - hero.position) < (520.0 if urgent else 260.0):
-					_call_in = 1.0
-					world.tandem.press()
-					break
+		_call()
 		var fallen: Fellow
 		for mate in world.party.mates:
 			if mate.mode == "down" and mate.id not in _lost and (fallen == null or Rules.span(mate.position - hero.position) < Rules.span(fallen.position - hero.position)):
@@ -1560,6 +1553,24 @@ func _fight(dt: float) -> Vector2:
 			var way := _way(fallen.position)
 			return Vector2.ZERO if _in_danger(hero.position + way * 20.0, 14.0) else way
 	return super(dt)
+
+
+## 틈을 낼 만한 괴물이 가까이 있으면 리드를 부릅니다(E).
+func _call() -> void:
+	if not world.tandem.on() or world.tandem.wait > 0.0 or _call_in > 0.0:
+		return
+	for foe in world.foes:
+		var urgent := (foe is Wolf and ((foe as Wolf).dragging() != null or (foe as Wolf).howling())) or (foe is ArmourChief and (foe as ArmourChief).inhaling())
+		var worth: bool = foe is Beast and ((foe as Beast).tough() or (foe is Spider and foe.gap <= 0.0))
+		if foe is Beast and (worth or urgent) and _spends(foe) and (foe as Beast).opens() and Rules.span(foe.position - world.hero.position) < (520.0 if urgent else 260.0):
+			_call_in = 1.0
+			world.tandem.press()
+			break
+
+
+## 리드를 지금 불러 버려도 아깝지 않은 적인지. 불을 지키는 시험(vigil.gd)은 대장의 입김을 끊으려고 아껴 둡니다.
+func _spends(_foe: Bandit) -> bool:
+	return true
 
 
 ## 멀리서 맴도는 늑대는 쫓아 나가지 않습니다. 곁에 왔거나, 나섰거나, 내려앉아 있는 것만 벱니다. --chase 는 가리지 않고 쫓아다니는 사람입니다.

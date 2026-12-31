@@ -68,6 +68,11 @@ func shoot_down(_damage: float, _way: Vector2) -> bool:
 	return false
 
 
+## 지금 벼르는 것이 한 사람(prey)을 노린 것인지. 둘레를 모두 치거나 다른 것을 향한 것이면 false 이고, 그 사람의 발밑에 노린다는 표시를 하지 않습니다.
+func singles() -> bool:
+	return true
+
+
 ## 하늘에 떠 있는 동안 화살에 얼마나 다치면 떨어지는지.
 func sturdy() -> float:
 	return rules.get("sturdy", INF)

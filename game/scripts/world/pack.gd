@@ -144,6 +144,8 @@ static func lurks(foe: Bandit) -> bool:
 static func urgency(foe: Bandit, called := false) -> float:
 	if foe is Goblin and (foe as Goblin).guest and not (foe as Goblin).ledge:      # 훔치러 다니는 것을 쫓다가 흩어지면 늑대에게 당합니다. 코앞까지 온 것만 칩니다
 		return 120.0 if Rules.span(foe.position - foe.world.party.pack.hub()) < Rules.GOBLIN_GUEST.reach else INF
+	if foe is ArmourChief:      # 화로에 입김을 뿜는 대장. 부르면 무엇보다 먼저 그 입부터 막습니다
+		return -900.0 if called and (foe as ArmourChief).inhaling() else 0.0
 	var wolf := foe as Wolf
 	if wolf == null:
 		return 0.0

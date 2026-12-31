@@ -131,6 +131,8 @@ func _choose() -> Bandit:
 		cost += Pack.urgency(foe)
 		if world.party.hero_on(foe):
 			cost -= 90.0
+		if foe is IceBanner:      # 얼음 깃발에는 화살이 잘 들어, 보이면 그것부터 쏩니다
+			cost -= 300.0
 		if cost < least:
 			least = cost
 			best = foe

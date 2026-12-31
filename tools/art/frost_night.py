@@ -9,6 +9,8 @@ SHIELD, SPEAR, BOW = "armour_shield", "armour_spear", "armour_bow"
 WEST, NORTH = 0, 1                                     # 벽의 틈의 차례(frost_field.py 의 ALTAR 의 gaps)
 LEFT, RIGHT = 0, 1                                     # 활 갑옷이 서는 깨진 창의 차례(ALTAR 의 panes)
 BATTLE = ["juggernaut", -7.0, 6.0]
+GIANT = ["goliath", -7.0, 6.0]      # 대장과의 싸움의 곡. 우두머리와 싸울 때와 같은 곡입니다(제안)
+CHIEF = "armour_chief"
 
 # 갑옷이 들어오는 차례: [초, 종류, 틈의 차례]. 마당에서는 틈 대신 줄지어 선 자리 [x, y] 이고, 거기 선 갑옷이 걸어 나옵니다
 # 맨 앞의 것은 앞의 장면(guest)에서 투구를 비뚤게 쓰고 불을 쬐던 갑옷입니다(world/frost_field.gd 의 husk)
@@ -46,7 +48,8 @@ def fights(hx, hy):
         {"name": "wave_1", "after": "inside", "enemies": [], "retry": beside, "music": BATTLE, "hearth": {"door": "shut", "come": FIRST}},
         {"name": "wave_2", "after": "gap1", "enemies": [], "retry": beside, "music": BATTLE, "hearth": {"door": "shut", "frost": True, "lift": LIFT, "come": SECOND}},
         {"name": "wave_3", "after": "gap2", "enemies": [], "retry": beside, "music": BATTLE, "hearth": {"door": "shut", "frost": True, "lift": LIFT, "wood": [[0, 1], [1, 1], [2, 1], [3, 1]], "come": THIRD}},
-        {"name": "warlord", "after": "gap3", "enemies": [], "retry": beside, "music": BATTLE, "hearth": {"door": "broken", "start": 0.35, "dwindle": True, "frost": True, "wood": [], "come": FIRST}},      # 아직 첫 물결을 베낀 것입니다
+        # 대장: 의자가 다 타서 손바닥만 해진 불로 시작하고, 넣을 장작도 없습니다. 불을 살리는 것은 대검(W)과, 깃발 소리에 문으로 들어오는 갑옷을 녹이는 것(gift 를 크게)뿐입니다
+        {"name": "warlord", "after": "gap3", "enemies": [], "retry": beside, "music": GIANT, "hearth": {"door": "broken", "start": 0.35, "dwindle": True, "fade": 0.002, "frost": True, "wood": [], "gift": 0.10, "frail": 0.6, "come": [[0.0, CHIEF, [hx, hy + 510]]]}},
     ]
 
 
