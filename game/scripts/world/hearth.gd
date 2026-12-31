@@ -13,7 +13,8 @@ extends Node2D
 ##   dwindle  true 면 앞의 장면 동안 불이 start 까지 사그라듭니다. 적지 않으면 start 보다 작을 때만 거기까지 살아납니다
 ##   frost    true 면 추위가 켜집니다(frost.gd). 둘레 밖에 오래 있으면 얼어붙습니다
 ##   lift     카메라가 이만큼(px) 더 위를 봅니다. 깨진 창에 선 활 갑옷이 보이게 합니다
-##   wood     남아 있는 장작 더미 [더미의 차례, 장작의 수], ... 다 쓴 더미와 적지 않은 더미는 자리에서 없어집니다. 적지 않으면 넷 다 있고 바닥나지 않습니다
+##   wood     남아 있는 장작 더미 [더미의 차례, 장작의 수], ... 하나 남은 더미는 부서진 의자 하나로 보이고, 다 쓴 더미와 적지 않은 더미는 자리에서 없어집니다. 적지 않으면 넷 다 있고 바닥나지 않습니다
+##            앞의 장면이 화면을 다 덮은 사이에 놓이므로, 싸움이 시작되는 순간에 의자가 바뀌어 보이지 않습니다
 ## 장면에서 부르는 것(world/frost_field.gd): kindle() 불 붙이기, swing("shut") 문 닫기, batter() 밖에서 문을 한 번 들이받기, swing("broken") 문이 부서지기. 싸움이 시작되거나 이어 할 때는 줄에 적은 모습으로 저절로 맞춥니다.
 
 const SEAT := 112.0      # 갑옷이 불에서 떨어져 서는 거리(바닥의 px)
@@ -36,6 +37,7 @@ const YARD := 8.0        # 마당에서는 적어도 이만큼 싸워 본 뒤에
 const SILL := [-52.0, 18.0]      # 닫힌 문이 막는 자리의 위와 아래(문의 자리에서)
 const PANE := {"stand": -45.0, "within": 14.0, "from": -330.0}      # 활 갑옷이 창 너머에 서는 자리, 창 바로 안쪽의 바닥, 어둠에서 나타나는 자리(창 밑에서 아래로)
 const TAKEN := 3.0       # 창이 다 차 있으면 활 갑옷은 이만큼 뒤에 다시 옵니다
+const LAST := "pew_b"    # 장작이 하나 남은 더미의 물건(부서진 의자 하나)
 
 ## 꺼져 있던 화로에 불이 붙었습니다.
 signal kindled
@@ -55,7 +57,7 @@ var panes: Array[Vector2] = []
 var frost := Frost.new()
 var _floor := PackedVector2Array()      # 방의 바닥. 적지 않았으면 비어 있고, 어디나 방 안으로 봅니다
 var _from: Array[Vector2] = []      # 틈마다 갑옷이 나타날 바깥 자리. 적지 않은 틈은 INF
-## 장작 더미마다: at 자리, by 토비가 서서 줍는 자리, left 남은 장작(음수면 바닥나지 않음), prop 그 자리의 부서진 의자, radius 그 물건의 크기.
+## 장작 더미마다: at 자리, by 토비가 서서 줍는 자리, left 남은 장작(음수면 바닥나지 않음), props 그 자리의 물건 [의자 무더기, 하나 남은 의자], sizes 그 물건들의 크기.
 var wood: Array[Dictionary] = []
 ## 불이 꺼진 뒤의 시간. 음수면 타고 있습니다.
 var out := -1.0
@@ -89,6 +91,7 @@ var _past := false       # 그 싸움에서 할 일을 다 했는지. 적이 남
 var _call := -1.0        # 마당에서 안으로 뛰어들라고 외친 뒤의 시간. 음수면 아직입니다
 var _busy := false       # 싸우는 중이었는지
 var _rim := 0.0          # 바닥의 둘레가 보이는 정도. 싸우는 동안에만 보입니다
+var _laid := -1          # 몇 번째 싸움의 장작이 놓여 있는지
 
 
 func setup(data: Dictionary) -> void:
@@ -104,7 +107,7 @@ func setup(data: Dictionary) -> void:
 	frost.world = world
 	frost.hearth = self
 	for pair: Array in data.get("wood", []):
-		wood.append({"at": Fight._point(pair), "by": Vector2.INF, "left": -1, "prop": null, "radius": 0.0})
+		wood.append({"at": Fight._point(pair), "by": Vector2.INF, "left": -1, "props": [], "sizes": []})
 	_outside = data.get("outside", OUTSIDE)
 	_unlit = data.get("unlit", false)
 	lit = not _unlit
@@ -173,9 +176,11 @@ func past() -> bool:
 	return _past
 
 
-## 이 싸움을 이긴 것으로 합니다: 남은 갑옷을 모두 치웁니다(저장한 자리에서 이을 때와 시험).
-func win() -> void:
+## 이 싸움을 이긴 것으로 합니다: 남은 갑옷을 모두 치웁니다(저장한 자리에서 이을 때와 시험). dark 면 화면이 아직 어두운 때라, 장작도 곧바로 다음 싸움의 것으로 놓습니다.
+func win(dark := false) -> void:
 	_past = true
+	if dark:
+		_lay_wood()
 	for foe: Bandit in world.foes.duplicate():
 		if foe is Armour:
 			world.remove(foe)
@@ -223,13 +228,13 @@ func reset(going_on: bool) -> void:
 	out = -1.0
 	if world.host and world.fight < fights.size() and _yard and not going_on:
 		world.host.restore()
-	settle()
+	settle(not going_on)
 	_show()
 
 
 ## 불과 문을 지금까지 들어선 마지막 싸움의 모습으로 놓습니다. 장면을 기다리는 싸움은 아직 들어서지 않은 것이라, 그 앞의 싸움이 끝난 모습 그대로입니다.
-## 맵을 처음부터 다시 열거나 이어 할 때는 이야기의 기록이 되살아난 뒤에 한 번 더 부릅니다(Fight.restart).
-func settle() -> void:
+## 맵을 처음부터 다시 열거나 이어 할 때는 이야기의 기록이 되살아난 뒤에 한 번 더 부릅니다(Fight.restart). fresh 면 장작도 처음의 수로 다시 놓습니다.
+func settle(fresh := true) -> void:
 	var fights: Array = world._data.get("fights", [])
 	var last := {}
 	for i in range(mini(world.fight, fights.size() - 1), -1, -1):
@@ -238,7 +243,8 @@ func settle() -> void:
 			break
 	lit = not _unlit or not (last.is_empty() or last.get("yard", false))
 	_put_door(last.get("door", "open"))
-	_lay_wood(last.get("wood", range(wood.size()).map(func(i: int) -> Array: return [i, -1])))
+	if fresh:
+		_lay_wood()
 
 
 # --- 불 붙이기와 문 ---
@@ -377,8 +383,10 @@ func step(dt: float) -> void:
 	if _rattle > 0.0:
 		_rattle = maxf(0.0, _rattle - dt)
 		_doors.shut.nudge(Vector2(roundf(5.0 * sin(_rattle * 85.0) * _rattle / 0.42), 0))
+	if _laid != _bout() and (busy() or world.ending.covered()):
+		_lay_wood()
 	if busy() and not _busy:      # 앞의 장면이 불과 문을 다 바꿔 놓지 않았더라도, 싸움은 늘 제 모습으로 시작합니다
-		settle()
+		settle(false)
 		if _row.get("dwindle", false) or warmth < float(rules.start):
 			warmth = rules.start
 	elif not busy() and not _row.is_empty() and lit and (_row.get("dwindle", false) or warmth < float(rules.start)):
@@ -526,34 +534,59 @@ func leave(who: Armour) -> void:
 
 # --- 토비의 장작 ---
 
-## 남은 장작 더미대로 자리의 의자를 놓거나 치웁니다. rows 는 싸움의 줄의 wood 입니다.
-func _lay_wood(rows: Array) -> void:
+## 장작을 맞춰 놓을 싸움. 이겼으면 다음 싸움이고, 다 이겼으면 마지막 싸움입니다.
+func _bout() -> int:
+	return mini(world.fight + int(_past), (world._data.get("fights", []) as Array).size() - 1)
+
+
+## 지금의(또는 곧 올) 싸움의 줄에 적힌 수대로 장작을 놓습니다.
+func _lay_wood() -> void:
+	_laid = _bout()
+	var rows: Array = world._data.fights[_laid].get("hearth", {}).get("wood", range(wood.size()).map(func(i: int) -> Array: return [i, -1])) if _laid >= 0 else []
 	for i in wood.size():
 		var heap := wood[i]
-		if heap.by == Vector2.INF:
+		if heap.props.is_empty():
 			for prop in world.props:
 				if prop.position.distance_to(heap.at) < 4.0:
-					heap.prop = prop
-					heap.radius = prop.radius
-			var out := Rules.screen(Rules.ground(at - heap.at).normalized())
-			var far := NEARLY
-			while far < 300.0 and world.settle(heap.at + out * far).distance_to(heap.at + out * far) > 1.0:
-				far += 6.0
-			heap.by = heap.at + out * (far + 4.0)
-		var row := rows.filter(func(one: Array) -> bool: return int(one[0]) == i)
+					heap.props = [prop]
+			var one := Prop.new()
+			one.setup(LAST, heap.at, i % 2 == 1)
+			one.visible = false
+			world.people_layer().add_child(one)
+			world.props.append(one)
+			heap.props.append(one)
+			heap.sizes = heap.props.map(func(prop: Prop) -> float: return prop.radius)
+			one.radius = 0.0
+			world._patched = false
+		var row := rows.filter(func(pair: Array) -> bool: return int(pair[0]) == i)
 		heap.left = int(row[0][1]) if not row.is_empty() else 0
 		_stand_wood(heap)
 
 
-## 더미가 비었으면 의자를 치웁니다. 비지 않았으면 도로 놓습니다.
+## 남은 장작의 수에 맞는 물건만 세워 둡니다: 둘 이상이면 의자 무더기, 하나면 부서진 의자 하나, 없으면 빈자리.
 func _stand_wood(heap: Dictionary) -> void:
-	var prop: Prop = heap.prop
-	if prop == null or prop.visible == (heap.left != 0):
+	var shown: int = heap.props.size() - 1 if heap.left == 1 else (0 if heap.left != 0 else -1)
+	var moved: bool = heap.by == Vector2.INF
+	for i: int in heap.props.size():
+		var prop: Prop = heap.props[i]
+		if prop.visible != (i == shown):
+			prop.visible = i == shown
+			prop.radius = heap.sizes[i] if prop.visible else 0.0
+			moved = true
+	if not moved:
 		return
-	prop.visible = heap.left != 0
-	prop.radius = heap.radius if prop.visible else 0.0
 	world._patched = false
-	world.regrid(Rect2(prop.position, Vector2.ZERO).grow(heap.radius + 14.0))
+	world.regrid(Rect2(heap.at, Vector2.ZERO).grow(float(heap.sizes.max()) + 14.0))
+	var out := Rules.screen(Rules.ground(at - heap.at).normalized())      # 물건의 크기가 바뀌면 토비가 서는 자리도 바뀝니다
+	var far := NEARLY
+	while far < 300.0 and world.settle(heap.at + out * far).distance_to(heap.at + out * far) > 1.0:
+		far += 6.0
+	heap.by = heap.at + out * (far + 4.0)
+
+
+## 장작이 남아 있는 더미의 차례.
+func stacks() -> Array:
+	return range(wood.size()).filter(func(i: int) -> bool: return wood[i].left != 0)
 
 
 ## 토비가 더미에서 장작 하나를 집었습니다. 마지막이면 의자가 없어집니다.
@@ -567,6 +600,10 @@ func pick(heap: Dictionary) -> void:
 		world.chips(heap.at + Vector2(0, -30), 14, 0.8, Vector2.UP)
 		Sound.play("crate_smash", -12.0, 0.1)
 	_stand_wood(heap)
+	if stacks().is_empty():      # 지음
+		explain("bare", ["priest", "의자가 다 탔습니다! 이게 끝입니다!"], ["reed", "그럼 저 녀석들이 장작이야. 불가에서 녹여!"])
+	elif stacks().size() == 2:
+		say("priest", "wood", ["의자가 두 개 남았습니다!"], 9.0)
 
 
 ## 지금 가지러 가기 좋은 장작 더미. 가깝고 곁에 갑옷이 없는 것입니다. 남은 장작이 없으면 {} 입니다.

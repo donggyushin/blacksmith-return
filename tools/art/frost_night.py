@@ -26,6 +26,15 @@ SECOND = [
     [22.0, SHIELD, WEST], [25.0, SHIELD, NORTH], [29.0, BOW, LEFT], [30.5, BOW, RIGHT],
     [35.0, SPEAR, NORTH], [38.0, SHIELD, WEST], [44.0, SPEAR, WEST], [46.0, BOW, LEFT], [49.0, SHIELD, NORTH], [52.0, SHIELD, WEST],
 ]
+# 셋째 물결: 서쪽 틈과 북쪽 틈과 두 창에서 한꺼번에 옵니다. 남은 의자는 넷이고, 다 타면 불을 살리는 것은 녹은 갑옷과 대검뿐입니다
+THIRD = [
+    [0.6, SHIELD, WEST], [0.6, SHIELD, NORTH], [2.0, BOW, LEFT],
+    [11.0, SPEAR, WEST], [14.0, SPEAR, NORTH], [16.0, BOW, RIGHT],
+    [23.0, SHIELD, WEST], [25.0, SHIELD, NORTH],
+    [33.0, SPEAR, NORTH], [34.0, SHIELD, WEST], [36.0, BOW, LEFT],
+    [44.0, SHIELD, NORTH], [46.0, SPEAR, WEST], [47.0, BOW, RIGHT],
+    [55.0, SHIELD, WEST], [55.6, SHIELD, NORTH], [57.0, BOW, LEFT],
+]
 LIFT = 120                                             # 깨진 창에 선 활 갑옷이 보이게 카메라가 위를 보는 만큼
 
 
@@ -36,8 +45,8 @@ def fights(hx, hy):
         {"name": "night_yard", "after": "guest", "apart": True, "enemies": [], "retry": [3896, 2996], "music": BATTLE, "hearth": {"yard": True, "door": "open", "come": YARD}},
         {"name": "wave_1", "after": "inside", "enemies": [], "retry": beside, "music": BATTLE, "hearth": {"door": "shut", "come": FIRST}},
         {"name": "wave_2", "after": "gap1", "enemies": [], "retry": beside, "music": BATTLE, "hearth": {"door": "shut", "frost": True, "lift": LIFT, "come": SECOND}},
-        {"name": "wave_3", "after": "gap2", "enemies": [], "retry": beside, "music": BATTLE, "hearth": {"door": "shut", "come": FIRST}},      # 아직 첫 물결을 베낀 것입니다
-        {"name": "warlord", "after": "gap3", "enemies": [], "retry": beside, "music": BATTLE, "hearth": {"door": "broken", "start": 0.35, "dwindle": True, "come": FIRST}},      # 아직 첫 물결을 베낀 것입니다
+        {"name": "wave_3", "after": "gap2", "enemies": [], "retry": beside, "music": BATTLE, "hearth": {"door": "shut", "frost": True, "lift": LIFT, "wood": [[0, 1], [1, 1], [2, 1], [3, 1]], "come": THIRD}},
+        {"name": "warlord", "after": "gap3", "enemies": [], "retry": beside, "music": BATTLE, "hearth": {"door": "broken", "start": 0.35, "dwindle": True, "frost": True, "wood": [], "come": FIRST}},      # 아직 첫 물결을 베낀 것입니다
     ]
 
 
