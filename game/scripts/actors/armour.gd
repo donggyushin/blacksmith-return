@@ -40,6 +40,7 @@ const MOTIONS := {
 	"armour_chief": ["walk", "still", "chop", "sweep", "plant", "breath", "kneel"],      # 대장은 armour_chief.gd
 }
 const TUMBLE := 0.42      # 창턱을 넘어 방 안으로 떨어지는 시간
+const SNAG := {"wait": 0.4, "time": 2.0}      # 벽의 모서리에 걸려 이만큼 나아가지 못하면, 이만큼 돌아가는 길을 칸마다 밟아 갑니다(초)
 const HOLD_OUT := 3       # 불 쬐는 그림에서, 이 장부터는 손가락만 움직이며 되풀이됩니다
 
 var move := ""            # 지금 하는(또는 방금 한) 공격
@@ -68,6 +69,8 @@ var _far := 0.0           # 지금 겨눈 쪽으로 화살이 날아갈 수 있�
 var _drop: Array[Vector2] = []      # 창턱을 넘어 떨어지는 길 [창, 바닥]
 var _path: Array[Vector2] = []
 var _path_in := 0.0
+var _snagged := 0.0       # 걷는데도 나아가지 못한 시간
+var _careful := 0.0       # 돌아가는 길을 칸마다 밟아 가는 남은 시간
 var _late := 0.0          # 불가에 다 와서 자리를 잡지 못한 시간
 var _visor := Node2D.new()      # 투구 속의 빛
 var _lit := 0.0           # 그 빛의 세기(0~1)
@@ -88,6 +91,7 @@ func setup(world_: Fight, kind_: String) -> void:
 	head = 182.0
 	core = 88.0
 	solid = true
+	hugs = true
 	_wait = 0.4
 	add_child(figure)
 	figure.foot = FOOT
@@ -589,15 +593,22 @@ func _bask(dt: float) -> void:
 	fire.explain("warm", ["priest", "또, 또 쬡니다! 불이 줄어요!"], ["reed", "떼어 내! 한 대만 쳐도 돌아서!"])
 
 
-## 길이 막혔으면 돌아서 spot 으로 걷습니다.
+## 길이 막혔으면 돌아서 spot 으로 걷습니다. 벽의 뾰족한 모서리에서는 곧은 길(free_line)로 보여도 걸릴 때가 있어, 나아가지 못하면 한동안 돌아가는 길을 칸마다 밟습니다.
 func _go(dt: float, spot: Vector2, pace: float) -> void:
 	_path_in -= dt
+	_careful = maxf(0.0, _careful - dt)
 	if _path_in <= 0.0:
 		_path_in = 0.4
-		_path.assign([] if world.free_line(position, spot) else world.way_to(position, spot))
-	while _path.size() > 1 and position.distance_to(_path[0]) < 18.0:
+		_path.assign([] if _careful <= 0.0 and world.free_line(position, spot) else world.way_to(position, spot))
+	while _path.size() > 1 and position.distance_to(_path[0]) < (18.0 if _careful <= 0.0 else 5.0):
 		_path.remove_at(0)
+	var before := position
 	_walk(dt, _path[0] if not _path.is_empty() else spot, pace)
+	_snagged = _snagged + dt if before.distance_to(position) < float(rules.speed) * pace * dt * 0.3 else 0.0
+	if _snagged > SNAG.wait:
+		_snagged = 0.0
+		_careful = SNAG.time
+		_path_in = 0.0
 
 
 # --- 공격 ---
