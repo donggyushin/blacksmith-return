@@ -10,6 +10,7 @@ extends Node2D
 ## 밤에는(night) 모두 쉬고 반딧불이가 날아다닙니다. 언 들판(rime)에는 반딧불이가 없고, 얼음 가루가 별빛에 반짝입니다. 이른 아침에는(dawn) 어디에나 비스듬한 햇살이 들고 옅은 안개가 낍니다(world/camp.gd).
 ## snag 의 "sun": [[x, y, 너비], ...] 은 거미가 쓰러진 뒤(brighten) 햇살이 한 줄기씩 닿는 바닥의 자리입니다. 그때 허공에 멈춰 있던 잎도 하나둘 풀려 떨어지고, 그 뒤로는 leaf 의 자리처럼 잎이 집니다.
 
+const ON_GROUND := preload("res://assets/shaders/on_ground.gdshader")      # 구름 그림자와 안개를 땅 위에만 그립니다(aloft). 로딩하는 동안 미리 만들어 둡니다(rehearsal.gd)
 const TILE := Vector2(1500, 900)      # 떠다니는 것들의 무늬가 되풀이되는 넓이
 const SKY := Vector2(4200, 2300)      # 구름 그림자와
 const BANK := Vector2(2600, 1560)     # 아침 안개의 무늬가 되풀이되는 넓이
@@ -57,7 +58,7 @@ var aloft := false:
 		if value and _shade.material == null:
 			var world: Fight = get_parent()
 			_shade.material = ShaderMaterial.new()
-			_shade.material.shader = preload("res://assets/shaders/on_ground.gdshader")
+			_shade.material.shader = ON_GROUND
 			_shade.material.set_shader_parameter("ground", load("res://assets/map/%s" % world._data.picture))
 			_shade.material.set_shader_parameter("size", world.map_size)
 			_mist.material = _shade.material
