@@ -41,6 +41,10 @@ const HOURS := {
 	"night": ["0a1030", "16224e", "2e4080", "00000000", "7a90ce", "425290", "424c84", "262e5a", "36467c", "33417c", "18214a", [1130.0, 400.0, 1.0, 1.0]],
 	"frost": ["0a1030", "16224e", "2e4080", "00000000", "7a90ce", "425290", "424c84", "262e5a", "36467c", "33417c", "18214a", [1130.0, 400.0, 1.0, 1.0]],
 	"deep": ["070c26", "111b42", "253668", "00000000", "687cbc", "384884", "363f72", "1e264c", "2c3a6a", "2a366c", "141c40", [1130.0, 400.0, 1.0, 1.0]],
+	"first": ["16244f", "4b4a86", "d98a7a", "ff9a5a55", "a79ac8", "5a5a9e", "8f84b8", "4f4c86", "9a86ac", "c98f98", "574f8c", [1446.0, 182.0, 0.25, 0.8]],      # 서리 싸움터의 여명. 해는 아직 산등성이 뒤에 있습니다
+	"flood": ["4f7fc8", "c9a2c4", "ffb56e", "ffd07ac0", "ffd9b0", "8f8cc8", "ffcf9c", "9a90c0", "f0c0a0", "ffd9a8", "c08fb0", [1446.0, 78.0, 0.0, 0.6]],
+	"rise": ["4f7fc8", "c9a2c4", "ffb56e", "ffd07ac0", "ffd9b0", "8f8cc8", "ffcf9c", "9a90c0", "f0c0a0", "ffd9a8", "c08fb0", [1446.0, 78.0, 0.0, 0.6]],
+	"hush": ["4f7fc8", "c9a2c4", "ffb56e", "ffd07ac0", "ffd9b0", "8f8cc8", "ffcf9c", "9a90c0", "f0c0a0", "ffd9a8", "c08fb0", [1446.0, 78.0, 0.0, 0.6]],
 	"dawn": ["7fa8dc", "d6cde2", "ffdcb0", "ffe0a855", "fff0e0", "d6d4f2", "fff0dc", "d4cae4", "f6e2dc", "fff0dc", "dcc6d2", [1130.0, 46.0, 0.0, 0.5]],
 }
 
@@ -176,9 +180,15 @@ func step(dt: float, seen: Rect2) -> void:
 	ink.set_shader_parameter("sun", _far.position + Vector2(_set.side + _now[11][0], _now[11][1]))
 	_spark.queue_redraw()
 	if _crowd:
-		_crowd.visible = world.host == null or not world.host.fallen
+		_crowd.modulate.a = 1.0 if world.host == null or not world.host.fallen else move_toward(_crowd.modulate.a, 0.0, dt * 0.6)      # 온 들판이 무너질 때 저 멀리의 것도 차츰 스러집니다
+		_crowd.visible = _crowd.modulate.a > 0.0
 		_eyes.visible = _crowd.visible and world.host != null and world.host.lit > 0.01
 		_eyes.queue_redraw()
+
+
+## 해가 있는 맵의 자리.
+func sun() -> Vector2:
+	return position + _far.position + Vector2(_set.side + _now[11][0], _now[11][1]) if not _now.is_empty() else position
 
 
 ## 때가 바뀌는 동안 빛깔을 섞습니다. 얼마나 넘어갔는지는 daylight.gd 가 정합니다.

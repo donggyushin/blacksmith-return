@@ -3,6 +3,7 @@ extends "res://tests/town.gd"
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=frost_field --both --frost [--shots=폴더 --every=0.4 --read=0.5 --covers]
 ##   --part=whole  (적지 않으면 이것) 처음부터 북쪽 끝까지: 걸으며 나누는 말, 언덕마루, 다리의 얼음을 불로 녹이기, 예배당의 마당, 밤의 싸움 다섯과 그 사이의 장면(싸움은 이긴 것으로 넘김)
 ##                 --aim=short,high,low,hit 는 활을 어떻게 쏠지 차례로(tests/town.gd 의 _aim_bow)
+##   --part=melt   다리의 얼음을 녹이는 것만(--every=0.15 로 촘촘히 찍을 때)
 ##   --part=night  마당의 첫 싸움부터 그 뒤만. 불과 문과 장작이 싸움마다 제 모습인지, 쓰러지면 그 싸움부터 같은 온기로 다시 하는지 봅니다
 ##   --part=turns  이야기와 싸움이 번갈아 나오는 규칙(싸움의 after 와 장면의 won. world/town.gd). 두 장면 사이에 임시 싸움을 하나 끼워 넣고 봅니다
 ##   --part=host   줄지어 선 갑옷(world/host.gd): 돌아서기, 푸른빛, 두드리면 떨기, 싸울 것을 꺼내기
@@ -39,6 +40,7 @@ func run() -> void:
 		"host": await _host()
 		"night": await _late()
 		"sky": await _sky()
+		"melt": await _thaw()
 		_: await _all()
 
 
@@ -79,6 +81,17 @@ func melt() -> bool:
 	shoot("melt")
 	await tap(KEY_W)
 	return await wait_for("얼음이 녹기", func() -> bool: return ice.open, 12.0)
+
+
+func _thaw() -> void:
+	town.mark("anyone")
+	world.hero.position = Vector2(2560, 4060)
+	world.party.gather()
+	world.cut_to(world.hero.position)
+	await frames(30)
+	if await melt():
+		await frames(300)
+		end("OK 다리의 얼음")
 
 
 # --- 밤 ---

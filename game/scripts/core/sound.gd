@@ -132,8 +132,9 @@ var _soft_want := 0.0
 ## id 는 assets/music 의 이름, 또는 mp3 파일의 절대 경로(후보를 들어 볼 때).
 ## back 은 끝까지 튼 뒤 돌아갈 자리(초). tools/sound/loop_bgm.py 가 만든 파일은 겹친 길이를 넣습니다.
 ## 배경음악을 되풀이해 틉니다. 이미 흐르는 곡이면 처음으로 돌리지 않고, 다른 곡이면 서서히 바꿉니다.
-func music(id: String, volume_db := 0.0, back := 0.0, sec := 2.5) -> void:
-	if id == music_id:
+## from 을 적으면 곡의 그 자리(초)에서 시작합니다. 같은 곡의 다른 대목으로 넘어갈 때도 적습니다(해돋이의 곡).
+func music(id: String, volume_db := 0.0, back := 0.0, sec := 2.5, from := 0.0) -> void:
+	if id == music_id and from <= 0.0:
 		return
 	stop_music(sec)
 	music_id = id
@@ -149,7 +150,7 @@ func music(id: String, volume_db := 0.0, back := 0.0, sec := 2.5) -> void:
 	_music.volume_db = -60.0
 	_music_db = volume_db
 	add_child(_music)
-	_music.play()
+	_music.play(from)
 	_music.create_tween().tween_method(_fade_in.bind(_music), 0.0, 1.0, sec)
 
 

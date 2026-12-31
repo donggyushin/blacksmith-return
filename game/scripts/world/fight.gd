@@ -1636,7 +1636,7 @@ func _present(rules: Dictionary) -> void:
 ## 맵 json 에 적은 곡([이름, 음량 dB, 되돌아갈 초])으로 sec 초에 걸쳐 바꿉니다. 비어 있으면 지금의 곡 그대로입니다.
 func play_tune(tune: Array, sec: float) -> void:
 	if not tune.is_empty():
-		Sound.music(tune[0], tune[1], tune[2], sec)
+		Sound.music(tune[0], tune[1], tune[2], sec, tune[4] if tune.size() > 4 else 0.0)
 
 
 ## 싸움에 따로 정한 곡(맵 json 의 싸움의 music)이 있으면 그 곡으로 바꿉니다.

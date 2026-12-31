@@ -133,7 +133,7 @@ func swell(much: float) -> void:
 ## 창과 등의 불을 much(0 꺼짐 ~ 1 환함)만큼 켭니다. 밤에도 하늘빛에 물들지 않고 제 빛깔로 보입니다.
 func shine(much: float) -> void:
 	if _lit:
-		_lit.modulate.a = much
+		_lit.modulate = Color(1.0 / modulate.r, 1.0 / modulate.g, 1.0 / modulate.b, much)      # 물건을 그늘로 물들여도(sunrise.gd) 켜진 데는 그대로입니다
 		_lit.visible = much > 0.0
 
 

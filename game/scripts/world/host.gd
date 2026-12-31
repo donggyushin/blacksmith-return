@@ -2,6 +2,7 @@ class_name Host
 extends Node
 ## 들판에 줄지어 선 빈 갑옷 수백 벌(맵 json 의 host. tools/art/frost_field.py 의 ARMY). 싸우는 적이 아니라 풍경이고, 밤에 걸어 나오는 갑옷은 여기서 하나를 데려갑니다(take).
 ## 낮에는 모두 북쪽을 보고 서 있습니다. 불이 켜지면 가까운 줄부터 차례로 불 쪽을 돌아보고(face), 투구 틈에 푸른빛이 켜집니다(kindle).
+## 해가 뜨면 햇빛이 닿는 것부터 동쪽으로 돌아서서 두 손을 내밀고(greet), 하나씩(drop), 그리고 모두 무너집니다(fall). 이어 하는 아침에는 처음부터 무너져 있습니다(lie).
 ##
 ## 수백 벌이라 Prop 으로 두지 않습니다. 그러면 걸음마다 사람 수만큼 모든 물건을 살피는 코드(Fight._see_through, settle)가 느려집니다. 대신
 ##   그림은 한 장(assets/host/suits.png)에서 읽어 한꺼번에 그리고, 옆으로 나란히 선 한 줄이 노드 하나라 사람과 앞뒤로 정렬됩니다.
@@ -19,10 +20,22 @@ const CLEAR := 0.34       # 사람을 가릴 때의 진하기(Prop.CLEAR)
 const RING := 0.42        # 두드려진 갑옷이 떠는 시간
 const BLUE := Color(0.42, 0.72, 1.0)
 const SHADE := Color(0.62, 0.69, 0.84)      # 언덕 바로 너머의 그늘
+const EAST := 2           # 동쪽(WAYS 의 차례)
+# 해가 뜰 때의 장(suits.json 의 <종류>_dawn. host_sheet.py 의 DAWN): 0~2 무기를 내려놓고 두 손을 내밂, 3~5 손을 내리고 편히 섬, 6~9 무너짐
+const REACH := 2
+const SINK := 6
+const LAIN := 9
+const BEATS := [0.0, 0.20, 0.24, 0.0, 0.22, 0.26, 0.24, 0.09, 0.09, 0.11]      # 그 장이 나오기까지 앞의 장에 머무는 시간
+
+const LONG := Transform2D(Vector2(0.80, 0.35), Vector2(1.30, -0.59), Vector2.ZERO)      # 막 뜬 해가 드리우는 긴 그림자: 그림의 오른쪽으로 1px 와 아래로 1px 가 땅에서 가는 거리
+const DUSKY := Color(0.17, 0.14, 0.38)      # 그 그림자의 빛깔
 
 static var _sheet: Texture2D
 static var _table := {}
 static var _soft: Texture2D
+
+## 한 벌이 무너져 땅에 닿았습니다(화면에 보이는 것만).
+signal sank(at: Vector2)
 
 var world: Fight
 ## 지금 켜져 있는 푸른빛의 세기(지평선의 먼 갑옷들이 함께 봅니다. horizon.gd)와, 해가 떠 모두 무너졌는지.
@@ -30,6 +43,8 @@ var lit := 0.0
 var fallen := false
 var _want := 0.0
 var _ranks: Array[Rank] = []
+var _shades := Node2D.new()      # 해돋이의 긴 그림자. 땅 바로 위에 깔립니다
+var _long := false
 var _t := 0.0
 
 
@@ -50,6 +65,16 @@ class Suit:
 	var beat := 0.0        # 빛이 저마다 다르게 일렁이게 하는 수
 	var jolt := 0.0        # 두드려져 잘게 떠는 남은 시간
 	var tone := Color.WHITE      # 언덕의 그늘에 선 것은 조금 어둡습니다
+	var born := 0          # 낮에 보고 서 있던 쪽
+	var act := -1          # 해가 뜰 때의 장. 음수면 그냥 서 있습니다
+	var goal := -1         # 거기까지 넘어갑니다
+	var rest := 0.0        # 다음 장까지 남은 시간
+	var sun := INF         # 햇빛이 닿기까지 남은 시간
+	var shade := 0.0       # 긴 그림자의 진하기 0~1
+
+	## 지금 그릴 자리 [x, y, 너비, 높이, 발의 x, 발의 y].
+	func cell() -> Array:
+		return Host._table[kind][way].body if act < 0 else Host._table[kind + "_dawn"][act]
 
 
 ## 옆으로 나란히 선 한 줄.
@@ -63,7 +88,7 @@ class Rank:
 		for suit in suits:
 			if suit.gone or suit.home != Vector2.INF:
 				continue
-			var cell: Array = Host._table[suit.kind][suit.way].body
+			var cell := suit.cell()
 			var sway := Vector2(roundf(3.0 * sin(suit.jolt * 90.0) * suit.jolt / Host.RING), 0.0) if suit.jolt > 0.0 else Vector2.ZERO
 			draw_texture_rect_region(Host._sheet, Rect2(suit.at + sway - position - Vector2(cell[4], cell[5]), Vector2(cell[2], cell[3])), Rect2(cell[0], cell[1], cell[2], cell[3]), Color(suit.tone, suit.clear))
 
@@ -104,6 +129,7 @@ func setup(rows: Array, world_: Fight) -> void:
 			suit.at = Vector2(one[1], one[2])
 			suit.way = int(one[3])
 			suit.want = suit.way
+			suit.born = suit.way
 			if one.size() > 4:
 				suit.tone = Color.WHITE.lerp(SHADE, one[4])
 			suit.beat = dice.randf() * TAU
@@ -116,6 +142,10 @@ func setup(rows: Array, world_: Fight) -> void:
 		rank.add_child(rank.glow)
 		world.people_layer().add_child(rank)
 		_ranks.append(rank)
+	_shades.draw.connect(_draw_shades)
+	_shades.visible = false
+	world.add_child(_shades)
+	world.move_child(_shades, world.people_layer().get_index())
 
 
 ## 가운데가 밝고 가장자리로 사라지는 둥근 빛.
@@ -190,14 +220,98 @@ func lend(at: Vector2, kind: String, to: Vector2, front: Vector2) -> Suit:
 	return best
 
 
-## 이야기가 데리고 나간 갑옷까지 모두 줄에 세웁니다(맵을 처음부터 다시 할 때).
+## 이야기가 데리고 나간 갑옷까지 모두 줄에 세우고, 낮에 서 있던 그 모습으로 되돌립니다(맵을 처음부터 다시 할 때).
 func recall() -> void:
+	fallen = false
+	kindle(0.0)
 	for rank in _ranks:
 		for suit in rank.suits:
 			if suit.home != Vector2.INF:
 				suit.at = suit.home
 				suit.home = Vector2.INF
+			suit.way = suit.born
+			suit.want = suit.born
+			suit.act = -1
+			suit.goal = -1
+		rank.glow.queue_redraw()
+	cast(false)
 	restore()
+
+
+# --- 해돋이 ---
+
+## 햇빛이 닿는 것부터 동쪽으로 돌아서서, 무기를 내려놓고 불을 쬐듯 두 손을 내밉니다. 푸른빛은 그때 꺼집니다. when(자리)는 햇빛이 거기에 닿기까지의 초입니다.
+func greet(when: Callable) -> void:
+	_want = 0.0
+	for rank in _ranks:
+		for suit in rank.suits:
+			var delay: float = when.call(suit.at) + fmod(suit.beat, 0.30)
+			suit.want = EAST
+			suit.wait = delay
+			suit.goal = REACH
+			suit.rest = fmod(suit.beat * 5.0, 0.35) + (delay if suit.way == EAST else 0.2)
+			suit.glow = 0.0
+			suit.lag = delay + 0.4
+			suit.sun = when.call(suit.at)
+	cast(true)
+
+
+## 햇빛이 닿은 것마다 긴 그림자를 드리웁니다(false 면 모두 거둠).
+func cast(on: bool) -> void:
+	_long = on
+	_shades.visible = on
+	for rank in _ranks:
+		for suit in rank.suits:
+			suit.shade = 0.0
+			if not on:
+				suit.sun = INF
+
+
+## 긴 그림자는 지금 그린 장의 모양을 땅에 비스듬히 눕힌 것입니다. 무너지면 저절로 짧아집니다.
+func _draw_shades() -> void:
+	for rank in _ranks:
+		if not rank.visible:
+			continue
+		for suit in rank.suits:
+			if suit.shade <= 0.0 or suit.gone or suit.home != Vector2.INF:
+				continue
+			var cell := suit.cell()
+			_shades.draw_set_transform_matrix(Transform2D(LONG.x, LONG.y, suit.at))
+			_shades.draw_texture_rect_region(_sheet, Rect2(-Vector2(cell[4], cell[5]), Vector2(cell[2], cell[3])), Rect2(cell[0], cell[1], cell[2], cell[3]), Color(DUSKY.r, DUSKY.g, DUSKY.b, 0.34 * suit.shade))
+
+
+## at 에서 가장 가까운 한 벌이 손을 내리고, 편히 섰다가 무너집니다. 그 자리를 돌려줍니다.
+func drop(at: Vector2) -> Vector2:
+	var best: Suit
+	for rank in _ranks:
+		for suit in rank.suits:
+			if not suit.gone and suit.goal < LAIN and (best == null or suit.at.distance_squared_to(at) < best.at.distance_squared_to(at)):
+				best = suit
+	best.goal = LAIN
+	best.rest = 0.0
+	return best.at
+
+
+## 남은 것이 모두 무너집니다. when(자리)는 손을 내리기까지의 초입니다.
+func fall(when: Callable) -> void:
+	for rank in _ranks:
+		for suit in rank.suits:
+			if suit.goal < LAIN:
+				suit.goal = LAIN
+				suit.rest = maxf(0.0, when.call(suit.at) + fmod(suit.beat * 7.0, 0.30))
+
+
+## 모두 이미 무너져 있습니다.
+func lie() -> void:
+	fallen = true
+	kindle(0.0)
+	for rank in _ranks:
+		for suit in rank.suits:
+			suit.act = LAIN
+			suit.goal = LAIN
+			suit.way = EAST
+			suit.want = EAST
+		rank.queue_redraw()
 
 
 ## 꺼낸 갑옷을 모두 제자리에 돌려놓습니다(싸움을 다시 시작할 때).
@@ -246,6 +360,18 @@ func step(dt: float) -> void:
 					suit.wait = STEP
 					suit.way = posmod(suit.way + (1 if posmod(suit.want - suit.way, 8) <= 4 else -1), 8)
 					drawn = true
+			elif suit.act < suit.goal:
+				suit.rest -= dt
+				if suit.rest <= 0.0:
+					suit.act += 1
+					suit.rest = BEATS[mini(suit.act + 1, LAIN)]
+					drawn = true
+					if suit.act == SINK + 2 and near:
+						sank.emit(suit.at)
+			if suit.sun < INF and suit.shade < 1.0:
+				suit.sun -= dt
+				if suit.sun <= 0.0:
+					suit.shade = minf(1.0, suit.shade + dt * 2.0)
 			if suit.jolt > 0.0:
 				suit.jolt = maxf(0.0, suit.jolt - dt)
 				drawn = true
@@ -265,10 +391,14 @@ func step(dt: float) -> void:
 			rank.queue_redraw()
 		if lit and near:
 			rank.glow.queue_redraw()
+	if _long:
+		_shades.queue_redraw()
 
 
-## 그 갑옷이 뒤에 선 사람을 가리는지.
+## 그 갑옷이 뒤에 선 사람을 가리는지. 무너진 것은 낮아서 가리지 않습니다.
 func _hides(suit: Suit, people: Array[Node2D]) -> bool:
+	if suit.act >= SINK:
+		return false
 	for one in people:
 		var off := suit.at - one.position
 		if off.y > 0.0 and off.y < 170.0 and absf(off.x) < 62.0:

@@ -11,13 +11,17 @@ const MELT := 3.1              # 불이 닿고 나서 무너지기까지
 const CRACKS := [1.0, 2.0]     # 그 사이에 쩍 갈라지는 때
 const ICE: Array[Color] = [Color("ffffff"), Color("d6f2fb"), Color("a9dcee"), Color("7fbfd8"), Color("5c9dbd")]
 const WATER := [Color("bfe6f2"), Color("6fb1cc"), Color("ffffff")]
-const VENTS := [[-0.82, 30, 1.0], [-0.55, 92, 1.5], [-0.26, 150, 1.8], [0.04, 176, 2.0], [0.33, 140, 1.8], [0.60, 88, 1.5], [0.84, 26, 1.0]]      # 김이 오르는 자리 [x(반너비를 1 로), 밑변에서의 높이, 크기]
-const COOL := 7.0              # 무너진 뒤 김이 남아 오르는 시간
+const COOL := 4.6              # 무너진 뒤 김이 남아 오르는 시간
+const BREW := 0.075            # 가장 많이 날 때, 김 한 덩이가 나고 다음 덩이가 나기까지
+const VEIL := 0.58             # 막 난 김의 진하기
 const DECK := 308.0            # 다리의 두 난간 사이. 녹은 물은 이 안에만 고입니다
 
 var _ice := ShaderMaterial.new()
 var _pool := Sprite2D.new()    # 녹아 흩어진 자리. 바닥에 그려서 사람이 밟고 지나갑니다
-var _steam := Smoke.new()
+var _steam := Node2D.new()
+var _puffs: Array[Dictionary] = []      # 오르는 김. 녹는 자리 아무 데서나 나서, 오를수록 옆으로 흩어지며 옅어집니다
+var _brew := 0.0
+var _cloud: Texture2D      # 그리는 동안 붙잡아 둡니다. 놓치면 흰 네모로 나옵니다
 var _drip := 0.0
 var _hint := -1.0              # 귀띔이 나오기까지 남은 시간. 음수면 없습니다. 그 전에 불을 풀면 하지 않습니다
 
@@ -41,8 +45,8 @@ func reset(world_: Fight, rules: Dictionary) -> void:
 	_pool.visible = false
 	_ice.set_shader_parameter("front", 0.0)
 	_glow.enabled = false
-	for k in VENTS.size():
-		_steam.power(str(k), 0.0, true)
+	_puffs.clear()
+	_steam.queue_redraw()
 	_shut(func(_off: Vector2) -> bool: return true)
 
 
@@ -67,8 +71,9 @@ func _build() -> void:
 	_glow = world.glows.lamp(1100.0, 0.0, Color("ff9a4a"))
 	_glow.position = _at + Vector2(0, -50)
 	world.add_child(_glow)
+	_cloud = load(Smoke.PUFF)
 	world.add_child(_steam)
-	_steam.setup(range(VENTS.size()).map(func(k: int) -> Array: return [_at.x + VENTS[k][0] * _half, _at.y - VENTS[k][1], VENTS[k][2], str(k), "f4f9ff"]))
+	_steam.draw.connect(_draw_steam)
 
 
 func struck(blow: Dictionary, burning: bool) -> void:
@@ -113,7 +118,7 @@ func _notice() -> void:
 
 
 func step(dt: float) -> void:
-	_steam.step(dt, world.shown())
+	_boil(dt)
 	_jolt = move_toward(_jolt, 0.0, dt * 4.0)
 	_pile.position.x = _at.x + roundf(sin(world.clock * 70.0) * 2.0 * _jolt) * 2.0
 	_talk = maxf(0.0, _talk - dt)
@@ -130,7 +135,7 @@ func step(dt: float) -> void:
 		if fire != Vector2.INF:
 			_catch(fire.x, "floor")
 		return
-	if _t > MELT + COOL:
+	if _t > MELT + COOL:      # 남은 김은 _boil 이 마저 흩어 놓습니다
 		return
 	_t += dt
 	_ice.set_shader_parameter("front", 40.0 + _t * SPREAD_ICE)
@@ -138,13 +143,13 @@ func step(dt: float) -> void:
 	_ice.set_shader_parameter("clock", world.clock)
 	_glow.energy = 0.50 * smoothstep(0.0, 0.25, _t) * (1.0 - smoothstep(MELT * 0.7, MELT + 1.4, _t)) * (1.0 + 0.10 * sin(world.clock * 13.0))
 	_glow.enabled = _glow.energy > 0.0
-	for k in VENTS.size():
-		var from: float = absf(VENTS[k][0] * _half - _from) / SPREAD_ICE
-		if _t - dt < from and _t >= from:
-			_steam.power(str(k), 1.0)
-		var last: float = MELT + COOL * (0.25 + 0.09 * ((k * 3) % VENTS.size()))
-		if _t - dt < last and _t >= last:
-			_steam.power(str(k), 0.0)
+	_brew -= dt
+	while _brew < 0.0 and _t < MELT + COOL:
+		var calm := smoothstep(MELT + 0.4, MELT + COOL, _t)
+		_brew += BREW / maxf(1.0 - calm, 0.12)
+		var x := _wet(30.0)
+		var low := randf_range(6.0, 150.0) * (1.0 - minf(_t / MELT, 1.0) * 0.8) * sqrt(maxf(0.0, 1.0 - pow(x / _half, 2.0)))
+		_puffs.append({"at": _at + Vector2(x, -low - 8.0), "age": 0.0, "life": randf_range(2.0, 3.6), "side": x / _half * 26.0 + randf_range(-14.0, 26.0), "up": randf_range(58.0, 104.0), "big": randf_range(0.7, 1.0), "kind": randi() % Smoke.KINDS})
 	if open:
 		_pile.modulate.a = maxf(0.0, _pile.modulate.a - dt * 6.0)
 		_pool.modulate.a = minf(1.0, _pool.modulate.a + dt * 6.0)
@@ -152,7 +157,7 @@ func step(dt: float) -> void:
 	_drip -= dt
 	while _drip < 0.0:      # 흘러내리는 물방울
 		_drip += 0.03
-		var x := clampf(_from + randf_range(-1.0, 1.0) * _t * SPREAD_ICE, -_half + 40.0, _half - 40.0)
+		var x := _wet(40.0)
 		world._effects.splash(_at + Vector2(x, -randf_range(20.0, 150.0) * (1.0 - 0.6 * _t / MELT)), Vector2.DOWN, 2, 0.42, WATER)
 	if _t >= MELT:
 		_fall()
@@ -179,6 +184,30 @@ func _catch(x: float, why: String) -> void:
 	world.shake(6.0)
 	Sound.play("fire_rush", -4.0)
 	Sound.play("quench", -1.0)
+
+
+## 불에 닿아 지금 녹고 있는 데 가운데 아무 자리(얼음의 가운데에서 잰 x). 얼음의 양 끝에서 rim 안쪽입니다.
+func _wet(rim: float) -> float:
+	return randf_range(maxf(-_half + rim, _from - _t * SPREAD_ICE), minf(_half - rim, _from + _t * SPREAD_ICE))
+
+
+func _boil(dt: float) -> void:
+	if _puffs.is_empty():
+		return
+	for puff in _puffs:
+		puff.age += dt
+	_puffs = _puffs.filter(func(puff: Dictionary) -> bool: return puff.age < puff.life)
+	_steam.queue_redraw()
+
+
+func _draw_steam() -> void:
+	for puff in _puffs:
+		var x: float = puff.age / puff.life
+		var gone: float = 1.0 - (1.0 - x) * (1.0 - x)      # 처음에 훅 오르고 차츰 느려집니다
+		var at: Vector2 = (puff.at + Vector2(puff.side * gone * 2.4, -puff.up * gone * 1.7)).round()
+		var stage := clampi(int((4.0 + 11.0 * pow(x, 0.6)) * puff.big), 0, Smoke.STAGES - 1)
+		var tint := Color(0.96, 0.98, 1.0, VEIL * minf(x * 9.0, 1.0) * (1.0 - x))
+		_steam.draw_texture_rect_region(_cloud, Rect2(at - Vector2.ONE * Smoke.CELL * 0.5, Vector2.ONE * Smoke.CELL), Rect2(stage * Smoke.CELL, puff.kind * Smoke.CELL, Smoke.CELL, Smoke.CELL), tint)
 
 
 ## 이미 다 녹아 트여 있던 모습으로 둡니다(이어하기).
