@@ -108,6 +108,7 @@ uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/a
 uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python -I tools/art/armour_sheets.py
 # 서리 싸움터의 물건, 들판에 줄지어 선 갑옷, 벼랑 너머의 지평선. 땅은 따로 그립니다(frost_field.py)
 uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python tools/art/frost_props.py "$north/frost/kit:$north/forest/kit:$north/frost/captain" "$to/props"
+uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python tools/art/frost_glass.py "$north/frost/kit" "$to/map"
 mkdir -p "$to/host"
 uv run -q --no-project --with pillow --with numpy python tools/art/host_sheet.py "$north/frost/still" "$to/host"
 uv run -q --no-project --with pillow --with numpy --with scipy python tools/art/frost_views.py "$north/frost" "$to"

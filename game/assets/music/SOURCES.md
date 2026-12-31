@@ -23,13 +23,14 @@
 | `childhood.ogg` | [Childhood](https://www.scottbuckley.com.au/library/childhood/) | Scott Buckley | 들꽃 고개의 첫날 밤, 모닥불 곁에서 칼을 가는 장면. **제안, 듣지 않음** | CC BY 4.0 | 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0 끝 128 겹침 6) |
 | `midvinter.ogg` | [Midvinter](https://www.scottbuckley.com.au/library/midvinter/) | Scott Buckley | 붉은 안개 숲(북쪽 길의 둘째 날). **제안, 듣지 않음** | CC BY 4.0 | 끝과 처음을 이음(`tools/sound/loop_bgm.py`, 시작 0 끝 265 겹침 8) |
 | `there_was_a_time.ogg` | [There Was a Time](https://www.scottbuckley.com.au/library/there-was-a-time/) | Scott Buckley | 붉은 안개 숲의 둘째 저녁, 토비가 일마르의 전설을 들려주는 동안(안개에 비친 그림자 인형극). **제안, 듣지 않음** | CC BY 4.0 | 악기가 모두 들어온 가운데 토막만 쓰고, 끝과 처음을 잇고, 전체를 3dB 줄임(`tools/sound/loop_bgm.py`, 시작 84 끝 175 겹침 6, 크기 -3) |
+| `home_was_you.ogg` | [Home Was You](https://www.scottbuckley.com.au/library/home-was-you/) | Scott Buckley | 서리 싸움터(북쪽 길의 셋째 날)의 해돋이. 처음부터 틀어, 곡이 크게 들어오는 세 자리(19.8초, 31.8초, 41.2초)에 해가 솟고 온 들판이 무너지고 대장이 누움. 토비가 편지를 다시 읽은 뒤에는 끝의 피아노 독주(220.6초부터), 예배당을 나선 아침에는 본 대목(62초부터). **제안, 듣지 않음** | CC BY 4.0 | 앞의 267초를 그대로 쓰고 맨 끝 1초만 잦아들게 함. 끝까지 가면 62초로 되돌아감 |
 
-"겹침"의 초가 맵 json 의 `music` 에 적을 되돌아갈 자리입니다. 표의 아래쪽 일곱 곡(`with_these_hands` 부터)은 2026-12-29 에 이야기 쇼츠를 만들며 받은 것이고, 기획자가 아직 듣지 않았습니다. 들어 보기: `./tools/listen.sh with_these_hands`. 같은 날 함께 받은 나머지 다섯 곡은 그림 폴더의 `round-2026-12-29-story-bgm/SOURCES.md` 에 있습니다.
+"겹침"의 초가 맵 json 의 `music` 에 적을 되돌아갈 자리입니다. 표의 아래쪽 여덟 곡(`with_these_hands` 부터)은 2026-12-29 에 이야기 쇼츠를 만들며 받은 것이고, 기획자가 아직 듣지 않았습니다. 들어 보기: `./tools/listen.sh with_these_hands`. 같은 날 함께 받은 나머지 네 곡은 그림 폴더의 `round-2026-12-29-story-bgm/SOURCES.md` 에 있습니다.
 
 ## 크레딧 문구
 
 ```
-'Juggernaut', 'Goliath', 'The Summoning', 'A Dragon's Lullaby', 'Echoes of Home', 'Amberlight', 'With These Hands', 'The Long Way Home', 'Childhood', 'Midvinter', 'There Was a Time' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (edited to loop)
+'Juggernaut', 'Goliath', 'The Summoning', 'A Dragon's Lullaby', 'Echoes of Home', 'Amberlight', 'With These Hands', 'The Long Way Home', 'Childhood', 'Midvinter', 'There Was a Time', 'Home Was You' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au (edited to loop)
 ```
 
 ```

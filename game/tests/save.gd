@@ -840,10 +840,20 @@ func _vigil() -> void:
 		return world.town.playing == "" and not world.over)
 	await _frames(20)
 	await _same("밤이 다 지난 뒤")
+	var field := func() -> Array:      # [들판에 도로 서 있는 갑옷, 무너져 누운 갑옷, 켜진 색유리, 때]
+		var suits: Array = world.host._ranks.reduce(func(all: Array, rank: Host.Rank) -> Array: return all + Array(rank.suits), [])
+		return [suits.filter(func(suit: Host.Suit) -> bool: return suit.act < 0 and not suit.gone).size(), suits.filter(func(suit: Host.Suit) -> bool: return suit.act == Host.LAIN).size(), world.town.stage._dawn.pane, world.daylight.hour]
+	var many := world.host.count()
 	_check("싸움은 모두 끝났고 불은 남아 있다 %s" % [looks.call()], world.fight == bouts.size() and world.hearth.lit)
+	_check("해가 뜬 들판에 갑옷이 모두 무너져 있다 %s" % [field.call()], field.call() == [0, many, 1.0, "morning"])
+	world.hero.position = Fight._point(world._data.camps[-1])      # 예배당을 나서 벼랑 끝의 쉼터까지 걸어간 뒤에 껐습니다
+	await _frames(10)
+	await _reopen()
+	_check("이야기가 끝난 뒤에 지난 쉼터에서 이어진다 %s" % world.hero.position.round(), world.hero.position.distance_to(Fight._point(world._data.camps[-1])) < 5.0 and not world.over)
 	world.menu.restart.emit()
 	await _frames(5)
 	_check("멈춤 화면의 처음부터는 낮의 어귀이고, 화로는 꺼져 있고 문은 열려 있다 %s" % [looks.call()], world.fight == 0 and not world.fighting and looks.call() == [false, "open", [0, 1, 2, 3]] and world.hero.position.distance_to(Fight._point(world._data.start)) < 5.0)
+	_check("무너졌던 갑옷이 모두 도로 서 있고, 색유리는 꺼져 있고, 낮의 하늘이다 %s" % [field.call()], not world.host.fallen and field.call() == [many, 0, 0.0, world._data.hours[0][0]])
 
 
 func _laid() -> Array:

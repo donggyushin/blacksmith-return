@@ -374,6 +374,12 @@ func mark(id: String) -> void:
 	stage.finished(id)
 
 
+## 이야기가 끝난 뒤에 새 쉼터를 지났습니다. 이제는 이야기가 끝난 자리가 아니라 그 쉼터에서 이어 합니다(save.gd).
+func move_on() -> void:
+	if not _rules.is_empty() and story().get("here", [""])[0] == world.place:
+		story().erase("here")
+
+
 ## 그 줄의 때가 맞는지.
 func holds(row: Dictionary) -> bool:
 	return _all_done(row.get("after", [])) and not (row.has("until") and _all_done(row.until)) and world.fight >= mini(row.get("won", 0), world._data.fights.size())

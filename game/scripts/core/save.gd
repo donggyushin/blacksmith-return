@@ -133,8 +133,10 @@ func _process(_delta: float) -> void:
 		_fight = world.fight
 		if _rules(world.fight).is_empty() or _far_off():      # 싸울 것이 없는 맵이나 다 이긴 맵에서는 Fight 가 쉼터를 살피지 않습니다
 			for pair: Array in world._data.get("camps", []):
-				if Rules.span(world.hero.position - Fight._point(pair)) < 150.0:
-					world._camp = Fight._point(pair)
+				var at := Fight._point(pair)
+				if at != world._camp and Rules.span(world.hero.position - at) < 150.0:
+					world._camp = at
+					world.town.move_on()
 		_seen = world._seen.duplicate()
 		_begun = true
 		if not world.fighting:      # 무리 하나를 다 이긴 뒤에 한 번만 저장합니다. 싸우는 동안에는 짐을 빼앗겨 있을 수도 있습니다

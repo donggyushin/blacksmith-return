@@ -16,7 +16,8 @@ const SHEETS := {"drop": ["priest/prone", "hero_bare/prone", "elf/prone", "reed/
 	"bow": ["hero_bare/bow"], "shoot": ["armour_spear/refit"], "refit": ["armour_spear/walk_askew"], "pass": ["armour_spear/warm"], "warm": ["armour_spear/puzzled"], "aghast": ["priest/sorry"],
 	"bar": ["hero_great/overhead", "hero_great/slam"], "kindle": ["armour_shield/walk", "armour_spear/walk"],
 	"stoke": ["priest/toss", "armour_chief/walk"], "palm": ["priest/letter", "priest/pray", "hero_bare/pray", "elf/pray"],
-	"rummage": ["priest/sorry", "priest/umbrella", "priest/letters", "reed/umbrella", "reed/letters"]}
+	"rummage": ["priest/sorry", "priest/umbrella", "priest/letters", "reed/umbrella", "reed/letters"],
+	"beaten": ["armour_chief/kneel", "armour_chief/warm", "armour_shield/warm", "armour_spear/warm"], "song": ["armour_chief/crumble", "armour_shield/crumble", "armour_spear/crumble"], "settled": ["priest/letter", "priest/wipe"]}
 
 # 활 연습. 조준점은 투구의 위아래로 오르내리고, 떼는 순간에 가리키던 데로 날아갑니다
 const PULL := 0.62                     # 활을 다 당기기까지
@@ -67,6 +68,16 @@ const PLANTED_AT := Vector2(-62, -6)     # 대장이 이쪽을 보고 찍은 도
 ## 문밖의 길 양옆에 늘어서는 자리(문에서)
 const GUARD := [Vector2(-178, 146), Vector2(182, 150), Vector2(-296, 200), Vector2(300, 196), Vector2(-414, 154), Vector2(420, 160), Vector2(-530, 208), Vector2(536, 204)]
 const LAND := Vector2(-58, 56)      # 편지를 낚아챈 토비가 내려서는 자리(리드에게서)
+# 해돋이
+const EMBER := 0.2                     # 날이 밝을 때 남아 있는 작은 불
+const COOL := 7.0                      # 밤새 달아올랐던 대검이 식는 시간
+const EAST := Vector2.RIGHT
+## 해가 뜰 때까지도 불을 쬐러 걸어 들어오는 갑옷들(CROWD 의 차례) [멈춰 서는 자리(불에서), 걸어온 쪽, 틈에서 거기까지의 거리]. 서쪽 틈으로 셋, 북쪽 틈으로 둘, 부서진 문으로 셋입니다. 틈을 막 들어설 때부터 보입니다
+const GATHER := [[Vector2(-590, -46), Vector2(-1, 0.1), 900.0], [Vector2(-470, 118), Vector2(-1, -0.04), 900.0], [Vector2(-700, 84), Vector2(-1, 0), 900.0], [Vector2(470, -262), Vector2(0.40, -0.92), 290.0], [Vector2(558, -392), Vector2(0.24, -0.97), 150.0], [Vector2(-96, 252), Vector2(0.1, 1), 900.0], [Vector2(172, 296), Vector2(-0.4, 0.92), 900.0], [Vector2(404, 206), Vector2(-0.68, 0.73), 900.0]]
+const TRUDGE := 62.0                   # 그 갑옷들이 걷는 빠르기
+const SWEEP := 640.0                   # 햇빛의 선이 1초에 가는 거리
+const LEAD := 720.0                    # 그 선이 해에서 이만큼 뒤에서 떠납니다
+const CRASH := 980.0                   # 무너지는 물결이 1초에 번지는 거리
 
 ## 손으로 하는 놀이가 나오는 동안 그 이름: "bow" 활, "light" 화로에 불 붙이기. 아니면 "" 입니다.
 var mode := ""
@@ -89,6 +100,8 @@ var _flung: Array[Flung] = []          # 짐에서 날아 나온 것들(HEAP 의
 var _brolly: Flung                     # 둘째 우산. 짐에 비죽 꽂혀 있습니다
 var _dug := 0                          # 고개를 몇 번 들었는지
 var _poured := false                   # W 를 눌러 대검의 불을 풀었는지
+var _dawn := Sunrise.new()             # 색유리와 바닥의 빛, 들판을 쓸고 가는 햇빛
+var _song := 0.0                       # 해돋이의 곡이 흐른 시간. 장면의 일들이 이 곡의 큰 자리에 맞춰 일어납니다
 var _puzzled := -1.0                   # 제 손과 꺼진 불을 번갈아 보기 시작한 뒤의 시간. 음수면 아닙니다
 
 
@@ -102,6 +115,8 @@ func setup() -> void:
 	_chief = _husk("armour_chief")
 	for row: Array in CROWD:
 		_crowd.append(_husk(row[0]))
+	_dawn.setup(world)
+	world.host.sank.connect(func(at: Vector2) -> void: _dawn.breathe(at))
 	_ring.draw.connect(_draw_ring)
 	_ring.visible = false
 	world.add_child(_ring)
@@ -130,6 +145,11 @@ func enter() -> void:
 	_bolts.clear()
 	world.host.recall()
 	_suit = null
+	_dawn.clear()
+	world.vista.tilt = 0.0
+	if town.did("sunrise"):
+		_settled()
+		return
 	if town.did("bow"):
 		_behead()
 	if town.did("guest"):      # 꺼진 모닥불 앞에 서 있다가, 마당의 싸움에서 맨 먼저 덤빕니다
@@ -153,10 +173,17 @@ func key(action: String) -> bool:
 
 
 func finished(id: String) -> void:
-	_dismiss(0.8 if id == "gap3" else 0.0)
+	if not id in ["sunrise", "leave"]:
+		_dismiss(0.8 if id == "gap3" else 0.0)
 
 
 func step(dt: float) -> void:
+	if town.playing != "":
+		world.hero.douse()      # 싸움에서 타던 대검의 불을 거둡니다. 장면 동안에는 불이 줄지 않아, 그대로 두면 내내 타고 있습니다
+	if town.playing == "sunrise":      # 물결 사이의 틈에서는 달아오른 열이 다음 싸움으로 이어지고, 다 끝난 아침에는 식습니다
+		world.hero.heat = maxf(0.0, world.hero.heat - dt / COOL)
+	_song += dt
+	_dawn.step(dt)
 	_fly(dt)
 	if _suit and _guest.visible == _suit.gone:      # 싸움이 불러냈거나, 그 싸움을 다시 합니다
 		_guest.visible = not _suit.gone
@@ -175,6 +202,9 @@ func step(dt: float) -> void:
 
 
 func act(what: String, run: int) -> bool:
+	if what.begins_with("beat "):      # 곡의 그 자리까지 기다립니다
+		var at := float(what.trim_prefix("beat "))
+		return await town.until(func() -> bool: return _song >= at, 60.0, run)
 	match what:
 		"drop": return await _drop(run)
 		"knock": return await _knock(run)
@@ -206,7 +236,9 @@ func act(what: String, run: int) -> bool:
 		"tidy": _tidy()
 		"stoke": return await _stoke(run)
 		"point": _point()
-		"palm": _dim = PALM
+		"palm":
+			_dim = PALM
+			hold_frame("priest", "letter", 0)      # 짐은 리드의 곁에 내려놓았습니다
 		"unfold": return await play_frames("priest", "letter", [0, 1, 2, 3, 4, 5, 6, 7], 0.13, run)
 		"fold": return await play_frames("priest", "letter", [6, 5, 4, 3, 2, 1, 0], 0.10, run)
 		"pray": return await _pray(run)
@@ -214,6 +246,28 @@ func act(what: String, run: int) -> bool:
 		"bang": world.hearth.batter()
 		"breach": _breach()
 		"summon": return await _summon(run)
+		"beaten": _beaten()
+		"song": _hear()
+		"glass": later().tween_property(_dawn, "pane", 1.0, 4.4)
+		"spill": _spill()
+		"hush": _hush()
+		"greet": return await _greet(run)
+		"rise": _rise()
+		"one": _let_go(0)
+		"two": _let_go(1)
+		"all": _collapse()
+		"gone": _emptied()
+		"lay": return await _lay(run)
+		"settled": _settled()
+		"together":
+			_settled()
+			hold_frame("priest", "letter", 0)
+		"reread": return await play_frames("priest", "letter", [0, 1, 2, 3, 4, 5, 6, 7], 0.17, run)
+		"wipe": return await play_frames("priest", "wipe", [0, 1, 2, 3, 4, 5, 6, 7], 0.12, run)
+		"dab": _dab()
+		"beam":
+			halt()
+			return await play_frames("priest", "wipe", [8, 9, 10, 11], 0.14, run)
 		_: push_error("서리 싸움터에 없는 일: " + what)
 	return true
 
@@ -924,3 +978,204 @@ func _wheel(one: Husk, ways: Array, run: int) -> bool:
 		if not await town.wait(0.11, run, true):
 			return false
 	return true
+
+
+# --- 11. 해돋이 ---
+
+## 마지막 싸움이 끝난 자리. 대장은 싸움에서 진 그대로 도끼에 기대어 무릎을 꿇고 있고, 벽의 틈마다 갑옷들이 아직도 걸어 들어옵니다.
+func _beaten() -> void:
+	_dim = EMBER
+	_suit = null
+	_guest.visible = false
+	for foe: Bandit in world.foes.duplicate():      # 싸움이 남긴 것은 치우고, 장면의 갑옷들이 대신 섭니다
+		world.remove(foe)
+	_chief.position = Fight._point(_rules.knees)
+	_chief.facing = EAST
+	_chief.halt()
+	_chief.modulate = Color.WHITE
+	_chief.visible = true
+	_chief.lit = EYES * 0.55
+	_chief.pose("kneel", 7)
+	_gather(7.9)
+
+
+## 갑옷들이 sec 초 뒤에 제자리에 닿도록 놓고 걸립니다. 아직 틈을 들어서지 않았을 것은 그때까지 감춰 둡니다.
+func _gather(sec: float) -> void:
+	for i in GATHER.size():
+		var one := _crowd[i]
+		var stop: Vector2 = world.hearth.at + (GATHER[i][0] as Vector2)
+		var room := minf(TRUDGE * sec, GATHER[i][2])
+		one.position = stop + (GATHER[i][1] as Vector2).normalized() * room
+		one.modulate = Color.WHITE
+		one.lit = 1.0
+		one.halt()
+		one.visible = room >= TRUDGE * sec
+		if one.visible:
+			one.walk(stop, TRUDGE)
+		else:
+			later(one).tween_callback(func() -> void:
+				one.visible = true
+				one.walk(stop, TRUDGE)).set_delay(sec - room / TRUDGE)
+
+
+## 곡이 시작됩니다. 보이지 않는 사이에 들판의 줄을 다시 채워, 모두 불을 바라보고 서 있게 합니다.
+func _hear() -> void:
+	_song = 0.0
+	world.host.recall()
+	world.host.face(world.hearth.at)
+	world.host.kindle(1.0)
+	_gather(12.6)
+
+
+## 색유리를 지난 빛이 창 밑에서부터 불까지 바닥에 눕습니다. 등지고 서 있던 넷이 돌아봅니다.
+func _spill() -> void:
+	later().tween_property(_dawn, "spill", 1.0, 4.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	later().tween_property(_dawn, "haze", 1.0, 3.4)
+	var turns := later()
+	turns.tween_interval(2.4)
+	for id: String in ["elf", "priest", "hero", "reed"]:
+		turns.tween_callback(func() -> void: town._look_at(town.who(id), Sunrise.landing(130, 420)))
+		turns.tween_interval(0.35)
+
+
+## 쇠 발소리가 뚝 그칩니다. 갑옷들이 모두 그 자리에 멈춰 섭니다.
+func _hush() -> void:
+	Sound.stop_loop(0.1, "march")
+	Sound.play("armour_settle", -15.0, 0.0)
+	for i in GATHER.size():
+		_crowd[i].halt()
+		_crowd[i].pose("still")
+
+
+## 하나씩 동쪽으로 돌아서서, 무기를 내려놓고 불을 쬐듯 두 손을 내밉니다. 푸른빛이 가라앉습니다. 마지막으로 대장도 천천히 손을 듭니다.
+func _greet(run: int) -> bool:
+	for i in GATHER.size():
+		var one := _crowd[i]
+		var move := later(one)
+		move.tween_interval(0.16 * i)
+		var way := Host.way_to(one.facing)
+		while way != Host.EAST:
+			way = posmod(way + (1 if posmod(Host.EAST - way, 8) <= 4 else -1), 8)
+			move.tween_callback(func() -> void:
+				one.facing = Vector2.from_angle(PI * 0.5 - way * TAU / 8.0)
+				one.pose("still"))
+			move.tween_interval(0.12)
+		move.tween_callback(Sound.play.bind("armour_creak", -13.0, 0.12))
+		for frame in 3:
+			move.tween_callback(one.pose.bind("warm", frame))
+			move.tween_interval(0.22)
+		move.tween_property(one, "lit", 0.0, 0.9)
+	if not await town.wait(1.5, run, true):
+		return false
+	Sound.play("armour_creak", -5.0, 0.0)
+	for frame in 8:
+		_chief.pose("warm", frame)
+		if not await town.wait(0.24, run, true):
+			return false
+	later().tween_property(_chief, "lit", 0.0, 1.0)
+	return true
+
+
+## 해가 산등성이를 넘습니다. 햇빛의 선이 들판을 쓸고 지나가고, 닿는 것부터 동쪽을 보고 두 손을 내밉니다.
+func _rise() -> void:
+	world.daylight.turn("flood", 1.8)
+	_dawn.origin = world.vista.sun() + Vector2(0, Horizon.HOURS.flood[11][1] - Horizon.HOURS.first[11][1])
+	_dawn.after = Daylight.HOURS.rise[0]
+	_dawn.backlit = true
+	later().tween_property(_dawn, "disc", 1.0, 1.6)
+	var room := world.shown()
+	var far := 0.0
+	for corner: Vector2 in [room.position, room.end, Vector2(room.position.x, room.end.y), Vector2(room.end.x, room.position.y)]:
+		far = maxf(far, _dawn.reach(corner))
+	far += Sunrise.FRONT + 300.0
+	_dawn.swept = -LEAD
+	var move := later()
+	move.tween_property(_dawn, "swept", far, (far + LEAD) / SWEEP)
+	move.tween_callback(func() -> void:      # 다 쓸고 지나갔습니다. 이제 온 하늘빛이 그 빛입니다
+		_dawn.swept = -INF
+		world.daylight.turn("rise"))
+	world.host.greet(func(at: Vector2) -> float: return maxf(0.0, (_dawn.reach(at) + LEAD - Sunrise.FRONT * 0.5) / SWEEP))
+
+
+## 맨 앞줄의 한 벌이 손을 내리고, 편히 섰다가 가만히 무너집니다.
+func _let_go(which: int) -> void:
+	var at := world.host.drop(Fight._point(_rules.first[which]))
+	var move := later()
+	move.tween_callback(Sound.play.bind("armour_creak", -9.0, 0.05))
+	move.tween_interval(0.72)
+	move.tween_callback(func() -> void:
+		Sound.play("armour_settle", 1.0, 0.04)
+		_dawn.breathe(at + Vector2(-30, 6), 1.3)
+		world.splash(at + Vector2(0, -60), Vector2.UP, 14, 0.35, FROST))
+
+
+## 온 들판이 해가 뜬 쪽에서부터 와르르 무너집니다.
+func _collapse() -> void:
+	world.host.fallen = true
+	Sound.play("host_fall", 0.0, 0.0)
+	var from := world.shown().end.x
+	world.host.fall(func(at: Vector2) -> float: return maxf(0.0, (from - at.x) / CRASH))
+	var move := later()
+	for i in 12:      # 땅이 잘게 울립니다
+		move.tween_callback(world.shake.bind(7.0 * (1.0 - i / 14.0)))
+		move.tween_interval(0.22)
+
+
+## 예배당 안. 다른 갑옷은 이미 모두 무너졌고, 손을 내민 대장 하나만 남았습니다.
+func _emptied() -> void:
+	world.host.lie()
+	world.vista.tilt = 0.0
+	_dawn.full()
+	_ruins()
+	_chief.pose("warm", 7)
+	_chief.lit = 0.0
+
+
+func _ruins() -> void:
+	for i in GATHER.size():
+		var one := _crowd[i]
+		one.halt()
+		one.position = world.hearth.at + (GATHER[i][0] as Vector2)
+		one.facing = EAST
+		one.modulate = Color.WHITE
+		one.visible = true
+		one.lit = 0.0
+		one.pose("crumble", 7)
+
+
+## 대장이 손을 내리고 고개를 듭니다. 잠깐 그대로 있다가, 깃발과 도끼를 놓고 가만히 내려앉습니다.
+func _lay(run: int) -> bool:
+	for row: Array in [[0, 0.35], [1, 0.35], [2, 1.0], [3, 0.30], [4, 0.10], [5, 0.10], [6, 0.12], [7, 0.4]]:
+		_chief.pose("crumble", row[0])
+		if row[0] == 1:
+			Sound.play("armour_creak", -5.0, 0.0)
+		elif row[0] == 4:
+			Sound.play("armour_settle", 2.0, 0.0)
+			Sound.play("chief_drop", -9.0, 0.0)
+			world.shake(5.0)
+			_dawn.breathe(_chief.position + Vector2(-20, 6), 1.8)
+			_dawn.breathe(_chief.position + Vector2(90, 4), 1.4)
+			world.splash(_chief.position + Vector2(0, -110), Vector2.UP, 22, 0.4, FROST)
+		if not await town.wait(row[1], run, true):
+			return false
+	return true
+
+
+## 해가 다 뜬 아침의 예배당과 들판: 작은 불, 바닥에 누운 색색의 빛, 무너진 갑옷들.
+func _settled() -> void:
+	_dim = EMBER
+	_emptied()
+	_chief.position = Fight._point(_rules.knees)
+	_chief.facing = EAST
+	_chief.halt()
+	_chief.modulate = Color.WHITE
+	_chief.visible = true
+	_chief.pose("crumble", 7)
+
+
+## 소매로 눈을 문지르는 것을 멈추지 않습니다.
+func _dab() -> void:
+	var move := later().set_loops()
+	for frame: int in [4, 5, 6, 7, 6, 5]:
+		move.tween_callback(hold_frame.bind("priest", "wipe", frame))
+		move.tween_interval(0.15)

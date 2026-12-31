@@ -9,7 +9,9 @@ const WALK := 1.5         # 걷거나 싸울 때의 것
 const LIFE := 1.1         # 김 한 덩이가 사라지기까지
 const PUFFS := 4          # 한 번 쉴 때 나오는 덩이의 수와, 그 사이
 const GAP := 0.07
-const MOUTH := 0.70       # 발에서 입까지가 키의 얼마인지. 네 사람 모두 머리가 큰 4등신입니다
+const MOUTH := 0.78       # 발에서 입까지가 키의 얼마인지. 네 사람 모두 머리가 큰 4등신입니다
+const SEATED := {"reed": 0.50, "elf": 0.42, "priest": 0.55}      # 앉은 그림에서의 그 높이. 적지 않은 사람(모루)은 0.48 입니다
+const PRONE := 0.12       # 엎드린 그림에서의 그 높이
 const FROST := Color(0.95, 0.98, 1.0)
 
 var _world: Fight
@@ -27,7 +29,14 @@ func _people() -> Array:
 		out.append_array(_world.party.mates)
 	elif _world.guest:
 		out.append(_world.guest)
+	out.append_array(_world.town.folk.values())      # 이야기 장면에서는 동행이 감춰지고 이 사람들이 대신 서 있습니다
 	return out
+
+
+## 지금 자세에서 발에서 입까지의 높이.
+func _mouth(one: Node2D, tall: float) -> float:
+	var top: float = Traveler.TOP.get(one.figure.shown[0], 1.0)
+	return tall * (MOUTH if top >= 1.0 else PRONE if top < 0.5 else float(SEATED.get(one.figure.who, 0.48)))
 
 
 ## seen 은 지금 화면에 보이는 자리(Fight.shown)입니다.
@@ -36,7 +45,7 @@ func step(dt: float, seen: Rect2) -> void:
 		if not is_instance_valid(one) or not one.visible:
 			continue
 		if not _lungs.has(one):
-			_lungs[one] = {"wait": randf() * REST, "last": one.position, "tall": Figure.body(one.figure.who)[0]}
+			_lungs[one] = {"wait": randf() * REST, "last": one.position, "tall": (one as Traveler).tall if one is Traveler else Figure.body(one.figure.who)[0]}
 		var lung: Dictionary = _lungs[one]
 		var moving: bool = one.position.distance_to(lung.last) > 40.0 * dt
 		lung.last = one.position
@@ -53,7 +62,7 @@ func step(dt: float, seen: Rect2) -> void:
 
 func _exhale(one: Node2D, tall: float) -> void:
 	var way: Vector2 = one.facing.normalized() if one.facing != Vector2.ZERO else Vector2.DOWN
-	var from := one.position + Vector2(way.x * 15.0, -tall * MOUTH + maxf(way.y, 0.0) * 4.0)
+	var from := one.position + Vector2(way.x * 15.0, -_mouth(one, tall) + maxf(way.y, 0.0) * 4.0)
 	for k in PUFFS:
 		_puffs.append({"at": from, "way": Vector2(way.x * 24.0, -9.0 + way.y * 5.0) * randf_range(0.75, 1.2), "age": -GAP * k, "big": randf_range(3.0, 5.0), "much": 0.34 if way.y < -0.35 else 0.62})
 
@@ -67,5 +76,7 @@ func _draw() -> void:
 		var r := roundf((puff.big + 7.0 * sqrt(x)) * 0.5) * 2.0
 		var tint := Color(FROST, puff.much * (1.0 - x) * (1.0 - x) * minf(x * 9.0, 1.0))
 		at = (at * 0.5).round() * 2.0
-		draw_rect(Rect2(at - Vector2(r, r - 2.0), Vector2(r * 2.0, r * 2.0 - 4.0)), tint)      # 모서리를 깎은 네모 둘을 겹쳐 둥근 김처럼 보이게 합니다
-		draw_rect(Rect2(at - Vector2(r - 2.0, r), Vector2(r * 2.0 - 4.0, r * 2.0)), tint)
+		for row in int(r):      # 2px 줄을 쌓은 동그라미. 다가간 장면에서도 네모로 보이지 않습니다
+			var high := row * 2.0 - r + 1.0
+			var half := roundf(sqrt(r * r - high * high) * 0.5) * 2.0
+			draw_rect(Rect2(at + Vector2(-half, high - 1.0), Vector2(half * 2.0, 2.0)), tint)

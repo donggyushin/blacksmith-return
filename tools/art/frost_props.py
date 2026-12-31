@@ -1,6 +1,6 @@
 """서리 싸움터(frost_field)의 물건을 게임에 넣고 assets/props/props.json 에 더합니다. 표의 칸은 마을의 물건(village_props.py)과 같고, 그림을 다듬는 방법은 숲의 것(forest_props.py)과 같습니다.
 
-    uv run --no-project --with pillow --with numpy python tools/art/frost_props.py <재료 폴더들(round-2026-12-29-north 의 frost/kit:forest/kit:frost/captain)> game/assets/props
+    uv run --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python tools/art/frost_props.py <재료 폴더들(round-2026-12-29-north 의 frost/kit:forest/kit:frost/captain)> game/assets/props
 
 놓는 자리는 frost_field.py 의 LANDMARKS 와 GROWTH, 예배당의 짜임은 그 파일의 WALLS 입니다. 아직 그려지지 않은 물건은 적어 둔 크기의 네모로 놓입니다.
 비스듬한 벽은 그림 한 장을 세로로 잘라(SLICES) 여러 물건으로 놓습니다. 한 장으로 두면 앞뒤를 가르는 줄이 하나뿐이라, 벽을 따라 걷는 사람이 벽을 뚫고 보이거나 벽 뒤로 사라집니다.
@@ -14,6 +14,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 import forest_props
+import frost_glass
 import village_props
 
 box = village_props.box
@@ -63,7 +64,7 @@ _whole = {}
 def cut(parent, name, x0, x1, base):
     """그림 parent 의 세로 조각을 물건 하나로 적어 둡니다. base 는 그 조각이 땅에 닿는 줄(본디 그림의 y)입니다."""
     SLICES[name] = (parent, x0, x1, base)
-    PROPS[name] = village_props.PROPS[name] = {"size": (x1 - x0, NEW[parent]["size"][1]), "foot": ((x1 - x0) // 2, base), "house": True}
+    PROPS[name] = village_props.PROPS[name] = {"size": (x1 - x0, NEW[parent]["size"][1]), "foot": ((x1 - x0) // 2, base), "house": True, "lit": parent == "wall_glass"}      # 해가 뜨면 색유리가 환해집니다
 
 
 def hoar(image, leaves=0.86, stone=0.34, cap=7):
@@ -123,6 +124,11 @@ def main():
         assert size is None or image.size == size, f"{name}: 그림의 크기가 {image.size} 라 발의 자리가 어긋납니다"
         table[name] = row(name, image)
         image.save(to / f"{name}.png", optimize=True)
+        if table[name].get("lit"):
+            parent, x0, x1, _ = SLICES[name]
+            if "pane" not in _whole:
+                _whole["pane"] = frost_glass.shining(picture(parent, find), Image.open(find("glass_light")).convert("RGBA"))
+            _whole["pane"].crop((x0, 0, x1, image.height)).save(to / f"{name}_lit.png", optimize=True)
     (to / "props.json").write_text(json.dumps(table))
     print("넣음", len(names), "아직 네모인 것", [name for name in NEW if name not in ("waystone_rime", "yard_fire", "great_flat") and find(KIT.get(name, name)) is None])
 
