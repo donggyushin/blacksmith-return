@@ -174,7 +174,7 @@ godot --path game
 
 **음악** ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). 게임에서 끊기지 않고 되풀이되도록 앞뒤를 잘라 이은 곡이 있습니다. 곡마다 고친 것은 [출처의 표](game/assets/music/SOURCES.md)에 있습니다.
 
-- Scott Buckley (www.scottbuckley.com.au): Juggernaut, Goliath, The Summoning, A Dragon's Lullaby, Echoes of Home, Amberlight, With These Hands, The Long Way Home, Childhood, Midvinter, There Was a Time
+- Scott Buckley (www.scottbuckley.com.au): Juggernaut, Goliath, The Summoning, A Dragon's Lullaby, Echoes of Home, Amberlight, With These Hands, The Long Way Home, Home Was You, Childhood, Midvinter, There Was a Time
 - PeriTune (peritune.com): World_OP2, World_OP2 (Music Box), OverWorld_Folk, Whistling_Winds, Village_Fete, Gentle_Brew
 - Kevin MacLeod (incompetech.com): Skye Cuillin, Drums of the Deep
 

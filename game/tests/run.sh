@@ -123,7 +123,7 @@ one "밤새 아무 키나 누르기" "FORGE OK" 40000 -- --map=village_night --f
 one "밤의 곳곳에서 처음부터 다시" "FORGE OK" 40000 -- --map=village_night --forge --again --read=0.05 & pids+=($!)
 one "첫 마을의 셋째 날 아침" "VILLAGE OK" 20000 -- --map=village_morning --village --stop --read=0.05 & pids+=($!)
 one "들꽃 고개의 첫 저녁" "TOWN OK" 30000 -- --map=flower_pass --town --from=arrive --read=0.05 --stop & pids+=($!)
-one "붉은 안개 숲의 둘째 저녁" "TOWN OK" 60000 -- --map=red_forest --town --from=arrive --covers & pids+=($!)
+one "붉은 안개 숲의 둘째 저녁" "TOWN OK" 60000 -- --map=red_forest --town --from=arrive --stop --covers & pids+=($!)
 one "도중부터 열었어도 넘어간 다음 맵은 처음부터 환하게 열린다" "TOWN OK" 9000 -- --map=flower_pass --town --from=morning --cross --read=0.05 & pids+=($!)
 one "들꽃 고개를 멈추지 않고 달려도 나누는 말이 끝까지 나온다" "ROAD OK" 12000 -- --map=flower_pass --road --dash --hear=0,2,3,4 & pids+=($!)
 one "초상화의 표정" "MOODS OK" 600 -- --map=den --moods & pids+=($!)
