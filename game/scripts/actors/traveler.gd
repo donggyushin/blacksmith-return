@@ -101,6 +101,7 @@ func outfit(row: Dictionary) -> void:
 		part.centered = false
 		add_child(part)
 	_seated.region_enabled = true
+	_seated.material = Figure.plain()
 	_spit.draw.connect(_drool)
 	add_child(_spit)
 	wear(row.who)
@@ -126,9 +127,7 @@ func dress(who: String) -> void:
 func face(side_: int) -> Texture2D:
 	var who: String = _looks[""]
 	if not _faces.has(who):
-		var image := Figure.sheet(who, "idle").get_image().get_region(Rect2i(Vector2i(_middle(who)) + Vector2i(_brow[0], _brow[1]), Vector2i.ONE * int(_brow[2])))
-		if image.is_compressed():
-			image.decompress()
+		var image := Figure.cut(Figure.sheet(who, "idle"), Rect2i(Vector2i(_middle(who)) + Vector2i(_brow[0], _brow[1]), Vector2i.ONE * int(_brow[2])))
 		image.resize(side_, side_, Image.INTERPOLATE_BILINEAR)
 		_faces[who] = ImageTexture.create_from_image(image)
 	return _faces[who]

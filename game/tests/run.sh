@@ -128,6 +128,7 @@ one "도중부터 열었어도 넘어간 다음 맵은 처음부터 환하게 �
 one "들꽃 고개를 멈추지 않고 달려도 나누는 말이 끝까지 나온다" "ROAD OK" 12000 -- --map=flower_pass --road --dash --hear=0,2,3,4 & pids+=($!)
 one "초상화의 표정" "MOODS OK" 600 -- --map=den --moods & pids+=($!)
 one "세계의 지도" "WORLD_MAP OK" 2000 res://tests/world_map.tscn & pids+=($!)
+one "담은 시트가 본디 그림과 같음" "SHEETS OK" 2000 res://tests/sheets.tscn & pids+=($!)
 one "시작 화면" "TITLE OK" 1200 -- --title & pids+=($!)
 one "로딩 화면" "LOADING OK" 20000 -- --loading & pids+=($!)
 one "저장과 이어하기(감옥까지)" "SAVE OK" 12000 -- --save --part=first & pids+=($!)

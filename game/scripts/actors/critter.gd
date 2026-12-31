@@ -69,9 +69,8 @@ func dress(kind_: String) -> void:
 static func portrait(kind_: String) -> Texture2D:
 	if not _portraits.has(kind_):
 		var sheet := Figure.sheet(SHEET, "idle")
-		var image: Image = (sheet if sheet else load(ART)).get_image()
+		var image: Image = Figure.cut(sheet, Rect2i(Vector2i.ZERO, Vector2i.ONE * Figure.cell(SHEET))) if sheet else (load(ART) as Texture2D).get_image()
 		if sheet:
-			image = image.get_region(Rect2i(Vector2i.ZERO, Vector2i.ONE * Figure.cell(SHEET)))
 			image = image.get_region(image.get_used_rect())
 		if image.is_compressed():
 			image.decompress()

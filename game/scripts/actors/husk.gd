@@ -45,6 +45,7 @@ func setup(world_: Fight, kind_: String) -> void:
 	add_child(figure)
 	figure.setup(kind, true)
 	_parts.draw.connect(_draw_parts)
+	_parts.material = Figure.plain()
 	add_child(_parts)
 	_visor.material = CanvasItemMaterial.new()
 	_visor.material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
