@@ -5,8 +5,9 @@
 차례: 마당(yard) → 첫 물결 → 둘째 물결(활, 얼기) → 셋째 물결(장작이 떨어짐) → 대장 → 해돋이. 사이마다 frost_story.py 의 장면이 하나씩 끼고, 싸움은 그 장면(after)이 끝나자마자 시작합니다.
 """
 
-SHIELD, SPEAR = "armour_shield", "armour_spear"
+SHIELD, SPEAR, BOW = "armour_shield", "armour_spear", "armour_bow"
 WEST, NORTH = 0, 1                                     # 벽의 틈의 차례(frost_field.py 의 ALTAR 의 gaps)
+LEFT, RIGHT = 0, 1                                     # 활 갑옷이 서는 깨진 창의 차례(ALTAR 의 panes)
 BATTLE = ["juggernaut", -7.0, 6.0]
 
 # 갑옷이 들어오는 차례: [초, 종류, 틈의 차례]. 마당에서는 틈 대신 줄지어 선 자리 [x, y] 이고, 거기 선 갑옷이 걸어 나옵니다
@@ -18,6 +19,14 @@ FIRST = [
     [23.0, SHIELD, WEST], [24.0, SPEAR, NORTH], [30.0, SHIELD, NORTH], [31.0, SHIELD, WEST],
     [37.0, SPEAR, WEST], [39.0, SPEAR, NORTH], [45.0, SHIELD, WEST], [48.0, SHIELD, NORTH],
 ]
+# 둘째 물결: 깨진 창의 활. 처음에는 활 하나만 보여 주고, 뒤에서는 두 창에서 함께 쏩니다
+SECOND = [
+    [0.6, SPEAR, NORTH], [3.0, BOW, LEFT], [5.0, SHIELD, WEST],
+    [11.0, SHIELD, NORTH], [14.0, SPEAR, WEST], [17.0, BOW, RIGHT],
+    [22.0, SHIELD, WEST], [25.0, SHIELD, NORTH], [29.0, BOW, LEFT], [30.5, BOW, RIGHT],
+    [35.0, SPEAR, NORTH], [38.0, SHIELD, WEST], [44.0, SPEAR, WEST], [46.0, BOW, LEFT], [49.0, SHIELD, NORTH], [52.0, SHIELD, WEST],
+]
+LIFT = 120                                             # 깨진 창에 선 활 갑옷이 보이게 카메라가 위를 보는 만큼
 
 
 def fights(hx, hy):
@@ -26,7 +35,7 @@ def fights(hx, hy):
     return [
         {"name": "night_yard", "after": "guest", "apart": True, "enemies": [], "retry": [3896, 2996], "music": BATTLE, "hearth": {"yard": True, "door": "open", "come": YARD}},
         {"name": "wave_1", "after": "inside", "enemies": [], "retry": beside, "music": BATTLE, "hearth": {"door": "shut", "come": FIRST}},
-        {"name": "wave_2", "after": "gap1", "enemies": [], "retry": beside, "music": BATTLE, "hearth": {"door": "shut", "come": FIRST}},      # 아직 첫 물결을 베낀 것입니다
+        {"name": "wave_2", "after": "gap1", "enemies": [], "retry": beside, "music": BATTLE, "hearth": {"door": "shut", "frost": True, "lift": LIFT, "come": SECOND}},
         {"name": "wave_3", "after": "gap2", "enemies": [], "retry": beside, "music": BATTLE, "hearth": {"door": "shut", "come": FIRST}},      # 아직 첫 물결을 베낀 것입니다
         {"name": "warlord", "after": "gap3", "enemies": [], "retry": beside, "music": BATTLE, "hearth": {"door": "broken", "start": 0.35, "dwindle": True, "come": FIRST}},      # 아직 첫 물결을 베낀 것입니다
     ]

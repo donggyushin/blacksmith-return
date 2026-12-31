@@ -91,6 +91,7 @@ one "넷이 함께: 붉은 숲의 거미와 새끼들" "ALLIES OK" 60000 -- --ma
 one "넷이 함께: 거미줄에 묶이기" "ALLIES OK" 40000 -- --map=den --allies --party --spot=1300,1150 --part=web & pids+=($!)
 one "안개 속에서 거미와 싸우는 봇" "ALLIES OK" 90000 -- --map=den --allies --party --spot=1300,1150 --mist=1 --foes=spider --part=bot --tries=2 --slip=0 & pids+=($!)
 one "불 지키기의 첫 물결을 모두 읽고 피하는 봇" "VIGIL OK" 60000 -- --map=frost_field --both --fight=1 --vigil --arm=sword,great --tries=2 --slip=0 & pids+=($!)
+one "불 지키기의 둘째 물결(창의 활, 추위)을 모두 읽고 피하는 봇" "VIGIL OK" 60000 -- --map=frost_field --both --fight=2 --vigil --arm=sword,great --tries=2 --slip=0 & pids+=($!)
 one "넷이 함께 싸우는 봇(칼)" "ALLIES OK" 60000 -- --map=den --allies --party --spot=1300,1150 --part=bot --tries=2 --slip=0 & pids+=($!)
 one "리드와 토비, 셋이서 싸우는 봇(대검)" "ALLIES OK" 60000 -- --map=den --allies --party=reed,priest --spot=1300,1150 --part=bot --arm=great --tries=2 --slip=0 & pids+=($!)
 one "숲에 흐르는 안개" "FOG OK" 9000 -- --map=den --fog --mist=1 --party --spot=1300,1150 & pids+=($!)

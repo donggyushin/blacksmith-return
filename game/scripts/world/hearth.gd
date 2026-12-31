@@ -3,14 +3,16 @@ extends Node2D
 ## 해가 뜰 때까지 지키는 화로(북쪽 길의 셋째 날, 예배당). 얼어붙은 갑옷들이 불을 쬐러 걸어 들어오고, 손을 내민 갑옷마다 온기를 빼앗습니다.
 ## 불꽃과 빛과 바닥의 따뜻한 둘레가 모두 온기(warmth) 하나를 따라 함께 커지고 작아집니다. 온기가 다하면 넷이 얼어붙고, 그 싸움을 처음부터 다시 합니다.
 ## 둘레 안에서 무너진 갑옷은 녹아 끝나고, 밖에서 무너진 갑옷은 쇳더미로 있다가 다시 일어납니다(actors/armour.gd). 그 더미를 베면 벤 쪽으로 미끄러져, 불가로 쳐 넣을 수 있습니다(struck).
-## 자리는 맵 json 의 chapel 에 적습니다: hearth 화로, door 큰 문 [x, y, 너비], gaps 벽의 틈 [x, y] 나 [x, y, 갑옷이 나타날 바깥의 x, y], wood 장작 더미, unlit 이면 불이 붙기 전입니다.
+## 자리는 맵 json 의 chapel 에 적습니다: hearth 화로, door 큰 문 [x, y, 너비], gaps 벽의 틈 [x, y] 나 [x, y, 갑옷이 나타날 바깥의 x, y], panes 깨진 창(벽의 밑), floor 방의 바닥, wood 장작 더미, unlit 이면 불이 붙기 전입니다.
 ## chapel 이 없는 맵에는 만들지 않습니다(Fight.hearth 가 null).
 ##
 ## 싸움의 줄의 hearth 에 적는 것(tools/art/frost_night.py). 값은 Rules.HEARTH 이고, 여기에 같은 이름을 적으면 그 싸움에서만 그 값을 씁니다(most, start, fade 등).
-##   come     갑옷이 들어오는 차례 [초, 종류, 틈의 차례]
+##   come     갑옷이 들어오는 차례 [초, 종류, 틈의 차례]. 활 갑옷(armour_bow)의 셋째 칸은 창의 차례입니다
 ##   door     그 싸움 동안의 큰 문: "open", "shut", "broken"
 ##   yard     true 면 화로가 없는 마당의 싸움입니다. come 의 셋째 칸은 줄지어 선 자리 [x, y] 이고, 무너뜨려도 다시 일어나므로 문 안으로 뛰어들면 끝납니다
 ##   dwindle  true 면 앞의 장면 동안 불이 start 까지 사그라듭니다. 적지 않으면 start 보다 작을 때만 거기까지 살아납니다
+##   frost    true 면 추위가 켜집니다(frost.gd). 둘레 밖에 오래 있으면 얼어붙습니다
+##   lift     카메라가 이만큼(px) 더 위를 봅니다. 깨진 창에 선 활 갑옷이 보이게 합니다
 ##   wood     남아 있는 장작 더미 [더미의 차례, 장작의 수], ... 다 쓴 더미와 적지 않은 더미는 자리에서 없어집니다. 적지 않으면 넷 다 있고 바닥나지 않습니다
 ## 장면에서 부르는 것(world/frost_field.gd): kindle() 불 붙이기, swing("shut") 문 닫기, batter() 밖에서 문을 한 번 들이받기, swing("broken") 문이 부서지기. 싸움이 시작되거나 이어 할 때는 줄에 적은 모습으로 저절로 맞춥니다.
 
@@ -32,6 +34,8 @@ const NEARLY := 66.0      # 토비가 장작 더미에서 떨어져 서는 거�
 const DOORS := {"open": "gate_open", "shut": "gate_door", "broken": "gate_broken"}      # 큰 문의 모습마다의 물건
 const YARD := 8.0        # 마당에서는 적어도 이만큼 싸워 본 뒤에야 안으로 들어갈 수 있습니다
 const SILL := [-52.0, 18.0]      # 닫힌 문이 막는 자리의 위와 아래(문의 자리에서)
+const PANE := {"stand": -45.0, "within": 14.0, "from": -330.0}      # 활 갑옷이 창 너머에 서는 자리, 창 바로 안쪽의 바닥, 어둠에서 나타나는 자리(창 밑에서 아래로)
+const TAKEN := 3.0       # 창이 다 차 있으면 활 갑옷은 이만큼 뒤에 다시 옵니다
 
 ## 꺼져 있던 화로에 불이 붙었습니다.
 signal kindled
@@ -46,6 +50,10 @@ var door := ""
 ## 이 싸움에서 쓰는 값(Rules.HEARTH 에 싸움의 줄의 것을 얹은 것).
 var rules: Dictionary = Rules.HEARTH
 var gaps: Array[Vector2] = []
+var panes: Array[Vector2] = []
+## 추위와 얼음 화살(frost.gd).
+var frost := Frost.new()
+var _floor := PackedVector2Array()      # 방의 바닥. 적지 않았으면 비어 있고, 어디나 방 안으로 봅니다
 var _from: Array[Vector2] = []      # 틈마다 갑옷이 나타날 바깥 자리. 적지 않은 틈은 INF
 ## 장작 더미마다: at 자리, by 토비가 서서 줍는 자리, left 남은 장작(음수면 바닥나지 않음), prop 그 자리의 부서진 의자, radius 그 물건의 크기.
 var wood: Array[Dictionary] = []
@@ -89,6 +97,12 @@ func setup(data: Dictionary) -> void:
 	for pair: Array in data.get("gaps", []):
 		gaps.append(Fight._point(pair))
 		_from.append(Vector2(pair[2], pair[3]) if pair.size() > 3 else Vector2.INF)
+	for pair: Array in data.get("panes", []):
+		panes.append(Fight._point(pair))
+	for pair: Array in data.get("floor", []):
+		_floor.append(Fight._point(pair))
+	frost.world = world
+	frost.hearth = self
 	for pair: Array in data.get("wood", []):
 		wood.append({"at": Fight._point(pair), "by": Vector2.INF, "left": -1, "prop": null, "radius": 0.0})
 	_outside = data.get("outside", OUTSIDE)
@@ -122,6 +136,16 @@ func _exit_tree() -> void:
 ## 지금 불을 지키며 싸우는 중인지. 마당의 싸움이나, 물결 사이의 장면에서는 아닙니다.
 func on() -> bool:
 	return world.fighting and lit and not _row.is_empty() and not _yard
+
+
+## 이 싸움의 줄에 id 가 켜져 있는지.
+func has(id: String) -> bool:
+	return _row.get(id, false)
+
+
+## spot 이 방 안인지. 밖은 훨씬 춥습니다.
+func within(spot: Vector2) -> bool:
+	return _floor.is_empty() or Geometry2D.is_point_in_polygon(spot, _floor)
 
 
 ## 갑옷과 싸우는 중인지(마당도).
@@ -189,7 +213,8 @@ func reset(going_on: bool) -> void:
 	_wave = -1.0
 	_seats.clear()
 	_low = 0.0
-	tally = {"steal": 0.0, "sap": 0.0, "bowled": 0, "fade": 0.0, "log": 0.0, "flare": 0.0, "spill": 0.0, "back": 0.0, "logs": 0, "knocked": 0, "rose": 0, "melted": 0}
+	frost.clear()
+	tally = {"nipped": 0, "seized": 0, "steal": 0.0, "sap": 0.0, "bowled": 0, "fade": 0.0, "log": 0.0, "flare": 0.0, "spill": 0.0, "back": 0.0, "logs": 0, "knocked": 0, "rose": 0, "melted": 0}
 	if not going_on or out >= 0.0:
 		warmth = rules.start
 		_shown = warmth
@@ -373,6 +398,7 @@ func step(dt: float) -> void:
 			chill(float(rules.fade) * dt, "fade")
 			_worry(dt)
 	_spread(dt)
+	frost.step(dt)
 	_show()
 
 
@@ -392,7 +418,7 @@ func _mind_yard(dt: float) -> void:
 
 ## 카메라가 볼 자리. 주인공을 따라가되 화로 쪽으로 붙들려, 불이 늘 화면 안에 있습니다.
 func view(look: Vector2) -> Vector2:
-	return at + VIEW + (look - at) * Vector2(0.42, 0.40)
+	return at + VIEW - Vector2(0, _row.get("lift", 0.0)) + (look - at) * Vector2(0.42, 0.40)
 
 
 # --- 갑옷이 들어오는 차례 ---
@@ -410,7 +436,11 @@ func _send() -> void:
 		_t = _due[0][0]      # 늦게 나온 만큼 뒤의 차례도 함께 밀립니다. 한꺼번에 몰려나오지 않습니다
 		return
 	var row: Array = _due.pop_front()
-	if row[2] is Array:
+	if row[1] == "armour_bow":
+		if not _man_pane(int(row[2])):
+			_due.append([_t + TAKEN, row[1], row[2]])
+			_due.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	elif row[2] is Array:
 		_step_out(row[1], Fight._point(row[2]))
 	else:
 		bring(row[1], int(row[2]))
@@ -425,6 +455,22 @@ func _step_out(kind: String, spot: Vector2) -> void:
 	foe.bout = world.fight
 	foe.number = world.foes.size()
 	Sound.play("armour_creak", -4.0, 0.1)
+
+
+## 활 갑옷이 which 째 창 너머의 어둠에서 걸어와 섭니다. 그 창에 이미 서 있으면 빈 창으로 가고, 다 찼으면 false 입니다.
+func _man_pane(which: int) -> bool:
+	for i in panes.size():
+		var pane := (which + i) % panes.size()
+		if armours().any(func(foe: Armour) -> bool: return foe.post == pane):
+			continue
+		var foe := world.join("armour_bow", panes[pane] + Vector2(0, PANE.from)) as Armour
+		foe.awake = true
+		foe.bout = world.fight
+		foe.number = world.foes.size()
+		foe.man(pane, panes[pane] + Vector2(0, PANE.stand), panes[pane] + Vector2(0, PANE.within))
+		explain("bow", ["elf", "창에 활이 있어요!"], ["reed", "에일라, 저건 네가 맡아!"])      # 지음
+		return true
+	return false
 
 
 ## kind 를 which 째 틈의 바깥에서 걸려 들여보냅니다. 앞서 들어오는 갑옷이 있으면 그 뒤에 줄을 섭니다.
@@ -611,6 +657,7 @@ func _spread(dt: float) -> void:
 		if not _waved.has(foe) and Rules.span(foe.position - at) < far:
 			_waved[foe] = true
 			foe.scald()
+	frost.scorch(far)
 	if _wave > float(rules.wave_time) + 0.25:
 		_wave = -1.0
 
@@ -693,6 +740,7 @@ func paint(on_: CanvasItem) -> void:
 		_paint_rim(on_)
 	if _call >= 0.0 and not _past and busy():
 		_paint_way_in(on_)
+	frost.paint(on_)
 	if busy():
 		for heap in armours():
 			if heap.state == "heap":

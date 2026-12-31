@@ -35,6 +35,7 @@ var id := ""
 var rules: Dictionary
 var hp := 1.0
 var radius := 20.0
+var _iced := false        # 묶인 것(webbed)이 거미줄이 아니라 얼음인지
 ## 지금 하는 동작. "" 이면 걷거나 서 있습니다. hurt 움찔함, down 주저앉음, rise 일어섬, chain 이어 치는 중, evade 몸을 던져 피함, back 다 이은 뒤 한 걸음 물러남, settle 그 뒤에 일어섬, dragged 늑대에게 끌려감, webbed 거미줄에 묶임. 나머지는 사람마다의 것입니다.
 var mode := ""
 var t := 0.0
@@ -138,7 +139,7 @@ func _thief() -> Goblin:
 func take(damage: float, way: Vector2, push: float) -> bool:
 	if not standing() or safe > 0.0 or _blow != "" or mode == "dragged" or (mode == "evade" and t < rules.evade.safe):      # 불려 와 틈을 내는 동안과 몸을 던져 피하는 동안에는 맞지 않습니다
 		return false
-	hp = maxf(0.0, hp - damage * (float(Rules.ILLS.web.bare) if mode == "webbed" else 1.0))      # 묶여 있으면 막지도 비키지도 못합니다
+	hp = maxf(0.0, hp - damage * (float(Rules.ILLS.web.bare) if mode == "webbed" and not _iced else 1.0))      # 묶여 있으면 막지도 비키지도 못합니다. 얼음은 몸을 덮고 있어 그만큼만 다칩니다
 	safe = Rules.PARTY.safe
 	_flash = 1.0
 	slide = way.normalized() * push * Actor.SLIDE_DRAG
@@ -231,12 +232,13 @@ func give_in() -> void:
 	_collapse()
 
 
-## 거미줄에 묶였습니다(Party.sicken). 스스로 풀리기(Rules.ILLS.web)까지 걷지도 치지도 피하지도 못합니다.
-func wrap() -> void:
+## 거미줄(web)에 묶였거나 꽁꽁 얼어붙었습니다(chill. Party.sicken). 스스로 풀리기(Rules.ILLS)까지 걷지도 치지도 피하지도 못합니다.
+func wrap(what := "web") -> void:
 	slide = Vector2.ZERO
 	air = 0.0
+	_iced = what == "chill"
 	_begin("webbed")
-	world.party.shout(self, id + "webbed", _lines("webbed"), 0.0)
+	world.party.shout(self, id + "webbed", _lines("iced" if _iced else "webbed"), 0.0)
 
 
 func unwrap() -> void:
@@ -825,6 +827,8 @@ func _show() -> void:
 		figure.show_frame("dragged", int(t * 10.0) % maxi(figure.columns("dragged"), 1), -facing)
 		if captor != null:
 			figure.position = (captor.jaws() - Wolf.ankle(figure.shown[1]) + figure.foot - position).round()
+	elif mode == "webbed" and _iced:      # 얼어붙은 사람은 하던 자세 그대로 굳어 있습니다
+		figure.position.x = world.party.webs.shiver(self) * 0.5
 	elif mode == "webbed":      # 묶이면 누구든 화면 쪽을 봅니다
 		figure.show_frame("webbed", int(t * Webs.WRITHE) % maxi(figure.columns("webbed"), 1), Vector2.DOWN)
 		figure.position.x = world.party.webs.shiver(self)

@@ -14,6 +14,7 @@ const CRIES := {      # 모두 초안
 	"down": ["윽……. 잠깐만."],
 	"thanks": ["살았다. 고마워."],
 	"webbed": ["윽, 묶였어……!"],
+	"iced": ["손이…… 얼었어……!"],
 }
 
 const DRAW := 0.5             # 싸움이 시작되면 칼을 뽑고, 끝나면 거두는 데 걸리는 시간
@@ -147,7 +148,7 @@ func _choose() -> Bandit:
 	var best: Bandit
 	var least := INF
 	for foe in world.foes:
-		if not _good(foe) or (foe is Goblin and (foe as Goblin).ledge):      # 바위턱 위의 것은 에일라에게 맡깁니다
+		if not _good(foe) or (foe is Goblin and (foe as Goblin).ledge) or (foe is Armour and (foe as Armour).post >= 0):      # 바위턱 위의 것과 창 너머의 것은 에일라에게 맡깁니다
 			continue
 		var cost := Rules.span(foe.position - position)
 		if not foe.can_be_hit():

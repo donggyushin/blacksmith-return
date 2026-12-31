@@ -22,6 +22,7 @@ var _struck := false
 var _stepped := false
 var _sounded := false
 var _roll_wait := 0.0
+var _iced := false       # 묶인 것(bound)이 거미줄이 아니라 얼음인지
 var _grace := 0.0       # 다음 단으로 이을 수 있는 남은 시간
 var _want := ""         # 미리 누른 행동
 var _want_left := 0.0
@@ -395,15 +396,17 @@ func use(id: String) -> bool:
 	return true
 
 
-## 거미줄에 묶였습니다(Party.sicken). 걷지도 구르지도 치지도 못하고, 누를 때마다 조금씩 끊어집니다(world/webs.gd).
-func wrap() -> void:
+## 거미줄(web)에 묶였거나 꽁꽁 얼어붙었습니다(chill. Party.sicken). 걷지도 구르지도 치지도 못하고, 누를 때마다 조금씩 끊어집니다(world/webs.gd, frost.gd).
+func wrap(id := "web") -> void:
 	_want = ""
 	_swap_left = 0.0
 	_grace = 0.0
 	slide = Vector2.ZERO
 	air = 0.0
 	air_speed = 0.0
-	figure.who = "hero_bare"      # 온몸이 감겨 있어, 든 무기는 보이지 않습니다
+	_iced = id == "chill"
+	if not _iced:
+		figure.who = "hero_bare"      # 온몸이 감겨 있어, 든 무기는 보이지 않습니다
 	enter("bound")
 
 
@@ -457,7 +460,8 @@ func _show(move: Vector2) -> void:
 				figure.show_frame("overhead", figure.columns("overhead") - 2 + int(t * 7.0) % 2, facing)
 		"bound":
 			figure.position.x = world.party.webs.shiver(self)
-			figure.show_frame("webbed", int(world.party.webs.writhing(t) * Webs.WRITHE) % maxi(figure.columns("webbed"), 1), Vector2.DOWN)
+			if not _iced:      # 얼어붙은 사람은 하던 자세 그대로 굳어 있습니다
+				figure.show_frame("webbed", int(world.party.webs.writhing(t) * Webs.WRITHE) % maxi(figure.columns("webbed"), 1), Vector2.DOWN)
 		"hurt":
 			figure.lean = -0.22
 			figure.show_frame("hurt", 0, facing)
