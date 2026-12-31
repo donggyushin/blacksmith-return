@@ -505,9 +505,9 @@ EXITS = [{"at": [6010, 650], "near": 90, "to": "", "unmade": "(넷째 날의 길
 ICE = {"ice": True, "at": [2300, 3716], "wide": 330, "deep": 96, "whole": "ice_heap", "burnt": "ice_heap_melt",
        "sight": [["hero", "다리가 얼음으로 꽉 막혔어."], ["reed", "화덕 뒀다 뭐 해."], ["hero", "화덕이라고 부르지 마!"]],
        "hint": "칼로 긁어서 언제 다 녹이게? 불을 풀어."}
-# 밤에 불을 지키는 자리(world/hearth.gd 가 읽음): 화로, 방, 큰 문 [x, y, 너비], 갑옷이 들어오는 틈 둘, 활 갑옷이 밖에서 쏘는 깨진 창 둘, 장작이 될 의자 더미 넷, 에일라가 올라서는 설교단 [x, y, 높이],
+# 밤에 불을 지키는 자리(world/hearth.gd 가 읽음): 화로, 방, 큰 문 [x, y, 너비], 갑옷이 들어오는 틈 둘 [틈 x, y, 나타나는 바깥 자리 x, y](곧은 길의 양옆이 92 넘게 비어 있음), 활 갑옷이 밖에서 쏘는 깨진 창 둘, 장작이 될 의자 더미 넷, 에일라가 올라서는 설교단 [x, y, 높이],
 # 해가 뜰 때 색유리의 빛이 눕는 자리, 돌바닥의 다각형. 예배당의 짜임(WALLS, CHAPEL)을 옮기면 함께 고칩니다
-ALTAR = {"hearth": [HX, HY], "room": [HX - 1000, HY - 530, 2050, 1090], "door": [HX, HY + 570, 260], "gaps": [[HX - 1000, HY + 70], [HX + 590, HY - 545]], "panes": [[HX - 300, HY - 530], [HX + 300, HY - 530]],
+ALTAR = {"hearth": [HX, HY], "room": [HX - 1000, HY - 530, 2050, 1090], "door": [HX, HY + 570, 260], "gaps": [[HX - 1000, HY + 70, HX - 1260, HY + 70], [HX + 600, HY - 515, HX + 560, HY - 800]], "panes": [[HX - 300, HY - 530], [HX + 300, HY - 530]],
          "wood": [[HX - 470, HY - 400], [HX + 880, HY - 210], [HX - 780, HY + 440], [HX + 790, HY + 440]], "perch": [HX - 760, HY - 330, 95], "light": [HX - 430, HY - 530, 1440, 860],
          "floor": [[int(x), int(y)] for x, y in ROOM]}
 DATA = {"vista": VISTA, "barricade": ICE, "chapel": ALTAR, "hours": HOURS, "gaze": GAZE, "breeze": BREEZE, "breath": True, "exits": EXITS, "music": ["midvinter", -12.0, 8.0], "start": [1000, 5480], "face": [0, -1], "great": True, "party": ["reed", "elf", "priest"], "fights": [], "items": [["potion", 1420, 4300], ["potion", 6190, 3990]], "camps": CAMPS, "route": ROUTE, "host": lines()}
