@@ -720,7 +720,7 @@ static func _new_foe(kind: String) -> Bandit:
 			return Spider.new()
 		"spiderling":
 			return Spiderling.new()
-		"armour_shield", "armour_spear":
+		"armour_shield", "armour_spear", "armour_bow":
 			return Armour.new()
 	return Bandit.new()
 

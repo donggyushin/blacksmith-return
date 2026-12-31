@@ -5,6 +5,7 @@ extends Beast
 ## 상태: idle 걸음, warm 두 손을 내밀고 불을 쬠, pick 내려놓은 무기를 다시 집음, warn 벼름, strike 침, rest 친 뒤의 틈, reel 휘청임, heap 쇳더미, rise 다시 일어섬, melt 녹아 없어짐.
 ## armour_shield(칼과 방패)는 걷는 동안 앞에서 오는 칼을 방패로 막습니다. 등 뒤, 칼을 쳐들었을 때, 치고 난 뒤, 불을 쬐는 동안에는 다 들어가고, 이어 치기의 마지막 단이 방패를 밀쳐 틈을 냅니다.
 ## armour_spear(긴 창)는 멀리서 한 줄로 찌르고, 이따금 세 번 잇달아 찌릅니다. 품에 붙으면 창대로 떨쳐 냅니다.
+## armour_bow(활)는 깨진 창 너머에 서서(post) 방 안의 사람을 쏩니다. 거기서 쓰러지면 창턱을 넘어 방 안으로 떨어집니다. 방 안에서 다시 일어난 것은 불로 걸어가고, 맞으면 돌아서서 쏩니다.
 ## 그림은 assets/characters/<이름>/<동작>.png 여덟 줄이고 tools/art/armour_sheets.py 가 묶습니다. 아직 없는 동작은 서 있는 그림(still)을 기울여 보입니다.
 ## 투구 속의 푸른빛은 glow.json(동작마다 [줄][장] 의 틈의 자리)을 따라 그 위에 얹습니다. 벼르는 동안 밝아지고, 온기를 빼앗을수록 주황으로 바뀝니다.
 
@@ -21,6 +22,7 @@ const HOT := Color("ff9a3c")
 const WALK_LAPS := {
 	"armour_shield": [92.0, 94.0, 132.0, 78.0, 88.0, 84.0, 72.0, 66.0],
 	"armour_spear": [92.0, 128.0, 100.0, 92.0, 88.0, 100.0, 62.0, 70.0],
+	"armour_bow": [92.0, 92.0, 126.0, 78.0, 92.0, 84.0, 74.0, 70.0],
 }
 ## 치는 그림에서 쓸 장 [처음, 장 수]: raise 쳐들기(마지막 장에서 버팀), hit 치는 순간, back 거두기, again 이어 칠 때의 쳐들기.
 const ACTS := {
@@ -28,12 +30,15 @@ const ACTS := {
 	"bash": {"raise": [0, 3], "hit": [3, 3], "back": [6, 2]},
 	"thrust": {"raise": [0, 4], "hit": [4, 3], "back": [7, 4], "again": [2, 2]},
 	"shaft": {"raise": [0, 3], "hit": [3, 3], "back": [6, 2]},
+	"loose": {"sheet": "shoot", "raise": [0, 5], "hit": [5, 2], "back": [7, 2]},
 }
 ## 종류마다 쓰는 시트(미리 읽어 둡니다).
 const MOTIONS := {
 	"armour_shield": ["walk", "strike", "still", "fall", "bash", "warm"],
 	"armour_spear": ["walk", "thrust", "still", "fall", "shaft", "warm"],
+	"armour_bow": ["walk", "shoot", "still", "fall", "warm"],
 }
+const TUMBLE := 0.42      # 창턱을 넘어 방 안으로 떨어지는 시간
 const HOLD_OUT := 3       # 불 쬐는 그림에서, 이 장부터는 손가락만 움직이며 되풀이됩니다
 
 var move := ""            # 지금 하는(또는 방금 한) 공격
@@ -53,6 +58,13 @@ var _came := 0.0          # 틈으로 들어서기 시작한 뒤의 시간
 var _barred := false      # 방금 맞은 것을 방패가 막았는지
 var _mote := 0.0
 var _tick := 0.0
+## 지키고 선 창의 차례(Hearth.panes). 음수면 창에 있지 않습니다.
+var post := -1
+var _stand := Vector2.ZERO      # 창에서 서는 자리와, 창 바로 안쪽의 바닥
+var _within := Vector2.ZERO
+var _volley := 0           # 지금 노리는 사람에게 더 쏠 화살
+var _far := 0.0           # 지금 겨눈 쪽으로 화살이 날아갈 수 있는 거리
+var _drop: Array[Vector2] = []      # 창턱을 넘어 떨어지는 길 [창, 바닥]
 var _path: Array[Vector2] = []
 var _path_in := 0.0
 var _late := 0.0          # 불가에 다 와서 자리를 잡지 못한 시간
@@ -94,6 +106,21 @@ func come_in(which: int, way: Array[Vector2]) -> void:
 	modulate.a = 0.0
 
 
+## 어둠에서 걸어와 which 째 창 너머(stand)에 섭니다. within 은 그 창의 바로 안쪽 바닥입니다.
+func man(which: int, stand: Vector2, within: Vector2) -> void:
+	come_in(-1, [stand])
+	post = which
+	_stand = stand
+	_within = within
+
+
+## 창틀은 벽 안이라, 걸을 수 있는 자리로 밀려나지 않게 붙잡습니다.
+func step_body(dt: float) -> void:
+	super(dt)
+	if post >= 0:
+		position = _stand
+
+
 func _perform(dt: float) -> void:
 	if not march.is_empty():
 		_came += dt
@@ -107,6 +134,10 @@ func stop() -> void:
 		return
 	var lying := state == "heap"
 	enter("idle")      # 하던 공격의 예고도 거둡니다
+	world.hearth.frost.hush(self)
+	if not _drop.is_empty():
+		position = _drop[1]
+		_drop.clear()
 	march.clear()
 	modulate.a = 1.0
 	staged = "fall" if lying else "still"
@@ -170,7 +201,8 @@ func take(damage: float, way: Vector2, push: float, heavy: bool) -> void:
 
 
 func flinch(way: Vector2, push: float, _heavy: bool) -> void:
-	shove(way, push * float(rules.heft))
+	if post < 0:
+		shove(way, push * float(rules.heft))
 	if state == "warm" and _angry():      # 손을 거두고, 내려놓은 무기를 집어 돌아섭니다
 		_leave_fire()
 		enter("pick")
@@ -195,6 +227,11 @@ func open_up(sec: float, stun: bool, way: Vector2) -> void:
 		_steady = sec + float(rules.steady)
 
 
+## 창 너머에 선 것에게는 리드가 닿지 못합니다.
+func opens() -> bool:
+	return post < 0 and super()
+
+
 ## 화로나 대검에서 터진 불이 닿았습니다. 휘청이고, 쇳더미는 녹습니다.
 func scald() -> void:
 	if state == "heap":
@@ -212,7 +249,14 @@ func fall(way: Vector2, push: float) -> void:
 	_more = 0
 	_side = signf(way.x) if absf(way.x) > 0.1 else (1.0 if number % 2 == 0 else -1.0)
 	var fire := _fire()
-	shove(_homeward(way, fire) if fire != null else way, clampf(push, 40.0, 240.0))      # 마지막 한 대로 불가에 쳐 넣을 수도 있습니다
+	if world.hearth != null:
+		world.hearth.frost.hush(self)
+	if post >= 0:      # 창턱을 넘어 방 안으로 떨어집니다
+		slide = Vector2.ZERO
+		_drop = [position, world.settle(_within + Vector2(randf_range(-26, 26), 34))]
+		post = -1
+	else:
+		shove(_homeward(way, fire) if fire != null else way, clampf(push, 40.0, 240.0))      # 마지막 한 대로 불가에 쳐 넣을 수도 있습니다
 	world.shake(5.0)
 	world.dust(position, 12)
 	Sound.play("crate_smash", -7.0, 0.1)
@@ -223,6 +267,15 @@ func fall(way: Vector2, push: float) -> void:
 
 ## 쇳더미가 되어 누워 있습니다. 따뜻한 둘레에 들거나 불에 지져지면 녹고, 그러지 않으면 다시 일어납니다.
 func _lie(dt: float) -> void:
+	if not _drop.is_empty():
+		position = _drop[0].lerp(_drop[1], clampf(t / TUMBLE, 0.0, 1.0))
+		if t >= TUMBLE:
+			_drop.clear()
+			world.dust(position, 14)
+			world.chips(position + Vector2(0, -16), 9, 0.8, Vector2.UP)
+			world.shake(4.0)
+			Sound.play("pot_clang", -4.0, 0.1)
+		return
 	var fire := _fire()
 	if fire != null and slide.length() > float(fire.rules.bowl):
 		_bowl(fire)
@@ -366,6 +419,8 @@ func _live(dt: float) -> void:
 	if near != null and alive() and state != "warm" and _numb <= 0.0 and near.warm(position):      # 둘레 안에 내버려 두면, 서 있는 것만으로도 불이 줄어듭니다
 		near.chill(near.cold() * dt, "sap")
 	match state:
+		"idle" when post >= 0:
+			_keep_post(dt)
 		"idle":
 			_advance(dt)
 		"warm":
@@ -434,6 +489,59 @@ func _advance(dt: float) -> void:
 	_go(dt, seat, 1.0 if prey == null else 0.7)
 
 
+## 창 너머에 서서 방 안의 사람을 하나씩 겨눕니다. 저를 벤 사람이 있으면 그 사람이 먼저입니다.
+func _keep_post(dt: float) -> void:
+	_wait = maxf(0.0, _wait - dt)
+	if _angry():
+		prey = _foe
+	elif _volley <= 0 or not world.party.up(prey) or not _open_to(prey):
+		prey = _someone()
+		_volley = rules.again
+	if prey == null:
+		_turn_to(Vector2.DOWN, float(rules.turn) * dt)
+		return
+	var to := prey.position - position
+	_turn_to(to, float(rules.turn) * dt)
+	if _wait <= 0.0 and _faces(to, 12.0) and world.party.clear_of(self, prey, float(Rules.ARMOUR_MOVES.loose.warn) + Rules.span(to) / float(Rules.ARMOUR_MOVES.loose.pace)):
+		_volley -= 1
+		_begin("loose")
+
+
+## 창에서 화살이 닿는 사람 하나. 주인공을 조금 더 자주 고릅니다. 불이나 벽 뒤에 있는 사람은 고르지 않습니다.
+func _someone() -> Node2D:
+	var best: Node2D
+	var most := 0.0
+	for who in world.party.people():
+		var worth := randf() * (1.5 if who == world.hero else 1.0)
+		if worth > most and who != prey and _open_to(who):
+			most = worth
+			best = who
+	return best if best != null else prey if world.party.up(prey) and _open_to(prey) else null
+
+
+func _open_to(who: Node2D) -> bool:
+	var from := _muzzle()
+	var far := Rules.span(who.position - from)
+	return far < float(Rules.ARMOUR_MOVES.loose.far) and world.hearth.frost.flight(from, (who.position - from) / maxf(far, 1.0), far) > far - 40.0
+
+
+## 화살이 방으로 들어서는 바닥의 자리. 창에 서 있으면 창 바로 안쪽입니다.
+func _muzzle() -> Vector2:
+	return _within if post >= 0 else position
+
+
+## 지금 보는 쪽으로 화살이 날아갈 거리를 다시 잽니다. 예고(marks)와 날아가는 화살이 함께 씁니다.
+func _sight() -> void:
+	var way := Rules.screen(Rules.ground(facing).normalized())
+	var skip := _skip()
+	_far = skip + world.hearth.frost.flight(position + way * skip, way, float(Rules.ARMOUR_MOVES.loose.far) - skip)
+
+
+## 창에 선 것이 쏘는 화살이 벽을 벗어나기까지의 거리(바닥의 px).
+func _skip() -> float:
+	return Rules.span(_within - _stand) + 6.0 if post >= 0 else 0.0
+
+
 ## 불가에 서서 두 손을 내밀고 있습니다. 누가 때릴 때까지 그대로입니다.
 func _bask(dt: float) -> void:
 	prey = null
@@ -479,7 +587,10 @@ func _begin(id: String, hurry := 0.0) -> void:
 	move = id
 	_hurry = hurry
 	aim()
-	Sound.play("warn", -7.0, 0.1)
+	if id == "loose":
+		_sight()
+		Sound.play("bow_draw", -8.0, 0.08)
+	Sound.play("warn", -7.0 if id != "loose" else -13.0, 0.1)
 
 
 func _now() -> Dictionary:
@@ -494,18 +605,28 @@ func _wind_up(dt: float) -> void:
 	if t < _warn() - float(_now().lock):
 		if world.party.up(prey):
 			_turn_to(prey.position - position, float(rules.turn) * 1.5 * dt)
+			if move == "loose":
+				_sight()
 		return
 	locked = true
 	if t < _warn():
 		return
 	var now := _now()
-	for mark in marks():
-		bite(mark, now.damage, now.push, position)
+	if move == "loose":
+		world.hearth.frost.loose(self, position + Vector2(0, 1), Rules.screen(Rules.ground(facing).normalized()), _far, now)
+	else:
+		for mark in marks():
+			for who in bite(mark, now.damage, now.push, position):
+				if world.hearth != null and world.party.up(who):
+					world.hearth.frost.bite(who, now.get("chill", 0.0))
 	locked = false
 	enter("strike")
 	if float(now.step) > 0.0:
 		shove(facing, now.step)
 	match move:
+		"loose":
+			Sound.play("bow_shot", -5.0, 0.06)
+			world.splash(position + facing * 40.0 + Vector2(0, -Frost.BOW), facing, 8, 0.5, Frost.ICE)
 		"thrust":
 			Sound.play("chief_thrust", -7.0, 0.08)
 		"bash":
@@ -529,11 +650,16 @@ func _follow_on() -> void:
 
 
 func warning() -> bool:
-	return alive() and state == "warn"
+	return alive() and (state == "warn" or not _flying().is_empty())
+
+
+## 놓아서 아직 날아가고 있는 화살들.
+func _flying() -> Array[Frost.Bolt]:
+	return world.hearth.frost.of(self) if move == "loose" and world.hearth != null else [] as Array[Frost.Bolt]
 
 
 func ripe() -> float:
-	return clampf(t / _warn(), 0.0, 1.0)
+	return clampf(t / _warn(), 0.0, 1.0) if state == "warn" else 1.0
 
 
 func left() -> float:
@@ -544,10 +670,38 @@ func deed() -> String:
 	return move
 
 
+## 화살은 날아오는 시간까지 셉니다.
+func lands(who: Node2D) -> float:
+	return flies_to(who.position) if move == "loose" else left()
+
+
+func nears(who: Node2D) -> float:
+	return flies_to(who.position, 1.0) if move == "loose" else left()
+
+
+## 화살이 at 에 닿기까지 남은 시간. early 가 1 이면 화살의 앞이 닿는 때입니다. 이미 날아가는 화살이 그리로 가지 않으면 INF 입니다.
+func flies_to(at: Vector2, early := 0.0) -> float:
+	var now: Dictionary = Rules.ARMOUR_MOVES.loose
+	var edge := (float(now.wide) * 0.5 + 10.0) * early
+	var least := left() + maxf(0.0, Rules.span(at - position) - edge) / float(now.pace) if state == "warn" else INF
+	for bolt in _flying():
+		var to := Rules.ground(at - bolt.position)
+		var along := Rules.ground(bolt.way)
+		if to.dot(along) > -20.0 and absf(to.cross(along)) < float(now.wide) * 0.5 + 24.0:
+			least = minf(least, maxf(0.0, to.dot(along) - edge) / float(now.pace))
+	return least
+
+
 func marks() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for bolt in _flying():
+		out.append({"facing": bolt.way, "shape": "lane", "from": bolt.position, "near": 0.0, "far": bolt.left, "wide": bolt.now.wide})
 	if state != "warn":
-		return []
+		return out
 	var now := _now()
+	if move == "loose":
+		out.append({"facing": facing, "shape": "lane", "from": position, "near": _skip(), "far": _far, "wide": now.wide})
+		return out
 	if now.has("arc"):
 		return [{"facing": facing, "shape": "fan", "from": position, "reach": now.reach, "arc": now.arc}]
 	return [{"facing": facing, "shape": "lane", "from": position, "near": 0.0, "far": now.far, "wide": now.wide}]
@@ -597,7 +751,8 @@ func _step_on(moved: float) -> void:
 func _show_move() -> void:
 	var now := _now()
 	var x := clampf(t / _warn(), 0.0, 1.0) if state == "warn" else clampf(t / float(now[state]), 0.0, 1.0)
-	if ACTS.has(move) and figure.columns(move) > 0:
+	var sheet: String = ACTS[move].get("sheet", move)
+	if figure.columns(sheet) > 0:
 		var parts: Dictionary = ACTS[move]
 		var part: Array = parts.raise
 		if state != "warn":
@@ -606,7 +761,7 @@ func _show_move() -> void:
 			if _hurry > 0.0:
 				part = parts.get("again", part)
 			x = minf(x * 1.6, 1.0)      # 일찍 쳐들고, 치기 전에 잠깐 멈춰 있습니다
-		figure.show_frame(move, int(part[0]) + mini(int(x * int(part[1])), int(part[1]) - 1), facing)
+		figure.show_frame(sheet, int(part[0]) + mini(int(x * int(part[1])), int(part[1]) - 1), facing)
 		return
 	var side := signf(facing.x) if absf(facing.x) > 0.2 else 0.0
 	figure.show_frame("still", 0, facing)
@@ -630,6 +785,9 @@ func _show_fall(much: float) -> void:
 
 func _show_heap() -> void:
 	_show_fall(t / TOPPLE if state == "heap" else 1.0)
+	if not _drop.is_empty():
+		var x := clampf(t / TUMBLE, 0.0, 1.0)
+		figure.position = Vector2(0, -52.0 * 4.0 * x * (1.0 - x) - 14.0 * (1.0 - x))
 	if state == "heap" and _rise_in < RATTLE:
 		var hard := 1.0 - _rise_in / RATTLE
 		figure.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * lerpf(1.0, 4.0, hard)

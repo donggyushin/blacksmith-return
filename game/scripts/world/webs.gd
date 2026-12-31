@@ -169,16 +169,17 @@ func _ignite(web: Dictionary) -> void:
 
 # --- 묶인 사람 ---
 
-## 묶인 주인공이 몸부림칩니다(공격이나 회피를 누름). 그때마다 조금씩 끊어집니다.
+## 묶였거나 얼어붙은 주인공이 몸부림칩니다(공격이나 회피를 누름). 그때마다 조금씩 끊어지고 깨집니다.
 func tug() -> void:
 	var ill: Dictionary = world.party.ills[world.hero]
-	ill.left -= Rules.ILLS.web.tug
+	ill.left -= Rules.ILLS[ill.id].tug
 	_tugs = _tugs + 1 if _tugged >= float(ill.at) else 1
 	_tugged = world.clock
-	world.splash(world.hero.position + Vector2(randf_range(-20, 20), randf_range(-90, -30)), Vector2(randf_range(-1, 1), -0.6), 3, 0.35, WHITE)
-	_sound("web_tug", "roll", -9.0)
+	var ice: bool = ill.id == "chill"
+	world.splash(world.hero.position + Vector2(randf_range(-20, 20), randf_range(-90, -30)), Vector2(randf_range(-1, 1), -0.6), 6 if ice else 3, 0.35, Frost.ICE if ice else WHITE)
+	_sound("ice_tug" if ice else "web_tug", "pebble_hit" if ice else "roll", -9.0)
 	if ill.left <= 0.0:
-		world.coach.did("web")
+		world.coach.did(ill.id)
 		world.party.cure(world.hero)
 
 

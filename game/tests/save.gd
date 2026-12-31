@@ -802,7 +802,7 @@ func _vigil() -> void:
 	world.hero.wield("great")
 	await _go("frost_field")
 	var looks := func() -> Array:      # [불이 붙었는지, 문, 남은 장작 더미]
-		return [world.hearth.lit, world.hearth.door, range(4).filter(func(k: int) -> bool: return world.hearth.wood[k].prop.visible)]
+		return [world.hearth.lit, world.hearth.door, world.hearth.stacks()]
 	var read := func() -> void:      # 나오는 장면을 눌러 넘깁니다
 		if world.dialog.open and world.dialog.full() and not world.dialog.passed:
 			world.dialog.press()
@@ -826,13 +826,15 @@ func _vigil() -> void:
 		await _frames(3)
 		_check("장면 없이 곧바로 싸움이고, 온기는 처음과 같다 %.2f" % world.hearth.warmth, world.town.playing == "" and (i == 0 or absf(world.hearth.warmth - start) < 0.02))
 		world.hearth.win()
-		await _until(func() -> bool: return world.fight == i + 1 and world.town.playing != "")
+		await _until(func() -> bool: return world.fight == i + 1 and world.town.playing != "" and world.hearth._laid == world.hearth._bout())      # 장작은 장면이 화면을 다 덮은 사이에 바뀝니다
 		await _frames(10)
 		var scene: String = world.town.playing
 		before = looks.call()
 		await _reopen()
-		_check("%s 도중에 껐으면 그 장면을 다시 보고, 싸움은 또 하지 않는다 %s %s" % [scene, world.fight, looks.call()], world.fight == i + 1 and looks.call() == before and not world.fighting and not world.town.did(scene))
+		_check("%s 도중에 껐으면 싸움은 또 하지 않는다 %s" % [scene, world.fight], world.fight == i + 1 and not world.fighting and not world.town.did(scene))
 		await _until(func() -> bool: return world.town.playing == scene)
+		await _frames(10)
+		_check("그 장면을 처음부터 다시 본다 %s %s" % [before, looks.call()], looks.call() == before)
 	await _until(func() -> bool:
 		read.call()
 		return world.town.playing == "" and not world.over)
@@ -1264,7 +1266,7 @@ func _until(done: Callable, sec := 60.0) -> void:
 		await get_tree().process_frame
 		if not world or not is_instance_valid(world) or not world.is_inside_tree():
 			continue
-		if world.place in ["village_night", "red_forest"]:
+		if world.place in ["village_night", "red_forest", "frost_field"]:
 			_swing()
 		if i % 6 == 0:
 			if world.hero.alive() and not world.fighting:

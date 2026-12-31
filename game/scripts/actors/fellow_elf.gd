@@ -12,6 +12,8 @@ const CRIES := {      # 모두 초안
 	"thanks": ["고마워요!"],
 	"seized": ["꺅! 놔, 놔요!"],
 	"webbed": ["거미줄이……! 안 풀려요!"],
+	"iced": ["소, 손이…… 안 움직여요!"],
+	"window": ["창가의 활은 제가 맡을게요!", "창에 또 왔어요!"],      # 깨진 창에 선 활 갑옷을 겨눌 때
 	"perched": ["바위 위는 제가 맡을게요!", "저 위의 새총부터요!"],      # 바위턱 위의 새총 고블린을 겨눌 때
 }
 const FAN := [Vector2(0, 5), Vector2(46, 26), Vector2(-46, 26)]      # 한꺼번에 쏜 화살마다: 옆으로 휘는 폭, 솟는 높이
@@ -67,6 +69,8 @@ func _plan(dt: float) -> Array:
 			facing = (_mark.position - position).normalized()
 			if _perched(_mark):
 				world.party.shout(self, "perched", CRIES.perched, 16.0)
+			elif _windowed(_mark):
+				world.party.shout(self, "window", CRIES.window, 18.0)
 			_chain(0)
 			return STILL
 	return _roam(dt, float(rules.speed) * 0.8)
@@ -114,6 +118,10 @@ func _choose() -> Bandit:
 			if _perch_in > 0.0 or cost > float(Rules.GOBLIN_GUEST.shot) or not _good(foe):
 				continue
 			cost = Rules.GOBLIN_GUEST.cost
+		elif _windowed(foe):      # 창에 선 활 갑옷에게는 칼이 닿기 어려워, 멀어도 에일라가 먼저 맡습니다
+			if cost > float(foe.rules.seen) or not _good(foe):
+				continue
+			cost -= 420.0
 		elif cost > rules.reach or not _mine(foe):
 			continue
 		if _still_up(foe):
@@ -132,6 +140,11 @@ func _choose() -> Bandit:
 ## 바위턱 위에 올라앉은 새총 고블린인지. 칼이 닿지 않아 에일라가 맡지만, 늑대가 먼저라 이따금만 쏩니다(Rules.GOBLIN_GUEST).
 func _perched(foe) -> bool:
 	return is_instance_valid(foe) and foe is Goblin and (foe as Goblin).ledge
+
+
+## 깨진 창 너머에 선 활 갑옷인지.
+func _windowed(foe) -> bool:
+	return is_instance_valid(foe) and foe is Armour and (foe as Armour).post >= 0
 
 
 ## 지금 쏠 적인지. 이미 보낸 화살로 떨어질 벌은 더 쏘지 않고, 떨어졌거나 낮게 뜬 벌은 하늘에 다른 벌이 있거나 주인공이 곁에 있으면 주인공에게 남깁니다.

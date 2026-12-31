@@ -24,6 +24,8 @@ uniform bool line = false;
 uniform vec4 veil = vec4(0.0);
 uniform float gone = 0.0;
 uniform float hoar = 0.0;
+uniform float frost = 0.0;
+uniform vec3 ground = vec3(256.0, 200.0, 170.0);
 const vec2 BESIDE[12] = vec2[](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0), vec2(2.0, 0.0), vec2(-2.0, 0.0), vec2(0.0, 2.0), vec2(0.0, -2.0), vec2(1.0, 1.0), vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(-1.0, -1.0));
 vec3 to_hsv(vec3 c) { vec4 p = mix(vec4(c.bg, -1.0, 2.0 / 3.0), vec4(c.gb, 0.0, -1.0 / 3.0), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
 	float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-6)), d / (q.x + 1e-6), q.x); }
@@ -36,6 +38,9 @@ void fragment() { if (dye.x >= 0.0) { vec3 hsv = to_hsv(texture(TEXTURE, UV).rgb
 		float eye = step(0.10, c.b - c.r) * step(0.35, grey); float up = pow(clamp((grey - 0.09) / 0.62, 0.0, 1.0), 0.62);
 		float fur = clamp((0.42 - (hi - min(c.r, min(c.g, c.b))) / max(hi, 0.001)) / 0.12, 0.0, 1.0) * clamp((grey - 0.10) / 0.10, 0.0, 1.0);
 		COLOR.rgb = mix(mix(c, mix(vec3(0.30, 0.33, 0.42), vec3(0.96, 0.98, 0.99), up), fur * hoar), mix(vec3(0.78, 0.36, 0.06), vec3(1.0, 0.86, 0.38), up), eye * hoar) * tint.rgb; }
+	if (frost > 0.0) { vec2 at = floor(UV / TEXTURE_PIXEL_SIZE); float up = ground.y - mod(at.y, ground.x); float edge = fract(sin(floor(at.x * 0.34) * 12.99) * 43758.5);
+		float iced = clamp((frost * ground.z * 1.12 - up + 9.0 * edge) / 9.0, 0.0, 1.0); float grey = smoothstep(0.03, 0.40, dot(texture(TEXTURE, UV).rgb, vec3(0.30, 0.59, 0.11)));
+		COLOR.rgb = mix(COLOR.rgb, mix(vec3(0.08, 0.14, 0.32), vec3(1.30, 1.55, 1.80), grey) * tint.rgb, floor(iced * 3.0 + 0.5) / 3.0 * (0.66 + 0.24 * frost)); }
 	COLOR.rgb = COLOR.rgb * (1.0 + 1.6 * flash) + vec3(0.42, 0.36, 0.28) * flash;
 	float rim = (1.0 - texture(TEXTURE, UV + vec2(0.0, -3.0) * TEXTURE_PIXEL_SIZE).a) + 0.4 * (1.0 - texture(TEXTURE, UV + vec2(0.0, -7.0) * TEXTURE_PIXEL_SIZE).a);
 	COLOR.rgb = COLOR.rgb * (1.0 + 0.9 * lit * vec3(1.0, 0.55, 0.3)) + vec3(2.4, 1.1, 0.35) * min(rim, 1.0) * lit;
@@ -79,6 +84,7 @@ var lift := Color.WHITE
 var shown := ["", 0, 0]
 
 var _sprite := Sprite2D.new()
+var _frost := 0.0
 var _facing := Vector2.DOWN
 var _temp := true
 
@@ -279,6 +285,21 @@ func hoar(amount: float) -> void:
 	(_sprite.material as ShaderMaterial).set_shader_parameter("hoar", amount)
 
 
+## 발끝부터 하얗게 얼어 올라온 정도 0~1(world/frost.gd). 1 이면 머리끝까지 얼음입니다.
+func frost(amount: float) -> void:
+	if amount == _frost:
+		return
+	_frost = amount
+	(_sprite.material as ShaderMaterial).set_shader_parameter("frost", amount)
+	_measure()
+
+
+## 얼어 올라오는 높이를 재려고, 지금 그린 시트의 칸의 크기와 칸 안에서 발이 놓인 높이를 셰이더에 알립니다.
+func _measure() -> void:
+	var side := _sprite.region_rect.size.y if _sprite.region_enabled else 256.0
+	(_sprite.material as ShaderMaterial).set_shader_parameter("ground", Vector3(side, foot.y + (side - CELL) * 0.5 + 4.0, 176.0 / zoom))
+
+
 ## 앞쪽(화면 위)의 불빛을 받는 정도. 윤곽 위쪽이 주황으로 밝아집니다.
 func light(amount: float) -> void:
 	(_sprite.material as ShaderMaterial).set_shader_parameter("lit", amount)
@@ -331,6 +352,8 @@ func show_frame(motion: String, frame: int, facing: Vector2) -> void:
 		_sprite.rotation = 0.0
 		_sprite.scale = Vector2.ONE * zoom
 		_sprite.position = Vector2.ZERO
+		if _frost > 0.0:
+			_measure()
 	queue_redraw()
 
 

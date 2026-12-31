@@ -11,6 +11,7 @@ const CRIES := {      # 모두 초안
 	"thanks": ["고, 고맙습니다!"],
 	"seized": ["으아아! 끌려가요!"],
 	"webbed": ["으악, 모, 못 움직이겠어요!"],
+	"iced": ["모, 몸이…… 얼었습니다……!"],
 	"excuse": ["시, 실례합니다……! 장작 좀 넣겠습니다!", "자, 잠시만요. 지나가겠습니다……!", "조, 조금만 비켜 주십시오……!"],      # 불을 쬐는 갑옷들 사이로 장작을 넣을 때
 	"spill": ["아앗, 장작이!"],      # 장작을 안고 가다 달아날 때
 }
@@ -91,8 +92,9 @@ func _errand(dt: float) -> Array:
 		return [_toward(stove, dt), float(rules.speed) * float(rules.laden)]
 	if _pile.is_empty() or _pile.left == 0:
 		_pile = hearth.pile(position)
-		if _pile.is_empty():      # 태울 것이 다 떨어졌습니다
-			return _roam(dt, float(rules.speed) * 0.8)
+		if _pile.is_empty():      # 태울 것이 다 떨어졌으면 불가를 지킵니다
+			var by := hearth.stoke_spot(position)
+			return [_toward(by, dt), float(rules.speed) * 0.8] if position.distance_to(by) > 16.0 else STILL
 	if position.distance_to(_pile.by) < 16.0:
 		facing = (_pile.at - position).normalized()
 		_begin("gather")

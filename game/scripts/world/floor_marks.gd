@@ -111,10 +111,11 @@ func _draw_help(mate: Fellow) -> void:
 			draw_polyline(points, layer[0], layer[1])
 
 
-## 거미줄에 묶인 사람의 발밑. 끊어질 때까지 남은 만큼 하얀 고리가 줄어듭니다. 누를 때마다 뚝뚝 줄어, 빠르게 누를수록 빨리 풀리는 것이 보입니다.
+## 거미줄에 묶였거나 얼어붙은 사람의 발밑. 풀릴 때까지 남은 만큼 고리가 줄어듭니다. 누를 때마다 뚝뚝 줄어, 빠르게 누를수록 빨리 풀리는 것이 보입니다.
 func _draw_bound(who: Node2D) -> void:
-	var part := clampf(float(world.party.ills[who].left) / float(Rules.ILLS.web.time if who == world.hero else Rules.ILLS.web.mate), 0.0, 1.0)
-	for layer: Array in [[Color(0.08, 0.07, 0.12, 0.8), 9.0, 1.0], [Color(0.55, 0.62, 0.70, 0.55), 5.0, 1.0], [Color("f4f7f8"), 5.0, part]]:
+	var ill: Dictionary = world.party.ills[who]
+	var part := clampf(float(ill.left) / float(Rules.ILLS[ill.id]["time" if who == world.hero else "mate"]), 0.0, 1.0)
+	for layer: Array in [[Color(0.08, 0.07, 0.12, 0.8), 9.0, 1.0], [Color(0.55, 0.62, 0.70, 0.55), 5.0, 1.0], [Color("f4f7f8") if ill.id == "web" else Frost.BLUE, 5.0, part]]:
 		var points := PackedVector2Array()
 		for i in 33:
 			points.append(who.position + Rules.screen(Vector2.from_angle(-PI * 0.5 + TAU * float(layer[2]) * i / 32.0)) * 46.0)

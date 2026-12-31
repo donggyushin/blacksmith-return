@@ -167,10 +167,9 @@ func _amiss(i: int) -> String:
 	var shut := not world.open_line(Vector2(3500, 2600), Vector2(3500, 2800)) and not world.free_line(Vector2(3500, 2600), Vector2(3500, 2800))
 	if shut != (rules.door == "shut"):
 		out += " 문간이 %s" % ("막혀 있음" if shut else "트여 있음")
-	var left := range(4).filter(func(k: int) -> bool: return fire.wood[k].prop.visible)
 	var want: Array = rules.get("wood", [[0], [1], [2], [3]]).map(func(row: Array) -> int: return int(row[0]))
-	if left != want:
-		out += " 남은 장작 더미가 %s" % [left]
+	if fire.stacks() != want or range(4).filter(func(k: int) -> bool: return fire.wood[k].props.any(func(prop: Prop) -> bool: return prop.visible)) != want:
+		out += " 남은 장작 더미가 %s" % [fire.stacks()]
 	if world.barricade.open != true:
 		out += " 녹인 다리의 얼음이 다시 막음"
 	return out

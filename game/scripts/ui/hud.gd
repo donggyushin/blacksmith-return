@@ -249,7 +249,7 @@ func _mates() -> void:
 		_text(at + Vector2(TEXT_X, 24), Names.tag(mate.id), 14, INK if not down else Color("f0a08a"))
 		var bar := Rect2(at + MATE_HP.position, MATE_HP.size)
 		var part := clampf(mate.lift, 0.0, 1.0) if down else world.party.health(mate)
-		var color := Color("e0584a") if not world.party.ills.has(mate) else (Color("dfe6ea") if world.party.bound(mate) else Color("8fc94a"))
+		var color := Color("e0584a") if not world.party.ills.has(mate) else (Color("8fc94a") if not world.party.bound(mate) else Color("dfe6ea") if world.party.ills[mate].id == "web" else Color("8fc8f4"))
 		if down:
 			color = Color("7df0b4")
 		elif part < 0.35:      # 위태로우면 깜빡입니다

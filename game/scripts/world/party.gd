@@ -356,7 +356,7 @@ func free_to_dive(foe: Beast) -> bool:
 
 ## foe 가 지금 벼르기 시작해 sec 뒤에 who 에게 닿아도 되는지. 이미 who 에게 가고 있는 다른 공격과 구르기 한 번으로도 두 번으로도 피할 수 없게 겹치면(PARTY.clash) false 입니다.
 func clear_of(foe: Bandit, who: Node2D, sec: float) -> bool:
-	if bound(who) and world.clock - float(ills[who].at) + sec < float(Rules.ILLS.web.grace if who == world.hero else Rules.ILLS.web.spare):      # 막 묶인 사람에게는 빠져나오거나 구해 줄 시간을 줍니다
+	if bound(who) and world.clock - float(ills[who].at) + sec < float(Rules.ILLS[ills[who].id]["grace" if who == world.hero else "spare"]):      # 막 묶인 사람에게는 빠져나오거나 구해 줄 시간을 줍니다
 		return false
 	for other in world.foes:
 		var beast := other as Beast
@@ -388,7 +388,7 @@ func bite(touch: Callable, damage: float, push: float, from: Vector2, facing: Ve
 		if world.hero_hit(damage, way, push) if who == world.hero else (who as Fellow).take(damage, way, push):
 			note(suffered, name_of(who), damage)
 			out.append(who)
-			if bound(who):      # 맞으면 거미줄이 끊어집니다. 묶인 채 잇달아 맞지 않습니다
+			if bound(who):      # 맞으면 거미줄이 끊어지고 얼음이 깨집니다. 묶인 채 잇달아 맞지 않습니다
 				cure(who)
 	return out
 
@@ -444,22 +444,26 @@ func sicken(who: Node2D, id: String) -> void:
 	var rules: Dictionary = Rules.ILLS[id]
 	ills[who] = {"id": id, "left": rules.time if who == world.hero else rules.get("mate", rules.time), "tick": rules.get("tick", INF), "at": world.clock}
 	_tint(who, Color.WHITE.lerp(rules.get("color", Color.WHITE), 0.45))
-	if id == "web":
-		who.call("wrap")
+	if bound(who):
+		who.call("wrap", id)
 
 
 func cure(who: Node2D) -> void:
 	var free := bound(who)
+	var ice: bool = free and ills[who].id == "chill"
 	ills.erase(who)
 	_tint(who, Color.WHITE)
-	if free:
+	if ice:
+		world.hearth.frost.freed(who)
+	elif free:
 		webs.snap(who.position + Vector2(0, -58))
+	if free:
 		who.call("unwrap")
 
 
-## who 가 거미줄에 묶여 있는지.
+## who 가 거미줄에 묶였거나 꽁꽁 얼어붙어 꼼짝 못 하는지.
 func bound(who: Node2D) -> bool:
-	return ills.has(who) and ills[who].id == "web"
+	return ills.has(who) and Rules.ILLS[ills[who].id].has("tug")
 
 
 func _tint(who: Node2D, color: Color) -> void:
@@ -479,6 +483,8 @@ func mend(who: Node2D, amount: float) -> void:
 	else:
 		(who as Hero).hp = minf(Rules.HERO.hp, (who as Hero).hp + amount)
 	cure(who)
+	if world.hearth:
+		world.hearth.frost.thaw(who)
 	world.glow(who.position)
 	Sound.play("bottle", -4.0)
 	Sound.play("potion", -6.0)
