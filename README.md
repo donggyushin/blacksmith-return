@@ -118,6 +118,7 @@
 | 공격, 말 걸기 | <kbd>Q</kbd> 또는 마우스 왼쪽 버튼 |
 | 구르기 | <kbd>Space</kbd> 또는 <kbd>Shift</kbd> |
 | 달아오른 대검의 불 풀기 | <kbd>W</kbd> |
+| 함께 싸우는 리드 부르기 | <kbd>E</kbd> |
 | 칼과 대검 바꿔 들기 | <kbd>A</kbd> 또는 마우스 휠 |
 | 단축 칸의 물건 쓰기 | <kbd>1</kbd> <kbd>2</kbd> |
 | 가방, 지도 | <kbd>I</kbd> 또는 <kbd>Tab</kbd>, <kbd>M</kbd> |

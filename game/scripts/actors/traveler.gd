@@ -15,10 +15,10 @@ const BOUNCE := 9.0
 const LEAP := 0.42        # 한 번 뛰는 시간
 const REED := 166.0       # 리드의 키. 보폭은 키에 맞춰 늘고 줍니다
 const RATE := {"roar": 10.0, "thump": 10.0, "panic": 10.0, "slam": 9.0, "salute": 9.0, "wave": 11.0, "sit": 5.5, "bang": 10.0, "bow": 9.0, "give": 9.0, "clasp": 9.0, "stop": 7.0, "carve": 8.0, "brush": 9.0, "work": 10.0, "swing": 6.0, "offer": 9.0, "play": 9.0, "stretch": 9.0, "stir": 9.0, "gulp": 9.0, "eat": 6.5, "down": 11.0, "rise": 10.0,
-	"flint": 9.0, "chop": 15.0, "stew": 7.0, "loud": 8.0, "grace": 9.0, "spring": 10.0, "cart": 7.0, "high": 9.0, "slurp": 8.0, "settle": 7.0, "sink": 7.0, "paper": 9.0, "prone": 13.0, "cheer": 10.0}      # 1초에 넘기는 장. 적지 않은 동작은 숨쉬기와 같습니다
-const TOP := {"sit": 0.6, "wave": 1.2, "stir": 0.6, "hug": 0.6, "gulp": 0.6, "empty": 0.6, "eat": 0.6, "sit_feed": 0.6, "sit_take": 0.6, "down": 0.55, "prone": 0.4}      # 선 키의 이만큼까지 차지하는 동작. 말풍선과 이름표가 그 위에 뜹니다
+	"flint": 9.0, "chop": 15.0, "stew": 7.0, "loud": 8.0, "grace": 9.0, "spring": 10.0, "cart": 7.0, "high": 9.0, "slurp": 8.0, "settle": 7.0, "sink": 7.0, "paper": 9.0, "prone": 13.0, "cheer": 10.0, "letter": 8.0, "pray": 9.0, "wipe": 9.0}      # 1초에 넘기는 장. 적지 않은 동작은 숨쉬기와 같습니다
+const TOP := {"sit": 0.6, "wave": 1.2, "stir": 0.6, "hug": 0.6, "gulp": 0.6, "empty": 0.6, "eat": 0.6, "sit_feed": 0.6, "sit_take": 0.6, "down": 0.55, "prone": 0.4, "letter": 0.6, "pray": 0.6, "wipe": 0.6}      # 선 키의 이만큼까지 차지하는 동작. 말풍선과 이름표가 그 위에 뜹니다
 const LOOP := {"panic": 3, "slam": 8, "salute": 5, "wave": 2, "bow": 8, "give": 12, "clasp": 8, "stop": 8, "brush": 16, "offer": 7, "stretch": 16, "gulp": 99, "down": 99, "rise": 99,
-	"grace": 99, "spring": 99, "cart": 99, "high": 99, "slurp": 99, "settle": 99, "sink": 99, "paper": 99, "prone": 99, "cheer": 2}      # 한 번 다 보인 뒤 되풀이할 첫 장. 적지 않으면 처음부터이고, 99 는 마지막 장에 멈춥니다
+	"grace": 99, "spring": 99, "cart": 99, "high": 99, "slurp": 99, "settle": 99, "sink": 99, "paper": 99, "prone": 99, "cheer": 2, "letter": 99, "pray": 99, "wipe": 99}      # 한 번 다 보인 뒤 되풀이할 첫 장. 적지 않으면 처음부터이고, 99 는 마지막 장에 멈춥니다
 const CALM_ACTS := ["idle", "sit"]      # 숨만 쉬는 동작. 여럿이 한 박자로 숨 쉬지 않게, 시작한 때가 아니라 저마다의 나이로 셉니다
 
 static var _faces := {}
@@ -75,6 +75,8 @@ var _after := Callable()
 var _age := 0.0
 var _acting := ""         # 지금 그리는 동작과, 그것을 시작한 때
 var _since := 0.0
+## 뛰는 동안에도 시킨 동작의 장을 그대로 보입니다(끌어안은 우산, 벗어 놓은 짐). 끄면 달리는 장으로 뜁니다.
+var poised := false
 var _leap := -1.0         # 뛰기 시작한 뒤의 시간. 음수면 땅에 있습니다
 var _leap_sec := LEAP
 var _leap_tall := 60.0
@@ -306,7 +308,7 @@ func _show() -> void:
 	if _speed > 12.0 and not aboard:
 		var gait := _gait()
 		figure.show_frame(gait[0], int(_lap * figure.row_frames(gait[0], facing)), facing)
-	elif _leap >= 0.0 and act != "slam":      # 다리를 벌린 장으로 뜁니다
+	elif _leap >= 0.0 and act != "slam" and not poised:      # 다리를 벌린 장으로 뜁니다
 		figure.show_frame(_gait()[0], 2, facing)
 	else:
 		_lap = 0.0

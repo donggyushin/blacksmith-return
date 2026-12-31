@@ -24,6 +24,8 @@ func _init() -> void:
 
 
 func _enter_tree() -> void:
+	if _part in ["host", "sky"]:      # 줄과 하늘만 봅니다. 싸움이 갑옷을 데려가지 않게 비웁니다
+		world._data.fights = []
 	if _part == "turns" and _maps.is_empty():
 		world._data.fights = [{"enemies": Monsters.line_up("sword", FOE), "retry": [AGAIN.x, AGAIN.y], "after": "anyone"}]
 		for scene: Dictionary in world._data.town.scenes:
@@ -234,6 +236,14 @@ func _host() -> void:
 	host.restore()
 	if host.count() != many:
 		end("FAIL 꺼낸 갑옷이 돌아오지 않음 %d/%d" % [host.count(), many])
+		return
+	var bright: Array = []      # 밤에는 우리 편 사람만 더 밝고(Daylight.LIFT), 맵을 처음부터 다시 열어 낮으로 바뀌면 남지 않습니다
+	for hour: String in ["frost", "pale"]:
+		world.daylight.turn(hour)
+		await frames(3)
+		bright.append(([world.hero] + Array(world.party.mates)).map(func(one: Node2D) -> Color: return one.figure.lift))
+	if world.party.mates.size() != 3 or bright[0].any(func(lift: Color) -> bool: return lift != Daylight.LIFT.frost) or bright[1].any(func(lift: Color) -> bool: return lift != Color.WHITE):
+		end("FAIL 밤에 우리 편 사람의 밝기가 맞지 않음 %s" % [bright])
 		return
 	var home := Vector2(4090, 2880)      # 이야기가 과녁의 갑옷을 모닥불 앞으로 데리고 나갔습니다. 싸움이 부르면 거기서 나오고, 다시 하면 도로 거기에 서 있습니다
 	var fire := Vector2(4030, 3056)

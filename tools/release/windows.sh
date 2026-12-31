@@ -1,8 +1,8 @@
 #!/bin/bash
 # Windows 에서 내려받을 판을 만듭니다(약 1분).
 #   ./tools/release/windows.sh <폴더>   →  <폴더>/BlacksmithReturn-windows.zip
-# 묶음이 제대로 열리는지는 ./tools/release/try.sh <폴더> 로 봅니다. 이 Mac 에서는 exe 를 실행할 수 없습니다.
-# 올리기: gh release create v<판> <폴더>/BlacksmithReturn-windows.zip. README 의 내려받기 단추는 늘 "가장 새로운 release" 의 같은 이름을 가리키므로, zip 의 이름을 바꾸지 않고 pre-release 로 올리지 않습니다.
+# 묶음이 제대로 열리는지는 ./tools/release/try.sh <폴더> 로 이 Mac 에서, ./tools/release/on_windows.sh <폴더> 로 진짜 Windows 에서 봅니다. 뒤의 것이 release 의 초안까지 만듭니다. 글은 notes.md 입니다.
+# README 의 내려받기 단추는 늘 "가장 새로운 release" 의 같은 이름을 가리키므로, zip 의 이름을 바꾸지 않고 pre-release 로 올리지 않습니다.
 # 판의 번호는 game/export_presets.cfg 의 application/file_version 과 product_version 에 적습니다.
 set -euo pipefail
 cd "$(dirname "$0")/../.."

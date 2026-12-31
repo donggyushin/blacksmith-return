@@ -41,7 +41,7 @@ NEW = {
     "side_a": {"size": (115, 430), "foot": (57, 420), "house": True}, "side_b": {"size": (115, 320), "foot": (57, 310), "house": True}, "side_c": {"size": (115, 210), "foot": (57, 200), "house": True},
     "low_a": {"size": (420, 130), "foot": (210, 118), "house": True}, "low_b": {"size": (300, 120), "foot": (150, 108), "house": True}, "low_c": {"size": (190, 100), "foot": (95, 90), "house": True},
     "gate_post_a": {"size": (120, 300), "foot": (60, 284), "house": True}, "gate_post_b": {"size": (120, 300), "foot": (60, 284), "house": True},
-    "gate_door": {"size": (260, 240), "foot": (130, 232), "house": True}, "gate_open": {"size": (300, 330), "foot": (150, 320), "see": True}, "gate_broken": {"size": (360, 200), "foot": (180, 190), "see": True},
+    "gate_door": {"size": (260, 240), "foot": (130, 232), "house": True}, "gate_open": {"size": (300, 330), "foot": (150, 320), "see": True}, "gate_broken": {"size": (360, 200), "foot": (180, 190), "see": True, "flat": True},
     "yard_wall_a": {"size": (360, 110), "foot": (180, 96), "block": box(-172, 172, -26, 8)}, "yard_wall_b": {"size": (220, 100), "foot": (110, 86), "block": box(-104, 104, -26, 8)}, "yard_wall_c": {"size": (90, 320), "foot": (45, 308), "block": box(-40, 40, -290, 6)},
     "waystone_rime": {"size": (120, 210), "foot": (60, 180), "radius": 52},      # 서리를 뒤집어쓴 이정표. 붉은 숲의 것(waystone)을 hoar 가 얼립니다
     "yard_fire": {"size": (130, 62), "foot": (60, 29), "radius": 0, "see": True},      # 마당에 새로 두른 불자리(den_campfire). 불꽃보다 뒤에 그려지게 발을 위로 올려 적습니다

@@ -22,6 +22,8 @@ const HOURS := {
 	"dawn": [Color(1.0, 0.93, 0.80), 0.0, 1.0, 0.0],
 	"morning": [Color(1.0, 0.96, 0.87), 0.0, 0.12, 0.0],      # 해가 들어 안개가 거의 걷힌 뒤
 }
+## 그때에 우리 편 사람들만 더 밝게 보이는 만큼. 눈밭의 밤에는 땅이 사람보다 밝아서, 그대로 두면 싸우는 넷이 푸른 갑옷들 사이에 까맣게 묻힙니다. 화로의 불빛이 닿는 데서는 거둡니다(_unlit).
+const LIFT := {"frost": Color(1.62, 1.42, 1.22)}
 
 var world: Fight
 var hour := ""
@@ -31,6 +33,7 @@ var _gone := 1.0
 var _sec := 0.0
 var _told := false      # 이야기가 때를 정했는지
 var _open := false      # 맵이 열린 뒤에 걷는 자리의 때를 칠했는지
+var _lift := Color.WHITE      # 지금 사람들을 밝히는 만큼(LIFT)
 ## 걸어서 닿은 때의 차례(맵 json 의 hours). 되돌아가지 않습니다. 저장에도 적혀서, 앞의 쉼터에서 이어 해도 그때의 하늘빛으로 시작합니다(core/save.gd).
 var reached := 0
 
@@ -55,6 +58,7 @@ func _begin(to: String, sec: float) -> void:
 	_sec = sec
 	_gone = 0.0
 	if sec <= 0.0:
+		_raise(1.0)
 		step(0.0)
 
 
@@ -87,10 +91,32 @@ func _walk() -> void:
 func step(dt: float) -> void:
 	if not _told:
 		_walk()
+	_raise(1.0 - exp(-1.4 * dt))
 	if hour == "" or _gone >= 1.0:
 		return
 	_gone = minf(_gone + dt / _sec, 1.0) if _sec > 0.0 else 1.0
 	_paint(_now())
+
+
+## 우리 편 사람들의 밝기를 그때의 것으로 much(0~1)만큼 옮깁니다.
+func _raise(much: float) -> void:
+	var want: Color = LIFT.get(hour, Color.WHITE)
+	if _lift == want and want == Color.WHITE:
+		return
+	_lift = want if much >= 1.0 or _lift.is_equal_approx(want) else _lift.lerp(want, much)
+	var ours: Array = [world.hero]
+	ours.append_array(world.party.mates)
+	ours.append_array(world.town.folk.values())
+	for one: Node2D in ours:
+		one.figure.lift = Color.WHITE.lerp(_lift, _unlit(one.position))
+
+
+## 화로의 불빛이 at 에 닿지 않는 만큼(0~1). 불이 붙지 않았거나 화로가 없으면 1 입니다.
+func _unlit(at: Vector2) -> float:
+	if world.hearth == null or not world.hearth.lit:
+		return 1.0
+	var reach := world.hearth.reach()
+	return smoothstep(reach * 0.75, reach * 1.35 + 1.0, Rules.span(at - world.hearth.at))
 
 
 func _now() -> Array:

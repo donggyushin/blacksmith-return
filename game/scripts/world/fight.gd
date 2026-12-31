@@ -1579,7 +1579,7 @@ func _fill(cells: Rect2i) -> void:
 	for stand in _stands:
 		_block(stand, 44.0, func(at: Vector2) -> bool:
 			var off := Rules.ground(at - stand)
-			return Rules.screen(off.normalized() * maxf(44.0 - off.length(), 0.0)).length() > 1.0)
+			return off == Vector2.ZERO or Rules.screen(off.normalized() * maxf(44.0 - off.length(), 0.0)).length() > 1.0)
 
 
 ## middle 의 둘레 far 안에서 blocked 인 칸을 막습니다.
