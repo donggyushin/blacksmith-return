@@ -8,9 +8,10 @@ extends Node
 ## 걸리는 시간을 잴 때(measure_road.sh): --arm=sword 는 드는 무기, --shun 은 싸우지 않고 문까지 달아나기, --peace 는 적이 없는 길, --slip=0.3 은 예고를 놓치는 비율, --seed=3 은 운.
 ## --sturdy 는 싸우는 동안 체력이 줄지 않습니다. 이 봇은 곧장 다가가 베고 구를 뿐이라 큰 싸움에서는 지므로, 끝까지 이어지는지만 볼 때 씁니다(싸움의 난이도는 forest.gd 와 allies.gd 가 잽니다).
 
-const EVERY := 0.8         # 걷는 동안 사진을 찍는 간격
+## --leg=11 은 길(route)의 그 차례의 자리에서 시작하고, --every=0.1 은 촘촘히 찍습니다.
 
 var world: Fight
+var _every := 0.8          # 걷는 동안 사진을 찍는 간격
 var _shots := ""
 var _route: Array[Vector2] = []
 var _leg := 0
@@ -54,6 +55,10 @@ func _ready() -> void:
 			_bare = true
 		if arg.begins_with("--hour="):
 			_hour = arg.trim_prefix("--hour=")
+		if arg.begins_with("--every="):
+			_every = float(arg.trim_prefix("--every="))
+		if arg.begins_with("--leg="):
+			_leg = int(arg.trim_prefix("--leg="))
 		if arg.begins_with("--wait="):
 			_wait = float(arg.trim_prefix("--wait="))
 		if arg.begins_with("--tilt="):
@@ -83,11 +88,15 @@ func think(dt: float) -> Vector2:
 	if not _views.is_empty():
 		return _look_around(dt)
 	if _shots != "" and _time > _next:
-		_next = _time + (0.25 if world.fighting else EVERY)
+		_next = _time + (minf(0.25, _every) if world.fighting else _every)
 		_snap("%05d" % int(_time * 100.0))
 	if _route.is_empty():
 		for pair: Array in world._data["side" if "--side" in OS.get_cmdline_user_args() else "route"]:
 			_route.append(Fight._point(pair))
+		if _leg > 0:
+			hero.position = _route[_leg]
+			world.party.gather()
+			world.cut_to(world._hero_view())
 		if "--dash" in OS.get_cmdline_user_args():
 			_peace = true
 			_route = world.way_to(hero.position, Fight._point(world._data.exits[0].at))
@@ -143,6 +152,8 @@ func think(dt: float) -> Vector2:
 		_since = 0.0
 		_strayed = true
 		return _battle(dt)
+	if _blocked():
+		return _burn_through(dt)
 	if _leg >= _route.size():
 		return (Fight._point(world._data.exits[0].at) - hero.position).normalized()
 	var goal := _route[_leg]
@@ -161,6 +172,28 @@ func think(dt: float) -> Vector2:
 	if _stuck > 1.5 or _since > 14.0:
 		return _end("FAIL %s 에서 %s 로 가다 막힘" % [hero.position, goal], 1)
 	return (goal - hero.position).normalized()
+
+
+## 불로 태우거나 녹여야 하는 것(barricade.gd, thaw.gd)이 바로 앞을 막고 있는지.
+func _blocked() -> bool:
+	var pile := world.barricade
+	return not world._data.get("barricade", {}).is_empty() and not pile.open and Rules.span(pile._near(world.hero.position) - world.hero.position) < 90.0
+
+
+## 달아오를 때까지 베고, 다 달아오르면 불을 풉니다. 길이 트일 때까지 기다립니다.
+func _burn_through(dt: float) -> Vector2:
+	var hero := world.hero
+	_since = 0.0
+	_stuck = 0.0
+	_tap -= dt
+	if world.barricade.cause == "":
+		if _tap <= 0.0:
+			_tap = 0.15
+			if hero.can_release():
+				print("ROAD 불을 푼다 %.1f초 (그 앞에 %d번 벰)" % [_time, world.barricade.blows])
+			hero.press("skill_1" if hero.can_release() else "attack")
+		return (world.barricade._near(hero.position) - hero.position).normalized() * 0.01
+	return Vector2.ZERO
 
 
 ## 걸으며 나누는 말이 언제 어디서 시작하고 끝나는지 적습니다. 끝까지 들려야 할 말(--hear)을 하는 동안 장면의 자리에 들어섰으면 false 입니다.

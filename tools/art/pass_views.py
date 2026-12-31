@@ -198,4 +198,5 @@ def main():
     print("산", peaks.shape, "앞의 언덕", near.shape, "언덕의 윤곽이 시작하는 줄", int((near[..., 3] > 127).any(1).argmax()))
 
 
-main()
+if __name__ == "__main__":
+    main()

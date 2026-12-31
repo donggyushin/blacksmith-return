@@ -14,6 +14,7 @@ extends Node2D
 ##   mill     [x, y] 그림 속 풍차의 축. 날개(<이름>_sails.png)가 돕니다          smoke    [[x, y, 크기], ...] 그림 속에서 연기가 오르는 굴뚝의 끝
 ##   mist     안개의 진하기. 1 이 보통                  dry      true 이면 강물 그림이 없는 풍경입니다(안개의 바다)
 ##   north    아래로 내려다보는 그림 대신 지평선까지 트인 북쪽의 풍경을 보입니다(horizon.gd 의 표)
+##   low      화면의 위쪽 끝이 이보다 남쪽(아래)이면 북쪽의 풍경을 그리지 않습니다. 풍경이 하나뿐인 넓은 맵에서, 땅에 다 가린 하늘을 그리느라 느려지지 않게 합니다
 
 const PICTURE := "res://assets/map/%s.webp"
 const RIVER := "res://assets/map/%s_river.png"
@@ -63,7 +64,7 @@ static func files(rules: Dictionary) -> PackedStringArray:
 	var out: PackedStringArray = []
 	for view: Dictionary in rules.get("views", []):
 		if view.has("north"):
-			out.append_array(Horizon.files())
+			out.append_array(Horizon.files(view.north))
 		else:
 			out.append(PICTURE % view.picture)
 			if not view.get("dry", false):
@@ -173,10 +174,16 @@ func step(dt: float, seen: Rect2) -> void:
 	if _views.size() > 1:
 		_choose(eye)
 	if _view.has("north"):
-		_horizon.tilt = tilt
-		_horizon.step(dt, seen)
-		_birds.visible = (get_parent() as Fight).breeze.night < 0.3
-		_birds.queue_redraw()
+		var breeze: Breeze = (get_parent() as Fight).breeze
+		var open: bool = seen.position.y < _view.get("low", INF)
+		_horizon.visible = open
+		if breeze and breeze.aloft != open:
+			breeze.aloft = open
+		_birds.visible = open and (breeze == null or breeze.night < 0.3)
+		if open:
+			_horizon.tilt = tilt
+			_horizon.step(dt, seen)
+			_birds.queue_redraw()
 		return
 	# 그림의 끝에 다다르면 더 흐르지 않고 화면에 붙어 따라와, 절벽 너머가 까맣게 비지 않습니다
 	_floor.position = (eye - _look - Vector2(aside, 0) - (eye - _at) * _far).clamp(seen.end - _land.texture.get_size() + Vector2.ONE, seen.position - Vector2.ONE).round()

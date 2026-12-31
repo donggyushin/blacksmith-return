@@ -56,6 +56,8 @@ const OF := {
 		"도시락 챙겼고, 신발 끈 묶었고, 날씨 좋고. 북쪽으로 출발!"]},
 	"red_forest": {"land": "북쪽으로 가는 길", "name": "붉은 안개 숲", "art": ["red_forest_a", "red_forest_b", "red_forest_c"], "lines": [
 		"아직 여름인데 온 숲이 단풍이다. 안개가 짙으니 다 같이 붙어 가자!"]},
+	"frost_field": {"land": "북쪽으로 가는 길", "name": "서리 싸움터", "art": ["red_forest_b"], "lines": [
+		"낙엽이 바스락거리지 않는다. 밟으면 쨍, 하고 깨진다."]},
 	# 같은 맵이라도 이야기가 다른 때(at 이 고릅니다)
 	"ferry_night": {"land": "협곡 위", "name": "야영의 밤", "art": ["ferry_night"], "lines": [
 		"배부르고, 불은 따뜻하고, 별은 많다. 오늘은 여기까지!"]},

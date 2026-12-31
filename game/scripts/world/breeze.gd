@@ -4,7 +4,8 @@ extends Node2D
 ##
 ## 맵 json: "breeze": [{"kind": "spore", "in": [x, y, 너비, 높이]}, ...]. 뒤에 적은 자리가 앞의 것을 덮습니다. 종류:
 ##   spore 버섯에서 피어오르는 빛나는 홀씨, petal 꽃잎, pollen 볕에 반짝이는 꽃가루, sky 절벽 너머로 하늘이 보이는 자리(아무것도 떠다니지 않음),
-##   leaf 우듬지에서 팔랑이며 떨어져 땅에 눕는 붉은 잎, shine 그 잎에 비스듬한 햇살까지 드는 자리(거울 못), snag 거미줄에 걸려 허공에 멈춘 잎(거미의 숲).
+##   leaf 우듬지에서 팔랑이며 떨어져 땅에 눕는 붉은 잎, shine 그 잎에 비스듬한 햇살까지 드는 자리(거울 못), snag 거미줄에 걸려 허공에 멈춘 잎(거미의 숲),
+##   rime 언 들판의 공기에서 천천히 내려앉으며 반짝이는 얼음 가루(서리 싸움터).
 ## 나비는 petal 과 pollen 의 자리에, 비스듬한 햇살은 spore 의 자리(숲)에만 있습니다. 저마다 정해진 넓이마다 되풀이되는 무늬이고 화면에 보이는 것만 그리므로(_spots), 맵이 넓거나 카메라가 물러나도 됩니다.
 ## 밤에는(night) 모두 쉬고 반딧불이가 날아다니며, 이른 아침에는(dawn) 어디에나 비스듬한 햇살이 들고 옅은 안개가 낍니다(world/camp.gd).
 ## snag 의 "sun": [[x, y, 너비], ...] 은 거미가 쓰러진 뒤(brighten) 햇살이 한 줄기씩 닿는 바닥의 자리입니다. 그때 허공에 멈춰 있던 잎도 하나둘 풀려 떨어지고, 그 뒤로는 leaf 의 자리처럼 잎이 집니다.
@@ -24,6 +25,7 @@ const HAZE := 6           # 아침 안개
 const SPORE := [Color("ffdf9a"), Color("a6f2e4"), Color("ffc9b0")]
 const PETAL := [Color("ffd3e0"), Color("ffb7cd"), Color("fff3f6")]
 const POLLEN := [Color("fff2b8"), Color("ffffff")]
+const RIME := [Color("ffffff"), Color("e2f2ff"), Color("fff4d6")]
 const LEAFY := ["leaf", "shine"]
 const LEAF := 24          # 잎의 시트(assets/map/leaves.png. tools/art/forest_props.py)의 한 칸. 줄은 잎의 종류, 칸은 뒤집히는 차례입니다
 const FALLING := 54       # 떨어지는 잎
@@ -205,6 +207,8 @@ func _draw() -> void:
 				gone = Vector2(sway * 22.0, -13.0 * _t * mote.pace)
 			elif kind == "petal":
 				gone = Vector2(38.0 * _t * mote.pace + sway * 20.0, 24.0 * _t * mote.pace)
+			elif kind == "rime":
+				gone = Vector2(9.0 * _t * mote.pace + sway * 12.0, 15.0 * _t * mote.pace)
 			var home := (gone + TILE * 0.5).posmodv(TILE) - TILE * 0.5      # 무엇인지는 떠나온 자리에서 정해, 떠가는 동안 바뀌지 않습니다
 			for at in _spots(mote.seat + gone):
 				if kind_at(at - home) == kind:
@@ -299,6 +303,14 @@ func _mote(kind: String, at: Vector2, mote: Dictionary) -> void:
 			var side := int(fposmod(_t * 3.0 * mote.pace + mote.turn, 3.0))      # 팔랑이며 도는 세 모습
 			draw_rect(Rect2(at, [Vector2(6, 2), Vector2(4, 4), Vector2(2, 6)][side]), skin)
 			draw_rect(Rect2(at, Vector2(2, 2)), skin.darkened(0.14))
+		"rime":      # 거의 보이지 않다가, 볕을 받는 짧은 순간에만 십자로 반짝입니다
+			var beat := pow(maxf(0.0, sin(_t * 1.6 * mote.pace + mote.turn * 3.0)), 5.0)
+			var ice: Color = RIME[mote.tint % RIME.size()]
+			draw_rect(Rect2(at, Vector2(2, 2)), Color(ice, 0.34 + 0.66 * beat))
+			if beat > 0.35:
+				var long := 4.0 if beat > 0.8 and mote.tint % 3 == 0 else 2.0
+				draw_rect(Rect2(at - Vector2(long, 0), Vector2(long * 2.0 + 2.0, 2)), Color(ice, 0.62 * beat))
+				draw_rect(Rect2(at - Vector2(0, long), Vector2(2, long * 2.0 + 2.0)), Color(ice, 0.62 * beat))
 		"pollen":
 			var beat := 0.5 + 0.5 * sin(_t * 2.3 * mote.pace + mote.turn)
 			draw_rect(Rect2(at, Vector2(2, 2)), Color(POLLEN[mote.tint % POLLEN.size()], 0.25 + 0.6 * beat))
