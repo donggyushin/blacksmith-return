@@ -18,6 +18,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import frost_props
+import frost_story
 import journey_ground
 from journey_ground import smooth
 
@@ -510,7 +511,7 @@ ICE = {"ice": True, "at": [2300, 3716], "wide": 330, "deep": 96, "whole": "ice_h
 ALTAR = {"hearth": [HX, HY], "room": [HX - 1000, HY - 530, 2050, 1090], "door": [HX, HY + 570, 260], "gaps": [[HX - 1000, HY + 70, HX - 1260, HY + 70], [HX + 600, HY - 515, HX + 560, HY - 800]], "panes": [[HX - 300, HY - 530], [HX + 300, HY - 530]],
          "wood": [[HX - 470, HY - 400], [HX + 880, HY - 210], [HX - 780, HY + 440], [HX + 790, HY + 440]], "perch": [HX - 760, HY - 330, 95], "light": [HX - 430, HY - 530, 1440, 860],
          "floor": [[int(x), int(y)] for x, y in ROOM]}
-DATA = {"vista": VISTA, "barricade": ICE, "chapel": ALTAR, "hours": HOURS, "gaze": GAZE, "breeze": BREEZE, "breath": True, "exits": EXITS, "music": ["midvinter", -12.0, 8.0], "start": [1000, 5480], "face": [0, -1], "great": True, "party": ["reed", "elf", "priest"], "fights": [], "items": [["potion", 1420, 4300], ["potion", 6190, 3990]], "camps": CAMPS, "route": ROUTE, "host": lines()}
+DATA = {"vista": VISTA, "barricade": ICE, "chapel": ALTAR, "hours": HOURS, "gaze": GAZE, "breeze": BREEZE, "breath": True, "exits": EXITS, "music": ["midvinter", -12.0, 8.0], "start": [1000, 5480], "face": [0, -1], "great": True, "party": ["reed", "elf", "priest"], "fights": [], "items": [["potion", 1420, 4300], ["potion", 6190, 3990]], "camps": CAMPS, "route": ROUTE, "host": lines(), **frost_story.DATA}
 
 
 def annotate(path):

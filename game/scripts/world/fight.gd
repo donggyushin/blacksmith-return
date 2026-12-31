@@ -389,12 +389,12 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--fight=") and not Passage.crossed():
 			_first = clampi(int(arg.trim_prefix("--fight=")), 0, _data.fights.size() - 1)
-		elif arg.begins_with("--from=") and not Passage.crossed() and Town.tells(_data.get("town", {}), arg.trim_prefix("--from=")):      # 그 장면은 싸움을 모두 이긴 뒤의 것입니다
-			_first = _data.fights.size()
+		elif arg.begins_with("--from=") and not Passage.crossed() and Town.tells(_data.get("town", {}), arg.trim_prefix("--from=")):      # 그 장면보다 앞의 싸움은 모두 이긴 것으로 칩니다
+			_first = Town.beaten(_data.town, arg.trim_prefix("--from="), _data.fights)
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--sack", "--forest", "--rim", "--fog", "--mirror", "--pace", "--hitch", "--covers", "--moods"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--sack", "--forest", "--rim", "--fog", "--mirror", "--pace", "--hitch", "--covers", "--moods", "--frost"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -1238,6 +1238,8 @@ func _check() -> void:
 ## 싸움이 시작될 때인지. 깨어날 자리(wake_y, wake_near)가 적혀 있지 않은 싸움은 앞의 장면에서 그대로 이어지는 것이라,
 ## 쓰러져 다시 하거나 그 싸움부터 해 볼 때에도 기다리지 않고 바로 시작합니다.
 func _begins(rules: Dictionary) -> bool:
+	if town.waits(rules):      # 이 싸움은 앞의 장면이 끝나야 시작합니다(town.gd)
+		return false
 	if not rules.has("wake_y") and not rules.has("wake_near"):
 		_turn_wait = 0.9
 		return true

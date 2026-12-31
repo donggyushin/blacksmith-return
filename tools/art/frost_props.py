@@ -44,10 +44,13 @@ NEW = {
     "gate_door": {"size": (260, 240), "foot": (130, 232), "house": True}, "gate_open": {"size": (300, 330), "foot": (150, 320), "see": True}, "gate_broken": {"size": (360, 200), "foot": (180, 190), "see": True},
     "yard_wall_a": {"size": (360, 110), "foot": (180, 96), "block": box(-172, 172, -26, 8)}, "yard_wall_b": {"size": (220, 100), "foot": (110, 86), "block": box(-104, 104, -26, 8)}, "yard_wall_c": {"size": (90, 320), "foot": (45, 308), "block": box(-40, 40, -290, 6)},
     "waystone_rime": {"size": (120, 210), "foot": (60, 180), "radius": 52},      # 서리를 뒤집어쓴 이정표. 붉은 숲의 것(waystone)을 hoar 가 얼립니다
+    "yard_fire": {"size": (130, 62), "foot": (60, 29), "radius": 0, "see": True},      # 마당에 새로 두른 불자리(den_campfire). 불꽃보다 뒤에 그려지게 발을 위로 올려 적습니다
+    "great_flat": {"size": (89, 92), "foot": (6, 84), "radius": 0, "see": True},      # 엎드린 모루의 곁에 누운 대검(stuck_great 를 눕힌 것). 발은 자루의 끝입니다
     "bridge_stone": {"size": (460, 600), "foot": (230, 590), "see": True}, "fall_frozen": {"size": (440, 480), "foot": (220, 440), "radius": 0, "see": True},
 }
 KIT = {"army_tent_a": "tent_a", "army_tent_b": "tent_b"}      # 게임의 이름과 재료의 이름이 다른 것. tent_a 와 tent_b 는 나루터의 천막이 쓰고 있습니다
 SLICES = {}                                                   # 벽을 자른 조각: 이름 → (본디 그림, 왼쪽, 오른쪽, 땅에 닿는 y). frost_field.py 의 WALLS 가 채웁니다
+GAME = Path(__file__).resolve().parents[2] / "game/assets/props"
 OLD = {name: one for name, one in forest_props.PROPS.items()}
 village_props.PROPS.update(NEW | OLD)
 PROPS = NEW | OLD
@@ -84,6 +87,11 @@ def picture(name, find):
         if parent not in _whole:
             _whole[parent] = picture(parent, find)
         return _whole[parent].crop((x0, 0, x1, _whole[parent].height))
+    if name == "yard_fire":
+        return Image.open(GAME / "den_campfire.png").convert("RGBA")
+    if name == "great_flat":
+        blade = Image.open(GAME / "stuck_great.png").convert("RGBA").transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        return blade.resize((blade.width, 92), Image.NEAREST)
     if name == "waystone_rime":
         return hoar(forest_props.picture("waystone", find))
     if name not in NEW:
@@ -113,7 +121,7 @@ def main():
         table[name] = row(name, image)
         image.save(to / f"{name}.png", optimize=True)
     (to / "props.json").write_text(json.dumps(table))
-    print("넣음", len(names), "아직 네모인 것", [name for name in NEW if name != "waystone_rime" and find(KIT.get(name, name)) is None])
+    print("넣음", len(names), "아직 네모인 것", [name for name in NEW if name not in ("waystone_rime", "yard_fire", "great_flat") and find(KIT.get(name, name)) is None])
 
 
 if __name__ == "__main__":
