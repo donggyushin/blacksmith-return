@@ -44,6 +44,8 @@ var _red := 0.0
 var _boss_lag := 1.0
 var _boss_was := 1.0
 var _boss_hold := 0.0     # 불에 탄 만큼이 사라지지 않고 막대에 남아 있을 시간
+var _fire_in := 0.0       # 화로의 막대가 나타난 정도(0~1)
+var _fire_lag := 0.0      # 막대에서 줄어든 자리가 뒤따라 줄어드는 정도
 var _boss_in := 0.0       # 우두머리의 체력 칸이 나타난 정도(0~1)
 var _toasts: Array[Dictionary] = []
 var _press := {}          # 행동 이름 → 눌린 느낌(1 → 0)
@@ -131,6 +133,9 @@ func _process(delta: float) -> void:
 		_saved += delta
 	var chief := world.big_foe()
 	_boss_in = move_toward(_boss_in, 1.0 if chief != null and world.fighting else 0.0, delta * 2.5)
+	if world.hearth:
+		_fire_in = move_toward(_fire_in, 1.0 if world.hearth.on() and (world.fighting or world.hearth.frozen()) else 0.0, delta * 2.5)
+		_fire_lag = maxf(world.hearth.warmth, move_toward(_fire_lag, world.hearth.warmth, delta * 0.12))
 	if chief != null and _boss_in > 0.0:
 		var left: float = chief.hp / float(chief.rules.hp)
 		if left < _boss_was and chief.afire > 0.0:
@@ -152,6 +157,8 @@ func _process(delta: float) -> void:
 func _paint() -> void:
 	_health()
 	_boss()
+	if world.hearth and _fire_in > 0.0:
+		_hearth()
 	for slot: Dictionary in SLOTS:
 		if (slot.id == "skill_2" and not world.tandem.on()) or (slot.id == "skill_1" and (not world.hero.has_fire() or world.ferry.on())) or (slot.id == "swap" and world.hero.other() == "") or (slot.id == "map" and world.hero.bag.count("map") == 0):
 			continue
@@ -307,6 +314,34 @@ func _boss() -> void:
 		_lick(at + Vector2(roundf(wide * part), 0), roundf(wide * (_boss_lag - part)))
 	var mark: Texture2D = _art.boss_mark
 	_face.draw_texture(mark, at + Vector2(roundf(wide * float(chief.rules.half)) - mark.get_width() * 0.5, (tall - mark.get_height()) * 0.5), Color(1, 1, 1, _boss_in))
+
+
+## 불을 지키는 싸움에서 화면 위쪽의 화로: 불꽃 하나와 가는 막대, 그 밑에 지금 불을 쬐고 있는 갑옷마다 점 하나(world/hearth.gd).
+func _hearth() -> void:
+	var fire := world.hearth
+	var warmth := fire.warmth
+	var low := warmth < float(fire.rules.low)
+	var beat := 0.5 + 0.5 * sin(world.clock * 11.0)
+	var guests := fire.guests()
+	var wide := 236.0
+	var bar := Rect2(roundf((_face.size.x - wide) * 0.5) + 10.0, 40.0 - roundf(10.0 * (1.0 - _fire_in)), wide, 6.0)
+	var fade := _fire_in
+	_face.draw_rect(bar.grow(1.0), Color(0.05, 0.03, 0.05, 0.78 * fade))
+	_face.draw_rect(Rect2(bar.position, Vector2(roundf(wide * _fire_lag), bar.size.y)), Color(0.62, 0.86, 1.0, 0.85 * fade))      # 막 빼앗긴 만큼은 푸르게 남았다가 사라집니다
+	var gold := Color("ffb545") if not low else Color("ff5a2c").lerp(Color("ffd08a"), beat)
+	_face.draw_rect(Rect2(bar.position, Vector2(roundf(wide * warmth), bar.size.y)), Color(gold, fade))
+	_face.draw_rect(Rect2(bar.position, Vector2(roundf(wide * warmth), 1)), Color(1, 1, 1, 0.45 * fade))
+	var at := bar.position + Vector2(-17.0, 3.0)
+	var swell := 0.75 + 0.5 * warmth + (0.12 * beat if low else 0.0)
+	for i in 4:
+		_face.draw_circle(at, (8.0 + i * 5.0) * swell, Color(1.0, 0.5, 0.16, (0.16 - i * 0.034) * fade), true, -1.0, true)
+	var ember: Texture2D = _art.ember
+	var size := (ember.get_size() * 2.0 * swell / 2.0).round() * 2.0
+	_face.draw_texture_rect(ember, Rect2((at - size * 0.5).round(), size), false, Color(1.0, 1.0, 1.0, fade))
+	for i in guests:
+		var spot := bar.position + Vector2(4.0 + i * 13.0, 15.0)
+		_face.draw_circle(spot, 4.5, Color(0.05, 0.03, 0.05, 0.75 * fade), true, -1.0, true)
+		_face.draw_circle(spot, 3.0, Color(Color("9fd8ff").lerp(Color.WHITE, beat * 0.5), fade), true, -1.0, true)
 
 
 ## 막대에서 타 없어지는 자리(at 에서 오른쪽으로 wide)에 이는 작은 불꽃. 2px 칸으로 그립니다.

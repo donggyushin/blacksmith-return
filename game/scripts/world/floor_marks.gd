@@ -9,6 +9,8 @@ func _draw() -> void:
 	for spot: Dictionary in world.puddles():
 		_draw_puddle(spot)
 	world.party.webs.paint(self)
+	if world.hearth:
+		world.hearth.paint(self)
 	if world.guest and world.guest.ready_to_trip > 0.0:
 		_draw_catch(world.guest)
 	for mate in world.party.mates:

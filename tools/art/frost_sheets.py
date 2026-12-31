@@ -30,6 +30,7 @@ SHEETS = {
     "elf/prone": ("elf_prone", "elf_prone", "north", range(9)),
     "priest/prone": ("priest_prone", "priest_prone", "north", range(9)),    # 짐을 멘 채라 짐만 솟아 있음
 }
+SINK = {"hero_prone": [0, 14, 16, 14, 14, 14, 14, 14, 14], "reed_prone": [0, 0, 16, 21, 21, 21, 21, 21, 21]}      # 원본이 발의 자리보다 위에 누워 있어, 장마다 이만큼 내립니다. 그대로 두면 그림자 위에 떠 보입니다
 WIPE = {("hero_bow", 13): (124, 0, 160, 216)}      # 원본의 장에서 지울 네모. 날아가는 화살은 게임이 그립니다
 
 
@@ -46,7 +47,7 @@ def page(name: str, way: str, i: int, shift: list[int]) -> np.ndarray:
         a[blue, :3] = (p[blue, :3] * 0.45 + np.array([236, 244, 250]) * 0.55).round()
     out = np.zeros((CELL, CELL, 4), np.uint8)
     ys, xs = np.where(a[..., 3] > 0)
-    x, y = xs - shift[0], ys - shift[1]
+    x, y = xs - shift[0], ys - shift[1] + (SINK[name][i] if name in SINK else 0)
     keep = (x >= 0) & (x < CELL) & (y >= 0) & (y < CELL)
     if (~keep).any():
         print(f"  {name} {i}: 칸을 넘음 {(~keep).sum()}점")

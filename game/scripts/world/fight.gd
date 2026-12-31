@@ -30,7 +30,7 @@ var save := Save.new()
 var stroll := Stroll.new()
 ## 동행이 보초들의 등을 돌려 놓는 놀이(맵 json 의 싸움의 lure).
 var lure := Lure.new()
-## 굴 입구를 막은 나무 더미(맵 json 의 barricade).
+## 굴 입구를 막은 나무 더미(맵 json 의 barricade). "ice" 가 적혀 있으면 다리를 막은 얼음덩이(thaw.gd)입니다.
 var barricade := Barricade.new()
 ## 달아오른 대검을 쥐는 장면(맵 json 의 싸움의 grasp).
 var grasp := Grasp.new()
@@ -58,6 +58,8 @@ var party := Party.new()
 var kiln := Kiln.new()
 ## 싸움의 앞뒤에 나오는 장면(drama.gd). 들꽃 고개(맵 json 의 unsheathe)와 붉은 안개 숲(sack)에 있고, 다른 맵에서는 아무 일도 하지 않습니다.
 var drama := Drama.new()
+## 불을 지키는 싸움의 화로(hearth.gd). 맵 json 에 chapel 이 있는 맵에만 있고, 다른 맵에서는 null 입니다.
+var hearth: Hearth
 ## 절벽 너머로 멀리 내려다보이는 계곡(맵 json 의 vista). 없으면 null.
 var vista: Vista
 ## 바람에 실려 떠다니는 꽃잎과 홀씨, 구름 그림자(맵 json 의 breeze). 없으면 null.
@@ -68,6 +70,10 @@ var glows := Glows.new()
 var mist: Mist
 ## 거울처럼 고요한 못. 없는 맵에서는 null 입니다.
 var mirror: Mirror
+## 들판에 줄지어 선 빈 갑옷 수백 벌(맵 json 의 host). 없으면 null.
+var host: Host
+## 추운 땅에서 사람들의 입에서 나는 김(맵 json 의 breath). 없으면 null.
+var breath: Breath
 ## 굴뚝과 가마의 연기(맵 json 의 smoke). 없으면 null.
 var smoke: Smoke
 ## 마을의 집들: 창, 덧문, 문, 불(맵 json 의 homes). 없으면 null.
@@ -180,6 +186,8 @@ func _ready() -> void:
 			_roam = float(arg.trim_prefix("--away="))
 	place = map
 	_data = JSON.parse_string(FileAccess.get_file_as_string(MAP % map))
+	if "--hearth" in OS.get_cmdline_user_args() and not Passage.crossed():      # 불을 지키는 싸움을 이 맵에 임시로 차려 해 봅니다
+		load("res://tests/vigil.gd").lay_out(_data)
 	passage.world = self
 	passage.tale = Save.opened.get("goods", Passage.brought).get("tale", {}).duplicate(true)      # 장면들이 setup 에서 읽을 수 있게 먼저 채웁니다
 	map_size = _point(_data.size)
@@ -258,11 +266,25 @@ func _ready() -> void:
 	if _data.has("gate"):
 		_make_gate()
 	_make_fires()
+	if _data.has("chapel"):
+		hearth = Hearth.new()
+		hearth.world = self
+		hearth.setup(_data.chapel)
+		_sorted.add_child(hearth)
+		_stands.append(hearth.at)
 	for row: Array in _data.get("props", []):
 		var prop := Prop.new()
 		prop.setup(row[0], Vector2(row[1], row[2]), row.size() > 3 and row[3], row[4] if row.size() > 4 else 1.0)
 		_sorted.add_child(prop)
 		props.append(prop)
+	if _data.has("host"):
+		host = Host.new()
+		add_child(host)
+		host.setup(_data.host, self)
+	if _data.has("breath"):
+		breath = Breath.new()
+		add_child(breath)
+		breath.setup(self)
 	if _data.has("smoke"):
 		smoke = Smoke.new()
 		add_child(smoke)
@@ -377,12 +399,12 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--fight=") and not Passage.crossed():
 			_first = clampi(int(arg.trim_prefix("--fight=")), 0, _data.fights.size() - 1)
-		elif arg.begins_with("--from=") and not Passage.crossed() and Town.tells(_data.get("town", {}), arg.trim_prefix("--from=")):      # 그 장면은 싸움을 모두 이긴 뒤의 것입니다
-			_first = _data.fights.size()
+		elif arg.begins_with("--from=") and not Passage.crossed() and Town.tells(_data.get("town", {}), arg.trim_prefix("--from=")):      # 그 장면보다 앞의 싸움은 모두 이긴 것으로 칩니다
+			_first = Town.beaten(_data.town, arg.trim_prefix("--from="), _data.fights)
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--sack", "--forest", "--rim", "--fog", "--mirror", "--pace", "--hitch", "--covers", "--moods"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--sack", "--forest", "--rim", "--fog", "--mirror", "--pace", "--hitch", "--covers", "--moods", "--frost", "--vigil"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -575,6 +597,8 @@ func begin(index: int, going_on := false) -> void:
 	herd.reset()
 	kiln.reset()
 	drama.reset()
+	if hearth:
+		hearth.reset(going_on)
 	hero.slide = Vector2.ZERO
 	hero.safe = 0.5
 	hero.facing = _point(_data.face).normalized() if index == 0 and _data.has("face") else Vector2.UP      # 맵 json 의 face 는 들어서서 갈 쪽입니다. 적지 않으면 북쪽을 봅니다
@@ -610,6 +634,8 @@ func begin(index: int, going_on := false) -> void:
 		set_door(false)
 	_camera.position = hero.position
 	lure.reset(self, _data.fights[index].get("lure", {}) if index < _data.fights.size() else {})
+	if _data.get("barricade", {}).get("ice", false) and not barricade is Thaw:
+		barricade = Thaw.new()
 	barricade.reset(self, _data.get("barricade", {}))
 	var list: Array = _data.fights[index].enemies if index < _data.fights.size() else []
 	for i in list.size():
@@ -687,6 +713,8 @@ static func _new_foe(kind: String) -> Bandit:
 			return Spider.new()
 		"spiderling":
 			return Spiderling.new()
+		"armour_shield", "armour_spear":
+			return Armour.new()
 	return Bandit.new()
 
 
@@ -774,6 +802,10 @@ func _process(delta: float) -> void:
 	_effects.step(dt, 0.25 if _stop > 0.0 else 1.0)
 	if _stop > 0.0:
 		_stop -= real * coach.pace()
+	elif hearth and hearth.frozen():      # 불이 꺼져 모두 얼어붙었습니다. 잠시 뒤에 그 싸움을 처음부터 다시 합니다
+		if hearth.thaw(dt):
+			_retry()
+			return
 	else:
 		hero.step(dt, move if not over else ending.walk, aim)
 		_turn_wait -= dt
@@ -797,9 +829,13 @@ func _process(delta: float) -> void:
 		_check()
 		kiln.step(dt)
 		drama.step(dt)
+		if hearth:
+			hearth.step(dt)
 		if fight >= _data.fights.size() or loose(_data.fights[fight]):      # 몰래 지나가는 굴과 넓은 길은 적을 남기고 떠날 수 있습니다
 			passage.step([] if ferry.shut() else _data.get("exits", []).filter(town.holds) if town.on() else _data.get("exits", []))
-	if party.on():
+	if hearth and hearth.frozen():
+		pass
+	elif party.on():
 		for mate in party.mates:
 			mate.step(dt)
 	elif guest:
@@ -820,6 +856,10 @@ func _process(delta: float) -> void:
 		homes.step(dt)
 	if smoke:
 		smoke.step(dt, shown())
+	if host:
+		host.step(dt)
+	if breath:
+		breath.step(dt, shown())
 	remarks.step(dt)
 	_see_through(real)
 	_pick_up()
@@ -1085,6 +1125,8 @@ func _look_around(dt: float) -> void:
 			if Rect2(row[0], row[1], row[2], row[3]).has_point(hero.position):
 				want = Vector3(row[4], row[5], row[6])
 				break
+	if hearth and hearth.on():      # 화로와 들어오는 갑옷이 함께 보이게 물러납니다
+		want.z = FARTHEST / _roam
 	_gaze = _gaze.lerp(want, 1.0 - exp(-GAZE * dt))
 
 
@@ -1095,6 +1137,8 @@ func _follow(dt: float) -> void:
 	var boss := _looming()
 	if boss != null:
 		look = _fit_both(look, boss.position)
+	if hearth and hearth.on():
+		look = hearth.view(look)
 	if ending.look != Vector2.ZERO:
 		look = ending.look
 		quick = 2.6
@@ -1138,7 +1182,7 @@ func _check() -> void:
 	if _data.fights[fight].get("wild", false):
 		_check_wild()
 		return
-	var living := foes.any(func(f: Bandit) -> bool: return f.alive() and f.counts()) or party.coming()
+	var living := foes.any(func(f: Bandit) -> bool: return f.alive() and f.counts()) or party.coming() or (hearth != null and hearth.coming())
 	var nobody := foes.is_empty() and _fallen == 0      # 적이 없는 싸움(장면만 있는 자리)인지. 터진 슬라임은 바로 치워지므로 쓰러진 적이 있었는지도 봅니다
 	if not fighting and (living or nobody):      # 시작하기도 전에 모두 쓰러뜨렸으면 이긴 것으로 보고 아래로 넘어갑니다
 		_present(_data.fights[fight])
@@ -1220,6 +1264,8 @@ func _check() -> void:
 ## 싸움이 시작될 때인지. 깨어날 자리(wake_y, wake_near)가 적혀 있지 않은 싸움은 앞의 장면에서 그대로 이어지는 것이라,
 ## 쓰러져 다시 하거나 그 싸움부터 해 볼 때에도 기다리지 않고 바로 시작합니다.
 func _begins(rules: Dictionary) -> bool:
+	if town.waits(rules):      # 이 싸움은 앞의 장면이 끝나야 시작합니다(town.gd)
+		return false
 	if not rules.has("wake_y") and not rules.has("wake_near"):
 		_turn_wait = 0.9
 		return true
@@ -1856,6 +1902,8 @@ func hero_strike(rules: Dictionary) -> void:
 	herd.struck(rules)
 	kiln.struck(rules)
 	drama.struck(rules, burning)
+	if hearth:
+		hearth.struck(rules)
 	party.webs.cut(hero.position, hero.facing, rules.reach, rules.arc)
 	if burning:
 		_leave_fire(rules.get("fire", ""))
@@ -1898,6 +1946,8 @@ func hero_release() -> void:
 	kiln.struck({"reach": heat.reach, "arc": 360.0})
 	drama.struck({"reach": heat.reach, "arc": 360.0}, true)
 	party.webs.burn(hero.position, heat.reach)
+	if hearth:
+		hearth.released(hero.position)
 
 
 ## 치켜든 대검에서 불이 터지는 모습. 아무도 다치지 않아 연출(comeback.gd)에서도 씁니다.
@@ -2245,6 +2295,10 @@ func chips(at: Vector2, count: int, power := 1.0, way := Vector2.ZERO) -> void:
 
 func ember(at: Vector2, push := Vector2.ZERO) -> void:
 	_effects.ember(at, push)
+
+
+func steam(at: Vector2, count: int) -> void:
+	_effects.steam(at, count)
 
 
 func glow(at: Vector2) -> void:

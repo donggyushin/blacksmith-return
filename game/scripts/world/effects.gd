@@ -105,6 +105,13 @@ func ember(at: Vector2, push := Vector2.ZERO) -> void:
 		"size": 4.0 if randf() < 0.45 else 2.0, "color": Color(1.0, 0.9, 0.5), "spark": false, "ember": true})
 
 
+## 얼음이 녹으며 오르는 김. 떠오르며 흩어집니다.
+func steam(at: Vector2, count: int) -> void:
+	for i in count:
+		_bits.append({"at": at + Vector2(randf_range(-30, 30), randf_range(-18, 10)), "v": Vector2(randf_range(-70, 70), randf_range(-330, -110)),
+			"t": 0.0, "life": randf_range(0.5, 1.15), "size": randf_range(6.0, 14.0), "color": Color(0.90, 0.95, 1.0, 0.50), "spark": false})
+
+
 func glow(at: Vector2) -> void:
 	for i in 18:
 		_bits.append({"at": at + Vector2(randf_range(-26, 26), randf_range(-90, 0)), "v": Vector2(0, randf_range(-120, -40)),

@@ -67,6 +67,7 @@ static func files(to: String) -> PackedStringArray:
 			out.append("res://assets/map/%s" % data[part])
 	out.append_array(Vista.files(data.get("vista", {})))
 	out.append_array(Mirror.files(data.get("mirror", {})))
+	out.append_array(Host.files(data))
 	for row: Array in data.get("props", []):
 		var at := Prop.DIR % (row[0] + ".png")
 		if not out.has(at):
