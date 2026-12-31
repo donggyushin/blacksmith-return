@@ -1,4 +1,4 @@
-"""인물 시트를 빈 자리를 뺀 채로 들여오게 합니다(game/addons/sheets). 새 시트를 넣은 뒤에 한 번 돌리면 됩니다. 돌리지 않아도 게임은 그대로이고, 그 시트만 그림 메모리를 예전만큼 씁니다.
+"""인물 시트를 빈 자리를 뺀 채로 들여오게 합니다(game/addons/sheets). 새 시트를 넣고 --import 로 한 번 들여온 뒤에 돌립니다. 돌리지 않아도 게임은 그대로이고, 그 시트만 그림 메모리를 예전만큼 씁니다.
 
     python3 tools/art/pack_sheets.py          아직 담지 않은 시트의 .import 를 고칩니다. 그다음 godot --headless --path game --import 를 돌립니다
     python3 tools/art/pack_sheets.py --check  고치지 않고, 담지 않은 시트가 있는지만 봅니다
@@ -31,11 +31,14 @@ dest_files=["res://.godot/imported/{name}.res"]
 
 
 def main() -> None:
-    left = []
+    left, fresh = [], []
     for path in sorted(SHEETS.glob("*/*.png")):
         sheet = f"{path.parent.name}/{path.stem}"
         note = path.with_name(path.name + ".import")
-        if sheet in PLAIN or not note.exists():
+        if sheet in PLAIN:
+            continue
+        if not note.exists():
+            fresh.append(sheet)
             continue
         text = note.read_text()
         if 'importer="blacksmith.sheet"' in text:
@@ -44,6 +47,8 @@ def main() -> None:
         if "--check" not in sys.argv:
             note.write_text(IMPORT.format(uid=re.search(r'^uid="(.+)"$', text, re.M).group(1), name=path.name, sheet=sheet))
     print(f"담지 않은 시트 {len(left)}장" + (": " + ", ".join(left) if left else ""))
+    if fresh:
+        print(f"아직 들여온 적이 없는 시트 {len(fresh)}장: {', '.join(fresh)}. 먼저 --import 를 한 번 돌리고 다시 부르세요")
 
 
 main()

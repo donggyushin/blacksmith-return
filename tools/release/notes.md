@@ -6,7 +6,7 @@
 2. `BlacksmithReturn.exe` 를 실행합니다. `BlacksmithReturn.pck` 는 같은 폴더에 있어야 합니다.
 3. 파란 "Windows의 PC 보호" 창이 뜨면 **추가 정보**를 누르고 **실행**을 누릅니다. 서명을 사지 않은 개인 게임이라서 나오는 창입니다.
 
-64비트 Windows 10 이상이 필요합니다. 처음에는 전체 화면으로 열리고, <kbd>F11</kbd> 로 창과 전체 화면을 오갑니다. 저장은 저절로 되고, 기록은 `%APPDATA%\blacksmith-return` 에 있습니다.
+64비트 Windows 10 이상이 필요합니다. 내려받는 크기는 약 460MB, 압축을 풀면 약 530MB 입니다. 처음에는 전체 화면으로 열리고, <kbd>F11</kbd> 로 창과 전체 화면을 오갑니다. 저장은 저절로 되고, 기록은 `%APPDATA%\blacksmith-return` 에 있습니다.
 
 ## 어디까지 할 수 있나요
 
