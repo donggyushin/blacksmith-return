@@ -151,6 +151,7 @@ var flames := Blaze.new()
 var scars := Scars.new()
 ## 처음 여는 싸움. `-- --map=den --fight=1` 처럼 뒤의 싸움부터 해 볼 수 있습니다.
 var _first := 0
+var _jumped := false      # `--fight=` 로 열어, 그 싸움이 기다리는 장면까지는 본 것으로 치는지
 ## 앞의 싸움이 끝난 뒤 숨을 돌리는 시간. 그동안은 다음 적에게 다가가도 싸움이 시작되지 않습니다(베면 시작됩니다).
 var _calm := 0.0
 var _swinging := false       # 지금 누르고 있는 공격 키로 휘두르기 시작했는지. 말을 넘기느라 누른 키로는 이어 베지 않습니다
@@ -186,8 +187,6 @@ func _ready() -> void:
 			_roam = float(arg.trim_prefix("--away="))
 	place = map
 	_data = JSON.parse_string(FileAccess.get_file_as_string(MAP % map))
-	if "--hearth" in OS.get_cmdline_user_args() and not Passage.crossed():      # 불을 지키는 싸움을 이 맵에 임시로 차려 해 봅니다
-		load("res://tests/vigil.gd").lay_out(_data)
 	passage.world = self
 	passage.tale = Save.opened.get("goods", Passage.brought).get("tale", {}).duplicate(true)      # 장면들이 setup 에서 읽을 수 있게 먼저 채웁니다
 	map_size = _point(_data.size)
@@ -399,6 +398,7 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--fight=") and not Passage.crossed():
 			_first = clampi(int(arg.trim_prefix("--fight=")), 0, _data.fights.size() - 1)
+			_jumped = true
 		elif arg.begins_with("--from=") and not Passage.crossed() and Town.tells(_data.get("town", {}), arg.trim_prefix("--from=")):      # 그 장면보다 앞의 싸움은 모두 이긴 것으로 칩니다
 			_first = Town.beaten(_data.town, arg.trim_prefix("--from="), _data.fights)
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
@@ -492,7 +492,7 @@ func restart() -> void:
 	daylight.reset()
 	remarks.reset()
 	begin(_first)
-	if _first > 0 and _first < _data.fights.size():
+	if (_first > 0 or _jumped) and _first < _data.fights.size() and _data.fights[_first].has("retry"):
 		hero.position = _point(_data.fights[_first].retry)
 		_camera.position = hero.position
 		if party.on():
@@ -501,6 +501,10 @@ func restart() -> void:
 	if Passage.brought.is_empty():
 		passage.outfit(hero)
 	passage.unpack(hero, Save.opened.get("goods", Passage.brought))      # 이어하기로 막 열었으면 저장한 때의 짐입니다
+	if _jumped:
+		town.skip(_data.fights.slice(0, _first + 1).filter(func(rules: Dictionary) -> bool: return rules.has("after")).map(func(rules: Dictionary) -> String: return rules.after))
+	if hearth:      # 이야기의 기록이 이제 되살아났습니다. 불과 문을 그때의 모습으로 놓습니다
+		hearth.settle()
 	if _data.has("wake"):
 		ending.wake(_data.wake)
 	if _data.has("lockup"):
@@ -527,7 +531,10 @@ func _retry() -> void:
 	var left := _pickups.map(func(p: Pickup) -> Vector2: return p.position)
 	hero.bag = Bag.new()
 	var living := foes.filter(func(f: Bandit) -> bool: return f.alive()).map(func(f: Bandit) -> int: return f.number)
+	var cleared := barricade.open
 	begin(fight)
+	if cleared:      # 이미 튼 길이 도로 막히지 않습니다
+		barricade.burn_down()
 	if loose(rules):
 		for foe: Bandit in foes.duplicate():
 			if not living.has(foe.number):      # 이미 쓰러뜨린 적은 다시 나오지 않습니다
@@ -902,6 +909,22 @@ func set_door(open: bool) -> void:
 	_walk.set_bit_rect(Rect2i(from, Vector2i(Vector2(door.gap[2], door.gap[3]) / one) - from), open)
 
 
+## 걸을 자리의 네모를 트거나(open) 막습니다. 길 찾기의 칸도 함께 바꿉니다.
+func bar(area: Rect2, open: bool) -> void:
+	var one := map_size / Vector2(_walk.get_size())
+	var from := Vector2i(area.position / one)
+	_walk.set_bit_rect(Rect2i(from, Vector2i(area.end / one) - from), open)
+	regrid(area)
+
+
+## 문이 닫히거나 물건이 없어졌을 때, 그 네모의 칸만 다시 살핍니다. 온 맵을 다시 만들면 화면이 멈칫합니다.
+func regrid(area: Rect2) -> void:
+	if _grid == null:
+		return
+	var from := Vector2i(area.position / CELL)
+	_fill(Rect2i(from, Vector2i(area.end / CELL) - from + Vector2i.ONE).intersection(_grid.region))
+
+
 ## 두 자리 사이를 곧장 걸어갈 수 있는지(걸을 자리의 그림만 봅니다. 소품은 settle 이 밀어냅니다).
 func open_line(from: Vector2, to: Vector2) -> bool:
 	if _walk == null:
@@ -1017,8 +1040,13 @@ func _see_through(dt: float) -> void:
 	for foe in foes:
 		if foe.awake and foe.alive() and (mist == null or mist.seen(foe.position) > 0.4):      # 안개에 묻힌 적은 물건 뒤에 있어도 비추지 않습니다
 			bodies.append(foe.position)
+	var crowd := Rect2(bodies[0], Vector2.ZERO)      # 바깥의 맵에는 물건이 수백 개라, 사람들이 모인 자리에서 먼 물건까지 사람마다 묻지 않습니다
+	for body in bodies:
+		crowd = crowd.expand(body)
 	for prop in props:
-		prop.fade(bodies.any(prop.hides), dt)
+		var clear := prop.beside(crowd) and bodies.any(prop.hides)
+		if clear or prop.veiled:
+			prop.fade(clear, dt)
 
 
 ## 맵 json 의 items 를 땅에 놓습니다.
@@ -1125,7 +1153,7 @@ func _look_around(dt: float) -> void:
 			if Rect2(row[0], row[1], row[2], row[3]).has_point(hero.position):
 				want = Vector3(row[4], row[5], row[6])
 				break
-	if hearth and hearth.on():      # 화로와 들어오는 갑옷이 함께 보이게 물러납니다
+	if hearth and hearth.busy():      # 화로와 들어오는 갑옷이 함께 보이게 물러납니다
 		want.z = FARTHEST / _roam
 	_gaze = _gaze.lerp(want, 1.0 - exp(-GAZE * dt))
 
@@ -1182,7 +1210,7 @@ func _check() -> void:
 	if _data.fights[fight].get("wild", false):
 		_check_wild()
 		return
-	var living := foes.any(func(f: Bandit) -> bool: return f.alive() and f.counts()) or party.coming() or (hearth != null and hearth.coming())
+	var living := (foes.any(func(f: Bandit) -> bool: return f.alive() and f.counts()) or party.coming() or (hearth != null and hearth.coming())) and not (hearth != null and hearth.past())
 	var nobody := foes.is_empty() and _fallen == 0      # 적이 없는 싸움(장면만 있는 자리)인지. 터진 슬라임은 바로 치워지므로 쓰러진 적이 있었는지도 봅니다
 	if not fighting and (living or nobody):      # 시작하기도 전에 모두 쓰러뜨렸으면 이긴 것으로 보고 아래로 넘어갑니다
 		_present(_data.fights[fight])
@@ -1190,6 +1218,8 @@ func _check() -> void:
 			return
 		if living and _begins(_data.fights[fight]):
 			fighting = true
+			if _data.fights[fight].has("hearth"):      # 불을 지키는 밤에는 물결마다 그 자리에서 다시 합니다. 지나온 쉼터로 돌아가지 않습니다
+				_camp = Vector2.INF
 			for foe in foes:
 				foe.awake = not foe.away
 			_shout(_data.fights[fight])
@@ -1212,9 +1242,12 @@ func _check() -> void:
 		var mate := guest.position if guest else Vector2.ZERO
 		var dying := foes.duplicate()
 		var left := _pickups.map(func(p: Pickup) -> Vector2: return p.position)
+		var cleared := barricade.open
 		foes.clear()
 		hero.bag = Bag.new()       # 가방은 다음 싸움으로 그대로 들고 갑니다
 		begin(fight + 1, true)
+		if cleared:
+			barricade.burn_down()
 		_keep_items(left)
 		if chief() != null and _data.fights[fight].get("reveal", false):
 			chief().veil()
@@ -1244,7 +1277,7 @@ func _check() -> void:
 			play_map_music()
 		if armed and guest:      # 물러나 있을 자리까지 달려갑니다
 			guest.dash(_point(_data.fights[fight].guest), Rules.HERO.speed)
-		if not drama.on():
+		if not drama.on() and hearth == null:
 			Sound.play("gate")
 	elif not _data.has("gate"):
 		var beaten: Dictionary = _data.fights[fight]
@@ -1525,23 +1558,28 @@ func _make_grid() -> void:
 	_grid.offset = Vector2(CELL, CELL) * 0.5
 	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	_grid.update()
+	_fill(_grid.region)
+	for foe in foes:
+		if not foe.roams() and not gives_up(foe.bout):      # 싸우며 돌아다니는 적은 막힌 자리가 아닙니다
+			_block(foe.position, 48.0, func(at: Vector2) -> bool: return Rules.span(at - foe.position) < 48.0)
+
+
+## cells 안의 칸을 걸을 자리대로 트거나 막습니다.
+func _fill(cells: Rect2i) -> void:
 	var one := map_size / Vector2(_walk.get_size())
-	for y in _grid.region.size.y:
-		for x in _grid.region.size.x:
+	for y in range(cells.position.y, cells.end.y):
+		for x in range(cells.position.x, cells.end.x):
 			var cell := Vector2i(x, y)
-			if not _walk.get_bitv(Vector2i(_grid.get_point_position(cell) / one)):
-				_grid.set_point_solid(cell)
-	# 물건과 화로와 서 있는 적은 저마다 둘레의 칸만 막습니다. 바깥의 맵에는 물건이 700개라, 칸마다 모두 살피면 화면이 1초 가까이 멈춥니다
+			_grid.set_point_solid(cell, not _walk.get_bitv(Vector2i(_grid.get_point_position(cell) / one)))
+	# 물건과 화로는 저마다 둘레의 칸만 막습니다. 바깥의 맵에는 물건이 700개라, 칸마다 모두 살피면 화면이 1초 가까이 멈춥니다
+	var area := Rect2(cells.position * CELL, cells.size * CELL)
 	for prop in props:
-		if not prop.broken and prop.radius > 0.0:
+		if not prop.broken and prop.radius > 0.0 and area.grow(prop.radius + 14.0).has_point(prop.position):
 			_block(prop.position, prop.radius + 14.0, func(at: Vector2) -> bool: return prop.push_out(at, 14.0).distance_to(at) > 1.0)
 	for stand in _stands:
 		_block(stand, 44.0, func(at: Vector2) -> bool:
 			var off := Rules.ground(at - stand)
 			return Rules.screen(off.normalized() * maxf(44.0 - off.length(), 0.0)).length() > 1.0)
-	for foe in foes:
-		if not foe.roams() and not gives_up(foe.bout):      # 싸우며 돌아다니는 적은 막힌 자리가 아닙니다
-			_block(foe.position, 48.0, func(at: Vector2) -> bool: return Rules.span(at - foe.position) < 48.0)
 
 
 ## middle 의 둘레 far 안에서 blocked 인 칸을 막습니다.

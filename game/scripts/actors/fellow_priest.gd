@@ -21,7 +21,7 @@ const PANIC := {"start": 3, "fps": 10.0}      # 달아나는 그림(panic)은 �
 var _scared := 0.0
 var _dash_t := 0.0       # 달아나기 시작한 뒤의 시간
 var _whom: Node2D        # 약병을 받을 사람
-var _pile := Vector2.INF      # 불을 지키는 싸움에서 장작을 가지러 갈 더미
+var _pile := {}          # 불을 지키는 싸움에서 장작을 가지러 갈 더미(Hearth.wood 의 하나). 없으면 {}
 var _laden := false      # 장작을 안고 있는지
 var _bundle: Sprite2D    # 안은 장작의 그림
 
@@ -31,7 +31,7 @@ func place(at: Vector2, face: Vector2) -> void:
 	_again = rules.first
 	_scared = 0.0
 	_whom = null
-	_pile = Vector2.INF
+	_pile = {}
 	_carry(false)
 
 
@@ -54,7 +54,7 @@ func _plan(dt: float) -> Array:
 			world.dust(position, 6)
 			Sound.play("fall", -10.0)
 			world.party.shout(self, "spill", CRIES.spill, 9.0)
-		_pile = Vector2.INF
+		_pile = {}
 		return _run_away(dt)
 	var hurt := _to_raise()
 	if hurt != null:
@@ -89,16 +89,15 @@ func _errand(dt: float) -> Array:
 				world.party.shout(self, "excuse", CRIES.excuse, 7.0)
 			return STILL
 		return [_toward(stove, dt), float(rules.speed) * float(rules.laden)]
-	if _pile == Vector2.INF:
+	if _pile.is_empty() or _pile.left == 0:
 		_pile = hearth.pile(position)
-		if _pile == Vector2.INF:
+		if _pile.is_empty():      # 태울 것이 다 떨어졌습니다
 			return _roam(dt, float(rules.speed) * 0.8)
-	var spot := _pile + Rules.screen(Rules.ground(hearth.at - _pile).normalized()) * 66.0
-	if position.distance_to(spot) < 16.0:
-		facing = (_pile - position).normalized()
+	if position.distance_to(_pile.by) < 16.0:
+		facing = (_pile.at - position).normalized()
 		_begin("gather")
 		return STILL
-	return [_toward(spot, dt), rules.speed]
+	return [_toward(_pile.by, dt), rules.speed]
 
 
 func _carry(on: bool) -> void:
@@ -202,7 +201,9 @@ func _act(dt: float) -> void:
 				return
 			if mode == "gather":
 				_carry(true)
-				_pile = Vector2.INF
+				if not _pile.is_empty():
+					world.hearth.pick(_pile)
+				_pile = {}
 				Sound.play("roll", -13.0, 0.2)
 			else:
 				_carry(false)

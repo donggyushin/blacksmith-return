@@ -95,9 +95,23 @@ func come_in(which: int, way: Array[Vector2]) -> void:
 
 
 func _perform(dt: float) -> void:
-	_came += dt
-	modulate.a = clampf(_came / 0.8, 0.0, 1.0)
+	if not march.is_empty():
+		_came += dt
+		modulate.a = clampf(_came / 0.8, 0.0, 1.0)
 	super(dt)
+
+
+## 싸움이 끝나 그 자리에 멈춥니다. 무너져 있던 것도 다시 일어나지 않습니다.
+func stop() -> void:
+	if staged != "" or state == "melt":
+		return
+	var lying := state == "heap"
+	march.clear()
+	modulate.a = 1.0
+	staged = "fall" if lying else "still"
+	staged_frame = figure.row_frames("fall", facing) - 1 if lying else 0
+	_visor.visible = not lying
+	_visor.queue_redraw()
 
 
 ## 불 지키기가 켜져 있으면 그 화로, 아니면 null. 화로가 없는 곳에서는 사람을 노립니다.
@@ -202,7 +216,7 @@ func fall(way: Vector2, push: float) -> void:
 	world.dust(position, 12)
 	Sound.play("crate_smash", -7.0, 0.1)
 	Sound.play("pot_clang", -6.0, 0.1)
-	_rise_in = rules.rise
+	_rise_in = world.hearth.rules.get("rise", rules.rise) if world.hearth != null else float(rules.rise)
 	enter("heap")
 
 
@@ -228,8 +242,8 @@ func _lie(dt: float) -> void:
 		heat = 0.0
 		_anger = 0.0
 		_wait = 0.5
-		if fire != null:
-			fire.tally.rose += 1
+		if world.hearth != null:
+			world.hearth.tally.rose += 1
 		Sound.play("chain_drag", -5.0, 0.05)
 		world.dust(position, 8)
 		enter("rise")

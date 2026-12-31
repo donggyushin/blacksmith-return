@@ -3,7 +3,7 @@ extends Node
 ## 시작 화면(기록 없음) → 시작하기 → 깨진 파일들 → 맵마다 저장하고 껐다 켠 것처럼 시작 화면으로 나갔다가 "이어하기"를 눌러, 나가기 전과 같은지 봅니다.
 ## 장면 도중에 나가면 그 장면부터 다시 나오는지, 다 본 장면은 다시 나오지 않는지, 이긴 싸움을 또 하지 않는지도 봅니다. 끝으로 두 "처음부터"를 눌러 봅니다.
 ## 다 맞으면 SAVE OK, 어긋나면 SAVE FAIL.
-## 서로 기대지 않는 열한 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=village(첫 마을), --part=kiln(마을 뒷산의 숯가마), --part=forge(그날 밤의 대장간), --part=pass(들꽃 고개의 두 싸움), --part=eve(들꽃 고개의 첫 저녁), --part=sack(붉은 안개 숲의 감자 자루), --part=woods(그 숲의 둘째 저녁), --part=maps(모든 맵).
+## 서로 기대지 않는 열두 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=village(첫 마을), --part=kiln(마을 뒷산의 숯가마), --part=forge(그날 밤의 대장간), --part=pass(들꽃 고개의 두 싸움), --part=eve(들꽃 고개의 첫 저녁), --part=sack(붉은 안개 숲의 감자 자루), --part=woods(그 숲의 둘째 저녁), --part=vigil(서리 싸움터에서 불을 지키는 밤), --part=maps(모든 맵).
 ## 조각만 연 판:  ... -- --map=mountain --save  (이기고 맵을 넘어가도 아무것도 저장하지 않는지)
 ## 적은 한 번에 쓰러뜨리고 주인공은 옮겨 놓습니다. 싸움과 잠입과 장면 자체는 다른 시험이 봅니다.
 
@@ -22,7 +22,7 @@ func _ready() -> void:
 	if lent:
 		return
 	Engine.time_scale = 2.0      # 긴 장면을 기다리는 시간을 줄입니다. 한 프레임이 1/30초로, 게임이 한 번에 나아가는 가장 큰 걸음입니다
-	var parts := ["first", "back", "night", "village", "kiln", "forge", "pass", "eve", "sack", "woods", "maps"]
+	var parts := ["first", "back", "night", "village", "kiln", "forge", "pass", "eve", "sack", "woods", "vigil", "maps"]
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			_shots = arg.trim_prefix("--shots=")
@@ -63,6 +63,8 @@ func _ready() -> void:
 			await _sack()
 		if "woods" in parts:
 			await _woods()
+		if "vigil" in parts:
+			await _vigil()
 		if "first" in parts:
 			await _again()
 	print("SAVE OK" if _failed == 0 else "SAVE FAIL %d" % _failed)
@@ -794,6 +796,53 @@ func _woods() -> void:
 
 
 ## 붉은 숲의 저녁에 지금 나와 있는 물건들.
+## 서리 싸움터의 밤. 싸움과 장면이 번갈아 이어지는 다섯 싸움마다, 싸우다가 끄고, 이긴 뒤의 장면 도중에도 꺼 봅니다. 불과 문과 장작은 저장에 적지 않고 싸움의 차례에서 스스로 정해지므로, 그것이 끄기 전과 같은지 봅니다.
+func _vigil() -> void:
+	world.hero.owned.assign(["sword", "great"])
+	world.hero.wield("great")
+	await _go("frost_field")
+	var looks := func() -> Array:      # [불이 붙었는지, 문, 남은 장작 더미]
+		return [world.hearth.lit, world.hearth.door, range(4).filter(func(k: int) -> bool: return world.hearth.wood[k].prop.visible)]
+	var read := func() -> void:      # 나오는 장면을 눌러 넘깁니다
+		if world.dialog.open and world.dialog.full() and not world.dialog.passed:
+			world.dialog.press()
+	world.barricade.burn_down()
+	for id: String in ["anyone", "yard"]:
+		world.town.mark(id)
+	world.hero.position = Vector2(3500, 3090)
+	var bouts: Array = world._data.fights
+	for i in bouts.size():
+		await _until(func() -> bool:
+			read.call()
+			return world.fighting and world.fight == i)
+		await _frames(30)
+		var before: Array = looks.call()
+		var start: float = world.hearth.rules.start
+		_check("%s 의 불과 문 %s" % [bouts[i].name, before], before[0] == (i > 0) and before[1] == bouts[i].hearth.door)
+		await _same("%s 도중" % bouts[i].name)
+		_check("그 싸움의 앞에 서 있다 %s %s %s" % [world.fight, world.hero.position.round(), looks.call()], world.fight == i and _at_retry(i) and looks.call() == before and world.barricade.open)
+		await _until(func() -> bool: return world.fighting)
+		await _frames(3)
+		_check("장면 없이 곧바로 싸움이고, 온기는 처음과 같다 %.2f" % world.hearth.warmth, world.town.playing == "" and (i == 0 or absf(world.hearth.warmth - start) < 0.02))
+		world.hearth.win()
+		await _until(func() -> bool: return world.fight == i + 1 and world.town.playing != "")
+		await _frames(10)
+		var scene: String = world.town.playing
+		before = looks.call()
+		await _reopen()
+		_check("%s 도중에 껐으면 그 장면을 다시 보고, 싸움은 또 하지 않는다 %s %s" % [scene, world.fight, looks.call()], world.fight == i + 1 and looks.call() == before and not world.fighting and not world.town.did(scene))
+		await _until(func() -> bool: return world.town.playing == scene)
+	await _until(func() -> bool:
+		read.call()
+		return world.town.playing == "" and not world.over)
+	await _frames(20)
+	await _same("밤이 다 지난 뒤")
+	_check("싸움은 모두 끝났고 불은 남아 있다 %s" % [looks.call()], world.fight == bouts.size() and world.hearth.lit)
+	world.menu.restart.emit()
+	await _frames(5)
+	_check("멈춤 화면의 처음부터는 낮의 어귀이고, 화로는 꺼져 있고 문은 열려 있다 %s" % [looks.call()], world.fight == 0 and not world.fighting and looks.call() == [false, "open", [0, 1, 2, 3]] and world.hero.position.distance_to(Fight._point(world._data.start)) < 5.0)
+
+
 func _laid() -> Array:
 	var things: Dictionary = world.town.stage._things
 	var out := things.keys().filter(func(id: String) -> bool: return things[id].visible)

@@ -157,7 +157,7 @@ func mark() -> void:
 func _place() -> Dictionary:
 	var on := clampi(_fight, 0, maxi(world._data.fights.size() - 1, 0))
 	# 이긴 순간: 벌써 다음으로 넘어가 장면이 나오는 중이거나, 마지막 적과 함께 쓰러져 일어나기를 기다리는 중입니다
-	var won := world.fight > on or (world.fighting and not world.party.coming() and not world.foes.any(func(foe: Bandit) -> bool: return foe.alive()))
+	var won := world.fight > on or (world.fighting and not world.party.coming() and not (world.hearth != null and world.hearth.coming()) and not world.foes.any(func(foe: Bandit) -> bool: return foe.alive()))
 	return {
 		"fight": on,
 		"won": won,
@@ -273,4 +273,6 @@ func _win() -> void:
 		else:
 			world.remove(foe)
 	world.party.empty_nest()
+	if world.hearth:
+		world.hearth.win()
 	world.fighting = true

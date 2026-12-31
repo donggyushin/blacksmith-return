@@ -1,8 +1,9 @@
 extends "res://tests/town.gd"
 ## 서리 싸움터(frost_field)를 사람처럼 방향키와 Q, W 만 눌러 지나갑니다: 북쪽 길의 셋째 날.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=frost_field --both --frost [--shots=폴더 --every=0.4 --read=0.5 --covers]
-##   --part=whole  (적지 않으면 이것) 처음부터 북쪽 끝까지: 걸으며 나누는 말, 언덕마루, 다리의 얼음을 불로 녹이기, 예배당의 마당
+##   --part=whole  (적지 않으면 이것) 처음부터 북쪽 끝까지: 걸으며 나누는 말, 언덕마루, 다리의 얼음을 불로 녹이기, 예배당의 마당, 밤의 싸움 다섯과 그 사이의 장면(싸움은 이긴 것으로 넘김)
 ##                 --aim=short,high,low,hit 는 활을 어떻게 쏠지 차례로(tests/town.gd 의 _aim_bow)
+##   --part=night  예배당의 마당부터 그 뒤만. 불과 문과 장작이 싸움마다 제 모습인지, 쓰러지면 그 싸움부터 같은 온기로 다시 하는지 봅니다
 ##   --part=turns  이야기와 싸움이 번갈아 나오는 규칙(싸움의 after 와 장면의 won. world/town.gd). 두 장면 사이에 임시 싸움을 하나 끼워 넣고 봅니다
 ##   --part=host   줄지어 선 갑옷(world/host.gd): 돌아서기, 푸른빛, 두드리면 떨기, 싸울 것을 꺼내기
 ##   --part=sky    자리와 때마다의 하늘빛만 찍기. --hours=night,deep --spots=x,y,크기;x,y,크기 [--awake 갑옷들이 화로를 돌아보고 푸른빛을 켬]
@@ -23,6 +24,8 @@ func _init() -> void:
 
 
 func _enter_tree() -> void:
+	if _part in ["host", "sky"]:      # 줄과 하늘만 봅니다. 싸움이 갑옷을 데려가지 않게 비웁니다
+		world._data.fights = []
 	if _part == "turns" and _maps.is_empty():
 		world._data.fights = [{"enemies": Monsters.line_up("sword", FOE), "retry": [AGAIN.x, AGAIN.y], "after": "anyone"}]
 		for scene: Dictionary in world._data.town.scenes:
@@ -35,6 +38,7 @@ func run() -> void:
 		"turns": await _turns()
 		"host": await _host()
 		"sky": await _sky()
+		"night": await _late()
 		_: await _all()
 
 
@@ -47,7 +51,7 @@ func _all() -> void:
 	await finish(func(_many: int) -> bool: return not town.did("anyone"))
 	if not town.did("anyone") or not await melt():
 		return
-	if not await finish():
+	if not await finish() or not await watch():
 		return
 	var missed: Array = world._data.remarks.map(func(row: Dictionary) -> Array: return row.say).reduce(func(all: Array, say: Array) -> Array: return all + say, []).map(func(line: Array) -> String: return line[1]).filter(func(text: String) -> bool: return not _heard.has(text))
 	if not missed.is_empty():
@@ -75,6 +79,88 @@ func melt() -> bool:
 	shoot("melt")
 	await tap(KEY_W)
 	return await wait_for("얼음이 녹기", func() -> bool: return ice.open, 12.0)
+
+
+# --- 밤 ---
+
+func _late() -> void:
+	for id: String in ["anyone", "yard"]:
+		town.mark(id)
+	world.barricade.burn_down()
+	world.hero.position = Vector2(3500, 3150)
+	world.party.gather()
+	world.cut_to(world.hero.position)
+	if await watch() and await finish():
+		await leave()
+
+
+## 밤의 싸움 다섯과 그 사이의 장면을 지나갑니다. 마당에서는 사람처럼 문 안으로 뛰어들고, 물결은 이긴 것으로 넘깁니다.
+func watch() -> bool:
+	var fire := world.hearth
+	var bouts: Array = world._data.fights
+	for i in bouts.size():
+		var rules: Dictionary = bouts[i].hearth
+		var left := 60.0
+		while not (world.fighting and world.fight == i):      # 그 앞의 장면은 읽고 넘깁니다
+			if not await settled():
+				return false
+			left -= get_process_delta_time()
+			if left < 0.0:
+				return end("FAIL %d번째 싸움이 시작되지 않음(%s)" % [i, where()])
+			await frames(1)
+		await frames(2)
+		var start := fire.warmth
+		var bad := _amiss(i)
+		await frames(40)
+		shoot("bout%d" % i)
+		if bad == "" and _part == "night":
+			world.hero.hp = 1.0
+			world.hero.safe = 0.0
+			world.hero_hit(99.0, Vector2.LEFT)
+			if not await wait_for("쓰러진 뒤 다시 하기", func() -> bool: return world.hero.alive() and world.fighting and world.hero.hp == Rules.HERO.hp, 12.0):
+				return false
+			await frames(2)
+			bad = _amiss(i)
+			if world.fight != i or town.playing != "" or world.hero.position.distance_to(Fight._point(bouts[i].retry)) > 40.0:
+				bad += " 다시 하는 자리나 싸움이 다름(%d)" % world.fight
+			if rules.door != "open" and absf(fire.warmth - start) > 0.02:
+				bad += " 다시 할 때의 온기가 %.2f, 처음은 %.2f" % [fire.warmth, start]
+			await frames(20)
+			shoot("again%d" % i)
+		if bad != "":
+			return end("FAIL %s 의 모습이 다름:%s" % [bouts[i].name, bad])
+		if rules.get("yard", false):
+			if not await go(func() -> Vector2: return Vector2(3500, 2560), func() -> bool: return world.fight > i, 30.0):
+				return false
+		else:
+			await frames(30)
+			fire.win()
+		if not await wait_for("싸움이 끝나기", func() -> bool: return world.fight > i, 3.0):
+			return false
+		if world.foes.any(func(foe: Bandit) -> bool: return foe.alive() and foe is Armour and (foe as Armour).staged == ""):
+			return end("FAIL 끝난 싸움의 갑옷이 아직 움직임")
+	return await settled()
+
+
+## i 번째 싸움이 막 시작됐을 때, 불과 문이 표에 적은 모습이 아니면 그 말을 돌려줍니다.
+func _amiss(i: int) -> String:
+	var fire := world.hearth
+	var rules: Dictionary = world._data.fights[i].hearth
+	var out := ""
+	if fire.lit == rules.get("yard", false):
+		out += " 불이 %s" % ("붙어 있음" if fire.lit else "꺼져 있음")
+	if fire.door != rules.door or fire._doors.keys().filter(func(id: String) -> bool: return fire._doors[id].visible) != [rules.door]:
+		out += " 문이 %s" % fire.door
+	var shut := not world.open_line(Vector2(3500, 2600), Vector2(3500, 2800)) and not world.free_line(Vector2(3500, 2600), Vector2(3500, 2800))
+	if shut != (rules.door == "shut"):
+		out += " 문간이 %s" % ("막혀 있음" if shut else "트여 있음")
+	var left := range(4).filter(func(k: int) -> bool: return fire.wood[k].prop.visible)
+	var want: Array = rules.get("wood", [[0], [1], [2], [3]]).map(func(row: Array) -> int: return int(row[0]))
+	if left != want:
+		out += " 남은 장작 더미가 %s" % [left]
+	if world.barricade.open != true:
+		out += " 녹인 다리의 얼음이 다시 막음"
+	return out
 
 
 # --- 이야기와 싸움의 차례 ---

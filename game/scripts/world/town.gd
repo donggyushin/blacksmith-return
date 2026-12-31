@@ -282,7 +282,7 @@ func _hush() -> void:
 ## 맵에 들어섰거나 이어 하는 자리로 옮긴 뒤의 첫 장. 끝난 것만 보고 모두를 지금의 자리에 놓습니다.
 func _pick_up() -> void:
 	var here: Array = story().get("here", [])
-	if _resumed and here.size() == 3 and here[0] == world.place:
+	if _resumed and here.size() == 3 and here[0] == world.place and on():      # 싸우다가 껐으면 그 싸움을 다시 하는 자리에 이미 서 있습니다
 		world.hero.position = Vector2(here[1], here[2])
 	_resumed = false
 	if _rules.get("bare", false):
@@ -330,6 +330,20 @@ func _skip_to(id: String) -> void:
 		if one != id and not need.has(one):
 			need.append(one)
 	over.append_array(need.filter(func(one: String) -> bool: return not over.has(one) and not one.contains("/")))
+
+
+## ids 의 장면과, 그보다 먼저 끝나 있어야 하는 것을 모두 본 것으로 적습니다. 뒤의 싸움부터 해 볼 때(`--fight=`) 맵이 열리는 동안 부릅니다.
+func skip(ids: Array) -> void:
+	var over: Array = story().get_or_add("done", {}).get_or_add(world.place, [])
+	var ask := ids.duplicate()
+	while not ask.is_empty():
+		var one: String = ask.pop_back()
+		if over.has(one) or one.contains("/"):
+			continue
+		over.append(one)
+		for row: Dictionary in _rules.get("scenes", []) + _rules.get("folk", []):
+			if row.id == one:
+				ask.append_array([row.after] if row.get("after") is String else row.get("after", []))
 
 
 # --- 어디까지 했는지 ---

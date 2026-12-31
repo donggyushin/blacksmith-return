@@ -290,7 +290,7 @@ func _follow_up() -> int:
 	var next := _stage + 1
 	if next >= rows.size():
 		return -1
-	if not _reaches(_mark, rows[next]):
+	if not is_instance_valid(_mark) or not _reaches(_mark, rows[next]):      # 치던 적이 그사이에 치워졌을 수도 있습니다
 		_mark = _handy()
 		if _mark == null:
 			return -1
