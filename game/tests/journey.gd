@@ -16,7 +16,7 @@ const Saves := preload("res://tests/save.gd")
 const Nights := preload("res://tests/camp.gd")
 const Walkers := preload("res://tests/town.gd")
 const Kilns := preload("res://tests/kiln.gd")
-const TOWNS := ["village", "inn", "village_day", "kiln", "village_night", "inn_morning", "village_morning", "flower_pass", "red_forest"]      # 이야기를 town 의 표로 적은 맵
+const TOWNS := ["village", "inn", "village_day", "kiln", "village_night", "inn_morning", "village_morning", "flower_pass", "red_forest", "frost_field"]      # 이야기를 town 의 표로 적은 맵
 ## 싸우며 걷는 북쪽 길의 맵에서 차례로 나오는 장면(싸움 앞의 것과 이긴 뒤의 것)과, 곧장 달려도 끝까지 들려야 하는 걸으며 나누는 말(remarks 의 번호). 비켜선 자리의 말은 놓칠 수 있어 뺍니다.
 const NORTH := {
 	"flower_pass": {"beats": ["flower", "honey", "draw", "won"], "heard": [0, 2, 3, 4]},
