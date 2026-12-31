@@ -16,6 +16,7 @@ const WAYS := ["south", "south-east", "east", "north-east", "north", "north-west
 const STEP := 0.13        # 한 칸 도는 데 걸리는 시간. 얼어붙은 갑옷이라 뚝뚝 끊기며 돕니다
 const HALO := 74.0        # 투구 둘레로 번지는 푸른빛의 지름
 const CLEAR := 0.34       # 사람을 가릴 때의 진하기(Prop.CLEAR)
+const RING := 0.42        # 두드려진 갑옷이 떠는 시간
 const BLUE := Color(0.42, 0.72, 1.0)
 const SHADE := Color(0.62, 0.69, 0.84)      # 언덕 바로 너머의 그늘
 
@@ -45,6 +46,7 @@ class Suit:
 	var clear := 1.0
 	var gone := false      # 싸우러 나갔거나 무너져 자리에 없음
 	var beat := 0.0        # 빛이 저마다 다르게 일렁이게 하는 수
+	var jolt := 0.0        # 두드려져 잘게 떠는 남은 시간
 	var tone := Color.WHITE      # 언덕의 그늘에 선 것은 조금 어둡습니다
 
 
@@ -60,7 +62,8 @@ class Rank:
 			if suit.gone:
 				continue
 			var cell: Array = Host._table[suit.kind][suit.way].body
-			draw_texture_rect_region(Host._sheet, Rect2(suit.at - position - Vector2(cell[4], cell[5]), Vector2(cell[2], cell[3])), Rect2(cell[0], cell[1], cell[2], cell[3]), Color(suit.tone, suit.clear))
+			var sway := Vector2(roundf(3.0 * sin(suit.jolt * 90.0) * suit.jolt / Host.RING), 0.0) if suit.jolt > 0.0 else Vector2.ZERO
+			draw_texture_rect_region(Host._sheet, Rect2(suit.at + sway - position - Vector2(cell[4], cell[5]), Vector2(cell[2], cell[3])), Rect2(cell[0], cell[1], cell[2], cell[3]), Color(suit.tone, suit.clear))
 
 	func shine() -> void:
 		for suit in suits:
@@ -153,8 +156,8 @@ func kindle(power: float, from := Vector2.ZERO, pace := 0.0) -> void:
 				suit.eyes = power
 
 
-## at 에서 가장 가까운(kind 를 적으면 그 종류만) 갑옷을 줄에서 빼고 그 자리를 돌려줍니다. 싸우러 걸어 나오는 갑옷이 거기서 나타납니다. 없으면 at 그대로입니다.
-func take(at: Vector2, kind := "") -> Vector2:
+## at 에서 가장 가까운(kind 를 적으면 그 종류만) 갑옷을 줄에서 빼고 [선 자리, 보는 쪽(길이 1 의 Vector2)] 을 돌려줍니다. 싸우러 걸어 나오는 갑옷이 거기서 그 모습 그대로 나타납니다. 없으면 [at, 위쪽] 입니다.
+func take(at: Vector2, kind := "") -> Array[Vector2]:
 	var best: Suit
 	var home: Rank
 	for rank in _ranks:
@@ -163,10 +166,29 @@ func take(at: Vector2, kind := "") -> Vector2:
 				best = suit
 				home = rank
 	if best == null:
-		return at
+		return [at, Vector2.UP]
 	best.gone = true
 	home.queue_redraw()
-	return best.at
+	return [best.at, Vector2.from_angle(PI * 0.5 - best.way * TAU / 8.0)]
+
+
+## 꺼낸 갑옷을 모두 제자리에 돌려놓습니다(싸움을 다시 시작할 때).
+func restore() -> void:
+	for rank in _ranks:
+		for suit in rank.suits:
+			suit.gone = false
+		rank.queue_redraw()
+
+
+## at 에서 가장 가까운 갑옷이 두드려져 잘게 떱니다.
+func rap(at: Vector2) -> void:
+	var best: Suit
+	for rank in _ranks:
+		for suit in rank.suits:
+			if not suit.gone and (best == null or suit.at.distance_squared_to(at) < best.at.distance_squared_to(at)):
+				best = suit
+	if best:
+		best.jolt = RING
 
 
 ## 벡터가 가리키는 쪽(WAYS 의 차례).
@@ -196,6 +218,9 @@ func step(dt: float) -> void:
 					suit.wait = STEP
 					suit.way = posmod(suit.way + (1 if posmod(suit.want - suit.way, 8) <= 4 else -1), 8)
 					drawn = true
+			if suit.jolt > 0.0:
+				suit.jolt = maxf(0.0, suit.jolt - dt)
+				drawn = true
 			if suit.eyes != suit.glow:
 				suit.lag -= dt
 				if suit.lag <= 0.0:

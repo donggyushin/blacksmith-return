@@ -2,7 +2,8 @@ class_name Town
 extends CanvasLayer
 ## 싸움 없이 돌아다니며 사람과 이야기하는 맵의 틀입니다(첫 마을과 여관). 맵 json 의 town 에 적힌 표대로 사람을 세우고, 말을 걸고, 장면을 틀고, 어디까지 했는지 적습니다.
 ## 새 맵은 표만 적으면 되고, 표로 적을 수 없는 일(물건 꺼내기, 문 닫기, 가게)만 scripts/world/<stage>.gd(stage.gd 를 이어받음)에 씁니다.
-## 싸움이 있는 맵(숯가마)에서는 싸움이 모두 끝난 뒤부터 움직입니다(on).
+## 싸움이 있는 맵(숯가마)에서는 싸움이 모두 끝난 뒤부터 움직입니다(on). 이야기와 싸움이 번갈아 나오는 맵(서리 싸움터)에서는, 맵 json 의 싸움의 줄에 "after": "장면의 id" 를 적습니다.
+## 그 싸움은 그 장면이 끝나자마자 시작하고, 그때까지는 이야기가 움직입니다. 그 싸움을 이긴 뒤에 나올 장면에는 아래의 won 을 적습니다.
 ##
 ## 표(town)의 칸. 없어도 되는 것은 적지 않습니다.
 ##   chapter  이야기의 이름. 끝난 것을 Passage.tale[chapter].done[맵] 에 적어, 다음 맵과 저장에서도 압니다
@@ -13,6 +14,7 @@ extends CanvasLayer
 ##   camp     야영지의 불과 천막과 짐(campsite.gd). 놓고 거두는 것은 아래의 일 camp 입니다
 ##
 ## 때: 모든 줄에 after(이것이 다 끝나야)와 until(이것이 다 끝나기 전까지)을 적을 수 있습니다. 값은 끝난 장면이나 이야기의 id 하나 또는 여럿이고, 다른 맵의 것은 "맵/id" 입니다.
+##   won 은 이 맵의 싸움을 앞에서부터 이만큼 이긴 뒤입니다(1 이면 첫 싸움을 이긴 뒤). 맵에 싸움이 그만큼 없으면 모두 이긴 뒤입니다
 ##
 ## folk 의 한 줄: id 는 Names.WHO 의 열쇠, 또는 그 뒤에 "_" 를 붙인 것("villager_well").
 ##   at [x, y], face [x, y] 보는 쪽, who 시트의 이름(없으면 id), like 시트가 아직 없을 때 대신할 시트, motion 되풀이할 동작
@@ -134,9 +136,14 @@ func _ready() -> void:
 	add_child(ledger)
 
 
-## 이 맵이 틀을 쓰고, 싸움도 모두 끝났는지.
+## 이 맵이 틀을 쓰고, 싸움도 모두 끝났거나 다음 싸움이 이야기를 기다리는 중인지.
 func on() -> bool:
-	return not _rules.is_empty() and world.fight >= world._data.fights.size()
+	return not _rules.is_empty() and (world.fight >= world._data.fights.size() or (not world.fighting and waits(world._data.fights[world.fight])))
+
+
+## 그 싸움이 앞의 장면(after)이 끝나기를 아직 기다리는지.
+func waits(bout: Dictionary) -> bool:
+	return bout.has("after") and not did(bout.after)
 
 
 # --- 준비 ---
@@ -187,6 +194,14 @@ static func sheet(row: Dictionary) -> String:
 ## 표에 id 라는 장면이나 이야기가 있는지.
 static func tells(rules: Dictionary, id: String) -> bool:
 	return (rules.get("scenes", []) + rules.get("folk", [])).any(func(row: Dictionary) -> bool: return row.id == id and row.has("talk"))
+
+
+## id 부터 해 볼 때(--from) 이미 이겨 있을 싸움의 수. 싸움이 이야기 사이에 끼어 있지 않은 맵에서는 모두입니다.
+static func beaten(rules: Dictionary, id: String, bouts: Array) -> int:
+	if not bouts.any(func(bout: Dictionary) -> bool: return bout.has("after")):
+		return bouts.size()
+	var rows: Array = (rules.get("scenes", []) + rules.get("folk", [])).filter(func(row: Dictionary) -> bool: return row.id == id and row.has("talk"))
+	return mini(rows[0].get("won", 0), bouts.size()) if not rows.is_empty() else 0
 
 
 ## 맵을 열 때 미리 읽을 시트들(ui/loading.gd).
@@ -347,7 +362,7 @@ func mark(id: String) -> void:
 
 ## 그 줄의 때가 맞는지.
 func holds(row: Dictionary) -> bool:
-	return _all_done(row.get("after", [])) and not (row.has("until") and _all_done(row.until))
+	return _all_done(row.get("after", [])) and not (row.has("until") and _all_done(row.until)) and world.fight >= mini(row.get("won", 0), world._data.fights.size())
 
 
 func _all_done(ids: Variant) -> bool:

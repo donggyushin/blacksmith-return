@@ -102,12 +102,18 @@ uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/a
 # 붉은 안개 숲의 물건, 떨어지는 잎, 물에 뜬 낙엽과 벼랑 너머의 안개 바다. 땅은 따로 그립니다(red_forest.py)
 uv run -q --no-project --with pillow --with numpy --with scipy python tools/art/forest_props.py "$north/forest/kit" "$to/props"
 uv run -q --no-project --with pillow --with numpy --with opencv-python-headless python tools/art/forest_views.py "$to"
+# 셋째 날의 몸짓(엎드리기, 활, 기도, 편지)과 불을 붙이고 만세하는 토비, 걸어 다니는 빈 갑옷과 얼음 대장
+uv run -q --no-project --with pillow --with numpy python -I tools/art/frost_sheets.py
+uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/cheer_sheet.py
+uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python -I tools/art/armour_sheets.py
 # 서리 싸움터의 물건, 들판에 줄지어 선 갑옷, 벼랑 너머의 지평선. 땅은 따로 그립니다(frost_field.py)
 uv run -q --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python tools/art/frost_props.py "$north/frost/kit:$north/forest/kit" "$to/props"
 mkdir -p "$to/host"
 uv run -q --no-project --with pillow --with numpy python tools/art/host_sheet.py "$north/frost/still" "$to/host"
 uv run -q --no-project --with pillow --with numpy --with scipy python tools/art/frost_views.py "$north/frost" "$to"
 uv run -q --no-project --with pillow --with numpy --with scipy python -I tools/art/tale_props.py
+# 거미줄에 감겨 매달린 고블린과 감자 자루. 고치와 새총 고블린과 자루의 그림을 엮으므로 셋보다 뒤입니다
+uv run -q --no-project --with pillow --with numpy python tools/art/goblin_pods.py "$to"
 cp "$north/evening/codex/table.png" "$to/ending/cut_table.png"
 cuts="$art/round-2026-12-22-memory-cuts"
 cp "$cuts/fix/5_smile.png" "$to/ending/cut_smile.png"
