@@ -198,11 +198,11 @@ func _flint(run: int) -> bool:
 		if strike == CLICKS[0] and not await town.wait(0.85, run, true):
 			return false
 	hold_frame("priest", "flint", 7)
-	town.camp.turn({"gear": ["ring", "pack"], "fire": [0.14, 0.25]})      # 작은 불씨가 하나 앉습니다
+	town.happen({"camp": {"fire": [0.14, 0.25]}}, run)      # 작은 불씨가 하나 앉습니다
 	if not await town.wait(1.15, run, true):
 		return false
 	Sound.play("fire_rush", -5.0, 0.0)
-	town.camp.turn({"gear": ["ring", "pack"], "fire": [1.25, 0.14]})
+	town.happen({"camp": {"fire": [1.25, 0.14]}}, run)
 	later(town.camp).tween_callback(town.camp.burn.bind(0.85, 1.6)).set_delay(0.35)
 	for i in 26:
 		world.ember(town.camp.position + Vector2(randf_range(-24, 24), randf_range(-26, 0)), Vector2(randf_range(-120, 120), randf_range(-300, -60)))
