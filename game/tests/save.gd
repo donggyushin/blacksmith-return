@@ -807,9 +807,10 @@ func _vigil() -> void:
 		if world.dialog.open and world.dialog.full() and not world.dialog.passed:
 			world.dialog.press()
 	world.barricade.burn_down()
-	for id: String in ["anyone", "yard"]:
+	world.hero.position = Vector2(3500, 2880)
+	world.coach.did("roll")      # 여기까지 온 사람은 이미 본 안내입니다
+	for id: String in ["anyone", "yard", "bow"]:      # 추운 손님의 장면부터 봅니다
 		world.town.mark(id)
-	world.hero.position = Vector2(3500, 3090)
 	var bouts: Array = world._data.fights
 	for i in bouts.size():
 		await _until(func() -> bool:
