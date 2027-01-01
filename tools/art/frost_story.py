@@ -348,6 +348,8 @@ TOWN = {
         {"id": "sunrise", "open": True, "won": 5, "after": "gap3", "start": by(150, 66), "talk": SUNRISE},
         {"id": "leave", "open": True, "won": 5, "after": "sunrise", "start": by(118, -92), "talk": LEAVE},
     ],
+    # 마당으로 가지 않고 예배당의 서쪽으로 돌아가면, 문이 닫힌 북쪽 끝까지 아무 말 없이 걷게 됩니다. 지음
+    "bounds": [{"in": [0, 2880, 7000, 5600], "until": "yard", "say": [["reed", "해 떨어지겠다. 바람 막을 벽부터 찾자."], ["elf", "저쪽에 벽이 보여요."]]}],
     "states": [
         {"dark": [1, 0], "after": "yard", "until": "bow"},
         {**DINNER, "bare": True, "after": "bow", "until": "guest"},
