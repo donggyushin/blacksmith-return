@@ -122,20 +122,19 @@ func throw_at(aim: Vector2, big_: bool, lob := false) -> void:
 	hands -= 1
 	tally.thrown += 1
 	who.facing = (aim - who.position).normalized()
-	field.launch(self, who.position + Rules.screen(Rules.ground(who.facing).normalized() * 16.0), aim, big, lob, who.position + _hand_at("heave" if big else "throw"))
+	field.launch(self, who.position + Rules.screen(Rules.ground(who.facing).normalized() * 16.0), aim, big, lob, who.position + hand(sheet_name(), "heave" if big else "throw", who.facing))
 	enter("toss")
 	Sound.play("snow_throw", -5.0 if big else -7.0, 0.1)
 
 
-## 공이 손을 떠나는 자리. 발에서 잰 것입니다.
-func _hand_at(motion: String) -> Vector2:
-	var name_ := sheet_name()
-	if not _hands.has(name_):
-		_hands[name_] = JSON.parse_string(FileAccess.get_file_as_string("res://assets/characters/%s/hand.json" % name_))
-	var table: Dictionary = _hands[name_]
+## 공이 손을 떠나는 자리. 발에서 잰 것입니다. sheet 는 인물 폴더의 이름(hero_bare, reed …), motion 은 throw 나 heave 입니다. 장면에서도 씁니다.
+static func hand(sheet: String, motion: String, facing: Vector2) -> Vector2:
+	if not _hands.has(sheet):
+		_hands[sheet] = JSON.parse_string(FileAccess.get_file_as_string("res://assets/characters/%s/hand.json" % sheet))
+	var table: Dictionary = _hands[sheet]
 	if not table.has(motion):
 		return Vector2(0, -Rules.SNOW.low)
-	var way: String = Figure.ROWS_ALL[posmod(2 - roundi(Rules.ground(who.facing).angle() / (PI / 4.0)), 8)]
+	var way: String = Figure.ROWS_ALL[posmod(2 - roundi(Rules.ground(facing).angle() / (PI / 4.0)), 8)]
 	return Vector2(table[motion][way][0], table[motion][way][1])
 
 

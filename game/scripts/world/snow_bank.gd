@@ -44,18 +44,22 @@ func tall() -> float:
 	return TALL * (0.72 + 0.28 * hp / HP)
 
 
-## 사람이 둔덕 속으로 들어오지 않게 밀어냅니다.
+## 사람이 둔덕 속으로 들어오지 않게 밀어냅니다. 타원의 가장자리에서 바깥쪽으로 밀어서, 넓은 앞뒤에서는 거의 멈추고 양 끝에서는 옆으로 미끄러져 돌아갑니다.
 func push_out(at: Vector2, body: float) -> Vector2:
 	if not standing():
 		return at
 	var gap := Rules.ground(at - position)
 	var need := Vector2(half + body, DEEP + body)
-	if (gap / need).length() >= 1.0:
+	var near := gap / need
+	if near.length() >= 1.0:
 		return at
-	# 가로로 넓은 타원이라, 앞뒤로 밀어내는 쪽이 대개 가깝습니다
-	var edge := need.y * sqrt(maxf(0.0, 1.0 - pow(clampf(gap.x / need.x, -1.0, 1.0), 2.0)))
-	gap.y = edge * (1.0 if gap.y >= 0.0 else -1.0)
-	return position + Rules.screen(gap)
+	var out := (near / need).normalized()
+	if out == Vector2.ZERO:
+		out = Vector2.DOWN
+	# |(gap + out * far) / need| = 1 이 되는 far
+	var way := out / need
+	var far := (-near.dot(way) + sqrt(pow(near.dot(way), 2.0) + way.length_squared() * (1.0 - near.length_squared()))) / way.length_squared()
+	return position + Rules.screen(gap + out * far)
 
 
 ## 눈뭉치가 from 에서 to 로(화면의 자리) 높이 high 로 지나가다 이 둔덕에 부딪히는지.
