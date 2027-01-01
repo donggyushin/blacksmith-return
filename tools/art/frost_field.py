@@ -279,15 +279,15 @@ def turf(land, at, spots, sy, x):
     return np.where((at(land.leaf) + 0.35 * ragged > 0.5)[..., None], leaves, image)
 
 
-def dirt(land, at, spots, sy, x):
-    """얼어붙은 흙길. 군대의 수레가 지나간 바퀴 자국 두 줄이 길을 따라 그대로 얼어 있습니다."""
+def dirt(land, at, spots, sy, x, dry=False):
+    """얼어붙은 흙길. 군대의 수레가 지나간 바퀴 자국 두 줄이 길을 따라 그대로 얼어 있습니다. dry 는 웅덩이가 고이지 않는 자리입니다(첫눈 언덕의 바위 지붕 밑)."""
     earth = calm(journey_ground.scatter("t_path", sy, x, 50), MUD, 0.60, 0.35)
     road = at(land.road) + 3.0 * spots(40, 71) + 1.2 * spots(9, 72)
     rut = (np.abs(road - 62) < 7) & (spots(130, 73) > -1.1)      # 길의 한가운데에서 40px 쯤 떨어진 두 줄
     lip = (np.abs(road - 62) < 10) & ~rut & (spots(130, 73) > -1.1)
     image = np.where(rut[..., None], earth * np.array([0.74, 0.76, 0.84], np.float32), earth)
     image = np.where(lip[..., None], image * 0.55 + np.array([226, 234, 246], np.float32) * 0.45, image)
-    ice = spots(58, 74) + 0.4 * spots(17, 75) + 0.15 * spots(5, 76)      # 얼어붙은 웅덩이
+    ice = np.where(dry, -9, spots(58, 74) + 0.4 * spots(17, 75) + 0.15 * spots(5, 76))      # 얼어붙은 웅덩이
     glass = np.array([176, 200, 222], np.float32) + 26 * np.clip(spots(16, 77), -1, 1.4)[..., None]
     image = np.where((ice > 1.75)[..., None], glass, image)
     return np.where(((ice > 1.62) & (ice <= 1.75))[..., None], image * 0.4 + np.array([232, 240, 250], np.float32) * 0.6, image)
