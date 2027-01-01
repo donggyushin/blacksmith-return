@@ -61,7 +61,7 @@ def flat(points):
 
 
 # --- 배치 --------------------------------------------------------------------
-# 자리: (x, 화면 y, 가로 반지름, 세로 반지름)
+# 자리: (x, 화면 y, 가로 반지름, 세로 반지름). 하나라도 고치면 흩뿌리는 나무와 바위가 온 맵에서 모두 새로 놓입니다(걸을 자리의 테두리를 따라 운을 뽑기 때문). 물건 하나 때문이라면 여기 말고 LANDMARKS 를 고칩니다
 LOWER = {
     "start": (1000, 5430, 440, 170), "mouth": (1380, 5250, 460, 220), "slope_a": (1950, 5040, 640, 330), "slope_b": (2560, 4800, 780, 420), "slope_c": (3160, 4580, 620, 350),
     "one_w": (4250, 4400, 800, 740), "one_e": (5010, 4400, 800, 740), "flowers_in": (5950, 4560, 340, 150), "flowers": (6350, 4480, 360, 220),
@@ -119,6 +119,13 @@ SNOWFIGHT = [
 PITCHES = [one["field"] for one in SNOWFIGHT]
 GIANT = SNOWFIGHT[2]["giant"]
 
+# 들꽃의 자리: 바람이 바위를 돌아가느라 눈을 놓고 가지 못해, 여름의 들꽃이 그대로 피어 있습니다. (x, 화면 y, 가로 반지름, 세로 반지름)과 꽃
+PATCH = (6440, 4490, 215, 84)
+SUMMER = [("flower_white_a", 6234, 4472, False), ("flower_yellow_a", 6268, 4498, False), ("flower_white_a", 6302, 4468, True), ("flower_yellow_a", 6300, 4548, True),
+          ("flower_lavender_a", 6392, 4458, False), ("flower_lavender_b", 6436, 4480, False), ("flower_lavender_a", 6362, 4502, True), ("flower_blue_b", 6478, 4450, True),
+          ("flower_pink_a", 6548, 4464, False), ("flower_pink_b", 6590, 4488, False), ("flower_white_a", 6606, 4532, False), ("flower_pink_b", 6522, 4512, True),
+          ("flower_blue_a", 6402, 4572, False), ("flower_blue_b", 6446, 4556, False), ("flower_yellow_a", 6484, 4588, False)]
+
 LANDMARKS = [
     ("giant_snow", *GIANT, False), ("snow_shelter", 1900, 1150, False),
     # 첫째 판의 눈밭: 북쪽에 반쯤 묻힌 울타리와 바위, 북동쪽 구석에 건초 수레
@@ -126,8 +133,11 @@ LANDMARKS = [
     ("snow_hay", 5330, 4000, False), ("snow_fence_c", 5640, 4210, False), ("snow_bush_a", 5600, 3900, True), ("snow_pine_a", 3640, 3960, False), ("snow_pine_b", 3470, 4130, False), ("snow_pine_a", 5780, 4010, True), ("snow_pine_b", 5900, 4240, False),
     ("snow_bush_b", 3690, 4050, False), ("snow_pine_c", 3800, 5110, False), ("snow_bush_b", 4040, 5090, True), ("snow_bush_a", 4560, 5130, False), ("snow_rock_b", 4820, 5120, False), ("snow_pine_c", 5180, 5150, True), ("snow_bush_b", 5400, 5090, False), ("snow_pine_b", 5770, 5150, False),
     ("snow_bloom_a", 3900, 3990, False), ("snow_bloom_a", 4560, 3930, False), ("snow_bloom_b", 5530, 4330, False), ("snow_bloom_a", 3850, 4880, False), ("snow_bloom_d", 5130, 4950, False),
-    # 비탈의 볼록한 자리(파 보면 그루터기, 바위, 묻힌 양동이)
-    ("snow_mound_a", 2190, 4900, False), ("snow_mound_b", 2730, 4980, False), ("snow_mound_a", 3130, 4500, True),
+    # 어귀에서 첫 눈밭까지의 볼록한 자리 일곱. 이야기가 모두 파 볼 수 있게 하므로(first_snow_story.py), 자리를 옮기면 그쪽도 함께 고칩니다. 파 볼 수 없는 둔덕이 있으면 헷갈리니 다른 데에는 두지 않습니다
+    ("snow_mound_a", 2190, 4900, False), ("snow_mound_b", 2195, 5108, False), ("snow_mound_b", 2730, 4980, False), ("snow_mound_b", 3097, 4363, False), ("snow_mound_a", 3130, 4500, True),
+    ("snow_mound_b", 3449, 4660, False), ("snow_mound_b", 3870, 4981, False),
+    # 눈밭의 동쪽: 들꽃을 눈에서 지켜 준 바위. 숲의 구석: 누가 먼저 만들어 둔 작은 눈사람. 눈밭에서는 하얀 것이 눈에 띄지 않아, 큰 나무의 밑동에 기대어 둡니다
+    ("snow_rock_a", 6330, 4412, False), *SUMMER, ("snow_pine_a", 5980, 2936, False), ("snow_doll", 5986, 2970, False),
     # 허물어진 양 우리
     ("snow_fold_a", 2400, 2950, False), ("snow_fold_b", 2740, 2985, True), ("snow_fold_c", 2230, 3300, False), ("snow_fold_b", 2560, 3420, False),
 ] + [(name, x, y, k % 2 == 1) for k, (x, y, name) in enumerate(SNOWFIGHT[1]["trees"])]
@@ -163,19 +173,33 @@ def ROUGH(land):
     return 0.36 + 0.50 * smooth(land.V - rim[None, :], 120, 460)
 
 
-# 눈이 닿지 않은 마른 자리: (x, 화면 y, 가로 반지름, 세로 반지름). 야영지의 바위 지붕 밑, 큰 나무의 뿌리 둘레
-SHELTERED = [(2190, 1098, 330, 86), (GIANT[0] + 6, GIANT[1] - 8, 262, 66)]
+# 눈이 닿지 않은 마른 자리: (x, 화면 y, 가로 반지름, 세로 반지름). 야영지의 바위 지붕 밑, 큰 나무의 뿌리 둘레, 들꽃의 자리
+SHELTERED = [(2190, 1098, 330, 86), (GIANT[0] + 6, GIANT[1] - 8, 262, 66), PATCH]
+
+
+def bare(X, V, a, b, rx, ry):
+    """땅의 자리 (a, b) 둘레에 눈이 닿지 않은 정도. 0.2 쯤부터 맨땅이 보입니다."""
+    return 1.22 - np.hypot((X - a) / rx, (V - b) / ry) + 0.16 * journey_ground.noise(X, V * 1.5, 90, 154) + 0.07 * journey_ground.noise(X, V * 1.5, 26, 155)
+
+
+def specks(a, b, rx, ry):
+    """본디 자리에서 떨어져 나온 작은 맨땅. 눈밭에 뚫린 구멍처럼 보이므로 메웁니다. 4px 마다 하나, 참이면 메울 자리입니다."""
+    Y, X = np.mgrid[int(b - 2 * ry):int(b + 2 * ry):4, int(a - 2 * rx):int(a + 2 * rx):4].astype(np.float32)
+    part, _ = ndimage.label(bare(X, Y, a, b, rx, ry) > 0.15)
+    nearest = ndimage.distance_transform_edt(part == 0, return_distances=False, return_indices=True)
+    return part[tuple(nearest)] != np.bincount(part[part > 0]).argmax()
 
 
 def sunny(land):
     """햇살의 얼룩은 지지 않습니다. 눈이 쌓인 정도(land.snow)와 너울(land.relief)을 여기서 정해 둡니다."""
     land.snow = snowy(land.X, land.V - np.maximum(land.L, 0)).astype(np.float32)
     for a, b, rx, ry in SHELTERED:
-        up = float(brow(a))
+        up = lift(a, b) if b > ledge(a) else float(brow(a))
         box = (slice(max(int((b + up - 2 * ry) / land.q), 0), int((b + up + 2 * ry) / land.q)), slice(max(int((a - 2 * rx) / land.q), 0), int((a + 2 * rx) / land.q)))
         X, V = land.X[box], land.V[box]
-        near = 1.22 - np.hypot((X - a) / rx, (V - b - up) / ry) + 0.16 * journey_ground.noise(X, V * 1.5, 90, 154) + 0.07 * journey_ground.noise(X, V * 1.5, 26, 155)
-        land.snow[box] -= 2.6 * smooth(near, 0, 0.42)
+        fill = specks(a, b + up, rx, ry)
+        fill = fill[np.clip((V - int(b + up - 2 * ry)) / 4, 0, fill.shape[0] - 1).astype(int), np.clip((X - int(a - 2 * rx)) / 4, 0, fill.shape[1] - 1).astype(int)]
+        land.snow[box] -= 2.6 * smooth(np.where(fill, 0, bare(X, V, a, b + up, rx, ry)), 0, 0.42)
     land.leaf = np.zeros(land.X.shape, np.float32)
     land.bank = land.along([(x, y + up) for x, y, up in CLIMB])[0] < 640      # 비탈의 옆은 바위가 드러나지 않는 눈 둔치입니다
     if land.q == 1:
@@ -209,14 +233,14 @@ GROWTH = [
     (["snow_pine_a", "snow_pine_b"], 400, 0.48, 300, 0.02, "slope"), (["snow_pine_b", "snow_pine_c"], 300, 0.36, 240, 0.03, "slope"), (["snow_pine_b", "snow_pine_c", "snow_pine_c"], 340, 0.42, 260, 0.02, "top"),
     (["rime_b", "rime_c", "snow_pine_c", "rime_c"], 250, 0.62, 130, 0.04, "mouth"), (["rock_frost_b", "rock_frost_c"], 420, 0.45, 80, 0.3, "mouth"), (["grass_frost_a", "grass_frost_b", "grass_frost_c", "grass_frost_d"], 150, 0.50, 20, 1, "mouth"),
     (["snow_rock_a", "snow_rock_b", "snow_rock_b"], 560, 0.45, 110, 0.25, "slope wood top"), (["snow_bush_a", "snow_bush_b", "snow_bush_b"], 330, 0.45, 90, 0.25, "slope wood top"),
-    (["snow_rock_c", "snow_bush_c", "snow_mound_b"], 290, 0.42, 60, 1, "slope wood top"), (["snow_bloom_a", "snow_bloom_b", "snow_bloom_c", "snow_bloom_d"], 230, 0.34, 20, 1, "slope mouth"),
+    (["snow_rock_c", "snow_bush_c", "snow_bloom_b"], 290, 0.42, 60, 1, "slope wood top"), (["snow_bloom_a", "snow_bloom_b", "snow_bloom_c", "snow_bloom_d"], 230, 0.34, 20, 1, "slope mouth"),
 ]
-HEDGE = [(["snow_bush_b", "snow_bush_c", "snow_rock_c", "snow_mound_a", "snow_bloom_a", "snow_rock_b", "snow_bush_c"], 170, 0.55, 0.5)]
+HEDGE = [(["snow_bush_b", "snow_bush_c", "snow_rock_c", "snow_bloom_c", "snow_bloom_a", "snow_rock_b", "snow_bush_c"], 170, 0.55, 0.5)]
 SEAL = True
 
 
 def bloom(walk):
-    """들꽃은 GROWTH 의 것만 핍니다."""
+    """여름의 들꽃은 눈이 닿지 않은 자리에만 피어 있어 손으로 심습니다(SUMMER). 눈을 뚫고 핀 것은 GROWTH 가 놓습니다."""
     return np.zeros(walk.shape, np.float32)
 
 
@@ -330,6 +354,31 @@ GAZE = [[2380, 4560, 560, 420, -330, 150, 0.9],       # 하얀 비탈의 위: �
         [2780, 700, 860, 420, 0, -230, 0.9],          # 빈터에서 야영지로 가는 벼랑
         [1760, 690, 1000, 170, 0, -350, 0.9],         # 야영지 뒤의 벼랑 끝: 비탈의 작은 빈터까지 보입니다. 밤에 혼자 켜지는 불의 자리입니다
         [1480, 860, 1300, 230, 40, -210, 0.9]]        # 야영지
+# 살펴볼 자리: 곁길마다 하나씩(칸은 scripts/world/town.gd 의 looks). 이야기의 표(first_snow_story.py)가 town 에 넣습니다. 말은 모두 지은 것(초안)입니다.
+# 말을 시작할 때 저마다 비켜서서(go) 살펴보는 것을 가리지 않습니다
+LOOKS = [
+    {"id": "flowers_look", "at": [PATCH[0], PATCH[1] - 10], "do": "들꽃 살펴보기", "talk": [
+        ["hero", "여기만 눈이 없어요! 꽃도 그대로고요.", {"go": {"hero": [6346, 4512, 1, 0], "elf": [6568, 4546, -1, 0], "priest": [6446, 4640, 0, -1], "reed": [6240, 4604, 1, -0.4]}, "view": [6430, 4490, 1.25, 1.4]}],
+        ["elf", "바람이 바위를 돌아가느라, 여기에는 눈을 못 놓고 갔나 봐요.", "", [-1, -0.5]],
+        ["priest", "달력으로는 아직 여름이니까요. 여기는 여름 편입니다."],
+        ["reed", "이쪽이 이겼으면 좋겠네.", "", [1, 0]]], "again": [["hero", "잘 있어. 꼭 이겨야 해!"]]},
+    {"id": "doll_look", "at": [5986, 3000], "up": 128, "do": "눈사람 살펴보기", "glint": True, "talk": [
+        {"go": {"elf": [6058, 3062, -1, -0.7], "hero": [5908, 3070, 1, -0.7], "priest": [5832, 3120, 1, -0.6], "reed": [6122, 3134, -1, -0.5]}, "view": [5982, 2990, 1.3, 1.4], "still": True},
+        ["elf", "안녕하세요.", "", [-1, -0.8]],
+        ["hero", "에일라 님, 눈사람이에요.", "", "elf"],
+        ["elf", "알아요. 그래도 우리보다 먼저 와 있었잖아요.", "", "hero"],
+        ["priest", "누가 만들었을까요? 우리 것 말고는 발자국이 하나도 없습니다."],
+        ["reed", "눈이 덮었겠지. 어젯밤에 누가 놀다 갔나 보네."],
+        ["hero", "그럼 여기서 논 사람, 우리가 처음이 아니구나!", "", "reed"]], "again": [["hero", "너도 한 판 할래?"]]},
+    {"id": "spring_look", "at": [830, 3160], "do": "샘 들여다보기", "talk": [
+        ["hero", "가장자리는 얼었는데, 가운데는 안 얼었어요.", {"go": {"hero": [838, 3218, 0, -1], "priest": [968, 3256, -1, 0.5], "elf": [742, 3300, 1, -0.5], "reed": [1058, 3330, -1, -0.4]}, "view": [880, 3220, 1.25, 1.4]}, [0, -1]],
+        ["priest", "누가 물을 마시고 간 모양입니다. 여기 발자국이 있어요.", "", [-1, 0.6]],
+        ["hero", "토끼예요! 토끼는 뒷발이 앞에 찍히거든요."],
+        ["reed", "그럼 오늘 저녁은 토끼인가."],
+        ["elf", "안 돼요."],
+        ["priest", "안 됩니다!"],
+        ["reed", "……농담이야. 다들 눈뭉치부터 내려놔."]], "again": [["hero", "토끼야, 얼음 조심해."]]},
+]
 BREEZE = [{"kind": "snow", "in": [0, 0, W, H], "much": {"white": 0.80, "clear": 0.08, "pines": 0.34, "honey": 0.05}}]
 DATA = {"hours": HOURS, "vista": VISTA, "gaze": GAZE, "breeze": BREEZE, "tracks": "first_snow_deep.png", "breath": True, "exits": EXITS, "music": ["midvinter", -12.0, 8.0], "start": [1000, 5480], "face": [0, -1], "great": True, "party": ["reed", "elf", "priest"], "fights": [], "items": [], "camps": CAMPS, "route": ROUTE, "snowfight": SNOWFIGHT}
 

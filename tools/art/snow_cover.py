@@ -135,7 +135,13 @@ def cover(land, image, rows, spots, shade):
     down = np.maximum(see.ledge[rows] - see.lift[rows], 0)
     lap = np.clip(19 + 9 * noise(x, np.zeros_like(x), 48, 120) + 5 * noise(x, np.zeros_like(x), 15, 121), 7, 44) * np.where(see.ledge[rows] - see.foot[rows] < 46, 0.5, 1.0)
     full = wall & ~see.side[rows] & (here > 0.5)
+    left, right = (np.roll(np.where(wall, see.ledge[rows], np.nan), k, 1) for k in (4, -4))      # 네 점 왼쪽과 오른쪽의 벽의 위 끝
+    lean = full & (down < lap + 9) & (np.fmax(np.abs(see.ledge[rows] - left), np.abs(right - see.ledge[rows])) > 36)
+    full &= ~lean
     roll = np.clip(down / np.maximum(lap, 1), 0, 2)
     image = np.where((full & (roll < 1))[..., None], tint(0.86 - 0.52 * roll ** 2 - 0.25 * np.clip(shade, 0, 1)), image)
     image = np.where((full & (roll >= 1) & (down < lap + 9))[..., None], image * np.array([0.62, 0.64, 0.80], np.float32), image)
+    # 벽의 모서리가 거의 곧추서서 위 끝이 몇 점 사이에 뚝 떨어지는 데에는 눈이 얹힐 턱이 없습니다. 흰 띠가 내려오지 않게, 벽이 높은 쪽의 옆 그림을 이어 붙입니다
+    beside = np.where((np.nan_to_num(left, nan=-1e9) >= np.nan_to_num(right, nan=-1e9))[..., None], np.roll(image, 14, 1), np.roll(image, -14, 1))
+    image = np.where(lean[..., None], beside, image)
     return np.minimum(image, BEST)

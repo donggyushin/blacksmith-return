@@ -37,6 +37,8 @@ NEW = {
     # 버려진 양 우리와 건초 수레
     "snow_fold_a": {"size": (360, 125), "up": 14, "block": box(-172, 172, -28, 8)}, "snow_fold_b": {"size": (220, 115), "up": 14, "block": box(-104, 104, -28, 8)}, "snow_fold_c": {"size": (95, 320), "up": 12, "block": box(-40, 40, -288, 6)},
     "snow_hay": {"size": (300, 220), "up": 30, "block": box(-124, 128, -48, 14)},
+    # 숲의 구석에 누가 먼저 만들어 둔 작은 눈사람
+    "snow_doll": {"size": (64, 84), "foot": (32, 80), "radius": 20},
     # 갈림길: 눈을 산더미처럼 인 나무와 눈을 쏟은 뒤의 같은 나무, 쏟아진 눈더미, 이정표. 벼랑 위의 바위
     "giant_snow": {"size": (1040, 1120), "foot": (524, 1050), "radius": 170}, "giant_green": {"size": (1040, 1120), "foot": (524, 1050), "radius": 170}, "giant_heap": {"size": (1100, 360), "foot": (550, 300), "radius": 0},
     "signpost_stone": {"size": (150, 230), "foot": (75, 210), "radius": 44},
