@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://b1fw0i7aachwn"
+path="res://.godot/imported/throw.png-ed891c947bb4d915351722f8c0d27538.res"
+
+[deps]
+
+source_file="res://assets/characters/hero_bare/throw.png"
+dest_files=["res://.godot/imported/throw.png-ed891c947bb4d915351722f8c0d27538.res"]
+
+[params]
+

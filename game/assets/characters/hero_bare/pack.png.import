@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://vo5h6pq1hs7t"
+path="res://.godot/imported/pack.png-e480428010979ade5e3e9b5d121c8d5e.res"
+
+[deps]
+
+source_file="res://assets/characters/hero_bare/pack.png"
+dest_files=["res://.godot/imported/pack.png-e480428010979ade5e3e9b5d121c8d5e.res"]
+
+[params]
+
