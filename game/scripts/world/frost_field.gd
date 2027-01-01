@@ -15,7 +15,7 @@ const BESIDE := Vector2(40, 8)         # 엎드린 모루의 곁에 대검이 �
 const SHEETS := {"drop": ["priest/prone", "hero_bare/prone", "elf/prone", "reed/prone"], "knock": ["reed/knock"], "hush_flint": ["priest/flint"], "cheer": ["priest/cheer"],
 	"bow": ["hero_bare/bow"], "shoot": ["armour_spear/refit"], "refit": ["armour_spear/walk_askew"], "pass": ["armour_spear/warm"], "warm": ["armour_spear/puzzled"], "aghast": ["priest/sorry"],
 	"bar": ["hero_great/overhead", "hero_great/slam"], "kindle": ["armour_shield/walk", "armour_spear/walk"],
-	"stoke": ["priest/toss", "armour_chief/walk"], "palm": ["priest/letter", "priest/pray", "hero_bare/pray", "elf/pray"],
+	"stoke": ["priest/toss"], "palm": ["priest/letter", "priest/pray", "hero_bare/pray", "elf/pray"], "breach": ["armour_chief/walk"],
 	"rummage": ["priest/sorry", "priest/umbrella", "priest/letters", "reed/umbrella", "reed/letters"],
 	"beaten": ["armour_chief/kneel", "armour_chief/warm", "armour_shield/warm", "armour_spear/warm"], "song": ["armour_chief/crumble", "armour_shield/crumble", "armour_spear/crumble"], "settled": ["priest/letter", "priest/wipe"]}
 

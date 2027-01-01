@@ -262,6 +262,11 @@ func _host() -> void:
 	if host.lit < 0.9:
 		end("FAIL 푸른빛이 켜지지 않음 %.2f" % host.lit)
 		return
+	if not await wait_for("갑옷이 다 멎음", func() -> bool: return not host._ranks.any(func(rank: Host.Rank) -> bool: return rank.busy), 4.0):      # 다 멎은 줄은 걸음마다 살피지 않습니다
+		return
+	if host._ranks.any(func(rank: Host.Rank) -> bool: return rank.suits.any(func(suit: Host.Suit) -> bool: return suit.way != suit.want or suit.eyes != 1.0)):
+		end("FAIL 돌아서거나 눈이 켜지다 만 갑옷이 있음")
+		return
 	host.restore()
 	if host.count() != many:
 		end("FAIL 꺼낸 갑옷이 돌아오지 않음 %d/%d" % [host.count(), many])

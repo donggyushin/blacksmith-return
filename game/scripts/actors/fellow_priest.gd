@@ -40,6 +40,10 @@ func _lines(key: String) -> Array:
 	return CRIES[key]
 
 
+func motions() -> Array:
+	return super() + ["toss", "bless", "panic"]
+
+
 func _plan(dt: float) -> Array:
 	_again -= dt
 	_scared -= dt

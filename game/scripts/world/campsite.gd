@@ -74,8 +74,8 @@ func turn(what: Dictionary) -> void:
 	for group: String in what.gear:
 		if not _out.has(group):
 			_out[group] = _gear[group].map(_lay)
-	_world._patched = false      # 물건이 바뀌었으니, 몸이 부딪히는 자리와 길 찾기의 칸을 다시 만듭니다
-	_world._grid = null
+	_world._patched = false      # 물건이 바뀌었으니, 몸이 부딪히는 자리와 길 찾기의 칸을 다시 살핍니다
+	_world.refit()
 
 
 func _lay(row: Array) -> Prop:

@@ -177,6 +177,8 @@ const CAUGHT := 3.2        # 잡힌 뒤 이만큼 지나면 어귀에서 다시 
 var _excused := 0
 ## 걸을 자리를 칸으로 나눈 것. 앞장서던 동행이 제 길을 벗어났을 때 돌아갈 길을 찾습니다(way_to).
 var _grid: AStarGrid2D
+var _barred := {}         # 그 칸을 만들 때 길을 막고 있던 것(_barring)
+var _shifted := false     # 그 뒤로 물건이 달라졌는지(refit)
 const CELL := 20
 const SWORD_PROP := "den_greatsword"
 var _hot_lamps: Array[Node2D] = []      # 바닥의 대검이 내는 빛
@@ -702,8 +704,8 @@ func begin(index: int, going_on := false) -> void:
 	cinema.stop()
 	speech.clear()
 	hud.title("", 0.0)
-	if (excuses() > 0 or party.on() or foes.any(func(f: Bandit) -> bool: return f.roams())) and _grid == null:      # 들키거나 쫓는 순간에 화면이 멈칫하지 않게 미리 만들어 둡니다
-		_make_grid()
+	if excuses() > 0 or party.on() or foes.any(func(f: Bandit) -> bool: return f.roams()):      # 들키거나 쫓는 순간에 화면이 멈칫하지 않게 미리 만들어 둡니다
+		_chart()
 
 
 ## 앞의 싸움들에서 항복한 적을, 처음 섰던 자리에 앉혀 둡니다. 쓰러져 다시 하거나 껐다 켰을 때입니다.
@@ -1568,8 +1570,7 @@ func beside_hero(foe: Bandit) -> Vector2:
 
 ## 두 자리 사이에 벽도 물건도 없는지. 길을 찾는 칸으로 보아, 물건이 많은 바깥의 맵에서도 가볍습니다.
 func free_line(from: Vector2, to: Vector2) -> bool:
-	if _grid == null:
-		_make_grid()
+	_chart()
 	var steps := maxi(int(from.distance_to(to) / (CELL * 0.5)), 1)
 	for i in steps + 1:
 		var cell := Vector2i(from.lerp(to, float(i) / steps) / CELL)
@@ -1582,8 +1583,7 @@ func free_line(from: Vector2, to: Vector2) -> bool:
 func walk_way(from: Vector2, way: Vector2, reach: float) -> float:
 	if _walk == null:
 		return reach
-	if _grid == null:
-		_make_grid()
+	_chart()
 	var d := float(CELL)
 	while d < reach:
 		var cell := Vector2i((from + way * d) / CELL)
@@ -1595,8 +1595,7 @@ func walk_way(from: Vector2, way: Vector2, reach: float) -> float:
 
 ## from 에서 to 까지 벽과 물건과 보초를 돌아가는 길. 마지막 점은 to 입니다. shun 을 주면 그 둘레 room(바닥에서 잰 거리)도 되도록 돌아갑니다.
 func way_to(from: Vector2, to: Vector2, shun := Vector2.INF, room := 0.0) -> Array[Vector2]:
-	if _grid == null:
-		_make_grid()
+	_chart()
 	var out: Array[Vector2] = []
 	var heavy: Array[Vector2i] = []
 	if shun != Vector2.INF:
@@ -1615,7 +1614,47 @@ func way_to(from: Vector2, to: Vector2, shun := Vector2.INF, room := 0.0) -> Arr
 	return out
 
 
+## 물건이 놓이거나 없어졌다고 알립니다. 다음에 길을 찾기 앞서, 달라진 물건의 둘레만 다시 살핍니다.
+## 칸을 버려(_grid = null) 온 맵을 다시 만들게 해도 결과는 같습니다. 그러나 넓은 맵에서는 그 한 장이 11~20ms 길어져, 싸움이 막 시작되거나 이긴 순간에 화면이 멈칫합니다.
+func refit() -> void:
+	_shifted = true
+
+
+## 길 찾기의 칸을 지금의 맵에 맞춰 둡니다. 칸을 쓰기 앞서 늘 부릅니다.
+func _chart() -> void:
+	if _grid == null:
+		_make_grid()
+	elif _shifted:
+		_shifted = false
+		var was := _barred
+		_barred = _barring()
+		if was[0] != _barred[0]:      # 보초가 선 자리는 온 맵을 만들 때만 막습니다
+			_make_grid()
+			return
+		for id: int in was.merged(_barred):
+			if was.get(id, Rect2()) != _barred.get(id, Rect2()):
+				for area: Rect2 in [was.get(id, Rect2()), _barred.get(id, Rect2())]:
+					if area.has_area():
+						regrid(area)
+
+
+## 지금 길을 막고 있는 것: 물건의 번호마다 그 둘레의 네모, 0 에는 보초들이 선 자리.
+func _barring() -> Dictionary:
+	var out := {0: _posted().map(func(foe: Bandit) -> Vector2: return foe.position)}
+	for prop in props:
+		if not prop.broken and prop.radius > 0.0:
+			out[prop.get_instance_id()] = Rect2(prop.position, Vector2.ZERO).grow(prop.radius + 14.0)
+	return out
+
+
+## 막힌 자리로 치는 적. 싸우며 돌아다니는 적은 막힌 자리가 아닙니다.
+func _posted() -> Array[Bandit]:
+	return foes.filter(func(foe: Bandit) -> bool: return not foe.roams() and not gives_up(foe.bout))
+
+
 func _make_grid() -> void:
+	_shifted = false
+	_barred = _barring()
 	_grid = AStarGrid2D.new()
 	_grid.region = Rect2i(Vector2i.ZERO, Vector2i(map_size / CELL))
 	_grid.cell_size = Vector2(CELL, CELL)
@@ -1623,9 +1662,8 @@ func _make_grid() -> void:
 	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	_grid.update()
 	_fill(_grid.region)
-	for foe in foes:
-		if not foe.roams() and not gives_up(foe.bout):      # 싸우며 돌아다니는 적은 막힌 자리가 아닙니다
-			_block(foe.position, 48.0, func(at: Vector2) -> bool: return Rules.span(at - foe.position) < 48.0)
+	for foe in _posted():
+		_block(foe.position, 48.0, func(at: Vector2) -> bool: return Rules.span(at - foe.position) < 48.0)
 
 
 ## cells 안의 칸을 걸을 자리대로 트거나 막습니다.
