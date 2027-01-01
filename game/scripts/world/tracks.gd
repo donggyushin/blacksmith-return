@@ -22,7 +22,7 @@ const LOUD := [-16.0, -25.0]      # 그 크기(dB): 주인공과 나머지 사�
 const HEARD := 620.0              # 주인공에게서 이보다 먼 발소리는 들리지 않습니다
 const JUMP := 220.0         # 한 번에 이보다 멀리 옮겨 갔으면 걸은 것이 아니라 장면이 옮겨 놓은 것입니다
 const DASH := 430.0         # 1초에 이보다 빠르면 뛰는 것이 아니라 구르거나 미끄러지는 것입니다
-const CRUMBS := [Color("ffffff"), Color("dfe9fa")]
+const CRUMBS := [Color("ffffff"), Color("a9bfe6"), Color("dfe9fa")]
 
 var world: Fight
 ## 저절로 살피는 사람들(주인공, 동행, 이야기 속의 사람) 말고도 발자국을 남길 사람. 그 맵에만 있는 적 따위를 더합니다.

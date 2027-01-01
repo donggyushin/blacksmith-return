@@ -14,6 +14,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).parent))
 import frost_field
@@ -340,6 +341,7 @@ def deep(out):
     see = land.view
     x, v = see.cols.astype(np.float32) * 8, see.pick.astype(np.float32) * 8
     snow = (see.at(land.snow) + snow_cover.ragged(x, v) > 0.5) & ~see.wall & ~see.open & (see.at(land.water) > 0)
+    snow = ndimage.binary_closing(np.pad(snow, 4, mode="edge"), np.ones((5, 3)))[4:-4, 4:-4]      # 비탈에 한 줄씩 생기는 빈칸을 메웁니다. 두면 비탈에서 발자국이 드문드문 빠집니다
     Image.fromarray((snow * 255).astype(np.uint8)).save(Path(out) / "first_snow_deep.png", optimize=True)
     print("눈이 쌓인 자리", round(float(snow.mean()), 3))
 
