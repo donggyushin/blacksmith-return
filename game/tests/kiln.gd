@@ -22,7 +22,8 @@ extends Node
 ##   갈 데는 until 의 장면입니다. 그 이름이 scenes 에 없으면(길에서 벌어지는 장면) 그 뒤에 처음 들어설 네모이고, until 이 없으면 나가는 문입니다. 바위 뒤 같은 구석이 있어, 스물에 하나까지는 어긋나도 됩니다.
 ##   첫눈 언덕은 수레 같은 물건으로도 일러 주므로, 그 맵의 시험(first_snow.gd 의 stuck)이 말대로 걸어 봅니다.
 ## gates: 맵의 끝으로 난 문(exits)이 있는 맵이면 어디든, 길의 가장자리에서 문 쪽으로 곧장 걸어도 그 문을 지나치지 않는지 봅니다. 문이 길보다 좁으면 그 옆으로 지나가, 열린 문을 두고 맵의 끝에 서게 됩니다. near 를 길의 너비만큼 적습니다.
-##   hints 와 gates 도 장면을 비우는 시험(edge, nook, follow)과 함께 적을 때는 그 앞에 적습니다.
+## ends: 길이 맵의 끝까지 이어지는데 나가지지 않는 데(들어온 쪽)마다, 그리로 걸으면 끝에 닿기 전에 막히고 까닭을 말하는지 봅니다. 말없이 막히면 걸을 수 있는 길과 구별되지 않습니다(tools/art/hems.py 의 ㄱ).
+##   hints 와 gates, ends 도 장면을 비우는 시험(edge, nook, follow)과 함께 적을 때는 그 앞에 적습니다. ends 는 장면과 귀띔을 비우므로 hints 와 gates 의 뒤에 적습니다.
 ## climb: 숯가마의 두 비탈을, 위와 옆을 함께 누른 채 벽을 타고 끝까지 오를 수 있는지 봅니다. 땅의 가장자리는 들쭉날쭉해서 벽에 턱이 생기면 거기 걸립니다(kiln.py 의 BLOCKS 가 다듬습니다).
 ##   그렇게 올라도 뒤에서 덮치는 장면을 지나치지 않는지도 봅니다. 싸움을 비우는 다른 시험(follow, tour)과 함께 적을 때는 맨 앞에 적습니다.
 ## tour: 숯가마(--map=kiln)의 세 층을, 싸움을 비우고 처음부터 끝까지 걸어 봅니다. --at=x,y;x,y 는 걷지 않고 그 자리들의 풍경만 찍습니다.
@@ -145,6 +146,8 @@ func _ready() -> void:
 			_alone = true
 		elif arg == "--calm":
 			_calm = true
+	if _parts.has("ends") and not _parts.has("hints") and not _parts.has("skip"):      # 들어서자마자 시작하는 장면(이튿날 아침). hints 와 skip 은 장면의 표를 봅니다
+		world._data.get("town", {}).erase("scenes")
 	if _parts.has("edge"):      # 맵이 열리면서 시작하는 장면과, 앞장서 걷는 동행
 		for part: String in ["wake", "lockup", "plan", "stroll", "lead"]:
 			world._data.erase(part)
@@ -1084,6 +1087,46 @@ func _part_gates() -> void:
 					past.append([(from + aside * side).round(), spot.round()])
 					break
 		_check("문 %s 의 옆으로 지나치지 않는다: %d줄로 걸어 %d줄이 지나침 %s" % [door.at, lanes, past.size(), past.slice(0, 3)], lanes >= 10 and past.is_empty())
+
+
+func _part_ends() -> void:
+	var town: Dictionary = world._data.get("town", {})
+	var says: Array = town.get("bounds", []).filter(func(rule: Dictionary) -> bool: return rule.has("say")).map(func(rule: Dictionary) -> String: return rule.say[0][1]) + ([world._data.barred.ask, world._data.barred.get("alone", "")] if world._data.has("barred") else [])
+	for part: String in ["scenes", "nudges"]:
+		town.erase(part)
+	world.remarks.setup([])
+	world.remarks.reset()
+	await _until(func() -> bool: return not world.passage.dark() and world.town.quiet(), 20.0)      # 맵이 열리며 하던 말이 끝난 뒤부터 봅니다
+	var start := Fight._point(world._data.start)
+	var seen := 0
+	for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		for mouth: Vector2 in _mouths(way):
+			if world._data.get("exits", []).any(func(door: Dictionary) -> bool: return mouth.distance_to(Fight._point(door.at)) < float(door.near) + 400.0):
+				continue
+			var from := start if start.distance_to(mouth) < 600.0 else world.settle(mouth - way * 420.0)
+			world.hero.position = from
+			for one: Companion in _walkers():
+				one.place(world.settle(from - way * 90.0), way)
+			await _frames(3)
+			if world.hero.position.distance_to(from) > 200.0:
+				print("-- %s 쪽 끝 %s 에는 아직 갈 수 없다(이야기가 %s 에서 막음)" % [way, mouth.round(), world.hero.position.round()])
+				continue
+			seen += 1
+			world.speech.clear()
+			world._asked = 0.0
+			world.town._asked = 0.0
+			var heard := ""
+			var close := INF
+			_move = way
+			for i in 240:
+				await _frames(1)
+				close = minf(close, (mouth - world.hero.position).dot(way))
+				for text: String in world.speech.showing():
+					heard = text if says.has(text) else heard
+			_move = Vector2.ZERO
+			_shoot("end_%d" % seen)
+			_check("%s 쪽 끝 %s 에서 %.0fpx 앞에 막히며 말한다: %s" % [way, mouth.round(), close, heard], heard != "" and close > Fight.SHORE + 12.0)
+	_check("나가지지 않는 끝이 %d곳 있다" % seen, seen > 0)
 
 
 func _part_follow() -> void:

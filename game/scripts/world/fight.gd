@@ -1179,7 +1179,7 @@ func _mind_edges(dt: float) -> void:
 			_hold_back(stay)
 
 
-## 주인공을 rule.edge([x, y, 반지름]) 밖으로 세우고 동행이 rule.ask 를 말합니다. 막았으면 true.
+## 주인공을 rule.edge([x, y, 반지름]) 밖으로 세우고 동행이 rule.ask 를 말합니다. 동행이 없으면 주인공이 rule.alone 을 속으로 말합니다. 막았으면 true.
 func _hold_back(rule: Dictionary) -> bool:
 	var edge: Array = rule.edge
 	var off := hero.position - Vector2(edge[0], edge[1])
@@ -1190,9 +1190,9 @@ func _hold_back(rule: Dictionary) -> bool:
 		hero.position = settle(Vector2(edge[0], edge[1]) + out * (edge[2] + more))
 		if hero.position.distance_to(Vector2(edge[0], edge[1])) > edge[2] - 1.0:
 			break
-	if _asked <= 0.0 and guest:
+	if _asked <= 0.0 and (guest or rule.has("alone")) and not remarks.talking():
 		_asked = 3.2
-		speech.say(guest, rule.ask, 0.01, 2.2)
+		speech.say(guest if guest else hero, rule.ask if guest else rule.alone, 0.01, 2.2)
 	return true
 
 
