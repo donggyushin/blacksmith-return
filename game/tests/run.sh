@@ -61,7 +61,7 @@ one "감자 자루를 빼앗기고, 감자를 주우며 골짜기로 가서 미�
 one "그 일곱 장면에서 쓰러지기와 도중에 처음부터 하기" "SACK OK" 60000 -- --map=red_forest --sack --part=again --both --arm=great & pids+=($!)
 one "그 일곱 장면을 넘기기, 가장자리로 걷기, 돌멩이를 쳐 내라는 귀띔, 싸우며 고치를 베기, 멀리서 이기기" "SACK OK" 60000 -- --map=red_forest --sack --part=skip,edge,stones,pods,stray --both --arm=great & pids+=($!)
 one "붉은 안개 숲의 곁길 셋" "ROAD OK" 20000 -- --map=red_forest --road --side --peace & pids+=($!)
-one "붉은 안개 숲의 귀띔이 맞는 쪽을 가리키고, 문 옆으로 지나치지 않고, 갇히는 구석이 없고, 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=red_forest --kiln --part=hints,gates,edge,nook,follow --tries=100 & pids+=($!)
+one "붉은 안개 숲의 귀띔이 맞는 쪽을 가리키고, 온 길로 되돌아가려 하면 까닭을 말하며 막고, 문 옆으로 지나치지 않고, 갇히는 구석이 없고, 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=red_forest --kiln --part=hints,gates,ends,edge,nook,follow --tries=100 & pids+=($!)
 one "서리 싸움터를 끝까지: 걸으며 나누는 말, 다리의 얼음, 활, 밤의 장면" "FROST OK" 120000 -- --map=frost_field --both --frost --covers & pids+=($!)
 one "서리 싸움터의 밤: 싸움마다의 불과 문과 장작" "FROST OK" 120000 -- --map=frost_field --both --frost --part=night & pids+=($!)
 one "이야기와 싸움이 번갈아 나오는 규칙" "FROST OK" 30000 -- --map=frost_field --both --frost --part=turns & pids+=($!)
