@@ -266,9 +266,9 @@ def lay_decks(out):
 
 
 if __name__ == "__main__":
-    if "--plan" not in sys.argv:
+    if not {"--plan", "--seen"} & set(sys.argv):
         for person in FOLK + [FERRY["hero"]]:
             person["size"] = {who: size_of(Path(sys.argv[2]).parent, who) for who in [person["who"], *person.get("looks", {}).values()]}
     journey_ground.run(sys.modules[__name__])
-    if "--plan" not in sys.argv:
+    if not {"--plan", "--seen"} & set(sys.argv):
         lay_decks(Path(sys.argv[2]))

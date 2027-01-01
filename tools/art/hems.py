@@ -1,0 +1,534 @@
+"""막힌 데와 걸을 수 있는 데가 똑같아 보이는 자리를 찾고(count), 그 가장자리에 막는 것을 심습니다(plant). 새 맵을 만들면 count 부터 돌려 봅니다.
+
+기획자가 "걸을 수 있는 길이랑 못걷는 길이 똑같이 생긴 경우가 있어"라고 해서(2027-01-01) 정한 약속: 트인 땅은 걸을 수 있고, 못 가는 데는 꼭 무엇인가가 막고 있습니다.
+
+    uv run -q --no-project --with pillow --with numpy --with opencv-python-headless python tools/art/hems.py count [맵 ...] [--draw <폴더>]
+    uv run -q --no-project --with pillow --with numpy --with opencv-python-headless python tools/art/hems.py plant <맵 ...>
+
+count 는 맵마다 세 가지를 셉니다. --draw 를 더하면 온 맵의 그림에 그 자리를 칠해 둡니다(빨강 ㄱ, 노랑 ㄴ, 하늘색 ㄷ, 흰 줄은 걸을 자리의 끝).
+    ㄱ  길이 맵의 끝까지 이어지는데, 나가지지도 않고 막는 말도 없는 데(왔던 길)
+    ㄴ  트인 땅이 그대로 이어지는데 보이지 않는 벽에 막히는 데. 사람 하나가 지나갈 만한 틈(GAP)이 걸을 자리의 밖으로 FAR 넘게 이어지면 셉니다
+    ㄷ  거꾸로, 막는 것으로 보이는 수풀인데 지나가지는 데
+막는 까닭으로 치는 것: 절벽, 물, 하늘, 밀밭, 맵의 끝, 나무와 바위와 집과 수풀의 그림. 꽃과 고사리와 키 큰 풀처럼 헤치고 갈 것 같은 것(journey_ground.py 의 SOFT)은 까닭이 아닙니다.
+
+plant 는 ㄴ 이 없어질 때까지 가장자리에 덤불과 바위와 통나무를 심어 game/assets/hems/<땅>.json(자리의 표)과 묶음의 그림을 씁니다. 무엇을 심을지는 PLANTS 에 땅마다 적습니다.
+    땅의 그림과 걸을 자리는 바뀌지 않습니다. 게임은 이것을 사람 밑에 까는 한 겹으로 그립니다(game/scripts/world/hem.gd). 그래서 그림이 걸을 자리를 덮지 않는 자리만 고르고, 꽃이 빽빽해 밑에 깔면 묻히는 데서만 물건들 사이에 세웁니다.
+    씨앗이 정해져 있어 다시 돌리면 같은 자리에 심습니다. 땅이나 물건, 장면의 자리를 고쳤으면 다시 돌리고, 그 뒤에 godot --headless --path game --import 를 한 번 돌립니다. 심은 것을 게임에서 보는 시험은 tests/hems.gd 입니다.
+
+읽는 것: 맵 json 과 걸을 자리(<땅>_walk.png), 그리고 땅의 그림에서 눈에 보이는 것의 지도(tools/art/seen/<땅>.png). 그 지도는 땅을 그릴 때 함께 써집니다.
+땅은 그대로인데 지도만 없으면 <표>.py <재료 폴더들> --seen 으로 씁니다(땅을 처음부터 다시 칠해 셈하므로 맵에 따라 1~7분. 산속 맵은 terrain.py 를 임시 폴더에 돌리면 됩니다). 굴과 실내는 벽이 곧 걸을 자리의 끝이라 세지 않습니다.
+"""
+import json
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).parent))
+from journey_ground import SHOWN, SOFT
+
+GAME = Path(__file__).parents[2] / "game/assets"
+SEEN = Path(__file__).parent / "seen"
+K = 4                     # 한 칸의 px. 걸을 자리의 그림과 같습니다
+GAP = (45, 30)            # 사람 하나가 지나갈 만한 틈의 반(가로, 세로 px)
+FAR = 50                  # 그 틈의 한가운데가 걸을 자리에서 이만큼 나가도록 막는 것이 없으면 보이지 않는 벽입니다
+BODY = 14                 # 물건에 부딪히는 몸의 반지름(fight.gd 의 settle)
+MAPS = ["mountain", "frontier", "ferry", "village", "kiln", "flower_pass", "red_forest", "frost_field", "first_snow"]
+TABLE = json.loads((GAME / "props/props.json").read_text())
+_arts = {}
+
+
+def disc(rx, ry):
+    """가로 rx, 세로 ry px 의 타원."""
+    rx, ry = max(round(rx / K), 1), max(round(ry / K), 1)
+    y, x = np.mgrid[-ry:ry + 1, -rx:rx + 1]
+    return ((x / (rx + 0.3)) ** 2 + (y / (ry + 0.3)) ** 2 <= 1).astype(np.uint8)
+
+
+def art(name):
+    """물건의 그림과 발의 자리."""
+    if name not in _arts:
+        _arts[name] = np.array(Image.open(GAME / f"props/{name}.png").convert("RGBA"))
+    return _arts[name], TABLE[name]["foot"]
+
+
+def spread(on, a, x0, y0):
+    """a 의 불투명한 데를 on 의 (x0, y0)px 자리에 켭니다."""
+    small = cv2.resize((a[..., 3] > 127).astype(np.uint8), (max(a.shape[1] // K, 1), max(a.shape[0] // K, 1)), interpolation=cv2.INTER_AREA) > 0
+    x0, y0 = int(x0) // K, int(y0) // K
+    l, t, r, b = max(x0, 0), max(y0, 0), min(x0 + small.shape[1], on.shape[1]), min(y0 + small.shape[0], on.shape[0])
+    if l < r and t < b:
+        on[t:b, l:r] |= small[t - y0:b - y0, l - x0:r - x0]
+
+
+class Look:
+    """맵 하나를 플레이어가 보는 대로: walk 걸을 자리, reach 몸이 닿는 자리, bar 막는 것으로 보이는 자리, shown 땅의 그림에 보이는 것."""
+
+    def __init__(self, name):
+        self.name, self.data = name, json.loads((GAME / f"map/{name}.json").read_text())
+        self.ground = Path(self.data["picture"]).stem
+        self.walk = cv2.imread(str(GAME / "map" / self.data["walk"]), 0) > 0
+        self.shown = np.array(Image.open(SEEN / f"{self.ground}.png"))
+        self.bar = np.isin(self.shown, [SHOWN[k] for k in ("절벽", "물", "하늘", "물건", "밭")])
+        solid = np.zeros(self.walk.shape, np.uint8)
+        for name, x, y, *rest in self.data["props"]:
+            need = TABLE[name]["radius"] + BODY
+            if need > BODY:
+                cv2.ellipse(solid, (int(x / K), int(y / K)), (max(round(need / K), 1), max(round(need * 0.6 / K), 1)), 0, 0, 360, 1, -1)
+            if not name.startswith(SOFT):
+                a, (fx, fy) = art(name)
+                flip = bool(rest and rest[0])
+                spread(self.bar, a[:, ::-1] if flip else a, x - (a.shape[1] - fx if flip else fx), y - fy)
+        self.host()
+        self.hem()
+        many, label = cv2.connectedComponents((self.walk & (solid == 0)).astype(np.uint8), connectivity=4)
+        size = np.bincount(label.ravel())
+        size[0] = 0
+        self.reach = np.isin(label, np.flatnonzero(size * K * K > 300 * 300))
+        self.out = cv2.distanceTransform((~self.reach).astype(np.uint8), cv2.DIST_L2, 5) * K      # 걸을 자리에서 떨어진 거리
+
+    def host(self):
+        """들판에 줄지어 선 갑옷(host.gd)."""
+        if "host" not in self.data:
+            return
+        sheet, table = np.array(Image.open(GAME / "host/suits.png").convert("RGBA")), json.loads((GAME / "host/suits.json").read_text())
+        for _, rank in self.data["host"]:
+            for kind, x, y, way, *_ in rank:
+                l, t, w, h, fx, fy = table[["shield", "spear", "bow"][kind]][way]["body"]
+                spread(self.bar, sheet[t:t + h, l:l + w], x - fx, y - fy)
+
+    def hem(self):
+        """심어 둔 가장자리(plant)."""
+        path = GAME / f"hems/{self.ground}.json"
+        if path.exists():
+            hem = json.loads(path.read_text())
+            sheet = np.array(Image.open(GAME / f"hems/{hem['sheet']}.png").convert("RGBA"))
+            pieces = json.loads((GAME / f"hems/{hem['sheet']}.json").read_text())
+            for name, x, y, flip, *_ in hem["rows"]:
+                if not name.startswith(SOFT):
+                    l, t, w, h, fx, fy = pieces[name]
+                    a = sheet[t:t + h, l:l + w]
+                    spread(self.bar, a[:, ::-1] if flip else a, x - (w - fx if flip else fx), y - fy)
+
+    def open_ground(self, gap):
+        """사람 하나가 들어설 만큼 트인 땅의 한가운데들. 맵의 끝에서는 화면이 멈추므로 뺍니다."""
+        room = cv2.dilate((self.bar & ~self.reach).astype(np.uint8), disc(*gap)) == 0
+        edge = round(64 / K)
+        room[:edge] = room[-edge:] = False
+        room[:, :edge] = room[:, -edge:] = False
+        for one in self.data.get("exits", []):                     # 다음 맵으로 넘어가는 자리의 둘레
+            x, y, r = one["at"][0] / K, one["at"][1] / K, (one["near"] + 70) / K
+            cv2.circle(u := np.zeros(room.shape, np.uint8), (int(x), int(y)), int(r), 1, -1)
+            room &= u == 0
+        return room
+
+    def walls(self, gap=GAP, out_by=FAR):
+        """ㄴ. [{at 한가운데, long 가장자리를 따라 잰 길이, wide 그 너머로 300px 안에 트인 땅의 넓이(화면의 몇 분의 몇), cells}]"""
+        room = self.open_ground(gap)
+        zone = room & (self.out <= out_by + 12)
+        _, label = cv2.connectedComponents(zone.astype(np.uint8), connectivity=8)
+        from_here = np.unique(label[zone & (cv2.dilate(self.reach.astype(np.uint8), disc(20, 20)) > 0)])      # 걸을 자리에서 막히지 않고 나간 것만
+        far = zone & (self.out >= out_by) & np.isin(label, from_here[from_here > 0])
+        many, label, stats, _ = cv2.connectedComponentsWithStats(far.astype(np.uint8), connectivity=8)
+        beyond = room & (self.out >= out_by) & (self.out < 300)
+        _, zones = cv2.connectedComponents(beyond.astype(np.uint8), connectivity=8)
+        _, near = cv2.distanceTransformWithLabels((label == 0).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_CCOMP)
+        out = []
+        for i in range(1, many):
+            cells = label == i
+            points = np.argwhere(cells)
+            middle = points[np.argmin(((points - points.mean(0)) ** 2).sum(1))]
+            mine = beyond & (near == near[tuple(points[0])]) & (zones == zones[tuple(points[0])])
+            out.append({"at": (int(middle[1] * K), int(middle[0] * K)), "long": int(stats[i][4] * K * K / 12 + 72), "wide": float(mine.sum() * K * K / (1707 * 960)), "cells": cells})
+        return sorted(out, key=lambda one: -one["wide"] * one["long"])
+
+    def ends(self):
+        """ㄱ. 걸을 자리가 맵의 끝에 닿는데 넘어가지도 않고 막는 말도 없는 데 [(x, y)]"""
+        H, W = np.array(self.walk.shape) * K
+        words = [rule for rule in self.data.get("town", {}).get("bounds", []) if rule.get("say") and "edge" in rule]
+        words += [self.data["barred"]] if "barred" in self.data else []
+        out = []
+        for line, place in ((self.walk[:, 6], lambda k: (0, k)), (self.walk[:, -7], lambda k: (W, k)), (self.walk[6], lambda k: (k, 0)), (self.walk[-7], lambda k: (k, H))):
+            steps = np.flatnonzero(np.diff(np.concatenate([[0], line.astype(int), [0]])))
+            for a, b in zip(steps[::2] * K, steps[1::2] * K):
+                x, y = place(int(a + b) // 2)
+                leaves = any(np.hypot(one["at"][0] - x, one["at"][1] - y) < one["near"] + 400 for one in self.data.get("exits", []))
+                told = any(np.hypot(one["edge"][0] - x, one["edge"][1] - y) < one["edge"][2] + 200 for one in words)
+                if b - a > 60 and not leaves and not told:
+                    out.append((int(x), int(y)))
+        return out
+
+    def shams(self):
+        """ㄷ. 걸을 자리의 안쪽에 있어 그대로 지나가지는 수풀 [(이름, x, y)]. 이야기의 물건인 산딸기(berry_bush)는 뺍니다."""
+        deep = cv2.distanceTransform(self.reach.astype(np.uint8), cv2.DIST_L2, 5) * K
+        return [(name, x, y) for name, x, y, *_ in self.data["props"]
+                if "bush" in name and name != "berry_bush" and TABLE[name]["radius"] == 0 and 0 <= y // K < deep.shape[0] and 0 <= x // K < deep.shape[1] and deep[int(y) // K, int(x) // K] > 24]
+
+    def picture(self):
+        """땅과 물건을 게임에서처럼 합친 그림."""
+        image = np.array(Image.open(GAME / "map" / self.data["picture"]).convert("RGBA"))
+        out = np.where(image[..., 3:] < 128, np.array([150, 186, 214], np.uint8), image[..., :3])
+        def stamp(a, x0, y0):
+            x0, y0 = int(x0), int(y0)
+            l, t, r, b = max(x0, 0), max(y0, 0), min(x0 + a.shape[1], out.shape[1]), min(y0 + a.shape[0], out.shape[0])
+            if l < r and t < b:
+                part, k = a[t - y0:b - y0, l - x0:r - x0], a[t - y0:b - y0, l - x0:r - x0, 3:] / 255.0
+                out[t:b, l:r] = (out[t:b, l:r] * (1 - k) + part[..., :3] * k).astype(np.uint8)
+        rows = []
+        path = GAME / f"hems/{self.ground}.json"
+        if path.exists():
+            hem = json.loads(path.read_text())
+            sheet, pieces = np.array(Image.open(GAME / f"hems/{hem['sheet']}.png").convert("RGBA")), json.loads((GAME / f"hems/{hem['sheet']}.json").read_text())
+            for name, x, y, flip, bright, *stand in hem["rows"]:
+                l, t, w, h, fx, fy = pieces[name]
+                a = sheet[t:t + h, l:l + w] * np.array([bright, bright, bright, 1.0])
+                one = (y, a[:, ::-1] if flip else a, x - (w - fx if flip else fx), y - fy)
+                if stand:
+                    rows.append(one)
+                else:
+                    stamp(*one[1:])
+        for name, x, y, *rest in self.data["props"]:
+            a, (fx, fy) = art(name)
+            flip = bool(rest and rest[0])
+            rows.append((y, a[:, ::-1] if flip else a, x - (a.shape[1] - fx if flip else fx), y - fy))
+        if "host" in self.data:
+            sheet, table = np.array(Image.open(GAME / "host/suits.png").convert("RGBA")), json.loads((GAME / "host/suits.json").read_text())
+            for _, rank in self.data["host"]:
+                for kind, x, y, way, *_ in rank:
+                    l, t, w, h, fx, fy = table[["shield", "spear", "bow"][kind]][way]["body"]
+                    rows.append((y, sheet[t:t + h, l:l + w], x - fx, y - fy))
+        for _, a, x0, y0 in sorted(rows, key=lambda row: row[0]):
+            stamp(a, x0, y0)
+        return out
+
+    def drawn(self, walls):
+        """센 자리를 칠한 그림(맵의 1/4)."""
+        out = cv2.resize(self.picture(), self.walk.shape[::-1], interpolation=cv2.INTER_AREA)
+        lines, _ = cv2.findContours(self.reach.astype(np.uint8), cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
+        cv2.drawContours(out, lines, -1, (255, 255, 255), 1)
+        for one in walls:
+            on = cv2.dilate(one["cells"].astype(np.uint8), disc(*GAP)) > 0
+            out[on] = out[on] * 0.45 + np.array([255, 210, 0]) * 0.55
+        for x, y in self.ends():
+            cv2.circle(out, (x // K, y // K), 24, (255, 40, 40), 5)
+        for _, x, y in self.shams():
+            cv2.circle(out, (int(x) // K, int(y) // K - 8), 16, (80, 230, 255), 3)
+        return out
+
+
+# 가장자리에 심는 것(맵마다): 막는 것 (이름, 몫, 사이). 사이는 같은 것이 이만큼(px) 안에 또 나오지 않게 하는 거리입니다
+MEADOW = [("bush_a", 5, 260), ("bush_b", 5, 260), ("rock_a", 3, 420), ("rock_b", 3, 520), ("rock_c", 1, 1100), ("log_moss", 1.4, 1300)]
+PLANTS = {
+    "frontier": {"sheet": "meadow", "wall": MEADOW, "low": ["fern_a", "fern_b", "flower_white_a", "flower_yellow_a", "flower_lavender_a", "flower_pink_b", "rock_d"]},
+    "flower_pass": {"sheet": "meadow", "wall": MEADOW, "low": ["fern_a", "fern_b", "flower_white_a", "flower_yellow_a", "flower_lavender_a", "flower_pink_b", "rock_d"]},
+}
+
+
+KIN = {"rock": 210, "snow_rock": 210}      # 한 갈래로 보이는 것끼리의 사이(px)
+TIGHT = (30, 20)          # 심을 때는 이 틈(반)도 남기지 않습니다. 셀 때의 GAP 보다 촘촘해야 한눈에 막힌 줄로 보입니다
+
+
+# 자리를 고르는 잣대. 첫째로 되는 데까지 심고, 남은 데는 차례로 너그러워집니다. 그림의 몫으로 적습니다
+#   near 가장자리에서 이 안(px)에 걸치고, taken 이미 심은 것과 겹쳐도 되는 몫, baked 땅에 구운 것과 겹쳐도 되는 몫, soil 밑동이 마른 땅에 놓여야 하는 몫
+#   front 게임의 물건에 가려져도 되는 몫, back 뒤에 선 게임의 물건을 잘못 가리는 몫(심은 것은 그 밑에 그려지므로)
+#   fore 가 적힌 차례는 땅에 까는 겹이 아니라 물건들 사이에 세웁니다(꽃이 빽빽한 데). 앞에 선 것에 가려져도 되는 몫입니다
+RULES = [
+    {"near": 26, "taken": 0.30, "baked": 0.08, "soil": 0.97, "front": 0.30, "back": 0.10},
+    {"near": 44, "taken": 0.30, "baked": 0.16, "soil": 0.93, "front": 0.50, "back": 0.18},
+    {"near": 80, "taken": 0.45, "baked": 0.30, "soil": 0.85, "fore": 0.45},
+    {"near": 80, "taken": 0.60, "baked": 0.45, "soil": 0.80, "fore": 0.70},
+]
+
+
+class Piece:
+    """심을 것 하나(한쪽을 보는): on 그림이 차지하는 칸, wide 사람이 끼어들지 못하게 되는 칸, (fx, fy) 발의 칸."""
+    made = {}
+
+    def __new__(cls, name, flip):
+        if (name, flip) not in cls.made:
+            one = cls.made[name, flip] = object.__new__(cls)
+            a, (fx, fy) = art(name)
+            a = a[:, ::-1] if flip else a
+            one.name, one.flip, one.size = name, flip, (a.shape[1], a.shape[0])
+            one.foot = (a.shape[1] - fx if flip else fx, fy)
+            gx, gy = round(GAP[0] / K) + 1, round(GAP[1] / K) + 1
+            small = cv2.resize((a[..., 3] > 127).astype(np.uint8), (a.shape[1] // K, a.shape[0] // K), interpolation=cv2.INTER_AREA)
+            one.on = np.pad(small, ((gy, gy), (gx, gx)))
+            one.wide = cv2.dilate(one.on, disc(*TIGHT))
+            one.fx, one.fy = one.foot[0] // K + gx, one.foot[1] // K + gy
+            one.cells = int(one.on.sum())
+            one.long = one.size[0] > 1.7 * one.size[1]                          # 통나무처럼 긴 것. 다른 것 뒤로 끝만 삐져나오면 어색하므로 거의 가려지지 않게 둡니다
+        return cls.made[name, flip]
+
+
+class Plot(Look):
+    """가장자리에 막는 것을 심습니다. 걸을 자리를 가리지 않고, 가장자리에 바싹 붙입니다."""
+
+    def __init__(self, name):
+        super().__init__(name)
+        self.rng = np.random.default_rng(31)
+        self.rows = []
+        H, W = self.walk.shape
+        self.taken = np.zeros((H, W), np.uint8)                       # 이미 심은 것
+        self.long = np.zeros((H, W), np.uint8)                        # 그 가운데 긴 것
+        self.back = np.full((H, W), np.inf, np.float32)                # 그 칸을 덮는 게임 물건 가운데 가장 북쪽에 선 것의 발
+        self.fore = np.full((H, W), -np.inf, np.float32)               # 가장 남쪽에 선 것의 발
+        for name, x, y, *rest in self.data["props"]:
+            a, (fx, fy) = art(name)
+            flip = bool(rest and rest[0])
+            x0, y0 = int(x - (a.shape[1] - fx if flip else fx)) // K, int(y - fy) // K
+            small = cv2.resize(((a[:, ::-1] if flip else a)[..., 3] > 127).astype(np.uint8), (max(a.shape[1] // K, 1), max(a.shape[0] // K, 1)), interpolation=cv2.INTER_AREA) > 0
+            l, t, r, b = max(x0, 0), max(y0, 0), min(x0 + small.shape[1], W), min(y0 + small.shape[0], H)
+            if l < r and t < b:
+                on = small[t - y0:b - y0, l - x0:r - x0]
+                self.back[t:b, l:r][on] = np.minimum(self.back[t:b, l:r][on], y)
+                self.fore[t:b, l:r][on] = np.maximum(self.fore[t:b, l:r][on], y)
+        self.front = np.isfinite(self.back).astype(np.uint8)
+        self.baked = (self.shown == SHOWN["물건"]).astype(np.uint8)
+        self.soil = np.isin(self.shown, [SHOWN["땅"], SHOWN["길"], SHOWN["물건"]]).astype(np.uint8)
+        self.keep, self.way = self.kept()
+
+    def hem(self):
+        """예전에 심은 것은 보지 않고 처음부터 다시 심습니다."""
+
+    def kept(self):
+        """장면과 싸움의 표에 적힌, 걸을 자리 밖의 자리들(숲에서 나타나는 짐승 등): (서는 자리, 지나가는 길). 서는 자리는 비워 두고, 길에는 밟고 지나갈 덤불만 둡니다."""
+        out, way = np.zeros(self.walk.shape, np.uint8), np.zeros(self.walk.shape, np.uint8)
+        def dig(one):
+            if isinstance(one, dict):
+                for key, value in one.items():
+                    if key not in ("view", "in", "look"):                       # 카메라가 보는 자리와 네모의 귀퉁이
+                        dig(value)
+            elif isinstance(one, list):
+                if len(one) >= 2 and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in one[:2]) and one[0] > 64 and one[1] > 64:
+                    x, y = int(one[0]) // K, int(one[1]) // K
+                    if y < out.shape[0] and x < out.shape[1] and not self.walk[y, x]:
+                        cv2.ellipse(out, (x, y), (70 // K, 46 // K), 0, 0, 360, 1, -1)
+                stops = [v[:2] for v in one if isinstance(v, list) and len(v) >= 2 and all(isinstance(k, (int, float)) for k in v[:2])]
+                if len(stops) == len(one):                                      # 걸어가는 길
+                    for a, b in zip(stops, stops[1:]):
+                        cv2.line(way, (int(a[0]) // K, int(a[1]) // K), (int(b[0]) // K, int(b[1]) // K), 1, 96 // K)
+                else:
+                    stops = []
+                for value in one:
+                    if not stops:
+                        dig(value)
+        for key, value in self.data.items():
+            if key not in ("props", "host", "vista", "breeze", "size", "zones", "smoke", "gaze", "remarks", "mist", "fog", "snow", "glows", "homes", "turf", "mirror", "chapel"):
+                dig(value)
+        return out, way
+
+    def spots(self, piece, x0, y0, x1, y1, far, rule, over=None, hide=0.012):
+        """그 네모(칸) 안에서 이 물건의 발을 놓을 수 있는 자리마다 (x, y, 막아 주는 칸의 수). rule 은 RULES 의 한 줄."""
+        on, fx, fy = piece.on, piece.fx, piece.fy
+        h, w = on.shape
+        H, W = self.walk.shape
+        x0, y0, x1, y1 = max(x0, fx), max(y0, fy), min(x1, W - w + fx), min(y1, H - h + fy)      # 그림이 맵 밖으로 나가지 않게
+        if x0 >= x1 or y0 >= y1:
+            return []
+        l, t, r, b = x0 - fx, y0 - fy, x1 - fx + w, y1 - fy + h
+        area = lambda a, k: cv2.filter2D(a[t:b, l:r].astype(np.float32), -1, k.astype(np.float32), anchor=(0, 0), borderType=cv2.BORDER_CONSTANT)[:y1 - y0, :x1 - x0]
+        gain = area(far, piece.wide)
+        good = area(self.reach, on) <= hide * piece.cells                      # 걸을 자리를 가리지 않고
+        if over:
+            shared = area(self.taken, on)
+            good &= (shared >= over[0] * piece.cells) & (shared <= over[1] * piece.cells)
+        else:
+            good &= area(self.out <= rule["near"], on) > 0                      # 가장자리에 바싹 붙어 있으며
+            good &= area(self.taken, on) <= (0.12 if piece.long else rule["taken"]) * piece.cells
+        good &= area(self.long, on) <= 0.08 * piece.cells
+        good &= area(self.baked, on) <= rule["baked"] * piece.cells
+        sole = np.zeros(on.shape, np.uint8)                                     # 밑동은 마른 땅에
+        cv2.ellipse(sole, (w // 2, fy), (max(piece.size[0] * 42 // 100 // K, 1), max(piece.size[1] // 9 // K, 1)), 0, 0, 360, 1, -1)
+        good &= area(self.soil, sole) >= rule["soil"] * sole.sum()
+        good &= area(self.keep, on) <= 0.05 * piece.cells
+        if "bush" not in piece.name:
+            good &= area(self.way, on) <= 0.05 * piece.cells
+        if "front" in rule:
+            good &= area(self.front, on) <= (0.12 if piece.long else rule["front"]) * piece.cells
+        gain[~good] = 0
+        for y, x in zip(*np.nonzero(gain)):
+            cut = slice(y0 + y - fy, y0 + y - fy + h), slice(x0 + x - fx, x0 + x - fx + w)
+            if "fore" in rule:
+                wrong = (self.fore[cut][on > 0] > (y0 + y) * K).mean() > (0.12 if piece.long else rule["fore"])
+            else:
+                wrong = (self.back[cut][on > 0] < (y0 + y) * K - 4).mean() > rule["back"]
+            if wrong:
+                gain[y, x] = 0
+        return [(x0 + x, y0 + y, gain[y, x]) for y, x in zip(*np.nonzero(gain))]
+
+    def put(self, piece, x, y, bright=1.0, stand=False):
+        """발을 (x, y)칸에 두고 심습니다. stand 이면 땅에 까는 겹이 아니라, 게임의 물건들 사이에 앞뒤가 맞게 섭니다(꽃이 빽빽한 데)."""
+        t, l = y - piece.fy, x - piece.fx
+        h, w = piece.on.shape
+        self.taken[t:t + h, l:l + w] |= piece.on
+        if piece.long:
+            self.long[t:t + h, l:l + w] |= piece.on
+        if not piece.name.startswith(SOFT):
+            self.bar[t:t + h, l:l + w] |= piece.on > 0
+        self.rows.append([piece.name, int(x * K + self.rng.integers(0, K)), int(y * K + self.rng.integers(0, K)), piece.flip, round(bright, 2), *([1] if stand else [])])
+
+    def crowd(self, name, gap, x, y):
+        """같은 것이 얼마나 떨어져 있는지를 그 사이(gap)에 견준 몫(많아야 1). 바위끼리는 모양이 달라도 KIN 안에 또 나오면 돌밭처럼 보이므로 함께 봅니다."""
+        off = lambda same: min((np.hypot(row[1] - x * K, (row[2] - y * K) * 1.4) for row in self.rows if same(row[0])), default=9999.0)
+        near = off(lambda one: one == name) / gap
+        if kin := next((kin for kin in KIN if name.startswith(kin)), None):
+            near = min(near, off(lambda one: one.startswith(kin)) / KIN[kin])
+        return min(near, 1.0)
+
+    def plant(self, wall, low):
+        """보이지 않는 벽이 없어질 때까지 막는 것을 심고, 사이사이에 풀과 꽃을 곁들입니다."""
+        for rule in RULES:
+            for turn in range(4):
+                stretches = self.walls(TIGHT, 40)
+                if not stretches:
+                    break
+                for one in stretches:
+                    self.fill(one["cells"], wall, rule)
+        self.thicken(wall)
+        self.dress(low)
+        return self.walls()
+
+    def beside(self, piece, x, y, ahead, over, hide):
+        """(x, y)칸의 둘레에서 이 물건의 발을 놓을 수 있는 자리들. ahead 는 가로로 벌리는 칸, over 는 이미 심은 것과 겹치는 몫의 (적어도, 많아야), hide 는 걸을 자리를 가려도 되는 몫."""
+        return [spot[:2] for spot in self.spots(piece, x - ahead, y - 18, x + ahead + 1, y + 19, np.ones(self.walk.shape, np.uint8), RULES[1], over=over, hide=hide)]
+
+    def thicken(self, wall):
+        """한 줄로 심은 것처럼 보이지 않게, 군데군데 뒤에 하나를 더 겹쳐 무리를 짓습니다. 뒤의 것은 조금 어둡습니다."""
+        rng, wall = self.rng, [one for one in wall if not Piece(one[0], False).long]
+        for name, px, py, *_ in list(self.rows):
+            if rng.random() > 0.6:
+                continue
+            x, y = px // K, py // K
+            weights = np.array([share * (0.15 if kind == name else 1.0) * self.crowd(kind, gap, x, y) ** 3 + 1e-7 for kind, share, gap in wall])
+            piece = Piece(wall[rng.choice(len(wall), p=weights / weights.sum())][0], bool(rng.random() < 0.5))
+            away = self.out[min(y, self.out.shape[0] - 1), x]
+            spots = [(u, v) for u, v in self.beside(piece, x, y, 30, (0.06, 0.42), 0.012) if self.out[v, u] > away + 14]
+            if spots:
+                self.put(piece, *spots[rng.integers(len(spots))], bright=rng.uniform(0.84, 0.92))
+
+    def dress(self, low):
+        """물건의 발치에 풀과 꽃을 곁들입니다."""
+        rng = self.rng
+        for name, px, py, *_ in list(self.rows):
+            if rng.random() > 0.5:
+                continue
+            piece = Piece(low[rng.integers(len(low))], bool(rng.random() < 0.5))
+            spots = [(u, v) for u, v in self.beside(piece, px // K, py // K + 2, 22, (0.0, 0.40), 0.012) if v * K >= py - 6]
+            if spots:
+                self.put(piece, *spots[rng.integers(len(spots))])
+
+    def fill(self, far, wall, rule):
+        """한 군데의 보이지 않는 벽을 끝에서 끝까지 메웁니다."""
+        rng, far = self.rng, far.copy()
+        ys, xs = np.nonzero(far)
+        at = (xs[np.argmin(xs + ys * 0.3)], ys[np.argmin(xs + ys * 0.3)])
+        for _ in range(200):
+            ys, xs = np.nonzero(far)
+            if not len(xs):
+                return
+            k = np.argmin(np.hypot(xs - at[0], ys - at[1]))
+            tx, ty = int(xs[k]), int(ys[k])
+            far_off = [self.crowd(name, gap, tx, ty) for name, _, gap in wall]
+            weights = np.array([share * off ** 3 * (1 if off > 0.35 else 1e-4) + 1e-7 for (_, share, _), off in zip(wall, far_off)])
+            done = False
+            for pick in rng.choice(len(wall), len(wall), replace=False, p=weights / weights.sum()):
+                piece = Piece(wall[pick][0], bool(rng.random() < 0.5))
+                h, w = piece.on.shape
+                spots = self.spots(piece, tx - w, ty - h, tx + w, ty + h, far, rule)
+                best = max((gain for _, _, gain in spots), default=0)
+                # 그 자리를 막으면서, 막아 주는 칸이 꽤 많은 것 가운데 아무 데나. 늘 가장 많은 데만 고르면 사이가 고르게 벌어져 심은 티가 납니다
+                covers = [(x, y) for x, y, gain in spots if gain >= (0.5 if rule is RULES[0] else 0.3) * best and self.stops(piece, x, y, tx, ty)]
+                if not covers:
+                    continue
+                x, y = covers[rng.integers(len(covers))]
+                self.put(piece, x, y, stand="fore" in rule)
+                t, l = y - piece.fy, x - piece.fx
+                far[t:t + h, l:l + w] &= piece.wide == 0
+                at, done = (x, y), True
+                break
+            if not done:                                                        # 여기에는 맞는 것이 없습니다. 다음 차례(조금 더 너그러운 잣대)로 미룹니다
+                cv2.circle(u := far.astype(np.uint8), (tx, ty), 6, 0, -1)
+                far = u > 0
+
+    @staticmethod
+    def stops(piece, x, y, tx, ty):
+        """발을 (x, y)에 둔 물건이 (tx, ty)칸을 막는지."""
+        v, u = ty - y + piece.fy, tx - x + piece.fx
+        return 0 <= v < piece.on.shape[0] and 0 <= u < piece.on.shape[1] and piece.wide[v, u] > 0
+
+
+def plant(names, folder=None):
+    for name in names:
+        rule = PLANTS[name]
+        plot = Plot(name)
+        before = len(plot.walls())
+        left = plot.plant(rule["wall"], rule["low"])
+        rows = sorted(plot.rows, key=lambda row: row[2])
+        print(f"{name:12} 심은 것 {len(rows)}개(물건 사이에 세운 것 {sum(len(row) > 5 for row in rows)}). ㄴ {before} → {len(left)}", "  ".join(f"{one['at'][0]},{one['at'][1]}({one['long']}px)" for one in left[:8]), flush=True)
+        bind(rule["sheet"])
+        (GAME / "hems").mkdir(exist_ok=True)
+        (GAME / f"hems/{plot.ground}.json").write_text(json.dumps({"sheet": rule["sheet"], "rows": rows}, ensure_ascii=False, separators=(",", ":")))
+
+
+def bind(sheet):
+    """그 묶음을 쓰는 맵들의 것을 한 장에 모읍니다(game/assets/hems/<묶음>.png 와 .json). 땅에 닿는 그림자를 함께 그려 둡니다."""
+    names = sorted({one[0] for rule in PLANTS.values() if rule["sheet"] == sheet for one in rule["wall"]} | {one for rule in PLANTS.values() if rule["sheet"] == sheet for one in rule["low"]}, key=lambda n: -art(n)[0].shape[0])
+    WIDE, GUTTER = 1024, 2
+    x = y = row = 0
+    table, tiles = {}, []
+    for name in names:
+        a, (fx, fy) = art(name)
+        wide = max(TABLE[name]["radius"] * 1.5, a.shape[1] * 0.26)               # prop.gd 의 둥근 그림자와 같은 크기
+        left, right = max(0, int(np.ceil(wide * 0.85 + 2)) - fx), max(0, int(np.ceil(fx + wide * 1.15 + 2)) - a.shape[1])
+        down = max(0, int(np.ceil(fy + wide * 0.4 + 2)) - a.shape[0])
+        w, h = a.shape[1] + left + right, a.shape[0] + down
+        tile = np.zeros((h, w, 4), np.float32)
+        yy, xx = np.mgrid[0:h, 0:w]
+        for off, size, dark in ((0.15, 1.0, 0.30), (0.08, 0.6, 0.28)):
+            on = np.hypot(xx + 0.5 - (fx + left + wide * off), (yy + 0.5 - fy) / 0.4) <= wide * size
+            tile[..., 3] = np.where(on, 1 - (1 - tile[..., 3]) * (1 - dark), tile[..., 3])
+        tile[..., :3] = np.array([0.03, 0.02, 0.06]) * 255
+        part, k = tile[:a.shape[0], left:left + a.shape[1]], a[..., 3:] / 255.0
+        part[..., :3] = np.where(k > 0, a[..., :3] * k + part[..., :3] * (1 - k), part[..., :3])
+        part[..., 3:] = k + part[..., 3:] * (1 - k)
+        if x + w > WIDE:
+            x, y, row = 0, y + row + GUTTER, 0
+        tiles.append((tile, x, y))
+        table[name] = [x, y, w, h, fx + left, fy]
+        x, row = x + w + GUTTER, max(row, h)
+    out = np.zeros((y + row, WIDE, 4), np.uint8)
+    for tile, x, y in tiles:
+        out[y:y + tile.shape[0], x:x + tile.shape[1]] = np.dstack([tile[..., :3], tile[..., 3] * 255]).clip(0, 255).astype(np.uint8)
+    (GAME / "hems").mkdir(exist_ok=True)
+    Image.fromarray(out).save(GAME / f"hems/{sheet}.png", optimize=True)
+    (GAME / f"hems/{sheet}.json").write_text(json.dumps(table, ensure_ascii=False, separators=(",", ":")))
+
+
+def count(names, folder=None):
+    total = [0, 0, 0, 0]
+    for name in names:
+        look = Look(name)
+        walls, ends, shams = look.walls(), look.ends(), look.shams()
+        rim = cv2.morphologyEx(look.reach.astype(np.uint8), cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)).sum() / 2 * K
+        long = sum(one["long"] for one in walls)
+        total = [a + b for a, b in zip(total, (len(ends), len(walls), len(shams), long))]
+        print(f"{name:12} ㄱ {len(ends):2}  ㄴ {len(walls):3} (모두 {long:6}px, 가장자리의 {long / rim:4.0%})  ㄷ {len(shams):2}   심한 데: " + "  ".join(f"{one['at'][0]},{one['at'][1]}({one['long']}px)" for one in walls[:5]), flush=True)
+        if folder:
+            Path(folder).mkdir(parents=True, exist_ok=True)
+            Image.fromarray(look.drawn(walls)).save(Path(folder) / f"{name}.png")
+    print(f"{'모두':12} ㄱ {total[0]:2}  ㄴ {total[1]:3} (모두 {total[3]}px)  ㄷ {total[2]:2}")
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    folder = args[args.index("--draw") + 1] if "--draw" in args else None
+    names = [a for a in args[1:] if not a.startswith("--") and a != folder]
+    if args[:1] == ["count"]:
+        count(names or MAPS, folder)
+    elif args[:1] == ["plant"]:
+        plant(names or list(PLANTS))
+    else:
+        sys.exit(__doc__)

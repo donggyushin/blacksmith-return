@@ -128,6 +128,7 @@ MEADOW = [4700, 920, 1000, 370]      # 순한 슬라임이 뛰어다니는 꽃�
 DATA = {"vista": VISTA, "breeze": BREEZE, "critters": CRITTERS, "meadow": MEADOW, "music": ["overworld_folk", -13.5, 23.0975], "start": [430, 3110], "face": [1, 0], "great": True, "guest": ["reed", 330, 3140], "route": ROUTE, "side": SIDE, "fights": FIGHTS, "camps": CAMPS, "items": ITEMS, "exits": EXITS, "remarks": REMARKS}
 ALSO = {"frontier_back": {"start": [5850, 930], "face": [-0.7, 1], "guest": ["reed", 5780, 960], "herd": {"stand": [5540, 1110]}, "route": None, "side": None, "fights": [], "camps": [], "items": [], "remarks": []}}
 BAKED = [("stairs_cliff", 4560, 1486)]                 # 절벽을 오르는 돌계단의 아래 끝(x, 화면 y)
+SEAL = True                                            # 기둥과 바위 사이, 나무뿌리 밑의 빠듯한 틈 너머를 걸을 자리에서 뺍니다
 ALWAYS = ("gate", "arch_root_l", "arch_root_r")        # 땅에 굽지 않고 늘 게임의 물건으로 둘 것
 # 오크 무리의 발자국이 지나간 길(화면). 큰 발자국 곁에 작은 발자국이 종종걸음으로 따라갑니다. 돌계단에 닿기 전에 숲으로 꺾여 들어갑니다: 오크들은 우리보다 늦게 나루터에 옵니다
 PRINTS = [[(1960, 2790), (2380, 2740), (2700, 2830), (3180, 2990), (3620, 2900), (3880, 2830), (3990, 2640), (4040, 2300), (4060, 1900), (4056, 1640), (4020, 1500, 1), (3930, 1440, 1), (3800, 1410)]]

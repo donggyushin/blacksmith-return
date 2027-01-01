@@ -80,6 +80,8 @@ var breath: Breath
 var coat := Snowcoat.new()
 ## 눈 위에 남는 발자국(맵 json 의 tracks). 없으면 null.
 var tracks: Tracks
+## 막힌 땅의 가장자리에 심은 덤불과 바위(assets/hems). 심은 것이 없는 땅에서는 null.
+var hem: Hem
 ## 굴뚝과 가마의 연기(맵 json 의 smoke). 없으면 null.
 var smoke: Smoke
 ## 마을의 집들: 창, 덧문, 문, 불(맵 json 의 homes). 없으면 null.
@@ -257,6 +259,11 @@ func _ready() -> void:
 		tracks = Tracks.new()
 		add_child(tracks)
 		tracks.setup(self, _data.tracks)
+	var edge := Hem.table(_data)
+	if not edge.is_empty():
+		hem = Hem.new()
+		add_child(hem)
+		hem.setup(edge, _sorted)
 	var fog := Mist.of(_data)
 	if not fog.is_empty():      # 땅의 위, 붉은 예고의 밑에 깔립니다
 		mist = Mist.new()
@@ -431,7 +438,7 @@ func _ready() -> void:
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--sack", "--forest", "--rim", "--fog", "--mirror", "--pace", "--hitch", "--covers", "--moods", "--frost", "--vigil", "--coat", "--snowfight", "--first_snow"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--sack", "--forest", "--rim", "--fog", "--mirror", "--pace", "--hitch", "--covers", "--moods", "--frost", "--vigil", "--coat", "--snowfight", "--first_snow", "--hems"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
