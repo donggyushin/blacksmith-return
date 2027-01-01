@@ -410,6 +410,13 @@ func veils() -> Array[Prop]:
 	return out
 
 
+## 높은 눈더미 뒤에 누가 서 있으면 비치게 합니다. 판에서는 넷을, 그 밖에서는 bodies 를 봅니다(fight.gd 의 _see_through).
+func show_through(bodies: Array[Vector2], dt: float) -> void:
+	for bank in all_banks():
+		if bank.hard():
+			bank.fade(bodies.any(bank.hides) or kids.any(func(kid: SnowKid) -> bool: return bank.hides(kid.who.position)), dt)
+
+
 ## 판의 끝과 둔덕 밖에 머물게 합니다.
 func keep(at: Vector2) -> Vector2:
 	for bank in banks:

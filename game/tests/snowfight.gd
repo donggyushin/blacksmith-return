@@ -594,6 +594,51 @@ func _part_looks() -> void:
 	world._bot = bot
 
 
+# --- 마지막 판 ---
+
+func _part_last() -> void:
+	_mind = Callable()
+	_move = Vector2.ZERO
+	var bot: Variant = world._bot
+	world._bot = null
+	_fight.close()
+	await _last_drift()
+	_fight.close()
+	world._bot = bot
+
+
+## 높은 눈더미: 아무리 맞아도 부서지지 않고, 높이 띄운 것도 막고, 뒤에 선 사람이 비칩니다.
+func _last_drift() -> void:
+	_still_open("three")
+	var me := _fight.hero
+	var drift: SnowBank = null
+	for bank in _fight.banks:
+		if bank.hard():
+			drift = bank
+	_check("이 판에는 높은 눈더미가 하나 있다", drift != null)
+	if drift == null:
+		return
+	_at(_kid("priest"), Vector2(3900, 2050))
+	_at(_kid("elf"), Vector2(5450, 2050))
+	_at(_kid("reed"), drift.position + Vector2(150, 0))
+	_at(me, drift.position + Vector2(-260, 0))
+	_check("눈더미 뒤에 숨은 것을 안다", _fight.blocked(me.who.position, _kid("reed").who.position))
+	for i in 14:
+		me.hands = 3
+		me.throw_at(_kid("reed").who.position, i % 5 == 4, i % 5 == 3)
+		await _seconds(0.25)
+	await _seconds(0.8)
+	_check("열네 번을 맞아도 그대로 서 있고, 뒤의 사람은 맞지 않는다(%d, 쌓인 눈 %d)" % [drift.hp, _kid("reed").snow], drift.standing() and drift.hp == SnowBank.HP and _kid("reed").snow == 0)
+	_at(me, drift.position + Vector2(10, -60))
+	await _seconds(0.6)
+	_check("뒤에 서면 비친다(%.2f)" % drift._sprite.modulate.a, drift._sprite.modulate.a < 0.5)
+	_at(me, drift.position + Vector2(10, 90))
+	await _seconds(0.6)
+	_check("나오면 도로 진해진다(%.2f)" % drift._sprite.modulate.a, drift._sprite.modulate.a > 0.95)
+	var at := world.settle(drift.position + Vector2(-20, 10), true)
+	_check("속으로 걸어 들어가지 못한다(%s)" % (at - drift.position).round(), Rules.span(at - drift.position) > 40.0)
+
+
 ## 아직 눈을 인 나무 가운데, 발에서 잰 두 자리(near, far)에 사람이 설 수 있고 사이가 트인 것.
 func _tree(near: Vector2, far: Vector2) -> SnowTree:
 	for tree in _fight.trees:
