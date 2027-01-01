@@ -120,13 +120,15 @@ one "넷이 함께 싸우는 봇(칼)" "ALLIES OK" 60000 -- --map=den --allies -
 one "리드와 토비, 셋이서 싸우는 봇(대검)" "ALLIES OK" 60000 -- --map=den --allies --party=reed,priest --spot=1300,1150 --part=bot --arm=great --tries=2 --slip=0 & pids+=($!)
 one "숲에 흐르는 안개" "FOG OK" 9000 -- --map=den --fog --mist=1 --party --spot=1300,1150 & pids+=($!)
 one "숯가마의 세 싸움과 장면" "KILN OK" 30000 -- --map=kiln --kiln --part=whole --read=0 & pids+=($!)
-one "숯가마에 갇히는 구석이 없고 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=kiln --kiln --part=climb,edge,nook,follow --tries=100 & pids+=($!)
+one "숯가마를 이기고 올라온 비탈로 되돌아 내려가기" "KILN OK" 9000 -- --map=kiln --kiln --part=whole --from=3 --slope --read=0 & pids+=($!)
+one "숯가마에서 빈손으로 되돌아가려 하면 까닭을 말하며 막고, 이긴 뒤에는 어느 길로 내려가도 나가는 문을 지나고, 갇히는 구석이 없고, 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=kiln --kiln --part=ends,climb,edge,nook,follow --tries=100 & pids+=($!)
 one "동행이 낮은 물건에 걸리지 않고 따라온다" "KILN OK" 60000 --fixed-fps 120 -- --map=cave_back --kiln --part=follow --tries=200 & pids+=($!)
-one "첫 마을에 갇히는 구석이 없고 동행들이 걸리지 않는다" "KILN OK" 60000 --fixed-fps 120 -- --map=village --kiln --part=edge,nook,follow --tries=200 & pids+=($!)
+one "첫 마을에서 온 길로 되돌아가려 하면 까닭을 말하며 막고, 갇히는 구석이 없고, 동행들이 걸리지 않는다" "KILN OK" 60000 --fixed-fps 120 -- --map=village --kiln --part=ends,edge,nook,follow --tries=200 & pids+=($!)
 one "첫 마을의 이튿날에도 걸리지 않는다" "KILN OK" 60000 --fixed-fps 120 -- --map=village_day --kiln --part=nook,follow --tries=200 & pids+=($!)
-one "여정의 길에서 문 옆으로 지나치지 않고, 갇히는 구석이 없고, 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=frontier --kiln --part=gates,edge,nook,follow --tries=100 & pids+=($!)
+one "여정의 길에서 문 옆으로 지나치지 않고, 온 길로 되돌아가려 하면 까닭을 말하며 막고, 갇히는 구석이 없고, 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=frontier --kiln --part=gates,ends,edge,nook,follow --tries=100 & pids+=($!)
 for map in ferry fork inn jail_back; do one "맵의 끝에서 멈추고, 나가는 자리에 걸어 닿는다($map)" "KILN OK" 12000 -- --map=$map --kiln --part=edge & pids+=($!); done
-for map in village_day village_morning; do one "문 옆으로 지나치지 않고, 맵의 끝에서 멈춘다($map)" "KILN OK" 12000 -- --map=$map --kiln --part=gates,edge & pids+=($!); done
+for map in village_day village_morning; do one "문 옆으로 지나치지 않고, 나가지지 않는 길의 끝에서는 까닭을 말하며 막고, 맵의 끝에서 멈춘다($map)" "KILN OK" 12000 -- --map=$map --kiln --part=gates,ends,edge & pids+=($!); done
+one "되돌아온 길의 서쪽 끝에서도 까닭을 말하며 막는다" "KILN OK" 6000 -- --map=frontier_back --both --kiln --part=ends & pids+=($!)
 one "숯가마에서 쓰러져 다시 하기" "KILN OK" 40000 -- --map=kiln --kiln --part=again & pids+=($!)
 one "놓인 자리에서 싸우는 봇" "MONSTERS OK" 40000 -- --map=frontier --monsters --part=packs --tries=1 & pids+=($!)
 one "몬스터와 싸우는 봇(칼)" "MONSTERS OK" 40000 -- --map=mountain_back --monsters --part=bot --arm=sword --tries=2 & pids+=($!)

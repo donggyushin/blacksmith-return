@@ -118,6 +118,8 @@ MORNING = {"trade": TRADE, "exits": [{"at": NORTH, "near": 140, "to": "flower_pa
     ],
     "bounds": [
         {"edge": [5480, 640, 330], "until": "last", "say": [["reed", "영감님한테 인사는 하고 가야지."]]},                                                          # 지음
+        {"edge": [200, 1760, 330], "say": [["reed", "거긴 우리가 온 길이잖아."]]},                                                                            # 이 줄과 다음 줄은 이튿날의 말을 함께 씁니다
+        {"edge": [5980, 2930, 400], "say": [["reed", "거긴 뒷산이야. 볼일 없어."]]},
     ],
     "nudges": [
         {"wait": 22, "until": "kettle", "say": [["reed", "대장간 쪽이 시끌시끌한데. 가 보자."]]},                                                                 # 지음

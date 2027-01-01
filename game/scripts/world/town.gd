@@ -1452,16 +1452,17 @@ func _mind_bounds(dt: float) -> void:
 		if to.distance_to(at) < 0.5:
 			continue
 		world.hero.position = world.settle(to)
-		if _asked <= 0.0 and quiet() and rule.has("say"):      # 장면의 말이 흐르는 동안에는 끊지 않고 막기만 합니다
+		if _asked <= 0.0 and quiet() and not world.remarks.talking() and rule.has("say"):      # 다른 말이 흐르는 동안에는 끊지 않고 막기만 합니다
 			_asked = 3.4
 			chat(rule.say)
 
 
-## 다음 싸움이 남아 있는 길에서는 이야기가 쉬지만, 거기서도 갈 곳을 몰라 헤맬 수 있습니다. 싸우거나 장면을 보고 나면 처음부터 다시 셉니다.
+## 다음 싸움이 남아 있는 길에서는 이야기가 쉬지만, 거기서도 왔던 길로 되돌아가려 하거나 갈 곳을 몰라 헤맬 수 있습니다. 싸우거나 장면을 보고 나면 처음부터 다시 셉니다.
 func _mind_road(dt: float) -> void:
 	if world.fighting or world.over or world.cinema.busy or world.passage.busy or not world.hero.alive() or (world.snowfight and world.snowfight.on()):
 		_still = 0.0
 	else:
+		_mind_bounds(dt)
 		_mind_nudges(dt)
 
 
