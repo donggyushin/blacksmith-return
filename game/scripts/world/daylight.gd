@@ -19,6 +19,7 @@ const HOURS := {
 	"white": [Color("bfcae6"), 0.0, 0.0, 0.0],
 	"clear": [Color("fffdf6"), 0.0, 0.0, 0.0],
 	"pines": [Color("c8d4f2"), 0.0, 0.0, 0.0],
+	"veil": [Color("c4cbe4"), 0.0, 0.0, 0.0],      # 갈림길의 빈터: 구름이 다시 덮인 늦은 오후. 마지막 판이 끝나고 해가 들 때(last_throw.gd 의 _cast) 확 밝아지게 눌러 둡니다
 	"honey": [Color("ffeed8"), 0.0, 0.0, 0.0],
 	"blush": [Color("ffcfc6"), 0.12, 0.0, 0.6],      # 눈밭의 노을. sunset 은 하얀 땅을 모래처럼 누렇게 물들입니다. 볕은 분홍, 그늘은 연보라가 됩니다
 	"starry": [Color(0.40, 0.49, 0.72), 1.0, 0.0, 1.0],      # 눈밭의 밤. night 는 하얀 땅을 새파랗게 물들입니다

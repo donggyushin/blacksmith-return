@@ -6,6 +6,7 @@ extends Node
 ##   --read=0.5   말마다 읽는 시간(초). -1 이면 글자 수만큼(사람이 읽는 빠르기의 길이를 잴 때).   --every=0.1   촘촘히 찍음. --beat=welcome 을 더하면 그 장면이 나오는 동안만.   --stop   맵이 바뀌면 멈춤.
 ##   --until=scale   그 장면이나 이야기가 끝나면 멈춤. 게임의 --from=smithy(그 앞부터 시작함. town.gd 의 _skip_to)와 함께 쓰면 한 대목만 봅니다.
 ##   --cross   나가는 문을 지나 다음 맵이 열리는 데까지만 봅니다. 앞 맵을 도중부터 열었어도(--from) 넘어온 맵은 처음부터이고 저절로 환해져야 합니다. 창을 띄우면 로딩 화면도 게임과 똑같이 지납니다.
+##   --hold=0.9   장면에서 눈뭉치를 던질 때(첫눈 언덕) 누르고 있는 시간(초). 길면 큰 것을 던집니다.
 ##   --trace=<파일>   장면이나 말풍선이 나오는 동안 매 장의 모습(사람마다 동작과 장과 자리, 카메라, 어둠, 대사)을 한 줄씩 적습니다. 연출의 코드를 옮기거나 다듬은 뒤 앞뒤를 견줄 때 씁니다(same_play.sh).
 
 const STEP := 12.0      # 가려는 자리에 이만큼 가까우면 다 온 것으로 봅니다
@@ -35,6 +36,7 @@ var _down: Array[Key] = []
 var _heard: Array[String] = []
 var _aims: PackedStringArray = ["high", "hit"]      # 활을 어떻게 쏠지(_aim_bow)
 var _loosed := 0
+var _hold := 0.1
 var _line := ""              # 대화 창에 지금 나온 말과, 그 말이 나오기 시작한 때
 var _line_at := 0.0
 
@@ -54,6 +56,8 @@ func _ready() -> void:
 			_read = float(arg.trim_prefix("--read="))
 		elif arg.begins_with("--aim="):
 			_aims = arg.trim_prefix("--aim=").split(",")
+		elif arg.begins_with("--hold="):
+			_hold = float(arg.trim_prefix("--hold="))
 		elif arg.begins_with("--until="):
 			_until = arg.trim_prefix("--until=")
 		elif arg.begins_with("--trace=") and _trace == null:
@@ -116,13 +120,14 @@ func _blank(figure: Figure) -> bool:
 
 ## 이 맵을 처음부터 끝까지 지나갑니다.
 func run() -> void:
+	if _cross and _maps.size() > 1:      # 넘어온 맵에 아직 이야기의 표가 없어도 봅니다
+		await _crossed()
+		return
 	if world._data.get("town", {}).is_empty() or (_stop and _maps.size() > 1):
 		end("OK 지나온 맵 %s, %.0f초" % [_maps, _clock])
 		return
 	if _cross:
-		if _maps.size() > 1:
-			await _crossed()
-		elif await finish():
+		if await finish():
 			await leave()
 		return
 	var night := _night()
@@ -203,7 +208,7 @@ func gone() -> bool:
 func errand() -> String:
 	var best := ""
 	var least := INF
-	for row: Dictionary in town._now.values() + world._data.town.get("looks", []):
+	for row: Dictionary in town._now.values() + world._data.get("town", {}).get("looks", []):
 		if not row.is_empty() and town.news(row) and town._speaks(row):
 			var gap := world.hero.position.distance_to(_place(row))
 			if gap < least:
@@ -214,7 +219,7 @@ func errand() -> String:
 
 ## 들어서거나 멀어지면 시작되는 장면 가운데 아직 보지 않은 첫 장면. 없으면 {} 입니다.
 func ahead() -> Dictionary:
-	for scene: Dictionary in world._data.town.get("scenes", []):
+	for scene: Dictionary in world._data.get("town", {}).get("scenes", []):
 		if (scene.has("in") or scene.has("away")) and not town.did(scene.id) and town.holds(scene) and town._whole != scene.id:
 			return scene
 	return {}
@@ -264,9 +269,9 @@ func fetch() -> bool:
 ## 주인공이 아닌 사람은 장면에서 문밖이나 계산대 뒤로도 가므로 보지 않습니다.
 func stands() -> bool:
 	var bad := []
-	for spot in _steps(world._data.town):
+	for spot in _steps(world._data.get("town", {})):
 		_stood("hero", spot, bad)
-	for row: Dictionary in world._data.town.get("folk", []):
+	for row: Dictionary in world._data.get("town", {}).get("folk", []):
 		if row.has("reach"):      # 좌판이나 식탁 너머에 있는 사람입니다
 			continue
 		for spot: Array in ([row.at] if row.has("at") else []) + row.get("stroll", []):
@@ -329,13 +334,31 @@ func settled(sec := 400.0) -> bool:
 			await tap(KEY_Q)
 		elif _shop() and _shop().asking:
 			await _trade(_shop())
-		elif town.stage and town.stage.get("mode") in ["light", "answer", "bowls", "bow"]:
+		elif town.stage and town.stage.get("mode") in ["light", "answer", "bowls", "bow", "toss"]:
 			await _work()
+		elif snowing():
+			if not await bout():
+				return false
 		elif not world.over and not world.cinema.busy and not world.passage.dark() and world.hud.visible:
 			return true
 		sec -= get_process_delta_time()
 		await frames(1)
 	return end("FAIL 장면이 끝나지 않음(%s)" % where())
+
+
+## 눈싸움 판(첫눈 언덕)을 하는 중인지.
+func snowing() -> bool:
+	return world.snowfight != null and world.snowfight.on()
+
+
+## 눈싸움 판. 열린 것만 보고 이긴 것으로 끝냅니다. 판을 겨루는 것은 tests/snowfight.gd 입니다.
+func bout() -> bool:
+	let_go()
+	await frames(60)
+	shoot("round")
+	await frames(30)
+	world.snowfight._finish("won")
+	return await wait_for("눈싸움 판이 끝나기", func() -> bool: return not snowing(), 8.0)
 
 
 ## 지금 말하는 사람이 화면 안이나 주인공의 곁에 있는지. 아직 걸어오는 중인데 말만 나오면 걸립니다. 이 맵에 나와 있지 않은 사람의 말(문밖의 목소리)은 보지 않습니다.
@@ -373,6 +396,8 @@ func _work() -> void:
 	if stage.mode == "bow":
 		await _aim_bow(stage)
 		return
+	if stage.mode == "toss" and not stage.asking:
+		return
 	await frames(int(_read * 60.0) + 4)
 	if stage.mode == "light":
 		shoot("light")
@@ -381,6 +406,13 @@ func _work() -> void:
 	if stage.mode == "bowls":
 		shoot("bowl")
 		await tap(KEY_Q)
+		return
+	if stage.mode == "toss":
+		shoot("toss")
+		_send(KEY_Q, true)
+		await frames(maxi(int(_hold * 60.0), 3))
+		_send(KEY_Q, false)
+		await frames(2)
 		return
 	if stage.mode == "":
 		return
@@ -456,7 +488,7 @@ func go(to: Callable, there := Callable(), sec := 40.0) -> bool:
 			let_go()
 			await frames(2)
 			return true
-		if world.over:      # 가는 길에 장면이 시작되었습니다
+		if world.over or snowing():      # 가는 길에 장면이 시작되었습니다
 			let_go()
 			if not await settled():
 				return false

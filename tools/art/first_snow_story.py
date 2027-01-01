@@ -1,0 +1,157 @@
+"""첫눈 언덕(first_snow)의 이야기: 북쪽 길의 넷째 날입니다. 땅의 표는 first_snow.py 이고 이 파일을 불러 맵 json 에 넣습니다.
+
+말이나 자리만 고쳤으면 `first_snow.py x --tell game/assets/map` 으로 1초 만에 끝납니다.
+표를 쓰는 방법은 game/scripts/world/town.gd 의 맨 위에 있고, 표로 적을 수 없는 일(콧등의 눈송이, 볼록한 눈 파기, 오가는 눈뭉치, 눈싸움 판 부르기)은 game/scripts/world/first_snow.gd 에 있습니다.
+대본은 그림 폴더의 round-2026-12-29-north/SCRIPT_day4.md 이고 모두 초안입니다. "지음" 은 대본에 없어 여기서 지은 말입니다.
+
+이 날에는 괴물이 없어, 모루가 무기를 넣고 맨손으로 다닙니다(bare). 눈싸움 판은 장면 사이에 first_snow.gd 가 부릅니다(BOUTS).
+"""
+
+from first_snow_last import SCENE as LAST, STATES
+
+NAME = "first_snow"
+
+# --- 1. 첫눈 ----------------------------------------------------------------------
+EDGE = {"hero": [1452, 5156, 1, -0.3], "reed": [1366, 5214, 1, -0.2], "elf": [1648, 5126, -0.2, 1], "priest": [1550, 5196, 1, 0.6]}      # 서리 앉은 풀이 끝나고 눈밭이 시작되는 자리
+NEAR = [1516, 5108, 1.3]
+FIRST = [
+    {"go": {who: [*spot, 230] for who, spot in EDGE.items()}, "view": [*NEAR, 1.8], "soften": -12, "still": True},
+    {"do": "flake"},                                   # 눈송이 하나가 하늘하늘 내려와 토비의 콧등에 앉습니다
+    ["priest", "어? 방금 콧등에…….", "", [1, 0.6]],
+    {"do": "snowfall", "soften": 0, "face": {"hero": [0.3, 1], "reed": [0.4, 1], "elf": [0, 1]}, "view": [1640, 4990, 0.78, 2.6], "wait": 3.0, "firm": True},      # 하나가 둘이 되고, 온 언덕에 내립니다
+    ["hero", "눈이에요! 여름에 눈이 와요!", {"do": "hurray", "view": [*NEAR, 0.9]}, [0, 1]],
+    ["priest", "여름에 눈을 내리는 활……. 이야기에 나오는 그대로입니다.", {"motion": {"hero": ""}}, [0.6, 1]],
+    ["reed", "쇳물을 국처럼 마신 건 빼고.", "", "priest"],
+]
+
+# --- 2. 이정표를 찾으면요 ------------------------------------------------------------
+SLOPE = {"hero": [2500, 4706, 1, -0.3], "priest": [2584, 4778, 1, -0.2], "reed": [2410, 4776, 1, -0.2], "elf": [2664, 4700, 1, -0.2]}
+TALK = [2540, 4636, 1.28]
+SIGNPOST = [
+    {"go": {who: [*spot, 230] for who, spot in SLOPE.items()}, "view": [2090, 4880, 0.74, 2.0], "soften": -8, "wait": 3.8, "firm": True},      # 뒤로 네 줄의 발자국이 이어져 있습니다
+    {"view": [*TALK, 1.9], "still": True, "wait": 1.2, "firm": True},
+    ["hero", "길이 하나도 안 보여요.", "", [1, -0.4]],
+    ["priest", "이 언덕 어딘가에 갈림길이 있을 겁니다. 돌로 된 이정표가 서 있다고 했는데요.", {"words": {"돌로": {"view": [2960, 4560, 0.86, 2.6]}}}, [1, -0.3]],
+    ["reed", "눈에 다 묻혔네. 튀어나온 데는 다 파 봐야겠다.", "", [1, -0.2]],      # 언덕 여기저기 볼록한 눈
+    ["elf", "저는 거기서부터 오른쪽이에요. 수도로 가는 길요.", {"view": [*TALK, 1.5], "wait": 1.0}, [1, 0.1]],
+    {"soften": -30, "wait": 1.2, "firm": True},
+    ["hero", "……그럼, 오늘이에요?", {"view": [2580, 4630, 1.5, 1.6]}, "elf"],
+    ["elf", "이정표를 찾으면요.", "", "hero"],
+    {"loop": {"wind": ["wind_hush", -7.0]}, "wait": 1.7, "firm": True},
+    {"go": {"hero": [2724, 4640, 1, -0.3]}, "stride": 0.4, "view": [2660, 4590, 1.0, 2.8], "wait": 1.6, "firm": True},      # 모루가 먼저 걷기 시작합니다. 아까보다 느립니다
+    {"face": {"elf": [1, -0.2], "priest": [1, -0.3], "reed": [1, -0.3]}, "loop": {"wind": ""}, "soften": 0, "still": True},
+]
+
+# 걷는 동안 파 볼 수 있는 볼록한 자리들(first_snow.py 가 놓은 눈더미). find 는 눈 밑에서 나오는 것이고, 적지 않으면 그냥 눈입니다. 말은 모두 지음
+MOUNDS = {
+    "dig_back_a": {"at": [2190, 4900], "say": [["reed", "지나온 데까지 파는 거야?"], ["hero", "혹시 모르잖아!"]]},
+    "dig_back_b": {"at": [2195, 5108], "say": [["hero", "그냥 눈이네."]]},
+    "dig_stump": {"at": [2730, 4980], "find": "snow_stump", "say": [["elf", "나이테가 예순 개예요. 아직 어리네요."], ["priest", "어, 어린 겁니까?"]]},
+    "dig_bucket": {"at": [3130, 4500], "find": "snow_bucket", "say": [["hero", "어? 양동이다."], ["reed", "길을 가르쳐 주진 않겠네."]]},
+    "dig_empty": {"at": [3097, 4363], "say": [["hero", "여기도 그냥 눈이야."], ["reed", "너 오늘따라 손이 느리다."]]},
+    "dig_rock": {"at": [3449, 4660], "find": "snow_rock_c", "say": [["reed", "이정표다!"], ["hero", "어디?"], ["reed", "……를 닮은 돌이네."]]},
+    "dig_last": {"at": [3870, 4981], "say": [["priest", "여기는 제가 밟아 봤습니다! 눈입니다!"]]},
+}
+
+# --- 3. 바람이 세네 -----------------------------------------------------------------
+BUMP = [4466, 4352]                                    # 모루가 쓸어 내는 볼록한 자리
+AWAY = {"hero": [4556, 4348, -1, 0], "reed": [5046, 4352, 1, 0.6, 310], "elf": [4806, 4490, 1, -0.3, 310], "priest": [5292, 4350, -1, 0, 310]}
+DIG = [4440, 4284, 1.38]                               # 이때 리드는 화면의 오른쪽 밖에 있습니다
+REED = [5176, 4270, 1.45]                              # 리드와, 그 뒤에서 어리둥절한 토비
+ALL = [4740, 4350, 1.02]                               # 넷이 한 줄로 다 보이고, 아래쪽의 안내 창이 아무도 가리지 않습니다
+WIND = [
+    {"go": AWAY, "view": [*DIG, 2.0], "soften": -10, "do": "sweep"},
+    ["hero", "이정표가 아니네. 다행이다. ……아니, 아쉽다.", {"wait": 0.3}, [-1, 0.2]],
+    {"soften": -30, "do": "pelt"},                     # 퍽. 눈뭉치가 모루의 뒤통수에서 터집니다
+    {"view": [*REED, 0.8], "do": "whistle", "wait": 2.0, "firm": True},      # 돌아보니 리드가 하늘을 보고 있습니다
+    ["reed", "바람이 세네.", "", [0.6, 1]],
+    {"view": [*DIG, 0.7], "wait": 0.7, "firm": True},
+    {"face": {"hero": [-1, 0]}, "wait": 0.45, "firm": True},
+    {"face": {"hero": [-0.6, -1]}, "bubble": ["hero", "바람……?"], "wait": 1.1, "firm": True},      # 모루가 하늘을 올려다봅니다. 지음
+    {"do": "pelt"},
+    {"view": [*REED, 0], "do": "whistle", "wait": 0.9, "firm": True},
+    ["reed", "어이쿠. 또 부네.", "", [0.6, 1]],
+    {"view": [*ALL, 1.0], "go": {"hero": [4542, 4348, 1, 0]}, "face": {"priest": [-1, 0], "elf": "hero"}, "wait": 0.9, "firm": True},
+    {"do": "throw"},                                   # 플레이어가 직접 던집니다. 리드가 몸을 쏙 숙이고, 뒤에 서 있던 토비의 얼굴에 퍽
+    ["hero", "죄, 죄송합니다!", {"do": "startle hero"}, [1, 0]],
+    {"view": [5210, 4262, 1.45, 0.9], "do": "wipe"},   # 토비가 천천히 얼굴의 눈을 닦습니다
+    ["priest", "괜찮습니다. 성직자는 복수하지 않습니다.", "", [0, 1]],
+    {"wait": 0.5, "firm": True},
+    {"view": [5150, 4250, 1.2, 0.6], "do": "behind"},  # 등 뒤에서 제 머리만 한 눈덩이를 꺼냅니다
+    ["priest", "이건 가르침입니다!", {"music": ["village_fete", -12.0, 0.0, 0.3], "soften": [0, True], "words": {"가르침": {"do": "lesson"}}}, [-1, 0]],      # 리드가 정통으로 맞고 벌러덩 넘어집니다
+    {"do": "settled", "view": [*ALL, 1.2], "wait": 0.6, "firm": True},
+    {"face": {"elf": [1, -0.3]}, "wait": 0.45, "firm": True},      # 에일라가 셋을 번갈아 봅니다
+    {"face": {"elf": [-1, -0.4]}, "wait": 0.45, "firm": True},
+    {"face": {"elf": [1, -0.8]}, "wait": 0.45, "firm": True},
+    ["elf", "왜 서로 던지는 거예요? 화나셨어요?", {"go": {"elf": [4672, 4432, -1, -0.5, 190]}, "view": [4640, 4290, 1.4, 1.4]}, "hero"],
+    ["hero", "아뇨! 재미있어서요. 눈싸움 안 해 보셨어요?", "", "elf"],
+    ["elf", "눈은 아주 많이 봤는데, 던지는 건 처음 봐요.", "", "hero"],
+    ["hero", "이렇게 꼭꼭 눌러서, 던지면 돼요.", {"words": {"이렇게": {"do": "press"}, "던지면": {"do": "toss"}}}, [1, 0]],
+    {"do": "copy"},                                    # 에일라가 눈을 두 손으로 떠서, 모루가 한 대로 꼭꼭 누릅니다
+    ["elf", "놓는 건 잘해요.", "", [1, 0]],
+    {"view": [4840, 4280, 1.18, 0.7], "do": "loose"},  # 휙. 막 일어서던 리드가 얼굴에 맞고 도로 넘어집니다
+    {"motion": {"priest": "panic"}, "do": "startle hero", "wait": 1.5, "firm": True},
+    {"motion": {"priest": ""}, "go": {"priest": [4410, 4500, 1, -0.2, 330]}, "view": [5040, 4286, 1.45, 0.9], "wait": 1.3, "firm": True},
+    ["reed", "……쟤는 내 편."],
+    ["elf", "제가 맞혔는데요?", {"go": {"elf": [4880, 4440, 1, -0.5, 190]}, "view": [5040, 4290, 1.25, 1.0], "wait": 1.15}, "reed"],
+    ["reed", "그러니까."],
+    {"do": "up", "view": [4700, 4320, 0.86, 1.1]},     # 그대로 첫째 판이 시작됩니다
+]
+
+# --- 4. 한 판만 더 (모루) -------------------------------------------------------------
+MEET = {"hero": [4556, 4396, 1, 0.2], "priest": [4434, 4466, 1, -0.1], "elf": [4690, 4470, -1, -0.2], "reed": [4802, 4392, -1, 0.1]}
+ROUND = [4620, 4332, 1.22]
+ENDS = {
+    "won": [
+        ["priest", "이, 이겼습니다! 제가 이긴 편이라니!", {"do": "cheer"}, [0, 1]],
+        ["reed", "봐준 거야.", "", "priest"],
+        ["elf", "저는 안 봐줬어요.", "", "reed"],
+    ],
+    "lost": [
+        ["reed", "진 쪽이 설거지다.", "", "hero"],
+        ["hero", "그런 말 없었잖아!", "", "reed"],
+        ["reed", "지금 했잖아.", "", "hero"],
+    ],
+    "draw": [                                          # 넷이 모두 눈사람이 되었을 때. 지음
+        ["priest", "다, 다 같이 눈사람입니다!", "", [0, 1]],
+        ["reed", "비긴 쪽이 설거지다.", "", "hero"],
+        ["hero", "비긴 쪽이 어느 쪽인데!", "", "reed"],
+    ],
+}
+MORE = [
+    {"do": "gather", "view": [*ROUND, 1.8]},
+    {"do": "verdict"},                                 # 이겼는지 졌는지에 따라 다른 말(ENDS)
+    {"do": "shoulder", "soften": -14, "wait": 0.5, "firm": True},
+    {"blend": ["elf"], "motion": {"elf": "sit"}, "face": {"elf": [0, 1]}, "view": [4646, 4346, 1.5, 1.4], "wait": 0.9, "firm": True},
+    {"do": "cheek"},                                   # 뺨에 묻은 눈을 만져 봅니다
+    ["elf", "눈은 아주 많이 봤는데, 맞아 본 건 처음이에요.", "", [0, 1]],
+    ["hero", "아프셨어요?", {"do": "lower"}, "elf"],
+    ["elf", "아뇨. 하나도 안 추워요.", "", "hero"],
+    {"blend": ["hero"], "motion": {"hero": "sit"}, "face": {"hero": [0.4, 1]}, "do": "flat", "view": [*ROUND, 1.4], "wait": 1.5, "firm": True},      # 모루도 앉고, 리드는 아예 눕습니다
+    ["priest", "그럼, 이제 이정표를 찾으러 갈까요?", "", [1, 0]],
+    {"soften": -30, "loop": {"wind": ["wind_hush", -9.0]}, "wait": 2.4, "firm": True},      # 아무도 일어나지 않습니다
+    ["hero", "……한 판만 더 하고요!", {"loop": {"wind": ""}, "soften": 0, "motion": {"hero": ""}, "do": "startle hero"}, "priest"],
+    {"motion": {"elf": ""}, "blend": ["elf"], "do": "up", "music": "map", "wait": 0.5},
+]
+
+
+def _person(name):
+    """한 사람의 하루: 장면이 아니면 줄곧 함께 걷습니다."""
+    return {"id": name, "party": True}
+
+
+TOWN = {
+    "chapter": NAME, "stage": NAME, "bare": True,
+    "mounds": MOUNDS, "bump": BUMP, "meet": MEET, "ends": ENDS,
+    "folk": [_person("reed"), _person("elf"), _person("priest")],
+    "states": [{"after": "wind", "until": "more1", "music": ["village_fete", -12.0, 0.0]}, *STATES],      # 눈싸움의 곡은 "이건 가르침입니다!" 에서 시작해 판이 끝나고 다시 걸을 때까지 흐릅니다
+    "looks": [{"id": name, "at": row["at"], "do": "눈 파 보기", "up": 74, "reach": 104, "glint": True, "after": "signpost", "until": name, "talk": row["say"]} for name, row in MOUNDS.items()],
+    "scenes": [
+        {"id": "first", "in": [1240, 4700, 2200, 5480], "start": [1040, 5400], "talk": FIRST},
+        {"id": "signpost", "in": [2300, 4200, 3400, 5340], "start": [2110, 4990], "talk": SIGNPOST},
+        {"id": "wind", "in": [4200, 3650, 5560, 5160], "start": [3960, 4440], "sides": {"elf": "left"}, "talk": WIND},      # 오른쪽에는 리드가 넘어져 있습니다
+        {"id": "more1", "open": True, "after": "one", "start": MEET["hero"][:2], "talk": MORE},
+        LAST,
+    ],
+}
+DATA = {"town": TOWN}

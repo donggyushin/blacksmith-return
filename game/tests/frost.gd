@@ -1,6 +1,7 @@
 extends "res://tests/town.gd"
 ## 서리 싸움터(frost_field)를 사람처럼 방향키와 Q, W 만 눌러 지나갑니다: 북쪽 길의 셋째 날.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=frost_field --both --frost [--shots=폴더 --every=0.4 --read=0.5 --covers]
+##   --from=leave --cross  떠나는 장면부터 보고, 첫눈 언덕이 열리는 데까지(tests/town.gd)
 ##   --part=whole  (적지 않으면 이것) 처음부터 북쪽 끝까지: 걸으며 나누는 말, 언덕마루, 다리의 얼음을 불로 녹이기, 예배당의 마당, 밤의 싸움 다섯과 그 사이의 장면(싸움은 이긴 것으로 넘김)
 ##                 --aim=short,high,low,hit 는 활을 어떻게 쏠지 차례로(tests/town.gd 의 _aim_bow)
 ##   --part=melt   다리의 얼음을 녹이는 것만(--every=0.15 로 촘촘히 찍을 때)
@@ -35,6 +36,12 @@ func _enter_tree() -> void:
 
 
 func run() -> void:
+	if _cross:      # 떠나는 장면부터 열어(--from=leave) 넘어가는 것만 봅니다
+		await super()
+		return
+	if _maps.size() > 1:
+		end("OK 지나온 맵 %s, %.0f초" % [_maps, _clock])
+		return
 	match _part:
 		"turns": await _turns()
 		"host": await _host()
@@ -45,13 +52,10 @@ func run() -> void:
 
 
 func _all() -> void:
-	if _maps.size() > 1:
-		end("OK 지나온 맵 %s, %.0f초" % [_maps, _clock])
-		return
 	if not await stands():
 		return
 	await finish(func(_many: int) -> bool: return not town.did("anyone"))
-	if not town.did("anyone") or not await melt():
+	if not town.did("anyone") or not await melt() or not await stray():
 		return
 	if not await finish() or not await watch():
 		return
@@ -81,6 +85,15 @@ func melt() -> bool:
 	shoot("melt")
 	await tap(KEY_W)
 	return await wait_for("얼음이 녹기", func() -> bool: return ice.open, 12.0)
+
+
+## 다리를 건넌 뒤 마당으로 가지 않고 예배당의 서쪽으로 돌아가 봅니다. 막히고, 두 사람이 벽을 찾자고 해야 합니다.
+func stray() -> bool:
+	var rule: Dictionary = world._data.town.bounds[0]
+	if not await go(func() -> Vector2: return Vector2(2160, rule["in"][1] - 400.0), func() -> bool: return rule.say.all(func(line: Array) -> bool: return _heard.has(line[1])), 40.0):
+		return false
+	shoot("stray")
+	return true if world.hero.position.y >= rule["in"][1] - 2.0 and not town.did("yard") else end("FAIL 마당을 보지 않고 예배당의 서쪽으로 돌아감(%s)" % where())
 
 
 func _thaw() -> void:

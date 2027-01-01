@@ -12,7 +12,7 @@ const CELL := 256
 const FOOT := Vector2(128, 200)
 ## 칸이 256 이 아닌 시트. 256 칸을 사방으로 똑같이 넓히거나 자른 것이라 발의 자리는 그만큼 옮겨집니다(tools/art/hero_great_sheets.py, chief_flail_sheets.py, monster_sheets.py, armour_sheets.py, snow_sheets.py).
 ## 한 동작만 멀리 뻗으면 "<이름>/<동작>" 으로 그 시트만 넓힙니다.
-const CELLS := {"hero_great": 448, "chief_flail": 192, "slime": 160, "slime_small": 160, "goblin_knife": 192, "goblin_sling": 208, "orc_boss": 352, "orc_boss_bare": 352, "orc_axe": 352, "orc_club": 320, "hornet": 192, "spider": 192, "armour_shield": 272, "armour_spear/thrust": 336, "armour_chief/chop": 272, "hero_bare/heave": 288, "reed/heave": 288, "elf/heave": 288, "priest/heave": 288, "hero_bare/flop": 320, "reed/flop": 320, "elf/flop": 320, "priest/flop": 320}
+const CELLS := {"hero_great": 448, "chief_flail": 192, "slime": 160, "slime_small": 160, "goblin_knife": 192, "goblin_sling": 208, "orc_boss": 352, "orc_boss_bare": 352, "orc_axe": 352, "orc_club": 320, "hornet": 192, "spider": 192, "armour_shield": 272, "armour_spear/thrust": 336, "armour_chief/chop": 272, "hero_bare/heave": 288, "reed/heave": 288, "elf/heave": 288, "priest/heave": 288, "hero_bare/hoist": 400, "elf/hoist": 400, "hero_bare/flop": 320, "reed/flop": 320, "elf/flop": 320, "priest/flop": 320}
 ## 줄의 방향. 여덟 줄이면 뒤집지 않습니다(주인공은 장갑이 오른손에만 있음). 그보다 적으면 왼쪽을 뒤집어 씁니다.
 const ROWS_ALL := ["S", "SE", "E", "NE", "N", "NW", "W", "SW"]
 const ROWS_8 := ["S", "SE", "E", "NE", "N"]
@@ -33,6 +33,7 @@ uniform float frost = 0.0;
 uniform vec3 ground = vec3(256.0, 200.0, 170.0);
 uniform float snow = 0.0;
 uniform vec4 splat[6];
+uniform float wade = 0.0;
 const vec2 BESIDE[12] = vec2[](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0), vec2(2.0, 0.0), vec2(-2.0, 0.0), vec2(0.0, 2.0), vec2(0.0, -2.0), vec2(1.0, 1.0), vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(-1.0, -1.0));
 vec3 to_hsv(vec3 c) { vec4 p = mix(vec4(c.bg, -1.0, 2.0 / 3.0), vec4(c.gb, 0.0, -1.0 / 3.0), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
 	float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-6)), d / (q.x + 1e-6), q.x); }
@@ -59,7 +60,9 @@ void fragment() { COLOR = tint * sheet(TEXTURE, UV, TEXTURE_PIXEL_SIZE);
 		for (int i = 0; i < 12; i++) { float there = step(0.5, sheet(TEXTURE, UV + BESIDE[i] * TEXTURE_PIXEL_SIZE, TEXTURE_PIXEL_SIZE).a);
 			body = max(body, there); if (BESIDE[i].x * side + BESIDE[i].y > 0.5) sunny = max(sunny, there); }
 		COLOR = mix(vec4(0.05, 0.03, 0.06, 0.55), vec4(1.0, 0.96, 0.80, 0.85), sunny) * vec4(1.0, 1.0, 1.0, body * tint.a); }
-	COLOR = vec4(mix(COLOR.rgb, veil.rgb, veil.a), COLOR.a * (1.0 - gone)); }"
+	COLOR = vec4(mix(COLOR.rgb, veil.rgb, veil.a), COLOR.a * (1.0 - gone));
+	if (wade > 0.0) { vec2 cell = mod(floor(UV / TEXTURE_PIXEL_SIZE), ground.x); float out_ = ground.y - cell.y - wade - floor(5.0 * snow_lump(cell.x, 15.0));
+		COLOR = out_ < 0.0 ? vec4(0.0) : vec4(mix(COLOR.rgb, (out_ < 3.0 ? SNOW_LIT : SNOW_MID) * tint.rgb, step(out_, 5.0)), COLOR.a); } }"
 
 ## 천천히 걷는 연출(calm)이라도 1초에 이보다 빨리 가면 달리는 그림을 씁니다.
 const CALM := 90.0
@@ -385,6 +388,14 @@ func snow(amount: float, splats := PackedVector4Array()) -> void:
 	if amount > 0.0:
 		splats.resize(6)
 		mat.set_shader_parameter("splat", splats)
+		_measure()
+
+
+## 눈더미에 파묻힌 모습(world/avalanche.gd). 발에서 up 만큼의 높이까지 눈이 차올라 그 위만 보입니다. sunk 는 몸이 그만큼 더 내려앉은 것이고, 눈의 높이는 그대로입니다. up 이 0 이면 파묻히지 않은 것입니다.
+func wade(up: float, sunk := 0.0) -> void:
+	_sprite.position.y = sunk
+	(_sprite.material as ShaderMaterial).set_shader_parameter("wade", up + sunk if up > 0.0 else 0.0)
+	if up > 0.0:
 		_measure()
 
 

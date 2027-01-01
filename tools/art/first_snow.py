@@ -17,6 +17,7 @@ import numpy as np
 from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).parent))
+import first_snow_story
 import frost_field
 import journey_ground
 import snow_cover
@@ -347,7 +348,7 @@ EXITS = [{"at": [660, 380], "near": 90, "to": "", "unmade": "(다섯째 날의 �
 CAMPS = [[1000, 5420], [2560, 4800], [3900, 4700], [4760, 3060], [2980, 3200], [3960, 1960], [2280, 1080]]
 VISTA = {"views": [{"in": [[0, 0, W, 1700]], "low": 1520, "north": {"set": "snow", "at": [5480, 1040], "look": [1050, 430]}}]}
 # 하루의 때(world/daylight.gd): 눈 내리는 흰 아침 → 첫 눈밭에 드는 햇살 → 눈 쌓인 숲의 푸른 그늘 → 벼랑 위의 늦은 오후. 그 뒤는 이야기가 넘깁니다
-HOURS = [["white", 0, []], ["clear", 10, [[2900, 3650, 4100, 1700]]], ["pines", 10, [[0, 2200, 3300, 1650]]], ["honey", 14, [[0, 0, W, 2160]]]]
+HOURS = [["white", 0, []], ["clear", 10, [[2900, 3650, 4100, 1700]]], ["pines", 10, [[0, 2200, 3300, 1650]]], ["veil", 14, [[0, 0, W, 2160]]]]      # 늦은 오후의 금빛(honey)은 마지막 판의 눈이 쏟아진 뒤에 이야기가 켭니다(first_snow_last.py)
 # 둘러보는 자리 [x, y, 너비, 높이, 옆으로, 아래로, 크기]. 눈싸움 판 안에는 두지 않습니다(싸우는 동안 카메라의 크기가 달라짐)
 GAZE = [[2380, 4560, 560, 420, -330, 150, 0.9],       # 하얀 비탈의 위: 걸어온 네 줄의 발자국을 뒤돌아봅니다
         [5660, 1000, 1300, 420, 0, -250, 0.9],        # 동쪽 벼랑의 끝: 초록 평야와 수도, 에일라가 내려갈 길
@@ -379,8 +380,12 @@ LOOKS = [
         ["priest", "안 됩니다!"],
         ["reed", "……농담이야. 다들 눈뭉치부터 내려놔."]], "again": [["hero", "토끼야, 얼음 조심해."]]},
 ]
-BREEZE = [{"kind": "snow", "in": [0, 0, W, H], "much": {"white": 0.80, "clear": 0.08, "pines": 0.34, "honey": 0.05}}]
-DATA = {"hours": HOURS, "vista": VISTA, "gaze": GAZE, "breeze": BREEZE, "tracks": "first_snow_deep.png", "breath": True, "exits": EXITS, "music": ["midvinter", -12.0, 8.0], "start": [1000, 5480], "face": [0, -1], "great": True, "party": ["reed", "elf", "priest"], "fights": [], "items": [], "camps": CAMPS, "route": ROUTE, "snowfight": SNOWFIGHT}
+LOOKS[-1]["after"] = "one"      # 첫 판을 마친 뒤의 길입니다. "다들 눈뭉치부터 내려놔"는 그 뒤에야 할 수 있는 말입니다
+for name, row in first_snow_story.MOUNDS.items():
+    assert any(kind.startswith("snow_mound") and [x, y] == row["at"] for kind, x, y, _ in LANDMARKS), f"{name} 의 자리에 눈더미가 없습니다"
+TOWN = {**first_snow_story.TOWN, "looks": first_snow_story.TOWN["looks"] + LOOKS}
+BREEZE = [{"kind": "snow", "in": [0, 0, W, H], "much": {"white": 0.80, "clear": 0.08, "pines": 0.34, "veil": 0.45, "honey": 0.05}}]
+DATA = {"hours": HOURS, "vista": VISTA, "gaze": GAZE, "breeze": BREEZE, "tracks": "first_snow_deep.png", "breath": True, "exits": EXITS, "music": ["midvinter", -12.0, 8.0], "start": [1000, 5480], "face": [0, -1], "great": True, "party": ["reed", "elf", "priest"], "fights": [], "items": [], "camps": CAMPS, "route": ROUTE, "snowfight": SNOWFIGHT, "town": TOWN}
 
 
 def deep(out):

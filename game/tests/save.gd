@@ -3,7 +3,7 @@ extends Node
 ## 시작 화면(기록 없음) → 시작하기 → 깨진 파일들 → 맵마다 저장하고 껐다 켠 것처럼 시작 화면으로 나갔다가 "이어하기"를 눌러, 나가기 전과 같은지 봅니다.
 ## 장면 도중에 나가면 그 장면부터 다시 나오는지, 다 본 장면은 다시 나오지 않는지, 이긴 싸움을 또 하지 않는지도 봅니다. 끝으로 두 "처음부터"를 눌러 봅니다.
 ## 다 맞으면 SAVE OK, 어긋나면 SAVE FAIL.
-## 서로 기대지 않는 열두 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=village(첫 마을), --part=kiln(마을 뒷산의 숯가마), --part=forge(그날 밤의 대장간), --part=pass(들꽃 고개의 두 싸움), --part=eve(들꽃 고개의 첫 저녁), --part=sack(붉은 안개 숲의 감자 자루), --part=woods(그 숲의 둘째 저녁), --part=vigil(서리 싸움터에서 불을 지키는 밤), --part=maps(모든 맵).
+## 서로 기대지 않는 열세 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=village(첫 마을), --part=kiln(마을 뒷산의 숯가마), --part=forge(그날 밤의 대장간), --part=pass(들꽃 고개의 두 싸움), --part=eve(들꽃 고개의 첫 저녁), --part=sack(붉은 안개 숲의 감자 자루), --part=woods(그 숲의 둘째 저녁), --part=vigil(서리 싸움터에서 불을 지키는 밤), --part=snow(첫눈 언덕의 눈싸움), --part=maps(모든 맵).
 ## 조각만 연 판:  ... -- --map=mountain --save  (이기고 맵을 넘어가도 아무것도 저장하지 않는지)
 ## 적은 한 번에 쓰러뜨리고 주인공은 옮겨 놓습니다. 싸움과 잠입과 장면 자체는 다른 시험이 봅니다.
 
@@ -22,7 +22,7 @@ func _ready() -> void:
 	if lent:
 		return
 	Engine.time_scale = 2.0      # 긴 장면을 기다리는 시간을 줄입니다. 한 프레임이 1/30초로, 게임이 한 번에 나아가는 가장 큰 걸음입니다
-	var parts := ["first", "back", "night", "village", "kiln", "forge", "pass", "eve", "sack", "woods", "vigil", "maps"]
+	var parts := ["first", "back", "night", "village", "kiln", "forge", "pass", "eve", "sack", "woods", "vigil", "snow", "maps"]
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			_shots = arg.trim_prefix("--shots=")
@@ -65,6 +65,8 @@ func _ready() -> void:
 			await _woods()
 		if "vigil" in parts:
 			await _vigil()
+		if "snow" in parts:
+			await _snow()
 		if "first" in parts:
 			await _again()
 	print("SAVE OK" if _failed == 0 else "SAVE FAIL %d" % _failed)
@@ -856,6 +858,41 @@ func _vigil() -> void:
 	_check("무너졌던 갑옷이 모두 도로 서 있고, 색유리는 꺼져 있고, 낮의 하늘이다 %s" % [field.call()], not world.host.fallen and field.call() == [many, 0, 0.0, world._data.hours[0][0]])
 
 
+## 첫눈 언덕의 첫 눈싸움. 장면과 판이 번갈아 이어지므로, 눈뭉치를 쥔 채로, 판을 하다가, 판 뒤의 장면을 보다가 꺼 봅니다.
+func _snow() -> void:
+	world.hero.owned.assign(["sword", "great"])
+	world.hero.wield("great")
+	await _go("first_snow")
+	var stage := func() -> Stage: return world.town.stage
+	var walking := func() -> bool: return world.party.mates.all(func(mate: Fellow) -> bool: return mate.visible and mate.following) and ["reed", "elf", "priest"].all(func(id: String) -> bool: return not world.town.folk[id].visible)
+	await _frames(5)
+	_check("막 들어서면 아직 눈이 내리지 않고, 무기는 넣고 맨손이다 %.2f" % world.breeze.snowfall, world.breeze.snowfall < 0.02 and world.hero.held == "" and world.hero.figure.who == "hero_bare" and walking.call())
+	world.hero.position = _inside("first")
+	await _cut(func() -> bool: return world.dialog.showing() == "눈이에요! 여름에 눈이 와요!")
+	_check("첫눈을 보는 도중에 껐으면 도로 눈이 오기 전이다 %.2f" % world.breeze.snowfall, not world.town.did("first") and world.breeze.snowfall < 0.02 and not stage.call()._flake.visible)
+	for id: String in ["first", "signpost"]:
+		world.town.mark(id)
+	world.hero.position = _inside("wind")
+	await _cut(func() -> bool: return stage.call().asking)
+	_check("눈뭉치를 쥔 채로 껐으면 그 장면의 처음부터이고, 쥔 것도 안내도 남지 않는다", not world.town.did("wind") and stage.call().mode == "" and world.coach._asked == "" and world.coat.of(world.hero) == 0.0)
+	world.hero.position = _inside("wind")
+	await _until(func() -> bool: return world.snowfight.on() and world.snowfight.clock > 2.0, 200.0)
+	await _same("눈싸움 판을 하는 도중", 0.0)
+	await _until(func() -> bool: return world.snowfight.on())
+	_check("앞의 장면은 다시 보지 않고 판을 처음부터 다시 한다 %.1f" % world.snowfight.clock, world.town.did("wind") and not world.town.did("one") and world.town.playing == "" and world.snowfight.clock < 1.0 and world.snowfight.kids.size() == 4)
+	world.snowfight._finish("lost")
+	await _cut(func() -> bool: return world.dialog.showing() == "아프셨어요?")
+	_check("판 뒤의 장면을 보다가 껐으면 판은 또 하지 않고, 진 것도 기억한다 %s" % [world.town.story().get("bouts")], world.town.did("one") and not world.town.did("more1") and world.town.story().bouts == {"one": "lost"} and not world.snowfight.on())
+	await _until(func() -> bool: return world.dialog.showing() == "진 쪽이 설거지다.")
+	_check("그 장면을 처음부터 다시 본다 '%s'" % world.dialog.showing(), world.town.playing == "more1")
+	await _settled_town("more1")
+	await _same("넷이 다시 걷기 시작한 뒤")
+	_check("맵의 곡으로 돌아왔고, 눈은 내리고, 넷이 함께 걷는다 %s %.2f" % [Sound.music_id, world.breeze._snow], Sound.music_id == "midvinter" and world.breeze._snow < 0.0 and walking.call() and world.hero.held == "" and not world.snowfight.on())
+	world.menu.restart.emit()
+	await _frames(5)
+	_check("멈춤 화면의 처음부터는 눈이 오기 전의 어귀다 %.2f" % world.breeze.snowfall, not world.town.did("first") and not world.town.did("one") and world.breeze.snowfall < 0.02 and walking.call() and world.hero.position.distance_to(Fight._point(world._data.start)) < 5.0)
+
+
 func _laid() -> Array:
 	var things: Dictionary = world.town.stage._things
 	var out := things.keys().filter(func(id: String) -> bool: return things[id].visible)
@@ -994,6 +1031,10 @@ func _workshop() -> Dictionary:
 ## 이야기 도중에 손으로 하는 일: 밤의 대장간에서 불을 풀고 짚은 박자대로 망치를 치며, 붉은 숲의 저녁에서 장작에 불을 풀고 그릇을 놓습니다.
 func _swing() -> void:
 	var stage := world.town.stage
+	if stage.mode == "toss" and stage.asking:      # 얼마나 누르고 있는지를 보는 놀이라, 진짜 키를 눌렀다가 바로 뗍니다
+		Input.action_press("attack")
+		return
+	Input.action_release("attack")
 	if stage.mode == "light":
 		stage.key("skill_1")
 	elif stage.mode == "bowls":
@@ -1276,7 +1317,7 @@ func _until(done: Callable, sec := 60.0) -> void:
 		await get_tree().process_frame
 		if not world or not is_instance_valid(world) or not world.is_inside_tree():
 			continue
-		if world.place in ["village_night", "red_forest", "frost_field"]:
+		if world.place in ["village_night", "red_forest", "frost_field", "first_snow"]:
 			_swing()
 		if i % 6 == 0:
 			if world.hero.alive() and not world.fighting:
@@ -1285,7 +1326,7 @@ func _until(done: Callable, sec := 60.0) -> void:
 			world.cinema.skip()
 			world.grasp.press()
 			world.town.ledger.press()
-	_check("%.0f초를 기다려도 되지 않음 %s" % [sec, done], false)
+	_check("%.0f초를 기다려도 되지 않음 %s%s" % [sec, done, " 장면 '%s', 말 '%s', 놀이 '%s', 주인공 %s %s" % [world.town.playing, world.dialog.showing(), world.town.stage.get("mode") if world.town.stage else "", world.hero.position.round(), world.hero.staged] if is_instance_valid(world) else ""], false)
 
 
 func _frames(count: int) -> void:

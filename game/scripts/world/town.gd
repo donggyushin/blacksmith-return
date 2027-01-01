@@ -35,11 +35,12 @@ extends CanvasLayer
 ##   profile true 면 앉은 사람(sit)이 북쪽의 사람을 돌아볼 때 등을 보이지 않고 옆얼굴만 돌립니다(둘러앉은 자리)
 ##   patient true 면 말풍선으로 하던 말이 다 끝난 뒤에 시작합니다. 적지 않으면 하던 말을 그치고 시작합니다(그 말은 장면이 끝난 뒤에 마저 합니다)
 ## bounds 의 한 줄: in [x0, y0, x1, y1] 밖으로 나가지 못하거나, edge [x, y, 반지름] 안으로 들어가지 못함. say [[누가, 말]](없으면 말없이 막기만 함)
+##   맵의 끝에서는 적지 않아도 멈춥니다(Fight.SHORE, 20px 안쪽). 거기서 말도 하게 하려면 그보다 안쪽(24)으로 적습니다
 ## nudges 의 한 줄: wait 초 동안 이야기가 나아가지 않으면 say 를 말풍선으로 합니다. 때가 맞는 것끼리 돌아가며 나옵니다
 ##
 ## 대사의 한 줄: [누가, 말, 말하기 전에 일어나는 일, 볼 쪽]. 뒤의 둘은 없어도 됩니다. 볼 쪽은 사람의 id 나 [x, y] 이고, 적지 않으면 앞서 말한 사람을 봅니다.
 ## 일은 글이면 stage.act 가 하고, 사전이면 여기서 합니다(happen). 말 없이 일만 있는 줄은 사전 하나로 적습니다.
-##   show, hide [id, ...]    put {id: [x, y, 볼 쪽 x, y]} 바로 그 자리에 놓기    go {id: [x, y, 볼 쪽 x, y, 빠르기]} 걸어가기    dress {id: 시트}
+##   show, hide [id, ...]    put {id: [x, y, 볼 쪽 x, y]} 바로 그 자리에 놓기    go {id: [x, y, 볼 쪽 x, y, 빠르기]} 걸어가기    stride 0~1 주인공이 이번에 걷는 빠르기(go 의 빠르기는 나머지 사람의 것. 적지 않으면 STRIDE)    dress {id: 시트}
 ##   face {id: 볼 id 나 [x, y]}    motion {id: 동작} 앞에 "-" 를 붙이면 그 동작을 거꾸로 풀고 섭니다    leap [id, ...]
 ##   blend [id, ...] 이 줄의 put, dress, motion 으로 바뀌는 모습을 앞 모습과 겹쳐 넘깁니다(선 사람이 툭 앉아 있지 않게)
 ##   view [x, y, 크기, 초] 나 [id, 크기, 초](0초면 장면이 바로 바뀜) 또는 id 또는 "back"    sound 이름 또는 [이름, dB]    loop {갈래: [소리, dB] 또는 ""} 이어지는 소리(이미 흐르는 소리면 크기만 바꿈)
@@ -58,6 +59,8 @@ extends CanvasLayer
 const NEWS := 45.0       # 할 이야기가 남은 사람은 이만큼 더 가까운 것으로 칩니다
 const REACH := 116.0            # 말을 걸 수 있는 거리
 const WALK := 150.0             # 장면에서 걷는 빠르기
+const STRIDE := 0.72            # 장면에서 주인공이 걷는 빠르기(달릴 때의 몫)
+const FLAT := ["flop"]          # 누워 있는 동작. 말하는 사람 쪽으로 몸이 돌아가지 않습니다
 const STROLL := 76.0            # 거니는 빠르기
 const ROOM := 34.0              # 주인공이 서 있는 사람을 뚫고 지나가지 않게 떨어뜨리는 거리
 const HUSH := 0.3               # 이보다 오래 기다리는 동안에는 대화 창을 닫아 둡니다
@@ -109,6 +112,7 @@ var _partner := ""              # 말을 건 상대
 var _before := ""               # 앞서 말한 사람
 var _road: Array[Vector2] = []  # 장면에서 주인공이 걸어갈 길
 var _front := Vector2.ZERO      # 다 걸은 뒤 주인공이 볼 쪽
+var _stride := STRIDE           # 그 길을 걷는 빠르기
 var _pose := ""                 # 주인공이 되풀이할 동작
 var _posed := 0.0
 var _skip := false
@@ -136,9 +140,9 @@ func _ready() -> void:
 	add_child(ledger)
 
 
-## 이 맵이 틀을 쓰고, 싸움도 모두 끝났거나 다음 싸움이 이야기를 기다리는 중인지.
+## 이 맵이 틀을 쓰고, 싸움도 모두 끝났거나 다음 싸움이 이야기를 기다리는 중인지. 눈싸움 판이 벌어지는 동안에도 이야기는 쉽니다.
 func on() -> bool:
-	return not _rules.is_empty() and (world.fight >= world._data.fights.size() or (not world.fighting and waits(world._data.fights[world.fight])))
+	return not _rules.is_empty() and not (world.snowfight and world.snowfight.on()) and (world.fight >= world._data.fights.size() or (not world.fighting and waits(world._data.fights[world.fight])))
 
 
 ## 그 싸움이 앞의 장면(after)이 끝나기를 아직 기다리는지.
@@ -500,6 +504,7 @@ func send(id: String, to: Vector2, front := Vector2.ZERO, speed := WALK) -> void
 	var one := who(id)
 	if one == world.hero:
 		act_out("hero", "")
+		_stride = STRIDE
 		_front = front.normalized()
 		_road = world.way_to(world.hero.position, to)
 	elif one is Traveler:
@@ -527,6 +532,8 @@ func _look_at(one: Node2D, at: Vector2) -> void:
 		return
 	var way := (at - one.position).normalized()
 	var act: String = one.staged if one == world.hero else one.motion if one is Traveler else ""
+	if act in FLAT:
+		return
 	if _profile and act == "sit" and way.y < 0.0:
 		way = Vector2(signf(way.x), 0.0)
 	if act != "" and one.figure.row_frames(act, way) == 0 and one.figure.row_frames(act, one.facing) > 0:
@@ -619,7 +626,7 @@ func _lead_hero(dt: float) -> void:
 		_road.pop_front()
 		if _road.is_empty() and _front != Vector2.ZERO:
 			world.hero.facing = _front
-	world.ending.walk = (_road[0] - world.hero.position).normalized() * minf(0.72 * _rush, 1.0) if not _road.is_empty() else Vector2.ZERO
+	world.ending.walk = (_road[0] - world.hero.position).normalized() * minf(_stride * _rush, 1.0) if not _road.is_empty() else Vector2.ZERO
 	if _pose != "":
 		_posed += dt
 		world.hero.staged = _pose
@@ -1101,6 +1108,7 @@ func happen(what: Variant, run: int) -> bool:
 	for id: String in what.get("go", {}):
 		var to: Array = what.go[id]
 		send(id, Fight._point(to), Vector2(to[2], to[3]) if to.size() > 3 else Vector2.ZERO, to[4] if to.size() > 4 else WALK)
+	_stride = what.get("stride", _stride)
 	for id: String in what.get("face", {}):
 		_turned[id] = true
 		_turn(who(id), what.face[id])

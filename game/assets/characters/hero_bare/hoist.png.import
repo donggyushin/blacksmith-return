@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://07pbxlrm87fs"
+path="res://.godot/imported/hoist.png-ee6436026681653b4e16aec4a177e461.res"
+
+[deps]
+
+source_file="res://assets/characters/hero_bare/hoist.png"
+dest_files=["res://.godot/imported/hoist.png-ee6436026681653b4e16aec4a177e461.res"]
+
+[params]
+
