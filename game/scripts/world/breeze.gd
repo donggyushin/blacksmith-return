@@ -8,7 +8,7 @@ extends Node2D
 ##   rime 언 들판의 공기에서 천천히 내려앉으며 반짝이는 얼음 가루(서리 싸움터), snow 하늘에서 내리는 눈(첫눈 언덕. flurry.gd).
 ## snow 의 "much" 는 내리는 정도 0~1 이고, 하루의 때마다 다르면 {"때": 0~1} 로 적습니다(적지 않은 때는 0). 때가 넘어갈 때 SETTLE 초에 걸쳐 따라 바뀝니다. 이야기가 눈을 내리거나 그치게 하려면 let_snow 를 부릅니다.
 ## 나비는 petal 과 pollen 의 자리에, 비스듬한 햇살은 spore 의 자리(숲)에만 있습니다. 저마다 정해진 넓이마다 되풀이되는 무늬이고 화면에 보이는 것만 그리므로(_spots), 맵이 넓거나 카메라가 물러나도 됩니다.
-## 밤에는(night) 모두 쉬고 반딧불이가 날아다닙니다. 언 들판(rime)에는 반딧불이가 없고, 얼음 가루가 별빛에 반짝입니다. 이른 아침에는(dawn) 어디에나 비스듬한 햇살이 들고 옅은 안개가 낍니다(world/camp.gd).
+## 밤에는(night) 모두 쉬고 반딧불이가 날아다닙니다. 언 들판(rime)에는 반딧불이가 없고, 얼음 가루가 별빛에 반짝입니다. 눈밭(snow)에도 반딧불이는 없습니다. 이른 아침에는(dawn) 어디에나 비스듬한 햇살이 들고 옅은 안개가 낍니다(world/camp.gd).
 ## snag 의 "sun": [[x, y, 너비], ...] 은 거미가 쓰러진 뒤(brighten) 햇살이 한 줄기씩 닿는 바닥의 자리입니다. 그때 허공에 멈춰 있던 잎도 하나둘 풀려 떨어지고, 그 뒤로는 leaf 의 자리처럼 잎이 집니다.
 
 const ON_GROUND := preload("res://assets/shaders/on_ground.gdshader")      # 구름 그림자와 안개를 땅 위에만 그립니다(aloft). 로딩하는 동안 미리 만들어 둡니다(rehearsal.gd)
@@ -56,6 +56,9 @@ var dawn := 0.0
 ## 눈이 내리는 정도 0~1(첫눈 언덕). 사람의 몸에 쌓이는 눈(snowcoat.gd)과 메워지는 발자국(tracks.gd)이 읽습니다.
 var snowfall := 0.0
 var _flurry: Flurry
+## 눈밭이 햇살에 반짝이는 정도 0~1(glitter.gd). 눈이 내리는 맵에서 이야기가 켜고 끕니다. 저절로 켜지지 않습니다.
+var glitter := 0.0
+var _glitter: Glitter
 var _snow := -1.0          # 이야기가 정한 눈발. 음수면 맵의 표대로입니다
 var _ease := SETTLE
 ## 절벽 너머로 하늘이 보이는 동안 true(vista.gd 의 north). 구름 그림자와 아침 안개가 땅 위에만 깔리고, 비스듬한 햇살은 들지 않습니다.
@@ -128,7 +131,10 @@ func setup(zones: Array) -> void:
 		world.add_child(_litter)
 		world.move_child(_litter, (world.mist if world.mist else world._marks).get_index())
 	if zones.any(func(zone: Dictionary) -> bool: return zone.kind == "snow"):
-		_flurry = Flurry.new()
+		var ground: Texture2D = load("res://assets/map/%s" % world._data.picture)
+		_glitter = Glitter.new(world.map_size, ground)
+		add_child(_glitter)
+		_flurry = Flurry.new(world.map_size, ground)
 		add_child(_flurry)
 		snowfall = -1.0      # 맵을 연 첫 장에는 그때의 눈발로 바로 시작합니다
 	for zone: Dictionary in zones:
@@ -194,7 +200,8 @@ func step(dt: float, seen: Rect2) -> void:
 	if _flurry:
 		var fall := _falling()
 		snowfall = fall if snowfall < 0.0 or _ease <= 0.0 else move_toward(snowfall, fall, dt / _ease)
-		_flurry.step(dt * pace, snowfall, seen)
+		_flurry.step(dt * pace, snowfall, seen, night)
+		_glitter.step(dt * pace, glitter, seen)
 	self_modulate.a = (1.0 - night) * (1.0 - smoothstep(1.7, 2.3, seen.size.x / TILE.x))      # 꽃잎과 나비. 온 마을이 보일 만큼 카메라가 물러나면 점보다 작아져 쉽니다
 	queue_redraw()
 	_shade.queue_redraw()
@@ -365,9 +372,13 @@ func _sink(mote: Dictionary) -> Vector2:
 
 func _cloud_shadows() -> void:
 	var much := SHADOW * (1.0 - night) * (1.0 - 0.7 * dawn)
+	var tint := Color(0.04, 0.10, 0.26)
+	if _flurry:      # 하얀 땅에 짙은 빛을 얹으면 때처럼 보여, 푸른 그늘로 둡니다. 눈이 내릴 때는 온 하늘이 흐려 그림자가 없습니다
+		tint = Color(0.34, 0.40, 0.78)
+		much *= 1.5 * (1.0 - smoothstep(0.10, 0.45, snowfall))
 	if much > 0.0:
 		for cloud in _clouds:
-			_drift(_shade, cloud, Vector2(26.0, 7.0) * _t, SKY, CLOUD, Color(0.04, 0.10, 0.26, much))
+			_drift(_shade, cloud, Vector2(26.0, 7.0) * _t, SKY, CLOUD, Color(tint, much))
 
 
 func _morning_mist() -> void:
@@ -402,7 +413,7 @@ func _fireflies() -> void:
 			continue
 		var way := Vector2(sin(_t * 0.23 * fly.pace + fly.turn) * 120.0 + sin(_t * 0.71 + fly.turn * 2.0) * 26.0, cos(_t * 0.31 * fly.pace + fly.turn) * 58.0 + sin(_t * 0.93 * fly.pace) * 14.0)
 		for at in _spots(fly.seat + way):
-			if kind_at(at - way) in ["sky", "rime"]:
+			if kind_at(at - way) in ["sky", "rime", "snow"]:
 				continue
 			for ring: Array in ([[11, 0.06], [7, 0.12], [4, 0.24]] if fly.big else [[7, 0.08], [4, 0.18]]):
 				var r: int = ring[0]

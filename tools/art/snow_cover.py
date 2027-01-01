@@ -122,12 +122,26 @@ def cover(land, image, rows, spots, shade):
     under = ~snow & ~wall & (much(-6) > 0.5)                       # 그 밑에 드리운 그늘
     image = np.where(under[..., None], image * np.array([0.68, 0.70, 0.86], np.float32), image)
     edge = see.side[rows] & wall & (here > 0.5)                           # 옆에서 몇 점만 보이는 벼랑의 옆면. 검은 선이 되지 않게 눈빛을 섞습니다
-    image = np.where(edge[..., None], image * 0.42 + np.array([150, 158, 212], np.float32) * 0.58, image)
+    image = np.where(edge[..., None], image * 0.16 + np.array([158, 168, 220], np.float32) * 0.84, image)
+
+    def sky(up):
+        """up 만큼 위가 벼랑 너머의 하늘인 자리."""
+        y0 = rows.start - up
+        part = see.open[max(y0, 0):rows.stop - up]
+        return np.vstack([np.zeros((max(-y0, 0), part.shape[1]), bool), part]) & ~see.open[rows]
+    image = np.where((sky(14) & snow)[..., None], image + (np.array([246, 243, 240], np.float32) - image) * 0.38, image)      # 벼랑의 끝은 둥글게 넘어가며 볕을 받고, 마지막 두 점은 그늘져 먼 비탈의 눈과 갈라져 보입니다
+    image = np.where((sky(2) & snow)[..., None], np.array([172, 181, 226], np.float32), image)
     # 절벽의 위 끝에는 눈이 도톰하게 넘쳐 있습니다
     down = np.maximum(see.ledge[rows] - see.lift[rows], 0)
     lap = np.clip(19 + 9 * noise(x, np.zeros_like(x), 48, 120) + 5 * noise(x, np.zeros_like(x), 15, 121), 7, 44) * np.where(see.ledge[rows] - see.foot[rows] < 46, 0.5, 1.0)
     full = wall & ~see.side[rows] & (here > 0.5)
+    left, right = (np.roll(np.where(wall, see.ledge[rows], np.nan), k, 1) for k in (4, -4))      # 네 점 왼쪽과 오른쪽의 벽의 위 끝
+    lean = full & (down < lap + 9) & (np.fmax(np.abs(see.ledge[rows] - left), np.abs(right - see.ledge[rows])) > 36)
+    full &= ~lean
     roll = np.clip(down / np.maximum(lap, 1), 0, 2)
     image = np.where((full & (roll < 1))[..., None], tint(0.86 - 0.52 * roll ** 2 - 0.25 * np.clip(shade, 0, 1)), image)
     image = np.where((full & (roll >= 1) & (down < lap + 9))[..., None], image * np.array([0.62, 0.64, 0.80], np.float32), image)
+    # 벽의 모서리가 거의 곧추서서 위 끝이 몇 점 사이에 뚝 떨어지는 데에는 눈이 얹힐 턱이 없습니다. 흰 띠가 내려오지 않게, 벽이 높은 쪽의 옆 그림을 이어 붙입니다
+    beside = np.where((np.nan_to_num(left, nan=-1e9) >= np.nan_to_num(right, nan=-1e9))[..., None], np.roll(image, 14, 1), np.roll(image, -14, 1))
+    image = np.where(lean[..., None], beside, image)
     return np.minimum(image, BEST)
