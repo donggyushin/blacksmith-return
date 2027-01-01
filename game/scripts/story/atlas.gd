@@ -3,7 +3,7 @@ class_name Atlas
 ## 그림을 갈아 끼워도 땅의 모양은 같으므로 그대로 맞습니다. 그리는 것은 ui/world_map.gd 입니다.
 
 ## name 이 있는 곳에만 이름이 붙습니다. 나머지 곳의 이름은 기획자와 정한 뒤에 적습니다.
-## frontier 는 도적 소굴과 나루터 사이의 숲이고, ferry 는 협곡 한가운데의 하늘 나룻배, pass 는 첫 마을에서 얼어붙은 호수로 가는 길의 첫 고개, forest 는 그다음 날의 붉은 안개 숲, field 는 셋째 날의 서리 싸움터입니다. keep 은 그려진 배가 가리지 않게 점선을 찍지 않는 반지름(그림의 점)이고, wide 는 넓은 곳에 치는 동그라미의 배율입니다.
+## frontier 는 도적 소굴과 나루터 사이의 숲이고, ferry 는 협곡 한가운데의 하늘 나룻배, pass 는 첫 마을에서 얼어붙은 호수로 가는 길의 첫 고개, forest 는 그다음 날의 붉은 안개 숲, field 는 셋째 날의 서리 싸움터, snow 는 넷째 날의 첫눈 언덕입니다. keep 은 그려진 배가 가리지 않게 점선을 찍지 않는 반지름(그림의 점)이고, wide 는 넓은 곳에 치는 동그라미의 배율입니다.
 const PLACES := {
 	"den": {"at": Vector2(0.21, 0.66), "name": "도적 소굴"},
 	"frontier": {"at": Vector2(0.29, 0.73)},
@@ -12,6 +12,7 @@ const PLACES := {
 	"pass": {"at": Vector2(0.555, 0.47)},
 	"forest": {"at": Vector2(0.575, 0.385)},
 	"field": {"at": Vector2(0.588, 0.305)},
+	"snow": {"at": Vector2(0.600, 0.258)},
 	"lake": {"at": Vector2(0.60, 0.17)},
 	"capital": {"at": Vector2(0.70, 0.432), "wide": 1.5},
 }
@@ -29,7 +30,7 @@ const MAPS := {
 	"den_back": "den", "jail_back": "den", "lair": "den", "cave_back": "den", "mountain_back": "den",
 	"frontier": "frontier", "frontier_back": "frontier", "ferry": "ferry",
 	"village": "village", "inn": "village", "village_day": "village", "kiln": "village", "village_night": "village", "inn_morning": "village", "village_morning": "village",
-	"flower_pass": "pass", "red_forest": "forest", "frost_field": "field",
+	"flower_pass": "pass", "red_forest": "forest", "frost_field": "field", "first_snow": "snow",
 }
 
 
