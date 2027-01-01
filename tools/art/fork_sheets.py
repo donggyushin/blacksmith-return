@@ -36,7 +36,9 @@ BALL = 23                                              # 손에 든 눈뭉치의
 #   cut {장: 다각형} 그 안을 지우고 잘린 손의 테두리를 닫음    cloth {장: (네모, 빛깔표)} 우산의 천을 겨자색으로    gear {장: (활과 칼이 밀린 만큼, 화살통이 밀린 만큼, 펼친 우산의 앞인지)} 뽑으면서 사라진 활과 화살통과 짧은 칼
 #   fist {장: 자리} 우산에 가려 그려지지 않은 손을 쥔 주먹으로 그림
 #   boots {장: 네모} 떨어뜨린 잎을 지우고 준 그림의 신발로 메움
+#   rows [줄, ...] 여덟 방향의 시트로 묶어, 이 줄들에 같은 그림을 둠. 적지 않으면 한 줄짜리 시트입니다. 걷는 그림은 가는 쪽의 줄이 없으면 보이지 않습니다
 CANOPY = (0, 0, 176, 116)
+EASTWARD = (1, 2, 3)                                   # 남동, 동, 북동. 동쪽 길이 조금씩 오르내립니다
 HERE = (0, 0)
 SHEETS = {
     "priest/gift": ("gift2_w", (20, 26), [0, 1, 3, 4, 5, 6, 7, 8], {}),                               # 짐에서 겨자색 우산을 뽑아 두 손으로 내밂
@@ -52,10 +54,11 @@ SHEETS = {
         "fist": {2: (125, 116)},
         "gear": {1: ((9, 6), (4, 11), False), 2: ((13, 13), (9, 17), False), 4: (HERE, HERE, False), 5: (HERE, HERE, False), 6: (HERE, HERE, True), 7: (HERE, HERE, True), 8: (HERE, HERE, True)}}),      # 곁의 눈에 꽂아 둔 우산(물건 umbrella_gold)에 손을 뻗어, 뽑아 들고 폄
     "elf/sway": ("sway_s", (40, -4), range(9), {"cloth": {i: (CANOPY, "open") for i in range(9)}, "gear": {i: (HERE, HERE, True) for i in range(9)}}),      # 편 우산을 어깨에 얹고 웃음(되풀이)
-    "elf_umbrella/walk": ("stroll_e", (40, -4), range(8), {"cloth": {i: ((0, 0, 176, 64), "open") for i in range(8)}}),      # 우산을 쓰고 걷기. 갈아입혀서(dress) 걸려 보냅니다
-    "elf_umbrella/idle": ("stroll_e", (40, -4), [0], {"cloth": {0: ((0, 0, 176, 64), "open")}}),
+    "elf_umbrella/walk": ("stroll_e", (40, -4), range(8), {"rows": EASTWARD, "cloth": {i: ((0, 0, 176, 64), "open") for i in range(8)}}),      # 우산을 쓰고 걷기. 갈아입혀서(dress) 걸려 보냅니다
+    "elf_umbrella/idle": ("stroll_e", (40, -4), [0], {"rows": EASTWARD, "cloth": {0: ((0, 0, 176, 64), "open")}}),
     "hero_bare/take": ("take_e", (44, 20), range(5), {}),                                             # 두 손바닥을 내밂
     "hero_bare/keep": ("keep_e", (44, 20), range(9), {"hold": range(9)}),                             # 받은 눈뭉치를 가슴으로 가져와 들여다봄
+    "hero_bare/lower": ("lower_n", (36, 20), range(7), {"rows": (4,), "hold": range(7)}),              # 벼랑 끝에서, 던지려고 들었던 눈뭉치를 천천히 내림(뒷모습)
     "hero_bare/laugh": ("laugh_s", (28, 20), [1, 3, 4, 5, 6, 7, 8], {}),                              # 웃음을 터뜨리고, 셋째 장부터 배를 잡고 웃음(되풀이)
     "reed/bonk": ("bonk_s", (36, 20), range(9), {}),                                                  # 뒤통수에 퍽
     "priest/sob": ("sob_s", (40, 20), range(9), {}),                                                  # 소매로 눈을 문지름(넷째 장부터 되풀이)
@@ -205,9 +208,11 @@ def main():
     for sheet, (name, corner, ones, more) in SHEETS.items():
         if asked and sheet not in asked:
             continue
-        page = Image.new("RGBA", (256 * len(ones), 256))
+        rows = more.get("rows", ())
+        page = Image.new("RGBA", (256 * len(ones), 256 * (8 if rows else 1)))
         for i, one in enumerate(ones):
-            page.paste(cell(name, one, corner, more), (i * 256, 0))
+            for row in rows or (0,):
+                page.paste(cell(name, one, corner, more), (i * 256, row * 256))
         (OUT / sheet).parent.mkdir(exist_ok=True)
         page.save(OUT / f"{sheet}.png", optimize=True)
         strips.append(page)
@@ -220,9 +225,9 @@ def main():
     if not asked or "props" in asked:
         props()
     if look:
-        whole = Image.new("RGBA", (max(s.width for s in strips), 256 * len(strips)), (118, 142, 178, 255))
+        whole = Image.new("RGBA", (max(s.width for s in strips), sum(s.height for s in strips)), (118, 142, 178, 255))
         for i, strip in enumerate(strips):
-            whole.alpha_composite(strip, (0, i * 256))
+            whole.alpha_composite(strip, (0, sum(s.height for s in strips[:i])))
         whole.save(look)
 
 

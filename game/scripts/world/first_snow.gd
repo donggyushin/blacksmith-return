@@ -27,7 +27,9 @@ const TIP_AT := Vector2(62, -78)       # 그 끝의 자리(눈더미의 발에�
 const SHEETS := {"hurray": ["hero_bare/stretch"], "sweep": ["hero_bare/pack"], "pelt": ["hero_bare/hurt"], "whistle": ["reed/whistle"],
 	"throw": ["hero_bare/throw", "hero_bare/heave", "reed/dodge_sheathed", "priest/snowface"], "behind": ["priest/heave"], "lesson": ["reed/flop"], "copy": ["elf/pack"], "loose": ["elf/throw"],
 	"gather one": ["reed/walk", "priest/walk"], "verdict one": ["priest/cheer"], "cheek": ["elf/cheek"], "flat reed": ["reed/flop"], "ball reed": ["reed/pack"], "wall": ["priest/shield"], "scoop": ["elf/pack"], "last face": ["hero_bare/hoist", "elf/hoist", "hero_bare/heave", "elf/heave", "hero_bare/pack", "elf/pack", "elf/flop", "res://assets/props/giant_green.png"],
-	"camp bowls": ["hero_bare/set_l", "hero_bare/set_r"], "camp cover": ["reed/cover"], "camp uneasy": ["priest/ears"], "camp sleep": ["reed/peek", "priest/peek"], "camp pick": ["hero_bare/set_r", "hero_bare/keep"]}
+	"camp bowls": ["hero_bare/set_l", "hero_bare/set_r"], "camp cover": ["reed/cover"], "camp uneasy": ["priest/ears"], "camp sleep": ["reed/peek", "priest/peek"], "camp pick": ["hero_bare/set_r", "hero_bare/keep"],
+	"part gift": ["priest/gift"], "part accept": ["elf/accept"], "part press": ["elf/pack"], "part give": ["elf/give"], "part take": ["hero_bare/take"], "part let": ["elf/let", "hero_bare/keep"],
+	"part parasol": ["elf/parasol", "elf/sway"], "part leave": ["elf_umbrella/walk", "elf_umbrella/idle"], "part raise": ["hero_bare/throw", "hero_bare/lower"], "part whistle": ["reed/bonk"], "part beacon": ["hero_great/idle", "hero_great/hail"]}
 
 ## 손으로 하는 놀이가 나오는 동안 그 이름: "toss" 눈뭉치 던지기. 아니면 "" 입니다.
 var mode := ""
@@ -153,10 +155,10 @@ func enter() -> void:
 		_tree.spend()
 	else:
 		_tree.load_up()
+	world.breeze.let_snow(-1.0 if town.did("first") else 0.0, 0.0)      # 첫 눈송이가 내려앉을 때까지는 내리지 않습니다
 	_last.enter(town.did("tree"))
 	_parting.enter()
 	_camp.enter()
-	world.breeze.let_snow(-1.0 if town.did("first") else 0.0, 0.0)      # 첫 눈송이가 내려앉을 때까지는 내리지 않습니다
 
 
 func act(what: String, run: int) -> bool:
@@ -395,12 +397,15 @@ func _release(id: String, to: Vector2, big: bool, then: Callable, floor_ := fals
 
 
 ## id 가 화면의 at 에 눈뭉치를 맞았습니다. way 는 날아가던 쪽입니다.
-func _hit(id: String, at: Vector2, way: Vector2, big: bool) -> void:
+func _hit(id: String, at: Vector2, way: Vector2, big: bool, mark := true) -> void:
 	world.splash(at, way, 34 if big else 20, 1.0 if big else 0.75, SnowArt.BURST)
 	if big:
 		world.puff(at, 0.9, SnowArt.LOW)
 	Sound.play("snow_hit_big" if big else "snow_hit_small", -2.0, 0.06)
-	world.coat.lay(town.who(id), float(Rules.SNOW.big if big else Rules.SNOW.small) / Rules.SNOW.full)
+	if mark:
+		world.coat.lay(town.who(id), float(Rules.SNOW.big if big else Rules.SNOW.small) / Rules.SNOW.full)
+	else:      # 뒤통수에 맞았습니다. 앞에서 보이는 가슴의 자국 대신 머리와 어깨에 쌓입니다
+		world.coat.dust(id, 1.0)
 	_flash[id] = 0.8
 	world.freeze(0.075 if big else 0.045)
 	world.shake(6.5 if big else 3.0)

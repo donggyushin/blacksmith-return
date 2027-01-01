@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://cthod4wsi66ey"
+path="res://.godot/imported/hail.png-fd112a64c1b4ecd6fc9383ae683e851f.res"
+
+[deps]
+
+source_file="res://assets/characters/hero_great/hail.png"
+dest_files=["res://.godot/imported/hail.png-fd112a64c1b4ecd6fc9383ae683e851f.res"]
+
+[params]
+

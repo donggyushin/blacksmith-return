@@ -23,6 +23,8 @@ extends CanvasLayer
 ##   follow 주인공을 이만큼 뒤에서 따라다님(0 부터), stroll [[x, y, 쉬는 초], ...] 거니는 길
 ##   party true 면 이때는 함께 걷고 싸우는 동료(party.gd)가 그 사람입니다. 장면이 시작되면 같은 자리에서 연기하는 사람으로 바뀌고, 끝나면 도로 동료가 됩니다
 ##   gone true 면 그때부터 일행을 떠난 사람입니다. 이 맵을 처음부터 다시 하면 돌아옵니다. 다음 맵의 일행은 그 맵 json 의 party 입니다
+##         off [[x, y], ...] 를 함께 적으면, 조작이 돌아온 뒤에도 보는 앞에서 그 점들을 밟고 걸어가 사라집니다
+##   pace  거닐거나(stroll), 이야기가 끝나고 제자리(at)로 가거나, 떠나는(off) 빠르기
 ##   sides {누구: "left" 나 "right"} 그 이야기에서만 이름표와 초상화가 설 쪽. 적지 않으면 주인공은 왼쪽, 나머지는 오른쪽입니다. 카메라가 더 갈 수 없는 구석이라 초상화가 이야기하는 사람을 가릴 때만 적습니다(tests/covers.gd 가 찾음)
 ##   glint [x, y] 새로 할 이야기가 있는 동안 반짝이는 자리(그 사람 곁의 물건), do 말을 걸 수 있을 때 머리 위에 뜨는 말("빵 사기")
 ##   같은 id 를 여러 줄 적으면 지금의 때에 맞는 마지막 줄이 그 사람의 모습입니다. 맞는 줄이 없으면 보이지 않습니다. 줄이 바뀌면 보는 앞에서 걸어갑니다.
@@ -121,6 +123,7 @@ var _skip := false
 var _dropped := false           # 지금 장면을 끝난 것으로 적지 않고 그만두는 중(drop)
 var _left: Array[String] = []   # 그렇게 그만둔 장면들
 var _rush := 1.0
+var _off := {}                  # 일행을 떠나 걸어 나가는 중인 사람(gone 의 off)
 var _glance := {}               # 주인공을 돌아본 사람 → 남은 시간
 var _legs := {}                 # 거니는 사람 → [지금 자리의 차례, 더 쉴 시간]
 var _turns := {}                # 돌아가며 하는 말의 차례
@@ -257,6 +260,7 @@ func reset() -> void:
 	_glance.clear()
 	_legs.clear()
 	_sent.clear()
+	_off.clear()
 	_still = 0.0
 	for tween: Tween in [_pan, _close] + _undo.values():
 		if tween:
@@ -456,6 +460,36 @@ func _left_us(id: String) -> bool:
 	return _rows(id).any(func(row: Dictionary) -> bool: return row.get("gone", false) and holds(row))
 
 
+## 일행을 떠나 화면 밖으로 걸어 나가는 중인지.
+func leaving(id: String) -> bool:
+	return _off.has(id)
+
+
+## 걸어 나가던 사람을 거둡니다. 보이지 않는 사이에 부릅니다.
+func lose(id: String) -> void:
+	_off.erase(id)
+	folk[id].halt()
+	folk[id].visible = false
+
+
+## 떠난 사람이 보는 앞에서 걸어 나갑니다. 걸어 나갈 길(off)이 적혀 있지 않으면 거짓입니다.
+func _walk_off(id: String) -> bool:
+	var rows := _rows(id).filter(func(row: Dictionary) -> bool: return row.get("gone", false) and row.has("off") and holds(row))
+	if rows.is_empty():
+		return false
+	var one: Traveler = folk[id]
+	var road: Array[Vector2] = []
+	road.assign(rows[-1].off.map(Fight._point))
+	_off[id] = true
+	one.visible = true
+	one.motion = ""
+	one.gentle = _homing(rows[-1]) < Traveler.SLOW
+	one.tread(road, _homing(rows[-1]), func() -> void:
+		_off.erase(id)
+		one.visible = false)
+	return true
+
+
 ## 지금의 줄대로 세웁니다. live 면 보는 앞에서 걸어가고, 아니면 바로 그 자리에 놓습니다.
 func _stand(id: String, live: bool) -> void:
 	var row := _row(id)
@@ -471,10 +505,13 @@ func _stand(id: String, live: bool) -> void:
 	_trade(id, false)
 	var one: Traveler = folk[id]
 	var seen := live and one.visible
+	_off.erase(id)
 	one.visible = not row.is_empty()
 	if row.is_empty():
 		one.halt()
 		one.following = false
+		if seen:
+			_walk_off(id)
 		return
 	one.dress(sheet(row))
 	if row.has("follow"):
@@ -491,12 +528,17 @@ func _stand(id: String, live: bool) -> void:
 	var at := Fight._point(row.at if row.has("at") else row.stroll[0])
 	if seen and one.position.distance_to(at) > 6.0:
 		one.motion = ""
-		one.gentle = true
-		one.walk(at, WALK, _settle.bind(id))
+		one.gentle = _homing(row) < Traveler.SLOW
+		one.walk(at, _homing(row), _settle.bind(id))
 		return
 	if not seen:
 		one.put(at)
 	_settle(id)
+
+
+## 이야기가 끝나고 제자리로 가거나 떠나는 빠르기. 거니는 사람(stroll)의 pace 는 거닐 때의 것입니다.
+static func _homing(row: Dictionary) -> float:
+	return WALK if row.has("stroll") else row.get("pace", WALK)
 
 
 ## 제자리에서 제 일을 합니다.
@@ -945,9 +987,10 @@ func play(scene: Dictionary) -> void:
 	for id: String in folk:
 		if _walks(id):
 			_trade(id, false)
-	for one: Traveler in folk.values():
-		one.halt()
-		one.following = false
+	for id: String in folk:
+		if not _off.has(id):      # 떠나는 사람은 그대로 걸어갑니다
+			folk[id].halt()
+			folk[id].following = false
 	while not scene.is_empty():
 		playing = scene.id
 		rehearsal.again()
@@ -1044,7 +1087,7 @@ func _let_go() -> void:
 		if _walks(id):
 			_trade(id, true)
 		elif _now[id].is_empty():      # 장면에만 나온 사람입니다
-			folk[id].visible = false
+			folk[id].visible = _off.has(id)
 		elif folk[id].visible and (_now[id].has("follow") or _sent.has(id) or _cast.has(id) or _turned.has(id)):
 			_come_home(id)
 	_sent.clear()
@@ -1058,9 +1101,9 @@ func _come_home(id: String) -> void:
 	if row.has("follow"):
 		one.tag_along()
 	elif row.has("at") and one.position.distance_to(Fight._point(row.at)) > 6.0:
-		one.gentle = true
+		one.gentle = _homing(row) < Traveler.SLOW
 		one.motion = ""
-		one.walk(Fight._point(row.at), WALK, _settle.bind(id))
+		one.walk(Fight._point(row.at), _homing(row), _settle.bind(id))
 	elif _stays(id):
 		_settle(id)
 	elif not row.has("stroll"):
@@ -1409,16 +1452,17 @@ func _mind_bounds(dt: float) -> void:
 		if to.distance_to(at) < 0.5:
 			continue
 		world.hero.position = world.settle(to)
-		if _asked <= 0.0 and quiet() and rule.has("say"):      # 장면의 말이 흐르는 동안에는 끊지 않고 막기만 합니다
+		if _asked <= 0.0 and quiet() and not world.remarks.talking() and rule.has("say"):      # 다른 말이 흐르는 동안에는 끊지 않고 막기만 합니다
 			_asked = 3.4
 			chat(rule.say)
 
 
-## 다음 싸움이 남아 있는 길에서는 이야기가 쉬지만, 거기서도 갈 곳을 몰라 헤맬 수 있습니다. 싸우거나 장면을 보고 나면 처음부터 다시 셉니다.
+## 다음 싸움이 남아 있는 길에서는 이야기가 쉬지만, 거기서도 왔던 길로 되돌아가려 하거나 갈 곳을 몰라 헤맬 수 있습니다. 싸우거나 장면을 보고 나면 처음부터 다시 셉니다.
 func _mind_road(dt: float) -> void:
 	if world.fighting or world.over or world.cinema.busy or world.passage.busy or not world.hero.alive() or (world.snowfight and world.snowfight.on()):
 		_still = 0.0
 	else:
+		_mind_bounds(dt)
 		_mind_nudges(dt)
 
 

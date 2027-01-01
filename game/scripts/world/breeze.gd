@@ -56,7 +56,7 @@ var dawn := 0.0
 ## 눈이 내리는 정도 0~1(첫눈 언덕). 사람의 몸에 쌓이는 눈(snowcoat.gd)과 메워지는 발자국(tracks.gd)이 읽습니다.
 var snowfall := 0.0
 var _flurry: Flurry
-## 눈밭이 햇살에 반짝이는 정도 0~1(glitter.gd). 눈이 내리는 맵에서 이야기가 켜고 끕니다. 저절로 켜지지 않습니다.
+## 눈밭이 햇살에 반짝이는 정도 0~1(glitter.gd). 눈이 내리는 맵에서 이야기가 켜고 끕니다. 저절로 켜지지 않습니다. 햇살이 없는 밤에는 켜져 있어도 보이지 않습니다.
 var glitter := 0.0
 var _glitter: Glitter
 var _snow := -1.0          # 이야기가 정한 눈발. 음수면 맵의 표대로입니다
@@ -201,7 +201,7 @@ func step(dt: float, seen: Rect2) -> void:
 		var fall := _falling()
 		snowfall = fall if snowfall < 0.0 or _ease <= 0.0 else move_toward(snowfall, fall, dt / _ease)
 		_flurry.step(dt * pace, snowfall, seen, night)
-		_glitter.step(dt * pace, glitter, seen)
+		_glitter.step(dt * pace, glitter * (1.0 - night), seen)
 	self_modulate.a = (1.0 - night) * (1.0 - smoothstep(1.7, 2.3, seen.size.x / TILE.x))      # 꽃잎과 나비. 온 마을이 보일 만큼 카메라가 물러나면 점보다 작아져 쉽니다
 	queue_redraw()
 	_shade.queue_redraw()

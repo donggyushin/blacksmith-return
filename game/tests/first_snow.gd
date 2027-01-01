@@ -18,6 +18,7 @@ extends "res://tests/town.gd"
 const MOMENTS := {"flake": "", "snowing": "", "sweeping": "wind", "flying": "wind", "toss": "wind", "wiping": "wind", "lying": "wind", "round": "wind", "cheering": "wind", "sitting": "wind",
 	"capped": "woods", "braced": "fold", "second": "fold", "toppled": "fold", "pleading": "more2", "found": "more3", "laughing": "more3", "third": "more3",
 	"growing": "tree", "thrown": "tree", "burst": "tree", "falling": "tree", "buried": "tree", "sunlit": "tree",
+	"gifting": "fork", "handing": "fork", "opening": "fork", "raising": "edge", "whistling": "edge", "lighting": "beacon", "blazing": "beacon", "answering": "beacon",
 	"cooking": "camp", "half": "bowls", "covering": "bowls", "crowned": "bowls", "shouting": "bowls", "snoring": "rumble", "peeking": "rumble", "picking": "leave", "squall": "leave"}
 
 const END := "leave"      # 지금 만든 데까지의 마지막 장면이나 판
@@ -207,8 +208,27 @@ func _amiss() -> String:
 		return "해가 기운 뒤인데 때가 %s" % world.daylight.hour
 	if (stage._shade.much > 0.0) != (world.daylight.hour == "slant") and not world.daylight.turning():
 		return "때가 %s 인데 긴 그림자가 %.2f" % [world.daylight.hour, stage._shade.much]
-	var left := _camped(stage._camp)
-	return left if left != "" else _fallen(town.did("tree"))
+	for left: String in [_camped(stage._camp), _parted(stage._parting), _fallen(town.did("tree"))]:
+		if left != "":
+			return left
+	return ""
+
+
+## 헤어진 뒤의 일행과 가방, 그 밤에 쏘아 올린 불이 그때의 모습이 아닌 데.
+func _parted(one: Parting) -> String:
+	var mates := world.party.mates.map(func(mate: Fellow) -> String: return mate.id)
+	if mates != (["reed", "priest"] if town.did("fork") else ["reed", "elf", "priest"]):
+		return "일행이 %s" % [mates]
+	if town.did("fork") and town.folk.elf.visible and not town.leaving("elf"):
+		return "떠난 에일라가 %s 에 서 있음" % town.folk.elf.position.round()
+	var ball := 1 if town.did("fork") and (not town.did("bowls") or town.did("leave")) else 0
+	if world.hero.bag.count("last_snowball") != ball:
+		return "가방의 마지막 눈뭉치가 %d 개" % world.hero.bag.count("last_snowball")
+	if one._umbrella.visible or one._fly >= 0.0 or one._pillar.visible or one._flash.visible or world.vista.fire != 0.0 or world.vista.tilt != 0.0:
+		return "작별과 밤의 것이 남아 있음(우산 %s, 눈뭉치 %.2f, 불기둥 %s, 먼 불 %.2f, 기운 풍경 %.0f)" % [one._umbrella.visible, one._fly, one._pillar.visible, world.vista.fire, world.vista.tilt]
+	if (world.vista.walk >= 0.0) != (town.did("edge") and not town.did("camp")):
+		return "비탈을 내려가는 우산이 %.2f" % world.vista.walk
+	return ""
 
 
 ## 셋의 야영지가 그때의 모습이 아닌 데. 그릇과 눈뭉치는 장면 안에서만 보이고, 떠난 뒤에는 그을린 돌만 남습니다.
@@ -219,8 +239,6 @@ func _camped(camp: SnowCamp) -> String:
 	var gear := ["ring"] if town.did("leave") else ["ring", "pot", "pack"] if town.did("camp") else []
 	if town.camp.gear() != gear or (town.camp.size > 0.0) != (gear.size() > 1):
 		return "야영지의 짐이 %s, 불이 %.2f" % [town.camp.gear(), town.camp.size]
-	if town.did("leave") and world.hero.bag.count("last_snowball") != 1:
-		return "떠나는데 가방의 마지막 눈뭉치가 %d 개" % world.hero.bag.count("last_snowball")
 	return ""
 
 
@@ -337,11 +355,42 @@ func _stuck() -> String:
 			let_go()
 			await frames(12)
 			print("FIRST_SNOW %s 뒤%s: %s" % [id, "" if spots[turn] == Vector2.INF else " %s 에서" % spots[turn], " → ".join(road)])
+	if legs.has("edge") and not await _called(told):
+		return ""
 	var left := _hints.filter(func(text: String) -> bool: return not told.has(text))
 	if not left.is_empty() and legs.size() == LEGS.size():
 		end("FAIL 아무 데서도 듣지 못한 귀띔: %s" % [left])
 		return ""
 	return "가만히 서 있으면 어디서나 갈 곳을 일러 주고, 말 %d 가지를 어느 것이나 믿고 걸으면 다음 장면에 닿음" % told.size()
+
+
+## 야영지에서는 갈 곳이 아니라, 말을 걸 사람을 일러 줍니다. 두 사람이 한마디씩 부르고, 한 사람과 이야기하고 나면 남은 사람만 부릅니다. 길을 일러 주는 말보다 먼저 나와야 하므로, 여기서는 시간을 건너뛰지 않습니다.
+func _called(told: Dictionary) -> bool:
+	await _stop_after("camp", Vector2.INF)
+	var calls := {"ask_reed": "", "ask_priest": ""}
+	for id: String in calls:
+		var rules: Array = town._rules.nudges.filter(func(rule: Dictionary) -> bool: return rule.get("until", "") == id)
+		if rules.size() != 1:
+			return end("FAIL 야영지에서 %s 를 일러 주는 말이 %d 가지" % [id, rules.size()])
+		calls[id] = rules[0].say[0][1]
+	for i in 2:
+		var text := await _hear(told, false)
+		if not calls.values().has(text) or told.has(text):
+			return end("FAIL 야영지에 서 있는데 두 사람이 번갈아 부르지 않음: '%s' (%s)" % [text, where()])
+		await frames(20)
+		shoot("told_camp_%d" % i)
+		told[text] = true
+		while world.speech.showing().has(text):
+			await frames(1)
+	town.mark("ask_reed")
+	for i in 2:
+		var text := await _hear({}, false)
+		if text != calls.ask_priest:
+			return end("FAIL 리드와 이야기한 뒤인데 부르는 말이 '%s'" % text)
+		while world.speech.showing().has(text):
+			await frames(1)
+	print("FIRST_SNOW camp 뒤: %s" % " / ".join(calls.values()))
+	return true
 
 
 ## 그 장면까지 모두 보고 막 조작이 돌아온 때로. spot 을 주면 거기까지 걸어가 있습니다.
@@ -406,8 +455,11 @@ func _trust(text: String, next: String) -> void:
 		await _walk_to(at, next)
 
 
-## 그 말을 at 에서 들은 사람이 갈 쪽. 수레를 말하면 먼저 그 길목으로, 거기서는 위로 갑니다.
+## 그 말을 at 에서 들은 사람이 갈 쪽. 수레를 말하면 먼저 그 길목으로, 거기서는 위로 갑니다. "여기"라고 하면 그렇게 말한 사람 쪽입니다.
 func _way(text: String, at: Vector2) -> Vector2:
+	if text.begins_with("여기"):
+		var rule: Dictionary = town._rules.nudges.filter(func(row: Dictionary) -> bool: return row.say[0][1] == text)[0]
+		return at.direction_to(town.folk[rule.say[0][0]].position)
 	if text.contains("수레"):
 		return at.direction_to(_gap()) if at.distance_to(_gap()) > 200.0 else Vector2.UP
 	var way := Vector2.ZERO
@@ -472,7 +524,7 @@ func _wrong(next: String) -> String:
 	if next != "":
 		var area := _rect(town._rules.scenes.filter(func(row: Dictionary) -> bool: return row.id == next)[0]["in"])
 		goal = area.get_center()
-		shut = area.has_point
+		shut = func(at: Vector2) -> bool: return area.has_point(at) or not _open_to(at)      # 작별 뒤에는 벼랑 끝의 둘레가 막혀 있습니다
 	world.way_to(world.hero.position, goal)      # 길 찾기의 칸을 만들어 둡니다
 	var grid := world._grid
 	var rules: Array = town._rules.nudges.filter(town.holds)
@@ -564,6 +616,14 @@ func _now() -> bool:
 		"falling": return stage._last.avalanche._t > 0.5
 		"buried": return not stage._last.avalanche._heads.is_empty() and stage._last.avalanche.popped()
 		"sunlit": return stage._last._swept > 0.0
+		"gifting": return town.playing == "fork" and town.folk.elf.motion == "accept"
+		"handing": return town.playing == "fork" and world.hero.staged == "take"
+		"opening": return town.playing == "fork" and town.folk.elf.motion == "parasol"
+		"raising": return town.playing == "edge" and stage.mode == "toss"
+		"whistling": return stage._parting._fly >= 0.0
+		"lighting": return stage.mode == "light"
+		"blazing": return stage._parting._pillar.power > 0.5
+		"answering": return town.playing == "beacon" and world.vista.fire == 0.0
 		"cooking": return world.hero.staged == "chop"
 		"half": return stage._camp._things.bowl1.visible
 		"covering": return town.folk.reed.figure.shown[0] == "cover"
@@ -584,7 +644,7 @@ func _push_on() -> void:
 		await tap(KEY_Q)
 	elif town.stage.mode == "toss" and _cut == "growing":
 		hold(KEY_Q, true)      # 떼지 않고 누르고 있습니다
-	elif town.stage.mode == "bowls" or (town.stage.asking and _cut != "toss"):
+	elif town.stage.mode in ["bowls", "light"] or (town.stage.asking and _cut != "toss"):
 		await _work()
 	elif not world.over and not world.cinema.busy and town.on() and town.playing == "":
 		var scene := ahead()
@@ -612,5 +672,6 @@ func _state() -> Dictionary:
 		"mates": world.party.mates.size(), "playing": town.playing, "on": town.on(), "round": world.snowfight.on(), "heaps": stage._heaps.keys().map(func(id: String) -> Array: return [id, world.props.has(stage._heaps[id].mound), world.props.has(stage._heaps[id].find)]),
 		"pack": stage._pack.visible, "flake": stage._flake.visible, "tip": stage._tip.visible, "balls": stage._balls.size(), "flows": stage._flows.keys(), "mode": stage.mode, "asking": stage.asking, "digging": stage._digging, "bout": stage._bout,
 		"last": _fallen(false), "camp": _camped(stage._camp), "ball": world.hero.bag.count("last_snowball"), "tree": stage._tree.state, "long": stage._shade.much, "hour": world.daylight.hour, "glitter": world.breeze.glitter, "lean": world.hero.figure.position.x, "shade": world.hero.self_modulate.a,
+		"umbrella": stage._parting._umbrella.visible, "fire": world.vista.fire, "tilt": world.vista.tilt, "walk": world.vista.walk, "pillar": stage._parting._pillar.visible, "elf": town.folk.elf.figure.who,
 		"coach": world.coach._asked, "snow": world.breeze._snow, "tune": Sound.music_id, "done": town.story().get("done", {}).get(world.place, []).duplicate(), "held": world.hero.held, "sheathed": world.hero.sheathed,
 	}

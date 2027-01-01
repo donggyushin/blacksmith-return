@@ -57,6 +57,8 @@
 | `reed_whistle.ogg` | PixelLab 의 소리 만들기로 만듦. 눈뭉치를 던져 놓고 하늘을 보며 부는 리드의 휘파람. 그림 폴더의 `round-2026-12-29-north/snow/sound/pick.py <game/assets/sfx>`. **임시, 듣지 않음** | PixelLab 이용 약관(만든 사람이 씀) | 2027-01-01 |
 | `snow_clash.ogg`, `bough_creak.ogg`, `snow_avalanche.ogg` | PixelLab 의 소리 만들기로 만듦. 북쪽 길의 넷째 날, 마지막 눈싸움의 끝: 가장 큰 눈뭉치 둘이 부딪혀 터짐, 머리 위의 가지가 우지끈, 나무가 이고 있던 눈이 무너짐. 그림 폴더의 `round-2026-12-29-north/snow/sound/pick.py <game/assets/sfx>`. **임시, 듣지 않음** | PixelLab 이용 약관(만든 사람이 씀) | 2027-01-01 |
 | `branch_shake.ogg`, `snow_slide.ogg` | PixelLab 의 소리 만들기로 만듦. 북쪽 길의 넷째 날의 눈싸움: 눈을 인 나무가 떪, 그 눈이 한꺼번에 쏟아짐. 그림 폴더의 `round-2026-12-29-north/snow_sound/pick.py <게임의 sfx 폴더> game`. **임시, 듣지 않음** | PixelLab 이용 약관(만든 사람이 씀) | 2027-01-01 |
+| `ball_fall.ogg`, `umbrella_open.ogg` | 녹음 없이 셈으로 만듦. 북쪽 길의 넷째 날의 갈림길: 까마득히 먼 데서 날아오는 눈뭉치, 펴지는 우산. 그림 폴더의 `round-2026-12-29-north/part/sound/make.py <게임의 sfx 폴더>`. **임시, 듣지 않음** | 직접 만듦 | 2027-01-02 |
+| `mountain_snore.ogg` | 위의 `snore.ogg` 를 2.3배로 늘이고 낮은 울림을 얹음. 그 밤에 산이 고는 코. 같은 `make.py`. **임시, 듣지 않음** | 본디 소리와 같음 | 2027-01-02 |
 
 원본 주소: `https://freesound.org/s/<번호>/`
 다듬은 과정: 그림 폴더의 `round-2026-12-22-arrow-sound/pick.py` (후보 3번), `round-2026-12-22-sword-sound/pick.py` (4번), `round-2026-12-22-heavy-sound/pick.py` (2번), `round-2026-12-23-chief-sound/pick.py` (우두머리), `round-2026-12-24-jail-sound/pick.py game` (감옥), `round-2026-12-26-heat/pick.py game` (대검이 달아오르고 꺼지는 소리), `round-2026-12-26-flail-sound/pick.py game` (철퇴와 상자. 사슬만 녹음한 것이 없어 작은 쇳소리를 한 알씩 잘라 촘촘히 늘어놓음), `round-2026-12-27-comeback/pick.py game` (철퇴를 끌고 돌아오는 우두머리), `round-2026-12-27-ground-fire/pick.py game` (바닥의 불에 데는 적), `round-2026-12-27-great-sound/pick.py game` (주인공의 대검), `round-2026-12-27-plan-sound/pick.py game <assets/sfx>` (지도를 펴고 길을 고르는 장면)

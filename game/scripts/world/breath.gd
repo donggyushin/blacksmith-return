@@ -1,7 +1,8 @@
 class_name Breath
 extends Node2D
 ## 추운 땅에서 입에서 나오는 하얀 김. 맵 json 에 "breath": true 를 적으면 주인공과 동행이 숨을 쉴 때마다 피어오릅니다.
-## 멈춰 있으면 천천히, 걸으면 자주 쉽니다. 뒤를 보고 있으면 얼굴에 가려 조금만 보입니다.
+## 멈춰 있으면 천천히, 걸으면 자주 쉽니다. 김은 늘 얼굴을 비켜 피어납니다: 앞을 보면 턱 밑에서, 옆을 보면 코앞에서, 뒤를 보면 머리 곁으로 조금만.
+## 입에서 바로 피우면 네 덩이가 겹쳐 얼굴을 하얗게 지우고, 뒤를 볼 때는 뒤통수에 구멍이 난 것처럼 보입니다.
 ## 갑옷들(host.gd)에게서는 나지 않습니다. 숨을 쉬지 않기 때문입니다.
 
 const REST := 3.3         # 멈춰 있을 때 숨 한 번의 길이(초)와
@@ -12,14 +13,21 @@ const GAP := 0.07
 const MOUTH := 0.78       # 발에서 입까지가 키의 얼마인지. 네 사람 모두 머리가 큰 4등신입니다
 const SEATED := {"reed": 0.50, "elf": 0.42, "priest": 0.55}      # 앉은 그림에서의 그 높이. 적지 않은 사람(모루)은 0.48 입니다
 const PRONE := 0.12       # 엎드린 그림에서의 그 높이
-## 키로 셈할 수 없는 자세(무릎 꿇기, 눕기)의 입의 자리. 발에서 잰 값이고, 뒤의 것은 여섯째 장부터의 자리입니다(누웠다가 일어나 앉는 그림)
-const LIPS := {"knelt": [Vector2(0, -60)], "set_l": [Vector2(-6, -46)], "set_r": [Vector2(8, -50)], "chop": [Vector2(2, -57)], "bed": [Vector2(-42, -21)],
-	"cover": [Vector2(-36, -64), Vector2(-24, -73)], "ears": [Vector2(0, -86), Vector2(0, -70)], "reed/peek": [Vector2(48, -25), Vector2(-8, -62)], "priest/peek": [Vector2(-34, -31), Vector2(0, -60)]}
+const LOW := {"letters": 0.50, "umbrella": 0.50, "hush": 0.52, "flint": 0.55, "palm": 0.48}      # 키의 표(Traveler.TOP)에 없는, 앉은 그림에서의 그 높이
+const HELD := ["pack", "rise", "sorry", "spring"]      # 머리가 장마다 크게 움직이는 몸짓. 김을 둘 자리가 없어 그동안은 숨을 참았다가 바로 뒤에 쉽니다
+const NOSE := 20.0        # 옆을 볼 때 발에서 김까지, 앞을 볼 때 입에서 그 밑의 김까지, 뒤를 볼 때 머리의 가운데에서 그 곁의 김까지
+const CHIN := 14.0
+const EAR := 24.0
+## 키로 셈할 수 없는 자세(무릎 꿇기, 눕기)에서 김이 피어나는 자리와 흘러가는 쪽 [발에서 잰 x, y, 1초에 가는 x, y]. 뒤의 것은 여섯째 장부터의 것입니다(누웠다가 일어나 앉는 그림)
+const LIPS := {"knelt": [Vector4(0, -47, 0, 5)], "set_l": [Vector4(-7, -33, 0, 5)], "set_r": [Vector4(9, -37, 0, 5)], "chop": [Vector4(2, -44, 0, 5)], "bed": [Vector4(-32, -44, 8, -16)],
+	"cover": [Vector4(-44, -62, -22, -4), Vector4(-28, -70, -22, -4)], "ears": [Vector4(0, -73, 0, 5), Vector4(0, -47, 0, 5)],
+	"reed/peek": [Vector4(31, -50, -8, -16), Vector4(-30, -64, -20, -9)], "priest/peek": [Vector4(-17, -53, 6, -16), Vector4(25, -62, 20, -9)]}
 const FROST := Color(0.95, 0.98, 1.0)
 
 var _world: Fight
 var _lungs := {}          # 사람 → {"at": 다음에 내쉴 때까지, "last": 앞의 자리, "tall": 키}
 var _puffs: Array[Dictionary] = []
+var _side := 1.0          # 뒤를 보는 사람의 김이 머리의 어느 쪽으로 나올지. 번갈아 나옵니다
 
 
 func setup(world: Fight) -> void:
@@ -38,7 +46,10 @@ func _people() -> Array:
 
 ## 지금 자세에서 발에서 입까지의 높이.
 func _mouth(one: Node2D, tall: float) -> float:
-	var top: float = Traveler.TOP.get(one.figure.shown[0], 1.0)
+	var motion: String = one.figure.shown[0]
+	if LOW.has(motion):
+		return tall * LOW[motion]
+	var top: float = Traveler.TOP.get(motion, 1.0)
 	return tall * (MOUTH if top >= 1.0 else PRONE if top < 0.5 else float(SEATED.get(one.figure.who, 0.48)))
 
 
@@ -53,7 +64,7 @@ func step(dt: float, seen: Rect2) -> void:
 		var moving: bool = one.position.distance_to(lung.last) > 40.0 * dt
 		lung.last = one.position
 		lung.wait -= dt * (REST / WALK if moving else 1.0)
-		if lung.wait <= 0.0:
+		if lung.wait <= 0.0 and not _held(one):
 			lung.wait = REST * randf_range(0.85, 1.15)
 			if seen.has_point(one.position):
 				_exhale(one, lung.tall)
@@ -63,15 +74,37 @@ func step(dt: float, seen: Rect2) -> void:
 	queue_redraw()
 
 
+func _held(one: Node2D) -> bool:
+	var shown: Array = one.figure.shown
+	return shown[0] in HELD or (shown[0] == "peek" and shown[2] in [1, 2, 3, 4, 5])      # 누웠다가 일어나 앉는 동안
+
+
 func _exhale(one: Node2D, tall: float) -> void:
-	var way: Vector2 = one.facing.normalized() if one.facing != Vector2.ZERO else Vector2.DOWN
-	var from := one.position + Vector2(way.x * 15.0, -_mouth(one, tall) + maxf(way.y, 0.0) * 4.0)
-	var motion: String = one.figure.shown[0]
-	var lips: Array = LIPS.get(motion, LIPS.get(one.figure.who + "/" + motion, []))
-	if not lips.is_empty():
-		from = one.position + lips[0 if one.figure.shown[2] < 5 else -1]
+	var puff := _posed(one)
+	if puff.is_empty():
+		puff = _standing(one.facing.normalized() if one.facing != Vector2.ZERO else Vector2.DOWN, _mouth(one, tall), tall)
 	for k in PUFFS:
-		_puffs.append({"at": from, "way": Vector2(way.x * 24.0, -9.0 + way.y * 5.0) * randf_range(0.75, 1.2), "age": -GAP * k, "big": randf_range(3.0, 5.0), "much": 0.34 if way.y < -0.35 else 0.62})
+		_puffs.append({"at": one.position + puff.from, "way": puff.way * randf_range(0.75, 1.2), "age": -GAP * k, "big": randf_range(3.0, 5.0), "much": puff.much})
+
+
+func _posed(one: Node2D) -> Dictionary:
+	var motion: String = one.figure.shown[0]
+	var rows: Array = LIPS.get(motion, LIPS.get(one.figure.who + "/" + motion, []))
+	if rows.is_empty():
+		return {}
+	var row: Vector4 = rows[0 if one.figure.shown[2] < 5 else -1]
+	return {"from": Vector2(row.x, row.y), "way": Vector2(row.z, row.w), "much": 0.62}
+
+
+## way 를 보고 있고 입이 발에서 mouth 만큼 높을 때.
+func _standing(way: Vector2, mouth: float, tall: float) -> Dictionary:
+	if way.y < -0.9:
+		_side = -_side
+		return {"from": Vector2(_side * EAR, -mouth - 4.0), "way": Vector2(_side * 5.0, -16.0), "much": 0.34}
+	if way.y < -0.35:
+		return {"from": Vector2(signf(way.x) * EAR, -mouth), "way": Vector2(way.x * 24.0, -12.0), "much": 0.5}
+	var low := maxf(way.y, 0.0)
+	return {"from": Vector2(way.x * NOSE, -mouth + low * (CHIN if mouth > tall * 0.3 else 4.0)), "way": Vector2(way.x * 24.0, -9.0 + low * 14.0), "much": 0.62}
 
 
 func _draw() -> void:

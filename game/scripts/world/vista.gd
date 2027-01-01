@@ -213,6 +213,11 @@ func sun() -> Vector2:
 	return _horizon.sun()
 
 
+## 북쪽 풍경의 길을 걸어 내려가는 사람(walk)의 발이 있는 맵의 자리. 카메라가 움직이면 함께 바뀝니다.
+func walker() -> Vector2:
+	return _horizon.walker()
+
+
 ## 맵의 자리 at 바로 아래의 골짜기 바닥(맵의 자리로). 하늘에 뜬 배의 그림자처럼 바닥에 떨어지는 것을 둘 때 씁니다.
 func below(at: Vector2) -> Vector2:
 	return _eye + (at - _eye) * _far + Vector2(0, 150)

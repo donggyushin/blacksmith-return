@@ -191,8 +191,10 @@ DATA = START | {
     "fights": FIGHTS, "kiln": KILN, "remarks": REMARKS, "campfires": [[2670, 2684, 0.4]],
     "smoke": [vent("kiln", 2760, 2370, False, 1.9), vent("kiln", 3860, 1665, True, 1.9), vent("kiln", 5720, 700, False, 1.9), vent("burner_hut", 6270, 740, False, 1.1)],
     "items": [["potion", 3290, 2560], ["potion", 3390, 1690], ["potion", 5050, 1840]],
-    # 산등성이 길의 끝과, 올라온 비탈로 되돌아 내려가는 사람을 위한 비탈 밑입니다
-    "exits": [{"at": [2790, 1610], "near": 90, "to": "village_night"}, {"at": [4955, 1850], "near": 90, "to": "village_night"}], "music": ["skye_cuillin", -10.0, 8.0],
+    # 산등성이 길의 끝과, 올라온 비탈로 되돌아 내려가는 사람을 위한 비탈입니다. 이긴 뒤에 열립니다. 길의 너비를 다 덮어 옆으로 지나치지 않습니다(tests/kiln.gd 의 climb). 비탈의 것을 너른 마당까지 내리면 비켜 지나가, 나갈 데가 없는 숲길의 끝까지 되돌아가게 됩니다
+    "exits": [{"at": [2790, 1610], "near": 150, "to": "village_night"}, {"at": [4970, 1490], "near": 150, "to": "village_night"}],
+    "barred": {"edge": [-480, 3070, 600], "ask": "빈손으로 돌아가게?"},      # 초안. 이기기 전에 들어온 쪽(서쪽 끝)으로 되돌아가려 할 때
+    "music": ["skye_cuillin", -10.0, 8.0],
 }
 
 
@@ -224,7 +226,7 @@ def table(folder):
     path = Path(folder) / f"{NAME}.json"
     old = json.loads(path.read_text())
     walk = cv2.resize(cv2.imread(str(path.with_name(f"{NAME}_walk.png")), cv2.IMREAD_GRAYSCALE), (W, H), interpolation=cv2.INTER_NEAREST) > 0
-    new = {k: old[k] for k in ("picture", "walk", "water", "sky", "size", "zones")} | DATA | {"props": old["props"]}
+    new = {k: old[k] for k in ("picture", "walk", "water", "sky", "size", "zones", "grown")} | DATA | {"props": old["props"]}
     journey_ground.check(new, walk)
     path.write_text(json.dumps(new, ensure_ascii=False, separators=(",", ":")))
 
