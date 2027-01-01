@@ -171,8 +171,8 @@ func think(dt: float) -> Vector2:
 	if _leg >= _route.size():
 		return (Fight._point(world._data.exits[0].at) - hero.position).normalized()
 	var goal := _route[_leg]
-	if world.snowfight:
-		goal = world.snowfight.skirt(goal, 20.0)      # 들를 자리에 눈싸움의 둔덕이 놓였으면 그 가장자리까지만 갑니다
+	if world.snowfight:      # 들를 자리에 눈싸움의 둔덕이나 나무에서 무너진 눈이 놓였으면 그 가장자리까지만 갑니다
+		goal = world.settle(world.snowfight.skirt(goal, 20.0), true)
 	if hero.position.distance_to(goal) < 16.0:
 		_leg += 1
 		_since = 0.0
