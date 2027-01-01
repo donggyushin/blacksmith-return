@@ -18,12 +18,6 @@ var _ripe := false        # 다 뭉쳐졌는지
 var _waddle := 0.0
 
 
-func setup(field_: Snowfight, who_: Node2D, id_: String, team_: int, at: Vector2) -> void:
-	super(field_, who_, id_, team_, at)
-	if hero().owned.has("great"):
-		Figure.warm("hero_great", "idle")      # 장난으로 꺼내 드는 순간에 멈칫하지 않게
-
-
 func hero() -> Hero:
 	return who as Hero
 

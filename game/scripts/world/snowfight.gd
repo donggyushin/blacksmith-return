@@ -72,6 +72,8 @@ var wall_wait := 0.0
 ## 마지막 판에만 있는 일(snow_last.gd). 다른 판에서는 null 입니다.
 var last: SnowLast
 var _left: Array[SnowKid] = []      # 판이 끝나고도 눈사람인 채로 남아 있는 사람들
+var _next := ""           # 미리 읽어 두는 판과, 거기서 쓸 시트 가운데 아직 읽지 않은 것
+var _unread: Array = []
 
 
 func setup(rows: Array) -> void:
@@ -185,6 +187,7 @@ func open(id: String, here := false) -> void:
 		if row.id == id:
 			_row = row
 	_area = Rect2(_row.field[0], _row.field[1], _row.field[2], _row.field[3])
+	_next = ""
 	_end = ""
 	_end_t = 0.0
 	clock = 0.0
@@ -227,6 +230,20 @@ func open(id: String, here := false) -> void:
 	if float(rule("last")) > 0.0:
 		last = SnowLast.new()
 		last.setup(self)
+
+
+## 판 id 에서 쓸 시트를 뒤에서 한 장씩 읽어 둡니다. 그 앞의 장면이 나오는 동안 매 프레임 부르고(first_snow.gd), 판이 열린 뒤에는 빠진 것이 있으면 스스로 마저 읽습니다.
+## 판이 열리는 순간에 서른 장을 한꺼번에 읽으면, 그림이 한 프레임에 몰려 올라가며 멈칫합니다.
+func prepare(id: String) -> void:
+	if _next != id:
+		_next = id
+		_unread = SnowKid.needs(not _woods[id].is_empty())
+		if Rules.SNOW_BOUTS[id].last > 0.0:
+			_unread.append_array(SnowLast.NEEDS)
+		if world.hero.owned.has("great"):      # 장난으로 꺼내 드는 대검(W)
+			_unread.append(["hero_great", "idle"])
+	while not _unread.is_empty() and Figure.warm(_unread[0][0], _unread[0][1]):
+		_unread.pop_front()
 
 
 ## 해 보기: 판을 열고, 끝나면 몇 번이고 다시 합니다.
@@ -407,6 +424,7 @@ func step(dt: float) -> void:
 	_chunks.step(dt)
 	if not on():
 		return
+	prepare(bout())
 	clock += dt
 	_oops -= dt
 	if over():

@@ -64,6 +64,10 @@ func _plan() -> void:
 	for id: String in town.folk:
 		worn[id] = town.folk[id].figure.who
 	_order = coming(town._rules, town.did, worn, town.playing)
+	var world := town.world
+	var tune: Array = world._data.fights[world.fight].get("music", []) if world.fight < world._data.fights.size() else []
+	if not tune.is_empty():      # 다음 싸움의 곡. 시트는 자리가 차면 기다리므로 그보다 먼저 읽습니다
+		_order.push_front(Sound.MUSIC % tune[0])
 	_list = _order.duplicate()
 	for one: String in _mine.filter(func(was: String) -> bool: return was not in _order):      # 나오지 않고 지나갔습니다
 		Figure.drop(_who(one), _motion(one))
@@ -137,12 +141,14 @@ static func _motion(one: String) -> String:
 static func coming(rules: Dictionary, did: Callable, worn: Dictionary, playing: String) -> Array[String]:
 	var out := {}       # 같은 것은 한 번만, 먼저 쓰이는 자리에
 	var past := {}      # 여기까지 오면 끝나 있을 것들
-	var acts: Dictionary = load("res://scripts/world/%s.gd" % rules.stage).get_script_constant_map().get("SHEETS", {}) if rules.has("stage") else {}
+	var stage: Dictionary = load("res://scripts/world/%s.gd" % rules.stage).get_script_constant_map() if rules.has("stage") else {}
+	var acts: Dictionary = stage.get("SHEETS", {})
+	var bouts: Dictionary = stage.get("BOUTS", {})      # 장면 사이에 끼는 놀이(눈싸움 판). 표에는 없지만, 이것이 끝나면 이어질 장면까지 내다봅니다
 	var met := func(ids: Variant) -> bool:
 		return ([ids] if ids is String else ids).all(func(id: String) -> bool: return past.has(id) or did.call(id))
 	var holds := func(row: Dictionary) -> bool:
 		return met.call(row.get("after", [])) and not (row.has("until") and met.call(row.until))
-	var tales: Array = rules.get("scenes", []) + rules.get("folk", []).filter(func(row: Dictionary) -> bool: return row.has("talk"))
+	var tales: Array = rules.get("scenes", []) + rules.get("folk", []).filter(func(row: Dictionary) -> bool: return row.has("talk")) + bouts.keys().map(func(id: String) -> Dictionary: return {"id": id, "after": bouts[id]})
 	_add(worn.hero, "run", out)      # 장면이 끝나면 언제든 걸어 나갑니다
 	var stood := _stand(rules, holds, {}, worn, out)
 	for i in STEPS:

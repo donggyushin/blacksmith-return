@@ -4,6 +4,7 @@ extends "res://tests/town.gd"
 ##   볼록한 눈을 모두 파 보고, 장면을 모두 지나며, 장면마다 눈이 쌓인 사람과 곡과 내리는 눈이 뜻한 대로인지 봅니다.
 ##   --end=lost   눈싸움의 판을 이렇게 끝냅니다(won, lost, draw). 판은 열리는 것만 보고 바로 끝냅니다(판의 규칙과 난이도는 tests/snowfight.gd). 적지 않으면 앞의 두 판은 이기고,
 ##                마지막 판은 시간이 다 된 것으로 해서 리드와 토비가 맞부딪쳐 눈사람이 되는 데까지 봅니다. 적으면 마지막 판도 바로 비긴 것으로 끝냅니다(둘이 눈사람이 아닌 채로 다음 장면이 시작됨)
+##   --play=0.35  판을 바로 끝내지 않고 눈싸움의 봇(tests/snowfight.gd)이 끝까지 합니다. 수는 봇이 피하지 못하는 몫입니다. 처음부터 끝까지 사람이 하는 것과 가장 가깝습니다
 ##   --hold=0.9   장면에서 눈뭉치를 큰 것으로 던집니다(tests/town.gd)
 ##   --straight   볼록한 눈과 살펴볼 것에 들르지 않고 장면만 지나갑니다. 한 장면을 찍어 볼 때 씁니다(--from=woods --until=woods --straight)
 ##   --part=corners 마지막 판을 눈밭의 구석구석에서 끝내 보고, 모루와 에일라가 어디에 있었든 마주 선 자리까지 걸어간 뒤에 말을 시작하는지 봅니다
@@ -19,6 +20,8 @@ const END := "tree"      # 지금 만든 데까지의 마지막 장면이나 판
 
 var _part := "whole"
 var _end := ""
+var _slip := -1.0       # 0 이상이면 봇이 판을 끝까지 합니다
+var _player: GDScript   # 그 봇. 판이 열린 뒤에 읽으면 그 한 장이 30ms 길어져, 게임이 멈칫한 것처럼 잡힙니다
 var _straight := false
 var _cut := ""          # 지금 기다리는 순간
 
@@ -30,6 +33,9 @@ func _init() -> void:
 			_part = arg.trim_prefix("--part=")
 		elif arg.begins_with("--end="):
 			_end = arg.trim_prefix("--end=")
+		elif arg.begins_with("--play="):
+			_slip = float(arg.trim_prefix("--play="))
+			_player = load("res://tests/snowfight.gd")
 		elif arg == "--straight":
 			_straight = true
 
@@ -88,7 +94,9 @@ func bout() -> bool:
 	shoot("round")
 	await frames(60)
 	var how := "draw" if id == "three" else "won" if _end == "" else _end
-	if id == "three" and _end == "":
+	if _slip >= 0.0:
+		how = await _play_on()
+	elif id == "three" and _end == "":
 		world.snowfight.clock = world.snowfight.rule("last")
 	else:
 		world.snowfight._finish(how)
@@ -103,6 +111,23 @@ func bout() -> bool:
 		if line is Array and not _heard.has(line[1]):
 			return end("FAIL %s 뒤의 말이 나오지 않음: %s" % [how, line[1]])
 	return true
+
+
+## 봇이 판을 끝까지 합니다. 봇은 트리에 넣지 않아, 제 시험은 하지 않고 어디로 걷고 언제 던질지만 정합니다.
+func _play_on() -> String:
+	var bot: Node = _player.new()
+	bot.world = world
+	bot._fight = world.snowfight
+	bot._slip = _slip
+	bot._mind = bot._play
+	seed(1)
+	world._bot = bot
+	var from := _clock
+	var how: String = await world.snowfight.ended
+	world._bot = null
+	bot.free()
+	print("FIRST_SNOW 봇이 끝까지 한 판: %s, %.0f초" % [how, _clock - from])
+	return how
 
 
 ## 걸을 수 있을 때마다 보는 것. 어긋난 것을 글로 돌려주고, 맞으면 "" 입니다.

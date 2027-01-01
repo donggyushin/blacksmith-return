@@ -23,9 +23,10 @@ const TIP := preload("res://assets/props/snow_drift_tip.png")      # 높은 눈�
 const DRIFTWARD := Vector2(-0.7, -0.7)  # 그 앞에 앉은 에일라가 보는 쪽
 const TIP_AT := Vector2(62, -78)       # 그 끝의 자리(눈더미의 발에서)
 ## 여기서 직접 시키는 몸짓. 틀이 쓰기 조금 전에 뒤에서 읽어 둡니다(rehearsal.gd). 나머지는 표에서 저절로 찾습니다.
+## 열쇠는 일의 글 전체입니다("last" 가 아니라 "last face"). 판의 끝말(ends)에만 있는 일은 틀이 보지 못하므로, 그것을 부르는 "verdict one" 에 적습니다.
 const SHEETS := {"hurray": ["hero_bare/stretch"], "sweep": ["hero_bare/pack"], "pelt": ["hero_bare/hurt"], "whistle": ["reed/whistle"],
 	"throw": ["hero_bare/throw", "hero_bare/heave", "reed/dodge_sheathed", "priest/snowface"], "behind": ["priest/heave"], "lesson": ["reed/flop"], "copy": ["elf/pack"], "loose": ["elf/throw"],
-	"cheer": ["priest/cheer"], "cheek": ["elf/cheek"], "flat reed": ["reed/flop"], "flat priest": ["priest/flop"], "ball reed": ["reed/pack"], "wall": ["priest/shield"], "dump": ["hero_bare/amble", "reed/amble"], "scoop": ["elf/pack"], "last": ["hero_bare/hoist", "elf/hoist", "hero_bare/heave", "elf/heave", "hero_bare/pack", "elf/pack", "elf/flop"]}
+	"gather one": ["reed/walk", "priest/walk"], "verdict one": ["priest/cheer"], "cheek": ["elf/cheek"], "flat reed": ["reed/flop"], "ball reed": ["reed/pack"], "wall": ["priest/shield"], "scoop": ["elf/pack"], "last face": ["hero_bare/hoist", "elf/hoist", "hero_bare/heave", "elf/heave", "hero_bare/pack", "elf/pack", "elf/flop", "res://assets/props/giant_green.png"]}
 
 ## 손으로 하는 놀이가 나오는 동안 그 이름: "toss" 눈뭉치 던지기. 아니면 "" 입니다.
 var mode := ""
@@ -45,6 +46,7 @@ var _bout := ""                        # 지금 부른 눈싸움 판
 var _last := LastThrow.new()           # 마지막 한 판의 끝과 무너지는 나무의 눈
 var _shade := LongShade.new()          # 해가 기운 뒤(slant)에만 눕는 긴 그림자
 var _tip := Sprite2D.new()             # 마지막 판의 높은 눈더미에 잠깐 드러나는 화살표의 끝
+var _slow := Figure.AMBLES.keys()      # 느린 걸음의 그림을 아직 읽지 않은 사람. 표에는 걸어갈 자리만 있어, 틀은 느린 걸음이 나올지 모릅니다
 
 
 ## 콧등에 내려앉는 눈송이 하나. 여섯 갈래의 결정을 2px 칸으로 그립니다.
@@ -260,6 +262,8 @@ func press(id: String) -> bool:
 
 func step(dt: float) -> void:
 	_flake.step(dt)
+	while not _slow.is_empty() and Figure.warm(_slow[0], "amble"):
+		_slow.pop_front()
 	if world.halted():
 		return
 	for id: String in _flash.keys():
@@ -635,8 +639,14 @@ func _sweep(run: int) -> bool:
 # --- 판 ---
 
 ## 앞의 장면이 끝났고 아직 하지 않은 눈싸움 판이 있으면 시작합니다. 판이 끝나면 그 판의 id 가 끝난 것으로 적혀, 표의 장면이 이어집니다("after": "one").
+## 그 앞의 장면이 나오는 동안에는 판에서 쓸 그림을 미리 읽어 둡니다.
 func _mind_bouts() -> void:
-	if _bout != "" or world.snowfight == null or world.snowfight.on() or town.playing != "" or world.over or world.passage.busy or not world.hero.alive():
+	if world.snowfight == null:
+		return
+	var coming: Variant = BOUTS.find_key(town.playing)
+	if coming != null:
+		world.snowfight.prepare(coming)
+	if _bout != "" or world.snowfight.on() or town.playing != "" or world.over or world.passage.busy or not world.hero.alive():
 		return
 	for id: String in BOUTS:
 		if town.did(BOUTS[id]) and not town.did(id):

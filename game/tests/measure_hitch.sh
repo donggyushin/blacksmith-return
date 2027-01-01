@@ -1,17 +1,18 @@
 #!/bin/bash
-# 첫 마을의 첫날부터 붉은 안개 숲까지를 지나가며 화면이 멈칫하는 자리를 맵마다 차례로 잽니다.  ./game/tests/measure_hitch.sh [맵 ...]
-# 창을 뒤에 띄워 놓고 돌리며, 다 재는 데 13분쯤 걸립니다. 다른 시험이 함께 돌면 값이 크게 흔들리니 조용할 때 잽니다. SIZE=1280x720 OVER=30 READ=1 을 앞에 적어 바꿉니다.
+# 첫 마을의 첫날부터 첫눈 언덕까지를 지나가며(셋째 날의 서리 싸움터는 없음) 화면이 멈칫하는 자리를 맵마다 차례로 잽니다.  ./game/tests/measure_hitch.sh [맵 ...]
+# 창을 뒤에 띄워 놓고 돌리며, 다 재는 데 17분쯤 걸립니다. 다른 시험이 함께 돌면 값이 크게 흔들리니 조용할 때 잽니다. SIZE=1280x720 OVER=30 READ=1 을 앞에 적어 바꿉니다.
 # 읽는 법은 hitch.gd 의 첫머리에 있습니다. 시험이 끝까지 가지 못한 맵은 "끝까지 가지 못함"이라고 적습니다.
 cd "$(dirname "$0")/../.." || exit 2
 out=$(mktemp) || exit 2
 trap 'rm "$out"' EXIT
-for map in ${@:-village inn village_day kiln village_night inn_morning village_morning flower_pass red_forest}; do
+for map in ${@:-village inn village_day kiln village_night inn_morning village_morning flower_pass red_forest first_snow}; do
 	case $map in
 		village|village_day) how="--village --stop" ;;
 		inn|inn_morning) how="--inn --stop" ;;
 		village_night) how="--forge" ;;
 		kiln) how="--kiln --part=whole" ;;
 		flower_pass|red_forest) how="--town --from=arrive --stop" ;;
+		first_snow) how="--first_snow --play=0.35" ;;      # 눈싸움 세 판은 봇이 끝까지 합니다
 		*) how="--town --stop" ;;
 	esac
 	./game/tests/godot.sh --behind --path game --fixed-fps 60 --disable-vsync --resolution "${SIZE:-2880x1800}" -- --map="$map" $how --read="${READ:-0.3}" --hitch --over="${OVER:-40}" > "$out" 2>&1

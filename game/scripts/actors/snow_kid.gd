@@ -12,7 +12,8 @@ extends RefCounted
 const STILL := ["wind", "toss", "scoop", "flinch", "fall", "heap", "frozen", "brush", "foul", "gasp", "gape", "cry"]      # 이 동안에는 제자리에 멈춰 있습니다. 맞힐 때입니다
 const GROUNDED := ["flinch", "fall", "heap", "frozen", "done"]                        # 이 동안에는 아무것도 하지 못합니다
 const SHEETS := {"hero": "hero_bare"}      # 시트의 이름이 id 와 다른 사람
-const MORE := {"priest": ["shield", "panic"]}      # 그 사람만 쓰는 몸짓
+const MOTIONS := ["throw", "pack", "hurt", "heave", "flop", "down", "rise"]      # 네 사람이 모두 쓰는 몸짓. 먼저 쓰일 것부터
+const MORE := {"hero": ["roll", "brush"], "priest": ["shield", "panic"]}      # 그 사람만 쓰는 몸짓
 ## 눈더미에 허리까지 파묻혀 버둥거리는 그림: [동작, 되풀이할 장, 1초에 넘기는 장]. 모두 앞을 봅니다. 모루는 두 팔을 휘젓고, 리드는 두 팔을 벌리고, 에일라는 두 손으로 눈을 짚고, 토비는 두 손을 듭니다.
 const BURIED := {"hero": ["stretch", [3, 4, 5, 4], 14.0], "reed": ["stop", [0], 1.0], "elf": ["swing", [0, 4, 8, 12], 9.0], "priest": ["panic", [3, 5, 7, 9], 12.0]}
 const LUMP := preload("res://assets/props/snow_lump_a.png")
@@ -56,8 +57,18 @@ func setup(field_: Snowfight, who_: Node2D, id_: String, team_: int, at: Vector2
 	_lump.offset = Vector2(-_lump.texture.get_width() * 0.5, -_lump.texture.get_height() + 6.0)
 	_lump.visible = false
 	who.add_child(_lump)
-	for motion: String in ["pack", "throw", "heave", "flop", "hurt", "down", "rise"] + MORE.get(id, []) + ([] if field.trees.is_empty() else [BURIED[id][0]]):
-		Figure.warm(sheet_name(), motion)
+
+
+## 네 사람이 판에서 쓰는 시트 모두 [시트의 이름, 동작]. 먼저 쓰일 것부터이고, trees 는 눈을 쏟는 나무가 있는 판인지입니다.
+static func needs(trees: bool) -> Array:
+	var out := []
+	for motion: String in MOTIONS:
+		for one: String in BURIED:
+			out.append([SHEETS.get(one, one), motion])
+	for one: String in BURIED:
+		for motion: String in MORE.get(one, []) + ([BURIED[one][0]] if trees else []):
+			out.append([SHEETS.get(one, one), motion])
+	return out
 
 
 func sheet_name() -> String:

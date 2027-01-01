@@ -119,10 +119,12 @@ func stop_loop(sec := 0.0, lane := "") -> void:
 
 const MUSIC := "res://assets/music/%s.ogg"
 const QUIET := -9.0          # 가방이나 멈춤 화면을 연 동안 음악을 낮추는 정도(dB)
+const LATELY := 3            # 요즈음 튼 곡을 몇 개까지 들고 있을지
 
 ## 지금 흐르는 배경음악의 이름. 없으면 "".
 var music_id := ""
 var _music: AudioStreamPlayer
+var _lately: Array[AudioStream] = []      # 놓아 버리면, 장면이나 싸움이 끝나 맵의 곡으로 돌아갈 때마다 파일을 다시 읽느라 그 한 장이 10ms 넘게 길어집니다
 var _music_db := 0.0
 var _duck := 0.0
 var _soft := 0.0
@@ -143,7 +145,15 @@ func music(id: String, volume_db := 0.0, back := 0.0, sec := 2.5, from := 0.0) -
 	_music = AudioStreamPlayer.new()
 	_music.bus = "Music"
 	_music.process_mode = Node.PROCESS_MODE_ALWAYS       # 멈춤 화면에서도 끊기지 않게
-	var stream: AudioStream = AudioStreamMP3.load_from_file(id) if id.is_absolute_path() else load(MUSIC % id).duplicate()
+	var stream: AudioStream
+	if id.is_absolute_path():
+		stream = AudioStreamMP3.load_from_file(id)
+	else:
+		var file: AudioStream = load(MUSIC % id)
+		_lately.erase(file)
+		_lately.push_front(file)
+		_lately.resize(mini(_lately.size(), LATELY))
+		stream = file.duplicate()
 	stream.set("loop", true)
 	stream.set("loop_offset", back)
 	_music.stream = stream

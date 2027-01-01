@@ -36,6 +36,8 @@ const LINES := {
 	"charge": {"priest": "이건 가르침입니다!", "reed": "너한테는 안 져!"},
 }
 
+const NEEDS := [["reed", "stop"], ["reed", "dodge_sheathed"], ["reed", "knock"], ["priest", "shield"]]      # 이 판에만 있는 일에서 쓰는 시트(snowfight.gd 의 prepare)
+
 var field: Snowfight
 ## 지금 벌어지는 일. 없으면 "".
 var act := ""
@@ -67,9 +69,6 @@ func setup(field_: Snowfight) -> void:
 	focus = field.middle()
 	_brows.draw.connect(_paint_brows)
 	field.hero.who.add_child(_brows)
-	for motion: String in ["stop", "dodge_sheathed", "knock"]:
-		Figure.warm("reed", motion)
-	Figure.warm("priest", "shield")
 
 
 ## 판을 접을 때.
