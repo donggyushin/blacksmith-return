@@ -513,6 +513,9 @@ func restart() -> void:
 	_camp = Vector2.INF
 	daylight.reset()
 	remarks.reset()
+	coat.clear()
+	if tracks:      # 아무도 밟지 않은 눈밭으로 돌아갑니다
+		tracks.clear()
 	begin(_first)
 	if (_first > 0 or _jumped) and _first < _data.fights.size() and _data.fights[_first].has("retry"):
 		hero.position = _point(_data.fights[_first].retry)
