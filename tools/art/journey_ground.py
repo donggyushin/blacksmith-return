@@ -18,7 +18,7 @@ sow(image, garden)(물건을 굽기 전에 땅에 아주 작은 것을 흩뿌림
  RAMPS 의 종류 "grass"(비탈길 곁의 가파른 옆면을 메우는 풀로 덮인 둔치. 낮은 자리를 돋우기만 하고 길은 나지 않습니다. 비탈길보다 먼저 적습니다),
  FLOW(True 이면 물길이 옆으로 흐르는 데를 물의 그림에 적어, 물살도 옆으로 흐르게 합니다),
 땅의 빛깔이 전혀 다른 맵이 갈아 끼우는 것(red_forest.py 를 보기로 씁니다. 모두 (land, at, spots, sy, x, ...) 를 받아 띠 하나의 색을 돌려줍니다): turf(풀밭 대신 깔 바닥), dirt(흙길), pool(물낯. 끝에 물의 깊이 deep 과 빛 tone 을 더 받음). 이 밖에 pave(이름, sy, x)(PATCHES 의 무늬를 까는 방법), rock(바위의 색)(절벽의 빛깔을 바꿈).
- HANG(절벽 위에서 늘어지는 풀: (재료의 이름, 빛깔의 배수)), HAZE(절벽 너머로 떨어지며 잠기는 빛깔), WET(False 이면 물의 그림을 비워 물결이 흐르지 않음), still(land)(물 가운데 얼어 있어 물결이 흐르지 않는 자리. frost_field.py), export(land, garden, image, out)(그 맵만의 그림을 더 내보냄).
+ cover(land, image, 줄, spots, shade)(풀과 길과 절벽을 다 그린 뒤에 통째로 덮는 것. 눈: snow_cover.py), HANG(절벽 위에서 늘어지는 풀: (재료의 이름, 빛깔의 배수)), HAZE(절벽 너머로 떨어지며 잠기는 빛깔), BLANK(카메라가 가지 않아 비워 둔 데의 빛깔), ROUGH(land)(절벽과 벼랑의 가장자리가 들쭉날쭉한 정도. 1 이 보통), WET(False 이면 물의 그림을 비워 물결이 흐르지 않음), still(land)(물 가운데 얼어 있어 물결이 흐르지 않는 자리. frost_field.py), export(land, garden, image, out)(그 맵만의 그림을 더 내보냄).
 재료 폴더는 "가:나" 처럼 여럿을 적을 수 있고, 앞에 적은 폴더의 그림을 먼저 씁니다. 아직 그려지지 않은 물건은 PROPS 에 적은 크기의 네모로 놓입니다.
 절벽 너머는 비워 둡니다(투명). 게임이 그 뒤에 멀리 내려다보이는 계곡을 그립니다(scripts/world/vista.gd, tools/art/valley.py).
 눈에 띄는 물건은 LANDMARKS 에 손으로 놓고, 나무·꽃·바위는 GROWTH 의 표대로 흩뿌립니다. 사람이 뒤로 지나갈 수 있는 것은 게임의 물건(props)이 되고,
@@ -151,6 +151,8 @@ class Land:
     def build(self):
         X, V, m = self.X, self.V, self.m
         rough = self.blur(24 * self.noise(130, 1) + 11 * self.noise(46, 2) + 2.5 * self.noise(16, 3), 3)
+        if hasattr(m, "ROUGH"):
+            rough = rough * m.ROUGH(self)
         L = np.full(X.shape, 0.0, np.float32)
         sky = self.inside(m.SKY) + rough
         L = np.where(sky > 0, VOID, L)
@@ -440,6 +442,8 @@ def band(land, light, y0, y1):
     grown = ~path & ~wall & ~np.any([at(field) > 0 for name, field in land.patch.items() if name != "t_wheat"], axis=0) if land.patch else ~path & ~wall
     if hasattr(land.m, "finish"):
         image = land.m.finish(land, image, at, spots, shade, grown)
+    if hasattr(land.m, "cover"):
+        image = land.m.cover(land, image, slice(y0, y1), spots, shade)
     # 물
     deep = -at(land.water)
     wet = (deep > 0) & ~wall
@@ -790,7 +794,7 @@ def make(m, kit, out):
         alpha[box] = np.maximum(alpha[box], np.where(top > 127, 255, 0))      # 하늘 앞에 선 나무도 비치지 않게 합니다
     print(f"물건 {len(live)}개, 땅에 구운 것 {len(baked)}개 {time.time() - begun:.0f}초")
     hidden = cv2.resize(garden.near.astype(np.uint8), (W, H), interpolation=cv2.INTER_NEAREST) == 0      # 카메라가 가지 않는 곳은 비워 파일을 줄입니다
-    image[hidden & (alpha == 255)] = (52, 86, 44)
+    image[hidden & (alpha == 255)] = getattr(m, "BLANK", (52, 86, 44))
     alpha[hidden & (alpha < 255)] = 0
     image[alpha == 0] = 0
     if hasattr(m, "export"):

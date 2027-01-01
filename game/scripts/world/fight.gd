@@ -76,6 +76,8 @@ var host: Host
 var breath: Breath
 ## 사람의 몸에 쌓이는 눈.
 var coat := Snowcoat.new()
+## 눈 위에 남는 발자국(맵 json 의 tracks). 없으면 null.
+var tracks: Tracks
 ## 굴뚝과 가마의 연기(맵 json 의 smoke). 없으면 null.
 var smoke: Smoke
 ## 마을의 집들: 창, 덧문, 문, 불(맵 json 의 homes). 없으면 null.
@@ -243,6 +245,10 @@ func _ready() -> void:
 		mirror = Mirror.new()
 		add_child(mirror)
 		mirror.setup(self, _data.mirror)
+	if _data.has("tracks"):
+		tracks = Tracks.new()
+		add_child(tracks)
+		tracks.setup(self, _data.tracks)
 	var fog := Mist.of(_data)
 	if not fog.is_empty():      # 땅의 위, 붉은 예고의 밑에 깔립니다
 		mist = Mist.new()
@@ -880,6 +886,8 @@ func _process(delta: float) -> void:
 	if breath:
 		breath.step(dt, shown())
 	coat.step(dt)
+	if tracks:
+		tracks.step(dt)
 	remarks.step(dt)
 	_see_through(real)
 	_pick_up()

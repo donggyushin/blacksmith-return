@@ -73,7 +73,7 @@ func step(dt: float) -> void:
 	var fall := world.breeze.snowfall if world.breeze else 0.0
 	if fall <= 0.0 and _people.is_empty():
 		return
-	for who: Node2D in _crowd():
+	for who: Node2D in crowd():
 		var id := key(who)
 		var one := _of(id)
 		var gone: float = who.position.distance_to(one.last.get(who, who.position))
@@ -99,7 +99,8 @@ func _of(id: String) -> Dictionary:
 	return _people[id]
 
 
-func _crowd() -> Array:
+## 눈을 맞는 사람들: 주인공, 함께 싸우는 동행, 이야기 속의 사람. 발자국(tracks.gd)도 이들을 살핍니다.
+func crowd() -> Array:
 	var out: Array = [world.hero]
 	out.append_array(world.party.mates)
 	if world.guest:
@@ -112,7 +113,7 @@ func _paint(id: String) -> void:
 	var one: Dictionary = _people[id]
 	one.seen = one.sky + one.ball
 	one.worn.clear()
-	for who: Node2D in _crowd():
+	for who: Node2D in crowd():
 		if key(who) == id:
 			one.worn[who] = true
 			(who.get("figure") as Figure).snow(one.seen, PackedVector4Array(one.marks))

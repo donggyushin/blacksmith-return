@@ -5,7 +5,8 @@ extends Node2D
 ## 맵 json: "breeze": [{"kind": "spore", "in": [x, y, 너비, 높이]}, ...]. 뒤에 적은 자리가 앞의 것을 덮습니다. 종류:
 ##   spore 버섯에서 피어오르는 빛나는 홀씨, petal 꽃잎, pollen 볕에 반짝이는 꽃가루, sky 절벽 너머로 하늘이 보이는 자리(아무것도 떠다니지 않음),
 ##   leaf 우듬지에서 팔랑이며 떨어져 땅에 눕는 붉은 잎, shine 그 잎에 비스듬한 햇살까지 드는 자리(거울 못), snag 거미줄에 걸려 허공에 멈춘 잎(거미의 숲),
-##   rime 언 들판의 공기에서 천천히 내려앉으며 반짝이는 얼음 가루(서리 싸움터).
+##   rime 언 들판의 공기에서 천천히 내려앉으며 반짝이는 얼음 가루(서리 싸움터), snow 하늘에서 내리는 눈(첫눈 언덕. flurry.gd).
+## snow 의 "much" 는 내리는 정도 0~1 이고, 하루의 때마다 다르면 {"때": 0~1} 로 적습니다(적지 않은 때는 0). 때가 넘어갈 때 SETTLE 초에 걸쳐 따라 바뀝니다. 이야기가 눈을 내리거나 그치게 하려면 let_snow 를 부릅니다.
 ## 나비는 petal 과 pollen 의 자리에, 비스듬한 햇살은 spore 의 자리(숲)에만 있습니다. 저마다 정해진 넓이마다 되풀이되는 무늬이고 화면에 보이는 것만 그리므로(_spots), 맵이 넓거나 카메라가 물러나도 됩니다.
 ## 밤에는(night) 모두 쉬고 반딧불이가 날아다닙니다. 언 들판(rime)에는 반딧불이가 없고, 얼음 가루가 별빛에 반짝입니다. 이른 아침에는(dawn) 어디에나 비스듬한 햇살이 들고 옅은 안개가 낍니다(world/camp.gd).
 ## snag 의 "sun": [[x, y, 너비], ...] 은 거미가 쓰러진 뒤(brighten) 햇살이 한 줄기씩 닿는 바닥의 자리입니다. 그때 허공에 멈춰 있던 잎도 하나둘 풀려 떨어지고, 그 뒤로는 leaf 의 자리처럼 잎이 집니다.
@@ -40,6 +41,7 @@ const LEAN := 330.0 / 640.0   # 햇살이 1 올라갈 때 오른쪽으로 기우
 const COME := [0.35, 0.32, 1.5]      # 첫 줄기가 들기까지, 다음 줄기까지, 한 줄기가 우듬지에서 바닥에 닿기까지의 시간
 const SHAFT := 0.68           # 거미의 숲에 드는 햇살의 한가운데가 밝아지는 정도. 거울 못의 것은 0.15~0.38 입니다
 const PATCH := 0.70           # 햇살이 닿은 바닥이 밝아지는 정도
+const SETTLE := 9.0           # 눈발이 0 에서 1 까지 바뀌는 데 걸리는 시간
 const COATS := [[Color("ffb347"), Color("fff0c9")], [Color("8fd3ff"), Color("eaf8ff")], [Color("ffffff"), Color("ffe6f0")], [Color("f58fb1"), Color("ffe0ea")]]
 
 var _zones: Array = []
@@ -51,8 +53,11 @@ var _beams := Node2D.new()
 ## 밤이 된 정도와 아침 안개가 낀 정도 0~1.
 var night := 0.0
 var dawn := 0.0
-## 눈이 내리는 정도 0~1(첫눈 언덕). 사람의 몸에 쌓이는 눈(snowcoat.gd)이 읽습니다.
+## 눈이 내리는 정도 0~1(첫눈 언덕). 사람의 몸에 쌓이는 눈(snowcoat.gd)과 메워지는 발자국(tracks.gd)이 읽습니다.
 var snowfall := 0.0
+var _flurry: Flurry
+var _snow := -1.0          # 이야기가 정한 눈발. 음수면 맵의 표대로입니다
+var _ease := SETTLE
 ## 절벽 너머로 하늘이 보이는 동안 true(vista.gd 의 north). 구름 그림자와 아침 안개가 땅 위에만 깔리고, 비스듬한 햇살은 들지 않습니다.
 var aloft := false:
 	set(value):
@@ -122,6 +127,10 @@ func setup(zones: Array) -> void:
 		_litter.draw.connect(_lay_leaves)
 		world.add_child(_litter)
 		world.move_child(_litter, (world.mist if world.mist else world._marks).get_index())
+	if zones.any(func(zone: Dictionary) -> bool: return zone.kind == "snow"):
+		_flurry = Flurry.new()
+		add_child(_flurry)
+		snowfall = -1.0      # 맵을 연 첫 장에는 그때의 눈발로 바로 시작합니다
 	for zone: Dictionary in zones:
 		for sun: Array in zone.get("sun", []):
 			var pool := world.glows.lamp(sun[2] * 3.4, 0.0, SUN)
@@ -130,6 +139,25 @@ func setup(zones: Array) -> void:
 			add_child(pool)
 			_suns.append(sun)
 			_pools.append(pool)
+
+
+## 눈발을 바꿉니다. much 는 0~1, sec 은 0 에서 1 까지 바뀌는 데 걸리는 시간입니다. much 가 음수면 맵의 표대로 돌아갑니다.
+func let_snow(much: float, sec := SETTLE) -> void:
+	_snow = much
+	_ease = sec
+
+
+## 지금 내려야 할 눈의 정도.
+func _falling() -> float:
+	if _snow >= 0.0:
+		return _snow
+	var world: Fight = get_parent()
+	for k in range(_zones.size() - 1, -1, -1):
+		var box: Array = _zones[k]["in"]
+		if _zones[k].kind == "snow" and Rect2(box[0], box[1], box[2], box[3]).has_point(world.hero.position):
+			var much: Variant = _zones[k].get("much", 0.5)
+			return much.get(world.daylight.hour, 0.0) if much is Dictionary else much
+	return 0.0
 
 
 ## 반딧불이를 그리는 층. 둘레를 비추는 빛(glows.gd)의 위에 붙입니다(fight.gd).
@@ -163,6 +191,10 @@ func step(dt: float, seen: Rect2) -> void:
 		_pools[i].energy = PATCH * smoothstep(0.55, 1.0, _reach(i)) * (1.0 - night)
 		_pools[i].enabled = _pools[i].energy > 0.0 and seen.grow(_suns[i][2] * 1.7).has_point(_pools[i].position)
 	_seen = seen
+	if _flurry:
+		var fall := _falling()
+		snowfall = fall if snowfall < 0.0 or _ease <= 0.0 else move_toward(snowfall, fall, dt / _ease)
+		_flurry.step(dt * pace, snowfall, seen)
 	self_modulate.a = (1.0 - night) * (1.0 - smoothstep(1.7, 2.3, seen.size.x / TILE.x))      # 꽃잎과 나비. 온 마을이 보일 만큼 카메라가 물러나면 점보다 작아져 쉽니다
 	queue_redraw()
 	_shade.queue_redraw()
@@ -206,6 +238,8 @@ func _draw() -> void:
 	for mote in _motes:
 		var sway := sin(_t * 0.9 * mote.pace + mote.turn)
 		for kind: String in kinds:
+			if kind == "snow":
+				continue
 			var gone := Vector2(16.0 * _t * mote.pace, sway * 16.0 - 4.0 * _t)      # pollen
 			if kind == "spore":
 				gone = Vector2(sway * 22.0, -13.0 * _t * mote.pace)
