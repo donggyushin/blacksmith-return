@@ -212,6 +212,21 @@ SMITHY = [
     ["smith", "……손 더러워진다. 가라.", {"motion": {"smith": "carve"}}],
     {"motion": {"hero": ""}, "music": [*FOLK, 4.0], "wait": 0.2},      # 장터의 곡은 여기까지입니다
 ]
+# 대장간을 나와 걷다가, 무엇을 찾으러 다닐지 정합니다. 카메라가 세 자리를 차례로 짚고, 화면 위에 "망치 표시 0 / 3"이 뜹니다.
+# 이 장면이 없을 때는 여기서 다음에 무엇을 할지 알기 어려웠습니다(기획자, 2027-01-01). 말은 모두 지음
+SEEK = [
+    {"view": ["hero", 1.15, 0.7], "wait": 0.3},
+    ["hero", "잡화점에서 그랬지. 이 마을 쇠붙이엔 다 그 할아버지 망치 표시가 있다고.", "", "reed"],
+    ["hero", "뭘 만드시던 분인지 찾아보고 갈래.", "", "reed"],
+    {"face": {"reed": [0, 1]}, "wait": 0.6},
+    ["reed", "……여관 앞의 주전자.", {"view": [3190, 1620, 0.95, 1.2], "glint": [3204, 1556], "wait": 1.2}],
+    ["reed", "큰 나무 밑의 그네.", {"view": [3900, 2020, 0.95, 0.9], "glint": [3904, 1940], "wait": 0.9}],
+    ["reed", "우물의 두레박.", {"view": [4600, 2030, 0.95, 0.9], "glint": [4642, 1950], "wait": 0.9}],
+    ["hero", "언제 다 봐 뒀어?", {"view": ["hero", 1.15, 0], "glint": []}, "reed"],
+    ["reed", "도적은 마을에 들어서면 쇠붙이부터 세거든. 버릇이야.", "", "hero"],
+    ["hero", "잘됐다! 오늘은 구경만 하자.", {"leap": ["hero"]}, "reed"],
+    {"do": "count"},
+]
 # 언덕 위의 풍차. 마을이 왜 고쳐 달라는 말을 하지 못하는지
 MILL = [
     {"go": {"hero": [4382, 836, 1, -0.2, 190], "reed": [4286, 822, 1, 0, 190]}, "view": [4410, 640, 0.9, 1.0], "do": "smoke", "soften": -8, "still": True, "wait": 0.2},
@@ -301,6 +316,7 @@ DAY = {"exits": [{"at": [5980, 2930], "near": 70, "to": "kiln", "after": "mill"}
         {"id": "outside", "away": [2598, 2640, 210], "after": "smithy", "how": "bubble", "whole": True, "talk": [
             ["reed", "칼 가는 데가 여기뿐이냐. 다음 마을에서 갈면 돼."], ["hero", "리드. 거기 있던 거, 다 먼지투성이였잖아."], ["hero", "근데 망치만 반짝거렸어."], ["reed", "……그래서?"],
             ["hero", "우리 아버지도 그랬거든."], ["hero", "쉬는 날에도 망치는 닦으셨어. 그거 하나는 기억나."], ["hero", "그만두고 싶은 사람은, 망치 안 닦아."]]},
+        {"id": "seek", "open": True, "after": "outside", "until": MARKS, "talk": SEEK},
         {"id": "creak", "open": True, "after": MARKS, "talk": [
             {"view": [4400, 520, 0.9, 0], "do": "creak", "wait": 2.5}, ["reed", "저 풍차, 소리가 왜 저래?", {"view": ["hero", 1.1, 0]}, [0.2, -1]]]},
         {"id": "mill", "with": "granny", "after": "creak", "talk": MILL},
@@ -319,9 +335,10 @@ DAY = {"exits": [{"at": [5980, 2930], "near": 70, "to": "kiln", "after": "mill"}
         {"wait": 30, "until": "goods", "say": [["reed", "담요랑 네 신발. 파란 천막이 잡화점이야."]]},
         {"wait": 30, "after": "gleam", "until": "scale", "say": [["hero", "(잡화점 저울에서 뭐가 반짝였는데…….)"]]},
         {"wait": 30, "after": "scale", "until": "smithy", "say": [["hero", "다리 곁에, 연기 안 나는 집이랬지?"]]},
-        {"wait": 30, "after": "outside", "until": "villager_well", "say": [["reed", "우물 쪽은 봤어?"]]},
-        {"wait": 30, "after": "outside", "until": "kid", "say": [["reed", "큰 나무 밑에 그네가 있던데."]]},
-        {"wait": 30, "after": "outside", "until": "innkeeper", "say": [["reed", "여관 앞에서 찻물 끓이던데. 그 주전자 말이야."]]},
+        {"wait": 16, "after": "smithy", "until": "outside", "say": [["reed", "……나가서 얘기하자."]]},
+        {"wait": 18, "after": "seek", "until": "innkeeper", "say": [["reed", "주전자는 여관 앞 화덕이야. 큰길 쪽."]]},
+        {"wait": 18, "after": "seek", "until": "kid", "say": [["reed", "그네는 광장의 큰 나무 밑이고."]]},
+        {"wait": 18, "after": "seek", "until": "villager_well", "say": [["reed", "우물은 파란 천막 뒤쪽이야."]]},
         {"wait": 30, "after": "creak", "until": "mill", "say": [["hero", "언덕 위 풍차 말이야. 가까이 가 보자."]]},
         {"wait": 25, "after": "mill", "say": [["reed", "뒷산은 동쪽 길 끝이야. 연기 보이지?"]]},
     ],

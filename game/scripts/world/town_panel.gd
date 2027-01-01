@@ -10,6 +10,8 @@ const GOLD := FerryPanel.GOLD
 const DARK := Color("33261c")
 
 var town: Town
+## 장면이 짚어 보이는 자리 [x, y]. 표의 일 glint 가 적습니다.
+var shown: Array = []
 var _strong: FontVariation
 var _cap: StyleBoxTexture
 
@@ -22,6 +24,8 @@ func _ready() -> void:
 
 
 func _draw() -> void:
+	if not shown.is_empty():
+		_glint(_on_screen(Fight._point(shown)), shown[0])
 	if town.world == null or not town.on() or town.world.over or town.world.cinema.busy or town.world.passage.busy:
 		return
 	var said := town.world.speech.talking()

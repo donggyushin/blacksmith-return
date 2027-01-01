@@ -1062,7 +1062,7 @@ def look(m, kit):
     live, baked = planted(land, garden)
     old = json.loads((Path(__file__).parents[2] / f"game/assets/map/{m.NAME}.json").read_text())
     same = lambda rows: [[LOW.get(row[0], row[0]), *row[1:4]] for row in rows]      # 길 가운데의 덤불은 고사리로 바뀌어 적혀 있습니다(trodden)
-    if same(old["props"][:old["grown"]]) != same(live):
+    if same(old["props"][:old["grown"]]) != same(shifted(m, live)):
         raise SystemExit(f"{m.NAME}: 다시 셈한 물건이 맵 json 과 다릅니다. 표를 고친 뒤 땅을 아직 다시 그리지 않았으면 그것부터 합니다")
     survey(m, land, baked, wet)
 
@@ -1077,9 +1077,17 @@ def trodden(live, walk):
     return [[LOW[row[0]], *row[1:]] if row[0] in LOW and inside(row[1], row[2]) else row for row in live]
 
 
+def shifted(m, live):
+    """맵의 표에 SHIFTS({(이름, x, y): (새 x, 새 y), 치우려면 None})가 있으면 심은 뒤에 옮깁니다. LANDMARKS 의 자리를 고치면 온 맵의 풀과 나무가 새로 흩어지므로, 다 만든 맵에서 물건 하나만 옮길 때 씁니다."""
+    shifts = getattr(m, "SHIFTS", {})
+    lost = [key for key in shifts if not any(tuple(row[:3]) in (key, (key[0], *(shifts[key] or key[1:]))) for row in live)]
+    assert not [key for key in lost if shifts[key]], f"{m.NAME}: 옮길 물건이 없습니다 {lost}"
+    return [[row[0], *shifts.get(tuple(row[:3]), row[1:3]), *row[3:]] for row in live if shifts.get(tuple(row[:3]), True)]
+
+
 def write(m, live, walk, out):
     """맵 json 을 씁니다. live 는 땅과 함께 자란 물건들이고, 그 수를 grown 에 적어 두어 표만 다시 쓸 때(tell) 골라냅니다."""
-    live = trodden(live, walk)
+    live = trodden(shifted(m, live), walk)
     data = {"picture": f"{m.NAME}.webp", "walk": f"{m.NAME}_walk.png", "water": f"{m.NAME}_water.png", "sky": "ffffff", "size": [m.W, m.H], "zones": {}, "grown": len(live)} | ({"turf": f"{m.NAME}_turf.png"} if getattr(m, "WIND", False) else {}) | m.DATA
     data["props"] = live + data.get("props", [])
     check(data, walk)

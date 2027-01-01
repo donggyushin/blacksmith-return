@@ -78,18 +78,20 @@ SEAL = True                                           # 북쪽 계단 옆의 벼
 SMITHY = (2640, 2500)
 HOOKS = [(2150 + x, 1814 + 542) for x in (179, 208, 237, 266, 309, 339, 367, 396, 444, 474, 503, 532)]      # 벽의 칼걸이 열두 개. 걸린 것이 매달리는 점
 FORGE = {"smithy": SMITHY, "hearth": (2830, 2440), "mouth": (2830, 2504), "lantern": (2191, 2318), "chimney": (2925, 1830), "hooks": HOOKS,
-         "anvil": (2690, 2632), "stool": (2430, 2640), "spoons": (2506, 2664), "bellows": (3020, 2616), "quench": (2560, 2546), "workbench": (2130, 2590), "wheel": (3196, 2736)}
+         "anvil": (2690, 2632), "stool": (2430, 2640), "spoons": (2506, 2664), "bellows": (3020, 2616), "quench": (2560, 2546), "workbench": (2236, 2850), "wheel": (3196, 2736)}
 OAK = (4150, 2130)
 LANDMARKS = [
     ("smithy", *SMITHY, False), ("smithy_posts", SMITHY[0], SMITHY[1] + 64, False), ("bridge", BRIDGE[0], BRIDGE[1] + 92, False), ("bridge_front", BRIDGE[0], BRIDGE[1] + 200, False),
     ("waterwheel", *FORGE["wheel"], False), ("anvil", *FORGE["anvil"], False), ("stool", *FORGE["stool"], False), ("spoons_heap", *FORGE["spoons"], False),
-    ("bellows", *FORGE["bellows"], False), ("workbench", *FORGE["workbench"], False), ("quench", *FORGE["quench"], False),
+    ("bellows", *FORGE["bellows"], False), ("workbench", 2130, 2590, False), ("quench", *FORGE["quench"], False),
     ("bakery", 2540, 1490, False), ("inn_house", 3480, 1500, False),      # 다리에서 광장까지의 큰길 북쪽
     ("house_a", 1000, 1450, False), ("house_c", 900, 2430, False), ("house_b", 5390, 2060, False), ("house_a", 4180, 3200, True), ("house_b", 4960, 3140, True), ("house_c", 5880, 1520, True), ("windmill_tower", 4400, 740, False),
     ("oak_big", *OAK, False), ("swing_broken", 3850, 2060, False), ("well", 4640, 2000, False), ("stall_bread", 3590, 2410, False), ("stall_herb", 4130, 2560, False), ("stall_goods", 4690, 2430, False),
     ("hearth_out", 3200, 1600, False), ("lamp_post", 3560, 1900, False), ("lamp_post", 4850, 1900, False), ("lamp_post", 3870, 2600, False), ("lamp_post", 2240, 1610, False), ("lamp_post", 3000, 1590, False), ("bench", 3950, 1790, False), ("bench", 4400, 1800, True),
     ("laundry", 1990, 1230, False), ("cart", 640, 2560, False), ("hay", 1010, 2490, False), ("scarecrow", 420, 1500, False), ("barrel", 2870, 1500, False), ("crates", 2190, 1500, False),
 ]
+# 심은 뒤에 옮기는 물건(journey_ground.py 의 write). 작업대는 처음에 다리에서 대장간으로 드는 길목을 가로막고 있어, 못 들어가는 데인 줄 알게 했습니다(기획자, 2027-01-01). 물가로 옮겨 길목을 비웁니다
+SHIFTS = {("workbench", 2130, 2590): FORGE["workbench"]}
 # 울타리: (왼쪽 끝 x, 화면 y, 칸 수)
 for x, y, n in ((40, 1610, 4), (40, 1925, 4), (3640, 2830, 2), (5190, 2380, 2)):
     LANDMARKS += [("fence", x + 90 + 180 * k, y, False) for k in range(n)]

@@ -15,7 +15,7 @@ STORY = {
     "sec": 34.0,
     "films": {
         "fire": {
-            "args": ["--map=ferry", "--camp=fire"], "size": (1080, 1920), "skip": FIRE - 0.1, "sec": FIRE + 10.0,
+            "args": ["--map=ferry", "--camp=talk"], "size": (1080, 1920), "skip": FIRE - 0.1, "sec": FIRE + 10.0,
             "eye": [[0, 5400, 1600]],
             "acts": [[2.6, "camp._chat('reed')"], face(FIRE - 0.3, REED, -0.8, 0.6), face(FIRE - 0.3, "hero", -1.0, 0.1),
                      face(FIRE + 0.7, REED, 0.8, 0.3), face(FIRE + 2.7, REED, -0.8, 0.6), face(FIRE + 5.3, "hero", -0.8, 0.6), face(FIRE + 6.0, "hero", -1.0, 0.1), face(FIRE + 7.8, REED, 0.8, 0.3)],

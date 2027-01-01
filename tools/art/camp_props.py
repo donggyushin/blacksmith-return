@@ -15,6 +15,7 @@ from PIL import Image
 PROPS = {
     "tent_a": (82, 34), "tent_b": (82, 34), "tent_c": (82, 34), "kettle": (56, 18),
     "log_seat_a": (72, 20), "log_seat_b": (54, 20), "firewood": (42, 14), "bigpack": (34, 14),
+    "cup": (0, 3), "cup_down": (0, 3),      # 더운물을 담은 나무 컵과, 놀라서 엎지른 컵. 그림 폴더의 round-2026-12-28-camp/cups.py 가 그립니다
 }
 
 

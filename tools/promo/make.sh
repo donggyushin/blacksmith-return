@@ -260,12 +260,12 @@ if [ "$day" = 15 ]; then
   cp -Rc game/.godot "$work/old/"                      # 바뀌지 않은 그림은 다시 읽어 들이지 않습니다
   size "$work/old" 810 1440
   cp game/tests/promo.gd "$work/old/tests/promo.gd"
-  FRAMES=800 quick night mid --map=ferry --camp=fire --promo --scene=night --skip=268 &      # 해가 지는 데부터
+  FRAMES=800 quick night mid --map=ferry --camp=talk --promo --scene=night --skip=268 &      # 해가 지는 데부터
   FRAMES=570 quick oath mid --map=ferry --camp=stew --promo --scene=oath --skip=330 &
   { godot --headless --path "$work/old" --import > /dev/null 2>&1 || true
     FRAMES=412 quick parted old --map=ferry --great --promo --scene=parted --skip=150; } &
-  { FRAMES=364 quick ring mid --map=ferry --camp=fire --promo --scene=ring --skip=24
-    FRAMES=284 quick noon mid --map=ferry --camp=fire --promo --scene=night --skip=24; } &      # 대낮에 천막을 치는 데까지
+  { FRAMES=364 quick ring mid --map=ferry --camp=talk --promo --scene=ring --skip=24
+    FRAMES=284 quick noon mid --map=ferry --camp=talk --promo --scene=night --skip=24; } &      # 대낮에 천막을 치는 데까지
   wait
   uv run -q --no-project --with pillow --with numpy python tools/promo/short.py "$day" "$work/shots" "$out"
   exit

@@ -36,7 +36,7 @@ extends CanvasLayer
 ##   patient true 면 말풍선으로 하던 말이 다 끝난 뒤에 시작합니다. 적지 않으면 하던 말을 그치고 시작합니다(그 말은 장면이 끝난 뒤에 마저 합니다)
 ## bounds 의 한 줄: in [x0, y0, x1, y1] 밖으로 나가지 못하거나, edge [x, y, 반지름] 안으로 들어가지 못함. say [[누가, 말]](없으면 말없이 막기만 함)
 ##   맵의 끝에서는 적지 않아도 멈춥니다(Fight.SHORE, 20px 안쪽). 거기서 말도 하게 하려면 그보다 안쪽(24)으로 적습니다
-## nudges 의 한 줄: wait 초 동안 이야기가 나아가지 않으면 say 를 말풍선으로 합니다. 때가 맞는 것끼리 돌아가며 나옵니다
+## nudges 의 한 줄: wait 초 동안 이야기가 나아가지 않으면 say 를 말풍선으로 합니다. in [x0, y0, x1, y1] 을 적으면 주인공이 그 안에 있을 때만 합니다. 때와 자리가 맞는 것끼리 돌아가며 나옵니다
 ##
 ## 대사의 한 줄: [누가, 말, 말하기 전에 일어나는 일, 볼 쪽]. 뒤의 둘은 없어도 됩니다. 볼 쪽은 사람의 id 나 [x, y] 이고, 적지 않으면 앞서 말한 사람을 봅니다.
 ## 일은 글이면 stage.act 가 하고, 사전이면 여기서 합니다(happen). 말 없이 일만 있는 줄은 사전 하나로 적습니다.
@@ -50,7 +50,7 @@ extends CanvasLayer
 ##   camp {"gear": [놓아둘 무리, ...], "fire": [크기 0~1, 초]} 야영지(campsite.gd). 적지 않은 무리는 거둡니다    bare true 무기를 내려놓기, false 다시 들기    rest true 하룻밤을 푹 잔 것. 모두의 체력이 다 찹니다
 ##   mist [짙기 0~1, 초] 숲의 안개(mist.gd). -1 은 그 맵의 짙기로 돌아가기
 ##   dark [세기 0~1, 초] 화면을 덮거나(1) 걷기(0). 자리를 옮기거나 때가 바뀌는 사이에 씁니다
-##   mark 살펴보는 것의 그림(ui/closeup.gd), "" 거두기
+##   mark 살펴보는 것의 그림(ui/closeup.gd), "" 거두기    glint [x, y] 그 자리의 반짝임, [] 거두기(장면이 끝나면 저절로 거둠)
 ##   read 장부의 장 을 펼쳐 끝까지 읽기, "" 덮기(ui/ledger.gd)    gain, lose [물건, ...] 가방에 넣기(이미 있으면 그대로), 빼기
 ##   bubble [누가, 말]    shake 세기    do stage.act 에 넘길 글    wait 초(firm true 면 눌러도 넘어가지 않는 침묵)    still true 면 go 로 보낸 사람이 다 설 때까지
 ##   words {낱말: 일, ...} 이 줄의 말에서 그 낱말이 찍히는 순간에 하는 일들. 눌러서 말을 한꺼번에 넘기면 그때 모두 합니다. 기다리는 일(wait, still)은 적지 않습니다
@@ -265,6 +265,7 @@ func reset() -> void:
 		camp.turn({"gear": [], "fire": [0.0, 0.0]})
 	ledger.close(0.0)
 	glass.clear()
+	panel.shown = []
 	world.dialog.close()
 	world.ending.zoom = 1.0
 	world.ending.dark(0.0)
@@ -1018,6 +1019,7 @@ func _let_go() -> void:
 	world.dialog.close()
 	world.dialog.sides = {}
 	glass.look("")
+	panel.shown = []
 	Sound.soften(0.0)
 	world.cinema.close(0.35)
 	world.ending.walk = Vector2.ZERO
@@ -1118,8 +1120,10 @@ func happen(what: Variant, run: int) -> bool:
 	for id: String in what.get("blend", []):
 		stage.fade_in(who(id))
 	for id: String in what.get("leap", []):
-		var one: Traveler = folk[id]
-		one.leap(one.position, Callable(), 26.0, 0.28)
+		if id == "hero":
+			world.hero.hop()
+		else:
+			folk[id].leap(folk[id].position, Callable(), 26.0, 0.28)
 	if what.has("view"):
 		_see(what.view)
 	if what.has("hour"):
@@ -1181,6 +1185,8 @@ func happen(what: Variant, run: int) -> bool:
 			Sound.soften(what.soften)
 	if what.has("mark"):
 		glass.look(what.mark)
+	if what.has("glint"):
+		panel.shown = what.glint
 	if what.has("shake"):
 		world.shake(what.shake)
 	if what.has("bubble"):
@@ -1401,7 +1407,7 @@ func _mind_nudges(dt: float) -> void:
 	if _chatting:
 		return
 	_still += dt
-	var due: Array = _rules.get("nudges", []).filter(func(rule: Dictionary) -> bool: return holds(rule) and _still > rule.wait)
+	var due: Array = _rules.get("nudges", []).filter(func(rule: Dictionary) -> bool: return _still > rule.wait and holds(rule) and (not rule.has("in") or _due(rule)))
 	if due.is_empty():
 		return
 	_still = 0.0

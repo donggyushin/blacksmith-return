@@ -224,7 +224,7 @@ def table(folder):
     path = Path(folder) / f"{NAME}.json"
     old = json.loads(path.read_text())
     walk = cv2.resize(cv2.imread(str(path.with_name(f"{NAME}_walk.png")), cv2.IMREAD_GRAYSCALE), (W, H), interpolation=cv2.INTER_NEAREST) > 0
-    new = {k: old[k] for k in ("picture", "walk", "water", "sky", "size", "zones")} | DATA | {"props": old["props"]}
+    new = {k: old[k] for k in ("picture", "walk", "water", "sky", "size", "zones", "grown")} | DATA | {"props": old["props"]}
     journey_ground.check(new, walk)
     path.write_text(json.dumps(new, ensure_ascii=False, separators=(",", ":")))
 
