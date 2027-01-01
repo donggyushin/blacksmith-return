@@ -967,7 +967,6 @@ SOFT = ("flower_", "fern_", "tall_", "reed_red", "snow_bloom", "grass_frost", "f
 def survey(m, land, baked, wet):
     """땅의 그림에서 플레이어의 눈에 보이는 것의 지도(맵의 1/4)를 tools/art/seen/<이름>.png 에 둡니다. 막힌 데와 걸을 수 있는 데가 똑같아 보이는 자리를 찾는 hems.py 가 읽습니다.
     게임의 물건은 맵 json 에 있지만, 땅에 구운 나무와 바위는 여기에만 적힙니다."""
-    from PIL import Image
     see, size = land.view, (m.W // 4, m.H // 4)
     small = lambda a: cv2.resize(np.ascontiguousarray(a).astype(np.float32), size, interpolation=cv2.INTER_AREA)
     out = np.zeros(size[::-1], np.uint8)
@@ -1078,7 +1077,8 @@ def trodden(live, walk):
 
 
 def shifted(m, live):
-    """맵의 표에 SHIFTS({(이름, x, y): (새 x, 새 y), 치우려면 None})가 있으면 심은 뒤에 옮깁니다. LANDMARKS 의 자리를 고치면 온 맵의 풀과 나무가 새로 흩어지므로, 다 만든 맵에서 물건 하나만 옮길 때 씁니다."""
+    """맵의 표에 SHIFTS({(이름, x, y): (새 x, 새 y), 치우려면 None})가 있으면 심은 뒤에 옮깁니다.
+    LANDMARKS 의 자리를 고치면 온 맵의 풀과 나무가 새로 흩어지므로, 다 만든 맵에서 물건 하나만 옮길 때 씁니다."""
     shifts = getattr(m, "SHIFTS", {})
     lost = [key for key in shifts if not any(tuple(row[:3]) in (key, (key[0], *(shifts[key] or key[1:]))) for row in live)]
     assert not [key for key in lost if shifts[key]], f"{m.NAME}: 옮길 물건이 없습니다 {lost}"

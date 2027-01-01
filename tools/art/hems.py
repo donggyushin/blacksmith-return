@@ -1,6 +1,6 @@
 """막힌 데와 걸을 수 있는 데가 똑같아 보이는 자리를 찾고(count), 그 가장자리에 막는 것을 심습니다(plant). 새 맵을 만들면 count 부터 돌려 봅니다.
 
-약속(기획자, 2027-01-01. "걸을 수 있는 길이랑 못걷는 길이 똑같이 생긴 경우가 있어"): 트인 땅은 걸을 수 있고, 못 가는 데는 꼭 무엇인가가 막고 있습니다.
+기획자가 "걸을 수 있는 길이랑 못걷는 길이 똑같이 생긴 경우가 있어"라고 해서(2027-01-01) 정한 약속: 트인 땅은 걸을 수 있고, 못 가는 데는 꼭 무엇인가가 막고 있습니다.
 
     uv run -q --no-project --with pillow --with numpy --with opencv-python-headless python tools/art/hems.py count [맵 ...] [--draw <폴더>]
     uv run -q --no-project --with pillow --with numpy --with opencv-python-headless python tools/art/hems.py plant <맵 ...>
