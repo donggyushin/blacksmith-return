@@ -18,6 +18,11 @@ extends Node
 ## skip: 어느 맵이든, 들어서면 시작되는 장면(town 의 scenes 의 in)마다 그 네모를 밟지 않고 다음 장면이나 아직 닫힌 문까지 걸어갈 길이 있는지 찾습니다. 있으면 플레이어가 장면을 지나쳐 아무 일도 없는 데를 헤매게 됩니다.
 ##   그때의 넘지 못하는 자리(bounds)도 셈합니다. 네모는 걸을 자리보다 MARGIN 만큼 넉넉히 적어야 합니다(벽에 붙어 지나가는 사람도 걸리게). 장면을 비우는 다른 시험(nook, follow)과 함께 적을 때는 맨 앞에 적습니다.
 ##   한 길로 이어지는 맵에서만 봅니다. 마을처럼 아무 데나 먼저 갈 수 있는 맵에서는 어긋난다고 나옵니다.
+## hints: 네모(in)가 적힌 귀띔(town 의 nudges)마다, 그 말에 적힌 쪽(오른쪽, 왼쪽 위)이 그 네모 안의 어디에서 들어도 갈 쪽과 맞는지 봅니다. 한 길로 이어지는 맵에서만 봅니다.
+##   갈 데는 until 의 장면입니다. 그 이름이 scenes 에 없으면(길에서 벌어지는 장면) 그 뒤에 처음 들어설 네모이고, until 이 없으면 나가는 문입니다. 바위 뒤 같은 구석이 있어, 스물에 하나까지는 어긋나도 됩니다.
+##   첫눈 언덕은 수레 같은 물건으로도 일러 주므로, 그 맵의 시험(first_snow.gd 의 stuck)이 말대로 걸어 봅니다.
+## gates: 맵의 끝으로 난 문(exits)이 있는 맵이면 어디든, 길의 가장자리에서 문 쪽으로 곧장 걸어도 그 문을 지나치지 않는지 봅니다. 문이 길보다 좁으면 그 옆으로 지나가, 열린 문을 두고 맵의 끝에 서게 됩니다. near 를 길의 너비만큼 적습니다.
+##   hints 와 gates 도 장면을 비우는 시험(edge, nook, follow)과 함께 적을 때는 그 앞에 적습니다.
 ## climb: 숯가마의 두 비탈을, 위와 옆을 함께 누른 채 벽을 타고 끝까지 오를 수 있는지 봅니다. 땅의 가장자리는 들쭉날쭉해서 벽에 턱이 생기면 거기 걸립니다(kiln.py 의 BLOCKS 가 다듬습니다).
 ##   그렇게 올라도 뒤에서 덮치는 장면을 지나치지 않는지도 봅니다. 싸움을 비우는 다른 시험(follow, tour)과 함께 적을 때는 맨 앞에 적습니다.
 ## tour: 숯가마(--map=kiln)의 세 층을, 싸움을 비우고 처음부터 끝까지 걸어 봅니다. --at=x,y;x,y 는 걷지 않고 그 자리들의 풍경만 찍습니다.
@@ -36,6 +41,7 @@ const WAY := {
 	"log_a": Vector2(4955, 1780), "log_b": Vector2(4955, 930), "log_mid": Vector2(4955, 1000), "top": Vector2(5080, 960), "top_mid": Vector2(5770, 940),      # 통나무 비탈과 윗마당
 }
 const MARGIN := 12.0         # 장면의 네모가 걸을 자리보다 이만큼은 넉넉해야 합니다(skip)
+const SIDES := {"오른쪽": Vector2.RIGHT, "왼쪽": Vector2.LEFT, "위": Vector2.UP, "올라가": Vector2.UP}      # 귀띔에 적는 쪽의 말(hints)
 const DOWN: Array[Vector2] = [Vector2(4830, 1006), Vector2(4250, 1070), Vector2(3560, 1140), Vector2(3080, 1285), Vector2(2790, 1610)]      # 꾸러미를 안고 내려가는 산등성이 길
 const EDGE: Array[Vector2] = [Vector2(4380, 948), Vector2(4044, 1116)]      # 여정의 길(frontier)의 절벽 위와 아래
 
@@ -879,8 +885,7 @@ func _part_nook() -> void:
 
 func _part_edge() -> void:
 	await _bare()
-	if world._data.has("barricade"):      # 길을 막은 것은 언젠가 치워집니다
-		world.barricade.burn_down()
+	_unbar()
 	var doors: Array = world._data.get("exits", [])
 	var bad := doors.filter(func(door: Dictionary) -> bool: return Rules.span(world.settle(Fight._point(door.at)) - Fight._point(door.at)) >= float(door.near))
 	_check("나가는 자리 %d곳이 모두 걸어 닿는 데 있다 %s" % [doors.size(), bad], bad.is_empty())
@@ -944,8 +949,7 @@ func _mouths(way: Vector2) -> Array[Vector2]:
 
 func _part_skip() -> void:
 	var town := world.town
-	if world._data.has("barricade"):      # 길을 막은 것은 언젠가 치워집니다
-		world.barricade.burn_down()
+	_unbar()
 	var scenes: Array = town._rules.get("scenes", [])
 	var done: Array = town.story().get_or_add("done", {}).get_or_add(world.place, [])
 	var before := done.duplicate()
@@ -1006,6 +1010,80 @@ func _way_past(from: Vector2, shut: Rect2, goals: Dictionary, bounds: Array) -> 
 					return [name, road]
 		k += 1
 	return []
+
+
+## 길을 막은 것은 언젠가 치워집니다. 치운 뒤의 땅을 봅니다.
+func _unbar() -> void:
+	if world._data.has("barricade"):
+		world.barricade.burn_down()
+
+
+func _part_hints() -> void:
+	_unbar()
+	var scenes: Array = world.town._rules.get("scenes", []).filter(func(row: Dictionary) -> bool: return row.has("in"))
+	world.way_to(world.hero.position, world.hero.position)
+	var land: Array = _lands()[0]
+	for rule: Dictionary in world.town._rules.get("nudges", []).filter(func(row: Dictionary) -> bool: return row.has("in")):
+		var door: Dictionary = world._data.exits[0]
+		var goal := Fight._point(door.at)
+		if rule.has("until"):
+			goal = _box((scenes.filter(func(row: Dictionary) -> bool: return row.id == rule.until) + scenes)[0]["in"]).get_center()
+		var text: String = rule.say[0][1]
+		var way := Vector2.ZERO
+		for word: String in SIDES:
+			if text.contains(word):
+				way += SIDES[word]
+		var seen := 0
+		var off := []
+		for cell: Vector2i in land:
+			var at := world._grid.get_point_position(cell)
+			if cell.x % 5 != 0 or cell.y % 5 != 0 or not _box(rule["in"]).has_point(at):      # 100px 마다
+				continue
+			if not rule.has("until") and Rules.span(at - goal) < float(door.near):      # 이미 문을 밟았습니다
+				continue
+			var ahead := at
+			for spot in world.way_to(at, goal):
+				ahead = spot
+				if at.distance_to(ahead) > 400.0:
+					break
+			seen += 1
+			if absf(way.sign().angle_to(ahead - at)) > PI / 2.0:
+				off.append(at)
+		_check("귀띔에 적힌 쪽이 맞다: %s (%d곳 가운데 %d곳에서 어긋남 %s)" % [text, seen, off.size(), off.slice(0, 4)], way != Vector2.ZERO and seen >= 20 and off.size() * 20 <= seen)
+
+
+func _part_gates() -> void:
+	_unbar()
+	var doors: Array = world._data.get("exits", [])
+	for door: Dictionary in doors:
+		var at := Fight._point(door.at)
+		var from := world.settle(Fight._point(world._data.start))
+		for spot in world.way_to(from, at):      # 길을 따라 문에서 600px 앞까지 온 자리
+			if spot.distance_to(at) < 600.0:
+				break
+			from = spot
+		var ends := {Vector2.LEFT: at.x, Vector2.RIGHT: world.map_size.x - at.x, Vector2.UP: at.y, Vector2.DOWN: world.map_size.y - at.y}
+		var way: Vector2 = ends.find_key(ends.values().min())      # 문은 길(route)의 끝이 가는 쪽, 길이 적혀 있지 않으면 가장 가까운 맵의 끝 쪽으로 나 있습니다
+		var track: Array = world._data.get("route", [])
+		if track.size() > 1:
+			var last := Fight._point(track[-1]) - Fight._point(track[-2])
+			way = Vector2(signf(last.x), 0) if absf(last.x) > absf(last.y) else Vector2(0, signf(last.y))
+		var aside := Vector2(way.y, way.x).abs()
+		var lanes := 0
+		var past := []
+		for side in range(-300, 301, 10):      # 길을 가로질러 늘어서서, 저마다 문 쪽의 키를 누르고 걷습니다
+			var spot := from + aside * side
+			if world.settle(spot).distance_to(spot) > 1.0:
+				continue
+			lanes += 1
+			for i in 400:
+				spot = world.settle(spot + way * 5.0)
+				if doors.any(func(one: Dictionary) -> bool: return Rules.span(spot - Fight._point(one.at)) < float(one.near)):
+					break
+				if (spot - at).dot(way) > 40.0 and absf((spot - at).dot(aside)) < 300.0:
+					past.append([(from + aside * side).round(), spot.round()])
+					break
+		_check("문 %s 의 옆으로 지나치지 않는다: %d줄로 걸어 %d줄이 지나침 %s" % [door.at, lanes, past.size(), past.slice(0, 3)], lanes >= 10 and past.is_empty())
 
 
 func _part_follow() -> void:

@@ -76,7 +76,7 @@ START = [
 ]
 GONE = [[*LINE["bandit_line"], 0.4], [1980, 2420], [1990, 1800], [2700, 1700], [3700, 1800], [4400, 2500], [5450, 2700, 9999]]      # 재를 도로 지고 숯가마로 돌아가는 길
 
-MORNING = {"trade": TRADE, "exits": [{"at": NORTH, "near": 90, "to": "flower_pass", "after": "gate"}], "town": {
+MORNING = {"trade": TRADE, "exits": [{"at": NORTH, "near": 140, "to": "flower_pass", "after": "gate"}], "town": {
     "chapter": "village", "bare": True, "stage": "village_morning",
     "states": [{"after": "chimney", "hour": ["morning"]}, {"after": "kettle", "hour": ["morning"]}, {"after": "last", "hour": ["noon"], "music": ["echoes_of_home", -6.5, 5.6]}],
     "folk": [

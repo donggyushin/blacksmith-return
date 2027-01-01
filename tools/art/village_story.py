@@ -253,7 +253,7 @@ MILL = [
 ]
 BOUGHT = ["bread", "herbs", "goods"]
 MARKS = ["villager_well", "kid", "innkeeper"]       # 우물, 그네, 주전자의 망치 표시(village_day.gd 의 MARKS 와 같음)
-DAY = {"exits": [{"at": [5980, 2930], "near": 70, "to": "kiln", "after": "mill"}], "town": {
+DAY = {"exits": [{"at": [6130, 2930], "near": 250, "to": "kiln", "after": "mill"}], "town": {      # 길의 끝에 두고, 위아래의 풀밭까지 다 덮습니다. 좁으면 가장자리로 걷는 사람이 문을 지나쳐 맵 끝에 섭니다
     "chapter": "village", "stage": "village_day", "bare": True, "shops": SHOPS,
     "states": [
         {"props": {"stool": False}, "loop": {"birds": ["morning_birds", -9]}},      # 대장장이의 그림에 걸상이 들어 있습니다

@@ -172,6 +172,11 @@ TOWN = {
     "nudges": [
         {"wait": 26, "after": "arrive", "until": MET, "say": [["priest", "조금만 더 끓이면 돼요. 다들 뭐 하는지 보고 오세요!"]]},      # 지음
         {"wait": 18, "after": MET, "until": "supper", "say": [["priest", "식기 전에 얼른 앉으세요!"]]},
+        # 걷다가 갈 곳을 몰라 헤맬 때. 곧장 걸으면 듣지 않습니다. 네모(in) 안의 어디에서 들어도 맞는 쪽이라, 땅을 옮기면 함께 봅니다(시험 --kiln --part=hints). 모두 지음
+        {"wait": 12, "after": "honey", "until": "won", "in": [2000, 3400, 4700, 4560], "say": [["elf", "통나무 다리는 오른쪽이에요."]]},
+        {"wait": 12, "after": "honey", "until": "won", "in": [4560, 2350, 5900, 3480], "say": [["reed", "길은 왼쪽 위야. 하필 나무가 꺾인 쪽이네."]]},
+        {"wait": 12, "after": "won", "until": "arrive", "in": [2500, 1650, 4560, 2900], "say": [["elf", "고갯마루는 왼쪽으로 돌아 올라가면 돼요."]]},
+        {"wait": 12, "after": "won", "until": "arrive", "in": [2050, 850, 4700, 1420], "say": [["priest", "오른쪽으로 조금만 더 가서…… 쉬어요, 네?"]]},
     ],
     "states": [
         {**EVENING, "after": "arrive", "until": "supper"},
@@ -180,4 +185,4 @@ TOWN = {
     ],
 }
 PARTY = ["reed", "elf", "priest"]
-EXITS = [{"at": [5655, 150], "near": 90, "to": "red_forest", "after": "morning"}]
+EXITS = [{"at": [5655, 150], "near": 140, "to": "red_forest", "after": "morning"}]      # near 는 길의 너비를 다 덮습니다. 좁으면 가장자리로 걷는 사람이 문을 지나쳐 맵 끝에 섭니다
