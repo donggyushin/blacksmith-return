@@ -90,6 +90,8 @@ func enter() -> void:
 			_go_down(SMALL, 1.0, CREEP)
 		stage.world.breeze.let_snow(SNOWFALL, 0.0)
 	stage.world.vista.walk = _trip
+	if town.did("fork") and (not town.did("bowls") or town.did("leave")) and stage.world.hero.bag.count("last_snowball") == 0:
+		stage.world.hero.bag.add("last_snowball")      # 작별을 건너뛰고 그 뒤부터 해 볼 때(--from=)에도 지니고 있습니다
 
 
 func act(what: String, run: int) -> bool:
