@@ -55,7 +55,7 @@ func _all() -> void:
 	if not await stands():
 		return
 	await finish(func(_many: int) -> bool: return not town.did("anyone"))
-	if not town.did("anyone") or not await melt():
+	if not town.did("anyone") or not await melt() or not await stray():
 		return
 	if not await finish() or not await watch():
 		return
@@ -85,6 +85,15 @@ func melt() -> bool:
 	shoot("melt")
 	await tap(KEY_W)
 	return await wait_for("얼음이 녹기", func() -> bool: return ice.open, 12.0)
+
+
+## 다리를 건넌 뒤 마당으로 가지 않고 예배당의 서쪽으로 돌아가 봅니다. 막히고, 두 사람이 벽을 찾자고 해야 합니다.
+func stray() -> bool:
+	var rule: Dictionary = world._data.town.bounds[0]
+	if not await go(func() -> Vector2: return Vector2(2160, rule["in"][1] - 400.0), func() -> bool: return rule.say.all(func(line: Array) -> bool: return _heard.has(line[1])), 40.0):
+		return false
+	shoot("stray")
+	return true if world.hero.position.y >= rule["in"][1] - 2.0 and not town.did("yard") else end("FAIL 마당을 보지 않고 예배당의 서쪽으로 돌아감(%s)" % where())
 
 
 func _thaw() -> void:

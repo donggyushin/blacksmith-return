@@ -18,6 +18,7 @@
   - `--bare` 화면 틀을 감춤, `--wait=2` 자리마다 기다리는 초, `--hour=blush` 하루의 때, `--tilt=250` 하늘을 그만큼 올려다봄.
   - `--snow=0` 눈발을 그만큼으로 붙잡음, `--glitter=1` 눈밭을 반짝이게 함, `--fire=1` 먼 비탈의 작은 모닥불, `--walk=0.35` 그 비탈의 길을 내려가는 사람(0 에서 1 까지).
 - 사람이 갇히는 구석이 있는지, 동행이 물건에 걸리는지: `./game/tests/godot.sh --behind --path game --fixed-fps 120 -- --map=first_snow --both --kiln --part=nook,follow --tries=200`.
+- 들어서면 시작되는 장면을 밟지 않고 지나쳐 갈 길이 있는지: `-- --map=first_snow --both --kiln --part=skip`(`nook,follow` 와 함께 적을 때는 맨 앞에). 장면을 더하거나 걸을 자리를 고치면 돌립니다.
 - 화면 끝에 빈 곳이 보이는지: `./game/tests/rim.sh first_snow`.
 - 몸에 쌓이는 눈만 모아 보기: `-- --map=red_forest --coat --both`.
 - `run.sh` 에는 걷는 시험, 구석을 찾는 시험, 이야기를 지나는 시험(이긴 끝, 진 끝, 비긴 끝, 처음부터), 눈싸움의 규칙과 봇, 셋째 날에서 넘어오는 시험이 들어 있습니다.
