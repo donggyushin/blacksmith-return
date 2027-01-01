@@ -301,13 +301,13 @@ def _person(name):
     return [{"id": name, "party": True, "until": "camp"}, *camp.SEATS[name], {"id": name, "party": True, "after": "leave"}]
 
 
-ELF = [{"id": "elf", "party": True, "until": "fork"}, {"id": "elf", "gone": True, "after": "fork"}]      # 갈림길에서 떠납니다
+ELF = [{"id": "elf", "party": True, "until": "fork"}, part.GONE]      # 갈림길에서 떠납니다
 
 
 TOWN = {
     "chapter": NAME, "stage": NAME, "bare": True,
     "mounds": MOUNDS, "bump": BUMP, "tree": TREE, "meet": MEET, "ends": ENDS,
-    "folk": [*_person("reed"), *ELF, *_person("priest")],
+    "folk": [*_person("reed"), *ELF, *_person("priest"), *part.SEATS],
     "states": [{"after": "wind", "until": "more1", "music": ["village_fete", -12.0, 0.0]}, {"after": "fold", "until": "more2", "music": ["village_fete", -12.0, 0.0]}, {"after": "more3", "until": "tree", "music": ["village_fete", -12.0, 0.0]}, *STATES, *part.STATES, *camp.STATES],      # 눈싸움의 곡은 판의 앞에서 시작해, 판이 끝나고 다시 걸을 때까지 흐릅니다
     "looks": [{"id": name, "at": row["at"], "do": "눈 파 보기", "up": 74, "reach": 104, "glint": True, "after": "signpost", "until": name, "talk": row["say"]} for name, row in MOUNDS.items()] + camp.LOOKS,
     "scenes": [

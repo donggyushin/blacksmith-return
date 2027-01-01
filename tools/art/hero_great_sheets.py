@@ -10,6 +10,7 @@
   python -I mk8.py body  (구르기, 맞기, 쓰러지기. 칼 든 그림과 같은 장에 칼만 바꿔 그림)
   python -I carry.py 1.9 19 carry19  (서 있기, 달리기)
   python -I help.py 1.9 19 carry19  (쓰러진 동료에게 손을 내밀기)
+  python -I mk10.py && python -I build2.py 1.9 19 hail hail.json  (하늘로 곧게 치켜들기. 북쪽만)
 대검이 길어 칸이 448 입니다(다른 인물은 256). 발은 칸의 (224, 296) 이고, 줄은 S SE E NE N NW W SW 입니다. figure.gd 의 CELLS 와 같은 값이어야 합니다.
 칸마다 손잡이와 칼끝이 놓인 자리는 blade.json 에 적습니다([손잡이 x, y, 칼끝 x, y]. hot_blade.gd 가 달아오른 칼날과 불티를 그릴 때 씀).
 대검의 색(BLADE, GUARD)은 assets/shaders/hot_blade.gdshader 가 칼날을 알아보는 값이라, 바꾸면 그 파일도 함께 고칩니다.
@@ -85,6 +86,8 @@ RING = {"north-west": "north-east"}
 build("overhead", SWORD, turned("overhead", 12, RING), RING)
 DROPS = {"south-west": "south-east", "north-west": "north-east"}
 build("slam", SWORD, turned("slam", 10, DROPS), DROPS)
+# 먼 데로 불빛을 보내며 하늘로 치켜듦(넷째 날 밤). 북쪽만 있습니다
+build("hail", SWORD, {d: [f"hail/north_{i}.png" for i in range(4)] if d == "north" else [] for d in DIRS})
 # 쓸 장은 칼 든 그림(hero_sheets.py 의 ROLL, HURT, DOWN_FRAMES)과 같습니다. 맞고 쓰러지는 서와 남서는 원본이 오른쪽을 보고 있어 동과 남동을 뒤집습니다
 ROLL = {
     "south": [4, 5, 6, 7, 8, 9, 10, 11], "south-east": [2, 3, 4, 5, 7, 8, 10, 12], "east": [2, 3, 4, 5, 6, 7, 8, 10], "north-east": [2, 3, 5, 6, 7, 8, 9, 11],

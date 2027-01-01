@@ -11,12 +11,14 @@ uniform vec2 fog = vec2(0.0, 1.0);
 uniform vec4 lake = vec4(-1.0);               // 얼음 호수와 그 위의 빛기둥이 있는 네모(그림의 점: 왼쪽, 위, 오른쪽, 아래). ice 만큼 때와 상관없이 스스로 빛납니다
 uniform vec4 beam = vec4(-1.0);
 uniform float ice = 0.0;
+uniform float night = 0.0;                    // 밤에 빛깔이 빠지는 정도. 별빛 아래의 초록 들판은 푸르스름하게만 보입니다
 
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
 	vec2 spot = UV / TEXTURE_PIXEL_SIZE;
 	float light = dot(c.rgb, vec3(0.30, 0.55, 0.15));
 	vec3 tone = c.rgb * mix(dim.rgb, lit.rgb, smoothstep(edge.x, edge.y, light));
+	tone = mix(tone, mix(dim.rgb, lit.rgb, smoothstep(edge.x, edge.y, light)) * light, night);
 	float cyan = c.g - c.r;
 	vec2 from = (spot - 0.5 * (lake.xy + lake.zw)) / max(0.5 * (lake.zw - lake.xy), vec2(1.0));
 	float own = smoothstep(1.08, 0.94, length(from)) * smoothstep(0.12, 0.30, cyan);

@@ -26,6 +26,9 @@ const SETS := {
 		"road": [[1912, 1010, 46], [1830, 880, 34], [1740, 790, 27], [1600, 722, 21], [1420, 690, 18], [1318, 664, 16], [1350, 634, 14], [1480, 606, 12], [1514, 590, 11], [1400, 574, 10], [1200, 568, 9], [1152, 556, 8], [1200, 532, 8], [1340, 508, 7], [1376, 492, 6], [1310, 470, 5], [1220, 452, 4], [1206, 440, 4]]},
 }
 const WALKER := "res://assets/map/snow_walker.png"      # 양산을 쓰고 걸어가는 사람의 뒷모습 여덟 칸
+const TINY := 11.0         # 이보다 작아지면 점으로 그립니다
+const SILK := Color("f5a524")
+const DUSKY := Color("4a3a24")
 const PANE := Color("ffd98e")
 const SLIDE := [0.05, 0.07]                  # 카메라가 옆으로 간 만큼에 대한, 산과 언덕이 따라 움직이는 몫
 const OPEN := 0.14         # 카메라가 북쪽으로 간 만큼 풍경이 아래로 내려가는 몫
@@ -44,7 +47,8 @@ const HOURS := {
 	"gold": ["5593da", "a3c6e6", "ffe0a8", "ffe2a066", "fff0d2", "d8d6f4", "ffeecb", "dccbe0", "f8e0c2", "fff2d4", "e6c8b2", [300.0, -150.0, 0.0, 0.45]],
 	"honey": ["5f9fe0", "a9cdea", "ffe9c2", "ffe2a04a", "fff6e2", "dcdcf6", "fff2dc", "dadcf6", "f4e8da", "fff6e4", "e0d2cc", [150.0, -40.0, 0.0, 0.0]],      # 첫눈 언덕의 늦은 오후
 	"blush": ["5a68b8", "d59abc", "ffc490", "ff9a6acc", "ffd6c0", "a89adc", "ffcfc0", "a892cc", "eab4b4", "ffccae", "bc86a8", [150.0, 70.0, 0.0, 0.0]],      # 첫눈 언덕의 노을
-	"starry": ["0a1030", "16224e", "2e4080", "00000000", "7a90ce", "425290", "6070a4", "3c4a80", "36467c", "33417c", "18214a", [1130.0, 400.0, 1.0, 0.0]],      # 그 밤. 비탈의 눈이 별빛에 희미하게 하얗습니다
+	"starry": ["0a1030", "16224e", "2e4080", "00000000", "6678b8", "34427c", "3e4b80", "222c5c", "36467c", "33417c", "18214a", [1130.0, 400.0, 1.0, 0.0]],      # 그 밤. 비탈은 캄캄하고, 눈만 별빛에 희미합니다
+	"flare": ["080d28", "111b40", "253468", "00000000", "4e5c90", "283464", "323d6a", "1c254c", "2a3866", "28346a", "121a3c", [1130.0, 400.0, 1.0, 0.0]],      # 불길이 솟아 눈이 부신 동안(daylight.gd)
 	"sunset": ["4a58ac", "c486b0", "ffb878", "ff9a55cc", "ffcfae", "a290d6", "ffc090", "9c7ab4", "e6a6a6", "ffc08c", "b06f98", [243.0, 66.0, 0.0, 0.8]],
 	"dusk": ["242a62", "5f4f98", "e0929a", "ff8a6a66", "b69cd2", "6660aa", "9670a4", "504a88", "8672a8", "c0809e", "4c4280", [243.0, 130.0, 0.55, 1.0]],
 	"night": ["0a1030", "16224e", "2e4080", "00000000", "7a90ce", "425290", "424c84", "262e5a", "36467c", "33417c", "18214a", [1130.0, 400.0, 1.0, 1.0]],
@@ -217,6 +221,11 @@ func sun() -> Vector2:
 	return position + _far.position + Vector2(_set.side + _now[11][0], _now[11][1]) if not _now.is_empty() else position
 
 
+## 길을 걸어 내려가는 사람(vista.gd 의 walk)의 발이 있는 맵의 자리.
+func walker() -> Vector2:
+	return position + _near.position + _stride()[0]
+
+
 ## 때가 바뀌는 동안 빛깔을 섞습니다. 얼마나 넘어갔는지는 daylight.gd 가 정합니다.
 func _turn() -> void:
 	var hour := world.daylight.hour if world.daylight.hour in HOURS else "noon"
@@ -240,6 +249,9 @@ func _turn() -> void:
 		mat.set_shader_parameter("haze", _now[8])
 		mat.set_shader_parameter("thick", row[2])
 	_far.material.set_shader_parameter("ice", _now[11][3])
+	if _set.has("city"):
+		for one: Sprite2D in [_far, _near]:
+			one.material.set_shader_parameter("night", 0.62 * _now[11][2])
 
 
 func _colors(hour: String) -> Array:
@@ -306,27 +318,51 @@ func _light_up() -> void:
 	if fire > 0.0:
 		var at: Vector2 = (_set.hearth + off).round()
 		var beat := 0.84 + 0.10 * sin(_t * 7.3) + 0.06 * sin(_t * 12.1 + 1.0)
-		for ring: Array in [[26, 0.07], [17, 0.11], [10, 0.18], [5, 0.34]]:      # 눈밭에 번지는 불빛
-			var r: int = ring[0]
-			_lamps.draw_rect(Rect2(at - Vector2(r, r * 0.5 - 1), Vector2(r * 2, r - 2)), Color(1.0, 0.62, 0.28, ring[1] * beat * fire))
-			_lamps.draw_rect(Rect2(at - Vector2(r - 3, r * 0.5), Vector2(r * 2 - 6, r)), Color(1.0, 0.62, 0.28, ring[1] * beat * fire))
-		_lamps.draw_rect(Rect2(at - Vector2(1, 3), Vector2(3, 4)), Color(1.0, 0.74, 0.34, fire))
-		_lamps.draw_rect(Rect2(at - Vector2(0, 2 + int(beat > 0.9)), Vector2(1, 3)), Color(1.0, 0.96, 0.76, fire))
+		for ring: Array in [[58, 0.06], [40, 0.09], [25, 0.14], [13, 0.24]]:      # 눈밭에 번지는 불빛
+			_pool(at + Vector2(0, -2), ring[0], Color(1.0, 0.62, 0.28, minf(ring[1] * beat * fire, 1.0)))
+		var on := minf(fire, 1.0)
+		var tip := 2.0 * int(beat > 0.84) + 2.0 * int(beat > 0.95)
+		_lamps.draw_rect(Rect2(at + Vector2(-5, 0), Vector2(11, 2)), Color(0.20, 0.11, 0.08, on))      # 장작
+		for part: Array in [[-3, -4, 7, 4, "f07a22"], [-2, -7, 5, 4, "f8a034"], [-1, -10.0 - tip, 3, 4.0 + tip, "f8a034"], [-1, -6, 3, 5, "fff0b4"]]:
+			_lamps.draw_rect(Rect2(at + Vector2(part[0], part[1]), Vector2(part[2], part[3])), Color(Color(part[4]), on))
 	if walk < 0.0 or walk >= 1.0:
 		return
-	# 멀어질수록 작아지고 느려집니다. 길의 토막마다 걸리는 시간이 그 자리의 키에 반비례합니다
-	var road: Array = _set.road
-	var costs: Array = range(road.size() - 1).map(func(i: int) -> float: return Vector2(road[i][0] - road[i + 1][0], (road[i][1] - road[i + 1][1]) * 2.0).length() / (road[i][2] + road[i + 1][2]))
-	var left: float = walk * costs.reduce(func(a: float, b: float) -> float: return a + b)
-	var k := 0
-	while k < costs.size() - 1 and left > costs[k]:
-		left -= costs[k]
-		k += 1
-	var part: float = clampf(left / costs[k], 0.0, 1.0)
-	var spot := Vector2(road[k][0], road[k][1]).lerp(Vector2(road[k + 1][0], road[k + 1][1]), part) + off
-	var tall := lerpf(road[k][2], road[k + 1][2], part)
+	var now := _stride()
+	var spot: Vector2 = now[0]
+	var tall: float = now[1]
+	if tall < TINY:      # 그림을 이보다 줄이면 양산의 빛깔이 뭉개집니다. 노란 점과 그 밑의 어두운 점으로 그립니다
+		var wide := maxf(roundf(tall * 0.9), 4.0)
+		var cap := maxf(roundf(tall * 0.45), 2.0)
+		var dim: Color = _now[6] if not _now.is_empty() else Color.WHITE
+		_lamps.draw_rect(Rect2((spot - Vector2(1, tall - cap)).round(), Vector2(2, tall - cap)), DUSKY * dim)
+		_lamps.draw_rect(Rect2((spot - Vector2(wide * 0.5, tall - 1.0)).round(), Vector2(wide, cap - 1.0)), SILK * dim)
+		_lamps.draw_rect(Rect2((spot - Vector2(wide * 0.5 - 1.0, tall)).round(), Vector2(wide - 2.0, cap - 1.0)), SILK.lightened(0.25) * dim)
+		return
 	var sheet: Texture2D = load(WALKER)
 	var cell := Vector2(sheet.get_width() / 8.0, sheet.get_height())
 	var size := (cell * tall / cell.y).round().max(Vector2(2, 3))
 	_lamps.draw_rect(Rect2(spot.round() + Vector2(0, -1), Vector2(maxf(size.x * 0.9, 2), maxf(size.y * 0.10, 1))), Color(0.30, 0.34, 0.62, 0.45))
 	_lamps.draw_texture_rect_region(sheet, Rect2((spot - Vector2(size.x * 0.5, size.y)).round(), size), Rect2(Vector2(int(_t * 5.0) % 8 * cell.x, 0), cell), _now[6] if not _now.is_empty() else Color.WHITE)
+
+
+## 바닥에 번지는 납작하고 둥근 빛. 2px 줄로 쌓아 도트에 맞춥니다.
+func _pool(at: Vector2, wide: float, color: Color) -> void:
+	var tall := roundf(wide * 0.25) * 2.0
+	for k in int(tall):
+		var y := k * 2.0 + 1.0 - tall
+		var half := roundf(wide * sqrt(1.0 - y * y / (tall * tall)) * 0.5) * 2.0
+		_lamps.draw_rect(Rect2(at + Vector2(-half, y - 1.0), Vector2(half * 2.0, 2)), color)
+
+
+## 그 사람의 발의 자리와 키. 멀어질수록 작아지고 느려집니다. 길의 토막마다 걸리는 시간이 그 자리의 키에 반비례합니다.
+func _stride() -> Array:
+	var road: Array = _set.road
+	var costs: Array = range(road.size() - 1).map(func(i: int) -> float: return Vector2(road[i][0] - road[i + 1][0], (road[i][1] - road[i + 1][1]) * 2.0).length() / (road[i][2] + road[i + 1][2]))
+	var left: float = clampf(walk, 0.0, 1.0) * costs.reduce(func(a: float, b: float) -> float: return a + b)
+	var k := 0
+	while k < costs.size() - 1 and left > costs[k]:
+		left -= costs[k]
+		k += 1
+	var part: float = clampf(left / costs[k], 0.0, 1.0)
+	var spot := Vector2(road[k][0], road[k][1]).lerp(Vector2(road[k + 1][0], road[k + 1][1]), part) + Vector2(_set.side, -_set.near_top)
+	return [spot, lerpf(road[k][2], road[k + 1][2], part)]

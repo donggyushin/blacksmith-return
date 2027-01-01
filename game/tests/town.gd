@@ -204,17 +204,24 @@ func gone() -> bool:
 	return not is_instance_valid(world) or not world.is_inside_tree() or world.passage.busy
 
 
-## 남은 이야기 가운데 가장 가까운 것. 없으면 "" 입니다.
+## 남은 이야기 가운데 가장 가까운 것. 없으면 "" 입니다. 지금 넘지 못하는 자리(bounds) 너머의 것은 길이 열린 뒤에 갑니다.
 func errand() -> String:
 	var best := ""
 	var least := INF
 	for row: Dictionary in town._now.values() + world._data.get("town", {}).get("looks", []):
-		if not row.is_empty() and town.news(row) and town._speaks(row):
+		if not row.is_empty() and town.news(row) and town._speaks(row) and _open_to(_place(row)):
 			var gap := world.hero.position.distance_to(_place(row))
 			if gap < least:
 				least = gap
 				best = row.id
 	return best
+
+
+func _open_to(spot: Vector2) -> bool:
+	return town._rules.get("bounds", []).filter(town.holds).all(func(rule: Dictionary) -> bool:
+		if rule.has("in"):
+			return Rect2(rule["in"][0], rule["in"][1], rule["in"][2] - rule["in"][0], rule["in"][3] - rule["in"][1]).has_point(spot)
+		return spot.distance_to(Vector2(rule.edge[0], rule.edge[1])) > rule.edge[2])
 
 
 ## 들어서거나 멀어지면 시작되는 장면 가운데 아직 보지 않은 첫 장면. 없으면 {} 입니다.
