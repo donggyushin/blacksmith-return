@@ -7,14 +7,21 @@ extends Node2D
 
 const DIR := "res://assets/hems/%s"
 const STRIP := 640.0
+const SHADE := preload("res://assets/shaders/hem_shade.gdshader")
 
 ## 꽃이 빽빽해 밑에 깔면 가려지는 데에서, 물건들 사이에 앞뒤가 맞게 세운 것들. 없으면 비어 있습니다.
 var stood := Node2D.new()
+## 심은 것이 땅에 길게 눕히는 그림자(첫눈 언덕). 땅에 구운 그림자와 같은 것으로 보이게 땅의 바로 위, 물과 발자국의 밑에 깝니다. 묶음의 그림에 둥근 그림자가 들어 있는 땅에서는 비어 있습니다.
+var shade := Node2D.new()
 
 
-## 그 맵에 심은 것의 표. 없으면 비어 있습니다.
-static func table(data: Dictionary) -> Dictionary:
-	var path: String = DIR % (str(data.get("picture", "")).get_basename() + ".json")
+static func _path(data: Dictionary, tail: String) -> String:
+	return DIR % (str(data.get("picture", "")).get_basename() + tail)
+
+
+## 그 맵에 심은 것의 표. part 가 "_shade" 이면 그 그림자의 표입니다. 없으면 비어 있습니다.
+static func table(data: Dictionary, part := "") -> Dictionary:
+	var path := _path(data, part + ".json")
 	return JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else {}
 
 
@@ -24,11 +31,15 @@ static func files(data: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	if not hem.is_empty():
 		out.append(DIR % (hem.sheet + ".png"))
+	if not table(data, "_shade").is_empty():
+		out.append(_path(data, "_shade.png"))
 	return out
 
 
 ## among 은 사람과 물건이 앞뒤로 정렬되는 노드입니다.
-func setup(hem: Dictionary, among: Node2D) -> void:
+func setup(data: Dictionary, among: Node2D) -> void:
+	_cast(data)
+	var hem := table(data)
 	var sheet: Texture2D = load(DIR % (hem.sheet + ".png"))
 	var pieces: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR % (hem.sheet + ".json")))
 	var strips := {}
@@ -49,6 +60,28 @@ func setup(hem: Dictionary, among: Node2D) -> void:
 		var strip := Node2D.new()
 		strip.draw.connect(_paint.bind(strip, strips[k], sheet, pieces))
 		add_child(strip)
+
+
+## 그림자도 띠마다 나눠 깝니다. 조각은 [땅의 x, y, 너비, 높이, 그림의 x, y] 입니다(tools/art/hems.py 의 shade).
+func _cast(data: Dictionary) -> void:
+	var cast := table(data, "_shade")
+	if cast.is_empty():
+		return
+	var sheet: Texture2D = load(_path(data, "_shade.png"))
+	var ink := ShaderMaterial.new()
+	ink.shader = SHADE
+	ink.set_shader_parameter("dim", Vector3(cast.dim[0], cast.dim[1], cast.dim[2]))
+	ink.set_shader_parameter("most", cast.most)
+	var strips := {}
+	for cell: Array in cast.cells:
+		strips.get_or_add(int(cell[1] / STRIP), []).append(cell)
+	for cells: Array in strips.values():
+		var strip := Node2D.new()
+		strip.material = ink
+		strip.draw.connect(func() -> void:
+			for cell: Array in cells:
+				strip.draw_texture_rect_region(sheet, Rect2(cell[0], cell[1], cell[2], cell[3]), Rect2(cell[4], cell[5], cell[2], cell[3])))
+		shade.add_child(strip)
 
 
 func _paint(strip: Node2D, rows: Array, sheet: Texture2D, pieces: Dictionary) -> void:

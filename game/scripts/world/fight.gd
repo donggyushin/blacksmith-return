@@ -244,6 +244,10 @@ func _ready() -> void:
 		vista.setup(_data.vista)
 		add_child(glows.far())
 	add_child(_ground)
+	if not Hem.table(_data).is_empty():
+		hem = Hem.new()
+		hem.setup(_data, _sorted)
+		add_child(hem.shade)
 	if _data.has("water"):
 		var creek := Sprite2D.new()
 		creek.texture = load("res://assets/map/%s" % _data.water)
@@ -261,11 +265,8 @@ func _ready() -> void:
 		tracks = Tracks.new()
 		add_child(tracks)
 		tracks.setup(self, _data.tracks)
-	var edge := Hem.table(_data)
-	if not edge.is_empty():
-		hem = Hem.new()
+	if hem:
 		add_child(hem)
-		hem.setup(edge, _sorted)
 	var fog := Mist.of(_data)
 	if not fog.is_empty():      # 땅의 위, 붉은 예고의 밑에 깔립니다
 		mist = Mist.new()

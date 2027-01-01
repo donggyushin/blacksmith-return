@@ -985,6 +985,9 @@ def survey(m, land, baked, wet):
             out[t:b, l:r][on[t - y0:b - y0, l - x0:r - x0]] = SHOWN["물건"]
     out[(small(see.open) > 0.5) & (out != SHOWN["물건"])] = SHOWN["하늘"]
     keep_seen(out, m.NAME)
+    if hasattr(m, "shadows"):                           # 그림자를 길게 굽는 땅에서는, 땅에 구운 것의 자리도 적어 둡니다(hems.py 의 shade)
+        rows = [json.dumps([name, int(x), int(y), bool(flip)]) for name, x, y, flip in baked]
+        (Path(__file__).parent / f"seen/{m.NAME}.json").write_text("[\n" + ",\n".join(rows) + "\n]\n")
 
 
 def keep_seen(out, name):

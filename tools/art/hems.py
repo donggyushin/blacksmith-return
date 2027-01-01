@@ -3,7 +3,8 @@
 기획자가 "걸을 수 있는 길이랑 못걷는 길이 똑같이 생긴 경우가 있어"라고 해서(2027-01-01) 정한 약속: 트인 땅은 걸을 수 있고, 못 가는 데는 꼭 무엇인가가 막고 있습니다.
 
     uv run -q --no-project --with pillow --with numpy --with opencv-python-headless python tools/art/hems.py count [맵 ...] [--draw <폴더>]
-    uv run -q --no-project --with pillow --with numpy --with opencv-python-headless python tools/art/hems.py plant <맵 ...>
+    uv run -q --no-project --with pillow --with numpy --with opencv-python-headless --with scipy python tools/art/hems.py plant <맵 ...>
+    uv run -q --no-project --with pillow --with numpy --with opencv-python-headless --with scipy python tools/art/hems.py bind [맵 ...]
     uv run -q --no-project --with pillow --with numpy --with opencv-python-headless python tools/art/hems.py check [맵 ...]
 
 count 는 맵마다 세 가지를 셉니다. --draw 를 더하면 온 맵의 그림에 그 자리를 칠해 둡니다(빨강 ㄱ, 노랑 ㄴ, 하늘색 ㄷ, 흰 줄은 걸을 자리의 끝).
@@ -15,22 +16,27 @@ check 는 셋 가운데 하나라도 남아 있으면 어디인지 적고 실패
 
 plant 는 ㄴ 이 없어질 때까지 가장자리에 덤불과 바위와 통나무를 심어 game/assets/hems/<땅>.json(자리의 표)과 묶음의 그림을 씁니다. 무엇을 심을지는 PLANTS 에 땅마다 적습니다.
     땅의 그림과 걸을 자리는 바뀌지 않습니다. 게임은 이것을 사람 밑에 까는 한 겹으로 그립니다(game/scripts/world/hem.gd). 그래서 그림이 걸을 자리를 덮지 않는 자리만 고르고, 꽃이 빽빽해 밑에 깔면 묻히는 데서만 물건들 사이에 세웁니다.
+    그림자도 그 땅의 물건과 같게 답니다. 둥근 그림자는 묶음의 그림에 함께 그리고, 물건의 그림자를 땅에 길게 구운 땅(PLANTS 의 shades)에서는 <땅>_shade.png 에 따로 모읍니다(shade).
+    bind 는 심은 자리는 그대로 두고 묶음의 그림과 그림자만 다시 씁니다.
     씨앗이 정해져 있어 다시 돌리면 같은 자리에 심습니다. 땅이나 물건, 장면의 자리를 고쳤으면 다시 돌리고, 그 뒤에 godot --headless --path game --import 를 한 번 돌립니다. 심은 것을 게임에서 보는 시험은 tests/hems.gd 입니다.
 
-읽는 것: 맵 json 과 걸을 자리(<땅>_walk.png), 그리고 땅의 그림에서 눈에 보이는 것의 지도(tools/art/seen/<땅>.png). 그 지도는 땅을 그릴 때 함께 써집니다.
+읽는 것: 맵 json 과 걸을 자리(<땅>_walk.png), 그리고 땅의 그림에서 눈에 보이는 것의 지도(tools/art/seen/<땅>.png). 그림자를 길게 구운 땅은 땅에 구운 나무와 바위의 목록(seen/<땅>.json)도 읽습니다. 둘은 땅을 그릴 때 함께 써집니다.
 땅은 그대로인데 지도만 없으면 <표>.py <재료 폴더들> --seen 으로 씁니다(땅을 처음부터 다시 칠해 셈하므로 맵에 따라 1~7분. 산속 맵은 terrain.py 를 임시 폴더에 돌리면 됩니다).
 굴(맵 json 의 lit)은 벽이 곧 걸을 자리의 끝이라 ㄱ 만 봅니다(holes). 집 안은 세지 않습니다.
 """
+import importlib
 import json
 import sys
 from itertools import pairwise
 from pathlib import Path
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
+import journey_ground
 from journey_ground import SHOWN, SOFT
 
 GAME = Path(__file__).parents[2] / "game/assets"
@@ -292,6 +298,7 @@ class Look:
 # 한 맵 안에서 땅이 바뀌면 only 에 (이름: 그것만 심을 y 의 처음과 끝)을 적습니다
 # 풍경이 곧 볼거리인 물가는 spare 에 네모 [x0, y0, x1, y1] 로 적습니다. 거기서는 셀 때 걸리는 데(GAP)만 수풀로 막고, 물이 바로 앞에 보이는 나머지는 비워 둡니다
 # 너머를 내려다보는 벼랑의 끝은 small 에 네모로 적습니다. 거기서는 키 작은 것(SMALL 안쪽)만 씁니다
+# 물건의 그림자를 땅에 길게 구운 땅은 shades 에 그 표의 이름을 적습니다. 심은 것의 그림자도 그 표의 shadows() 로 만듭니다
 # 그 땅에 이미 있는 것에서 고릅니다: 풀밭은 떨기나무와 돌, 숲은 그루터기와 쓰러진 나무. 울타리 토막처럼 사람이 세운 것은 외따로 서면 어색해서 넣지 않습니다
 MEADOW = [("bush_a", 5, 260), ("bush_b", 5, 260), ("rock_a", 3, 420), ("rock_b", 3, 520), ("rock_c", 1, 1100), ("log_moss", 1.4, 1300)]
 BLOOMS = ["fern_a", "fern_b", "flower_white_a", "flower_yellow_a", "flower_lavender_a", "flower_pink_b", "rock_d"]
@@ -315,7 +322,7 @@ PLANTS = {
                     "low": ["grass_frost_a", "grass_frost_b", "grass_frost_c", "grass_frost_d", "flower_ice_a", "flower_ice_b"]},
     # 볼록한 둔덕(snow_mound_*)은 파 볼 수 있다는 표시이고 눈더미(snow_bank_*)는 눈싸움의 것이라 심지 않습니다. 북쪽은 너머의 푸른 들과 수도를 내려다보는 벼랑입니다
     "first_snow": {"sheet": "snow", "wall": [("snow_bush_a", 5, 300), ("snow_bush_b", 5, 240), ("snow_bush_c", 2, 160), ("snow_rock_a", 1.6, 900), ("snow_rock_b", 3, 480), ("snow_rock_c", 1.6, 220), ("snow_pine_c", 1, 700)],
-                   "low": ["snow_bloom_a", "snow_bloom_b", "snow_bloom_c", "snow_bloom_d", "snow_bush_c", "snow_rock_c"], "spare": SNOW_EDGE, "small": SNOW_EDGE},
+                   "low": ["snow_bloom_a", "snow_bloom_b", "snow_bloom_c", "snow_bloom_d", "snow_bush_c", "snow_rock_c"], "spare": SNOW_EDGE, "small": SNOW_EDGE, "shades": "first_snow"},
 }
 
 
@@ -610,20 +617,23 @@ def plant(names, folder=None):
         left = plot.plant(rule["wall"], rule["low"], rule.get("only"), rule.get("spare", ()), rule.get("small", ()))
         rows = sorted(plot.rows, key=lambda row: row[2])
         print(f"{name:12} 심은 것 {len(rows)}개(물건 사이에 세운 것 {sum(len(row) > 5 for row in rows)}). ㄴ {before} → {len(left)}", "  ".join(f"{one['at'][0]},{one['at'][1]}({one['long']}px)" for one in left[:8]), flush=True)
-        bind(rule["sheet"])
         (GAME / "hems").mkdir(exist_ok=True)
         (GAME / f"hems/{plot.ground}.json").write_text(json.dumps({"sheet": rule["sheet"], "rows": rows}, ensure_ascii=False, separators=(",", ":")))
+        bind(rule["sheet"])
+        if "shades" in rule:
+            shade(name)
 
 
 def bind(sheet):
-    """그 묶음을 쓰는 맵들의 것을 한 장에 모읍니다(game/assets/hems/<묶음>.png 와 .json). 땅에 닿는 그림자를 함께 그려 둡니다."""
+    """그 묶음을 쓰는 맵들의 것을 한 장에 모읍니다(game/assets/hems/<묶음>.png 와 .json). 땅에 닿는 둥근 그림자를 함께 그려 둡니다. 그림자를 따로 까는 땅(shades)의 것에는 그리지 않습니다."""
+    plain = any("shades" in rule for rule in PLANTS.values() if rule["sheet"] == sheet)
     names = sorted({one[0] for rule in PLANTS.values() if rule["sheet"] == sheet for one in rule["wall"]} | {one for rule in PLANTS.values() if rule["sheet"] == sheet for one in rule["low"]}, key=lambda n: (-art(n)[0].shape[0], n))      # 이름까지 견주어야 돌릴 때마다 같은 차례로 놓입니다
     WIDE, GUTTER = 1024, 2
     x = y = row = 0
     table, tiles = {}, []
     for name in names:
         a, (fx, fy) = art(name)
-        wide = min(max(TABLE[name]["radius"] * 1.5, a.shape[1] * 0.26), a.shape[1] * 0.56)      # prop.gd 의 둥근 그림자와 같은 크기. 무너진 돌무더기처럼 몸집보다 넓게 막는 것은 그림만큼만
+        wide = 0 if plain else min(max(TABLE[name]["radius"] * 1.5, a.shape[1] * 0.26), a.shape[1] * 0.56)      # prop.gd 의 둥근 그림자와 같은 크기. 무너진 돌무더기처럼 몸집보다 넓게 막는 것은 그림만큼만
         left, right = max(0, int(np.ceil(wide * 0.85 + 2)) - fx), max(0, int(np.ceil(fx + wide * 1.15 + 2)) - a.shape[1])
         down = max(0, int(np.ceil(fy + wide * 0.4 + 2)) - a.shape[0])
         w, h = a.shape[1] + left + right, a.shape[0] + down
@@ -647,6 +657,53 @@ def bind(sheet):
     (GAME / "hems").mkdir(exist_ok=True)
     Image.fromarray(out).save(GAME / f"hems/{sheet}.png", optimize=True)
     (GAME / f"hems/{sheet}.json").write_text(json.dumps(table, ensure_ascii=False, separators=(",", ":")))
+
+
+def shade(name):
+    """물건의 그림자를 땅에 길게 구운 땅에서, 심은 것의 그림자를 한 장에 모읍니다(game/assets/hems/<땅>_shade.png 와 .json). 게임은 이것을 땅에 곱합니다(hem.gd).
+    둥근 그림자를 달면 원래 있던 덤불과 나란히 섰을 때 심은 것만 달라 보입니다. 땅을 그린 함수로 심은 것까지 함께 셈하고 이미 구운 만큼을 빼므로, 처음부터 함께 구운 것과 같고 겹친 데가 두 번 어두워지지 않습니다."""
+    land, data = importlib.import_module(PLANTS[name]["shades"]), json.loads((GAME / f"map/{name}.json").read_text())
+    ground = Path(data["picture"]).stem
+    rows, stamped = json.loads((GAME / f"hems/{ground}.json").read_text())["rows"], json.loads((SEEN / f"{ground}.json").read_text())      # 심은 것, 땅에 구운 것
+    grown = data["props"][:data["grown"]] + stamped
+    for kind in {row[0] for row in rows + grown}:                              # 재료 폴더의 그림 대신 게임에 넣은 그림을 씁니다
+        journey_ground._cuts[kind] = (*art(kind), TABLE[kind]["radius"])
+    solid = (np.array(Image.open(GAME / "map" / data["picture"]).convert("RGBA"))[..., 3] > 250).astype(np.float32)
+    solid[cv2.resize(np.array(Image.open(SEEN / f"{ground}.png")), solid.shape[::-1], interpolation=cv2.INTER_NEAREST) == SHOWN["절벽"]] = 0
+
+    def lit(those):
+        white = np.full((*solid.shape, 3), 255, np.uint8)
+        land.shadows(white, SimpleNamespace(rows=[row[:4] for row in those], solid=solid))
+        return white[..., 0].astype(np.float32)
+    dark = (1 - lit(grown + rows) / lit(grown)) / (1 - land.DIM[0])
+    for kind, x, y, flip in stamped:                                           # 땅에 구운 것의 몸은 그늘보다 위에 그려져 있습니다
+        a, foot, _ = journey_ground.flipped(kind, flip)
+        l, t, r, b = max(x - foot[0], 0), max(y - foot[1], 0), min(x - foot[0] + a.shape[1], dark.shape[1]), min(y - foot[1] + a.shape[0], dark.shape[0])
+        if l < r and t < b:
+            dark[t:b, l:r][a[t - y + foot[1]:b - y + foot[1], l - x + foot[0]:r - x + foot[0], 3] > 127] = 0
+    most = float(dark.max())
+    dark = np.round(dark / most * 255).astype(np.uint8)
+    CELL, WIDE = 128, 2048
+    cuts = []
+    for y0 in range(0, dark.shape[0], CELL):
+        for x0 in range(0, dark.shape[1], CELL):
+            part = dark[y0:y0 + CELL, x0:x0 + CELL]
+            if part.any():
+                ys, xs = np.flatnonzero(part.any(1)), np.flatnonzero(part.any(0))
+                cuts.append((int(x0 + xs[0]), int(y0 + ys[0]), int(xs[-1] - xs[0] + 1), int(ys[-1] - ys[0] + 1)))
+    x = y = row = 0
+    cells = []
+    for left, top, w, h in sorted(cuts, key=lambda cut: (-cut[3], cut)):
+        if x + w > WIDE:
+            x, y, row = 0, y + row, 0
+        cells.append([left, top, w, h, x, y])
+        x, row = x + w, max(row, h)
+    out = np.zeros((y + row, WIDE), np.uint8)
+    for left, top, w, h, x, y in cells:
+        out[y:y + h, x:x + w] = dark[top:top + h, left:left + w]
+    Image.fromarray(out).save(GAME / f"hems/{ground}_shade.png", optimize=True)
+    (GAME / f"hems/{ground}_shade.json").write_text(json.dumps({"dim": [round(float(v), 4) for v in land.DIM], "most": round(most, 4), "cells": sorted(cells, key=lambda cell: cell[1])}, separators=(",", ":")))
+    print(f"{name:12} 그림자 {len(cells)}조각, {out.shape[1]}x{out.shape[0]}")
 
 
 def holes(name):
@@ -708,5 +765,11 @@ if __name__ == "__main__":
         print("HEMS OK")
     elif args[:1] == ["plant"]:
         plant(names or list(PLANTS))
+    elif args[:1] == ["bind"]:
+        for sheet in sorted({PLANTS[name]["sheet"] for name in names or PLANTS}):
+            bind(sheet)
+        for name in names or PLANTS:
+            if "shades" in PLANTS[name]:
+                shade(name)
     else:
         sys.exit(__doc__)

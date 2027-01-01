@@ -263,7 +263,8 @@ TUFTS = ["grass_frost_a", "grass_frost_b", "grass_frost_c", "grass_frost_d"]
 
 
 def shadows(image, garden):
-    """나무와 바위와 울타리의 그림자가 눈밭에 길게 눕습니다. 물건의 그림을 눕혀 만들고, 겹친 데가 더 어두워지지 않게 한 장에 모아 한 번만 칠합니다."""
+    """나무와 바위와 울타리의 그림자가 눈밭에 길게 눕습니다. 물건의 그림을 눕혀 만들고, 겹친 데가 더 어두워지지 않게 한 장에 모아 한 번만 칠합니다.
+    가장자리에 심은 것의 그림자도 이 함수로 만듭니다(hems.py 의 shade). 여기를 고치거나 땅을 다시 그렸으면 hems.py bind first_snow 를 돌립니다."""
     gloom = np.zeros((H, W), np.float32)
     for name, x, y, flip in garden.rows:
         a, foot, _ = journey_ground.flipped(name, flip)

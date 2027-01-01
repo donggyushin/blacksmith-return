@@ -44,8 +44,8 @@ func _ready() -> void:
 	if _hour != "":
 		world.daylight.turn(_hour)
 	if world.hem and "--off" in OS.get_cmdline_user_args():
-		world.hem.hide()
-		world.hem.stood.hide()
+		for part: Node2D in [world.hem, world.hem.stood, world.hem.shade]:
+			part.hide()
 	if _line:
 		var rope := Node2D.new()
 		rope.draw.connect(_draw_line.bind(rope))
