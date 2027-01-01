@@ -1089,7 +1089,7 @@ func _rise() -> void:
 		far = maxf(far, _dawn.reach(corner))
 	far += Sunrise.FRONT + 300.0
 	_dawn.swept = -LEAD
-	var move := later()
+	var move := later().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)      # 그리기 전에 움직여야, 빛을 하늘빛으로 넘기는 순간에 한 장이 번쩍이지 않습니다
 	move.tween_property(_dawn, "swept", far, (far + LEAD) / SWEEP)
 	move.tween_callback(func() -> void:      # 다 쓸고 지나갔습니다. 이제 온 하늘빛이 그 빛입니다
 		_dawn.swept = -INF

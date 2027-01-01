@@ -7,6 +7,8 @@
 이 날에는 괴물이 없어, 모루가 무기를 넣고 맨손으로 다닙니다(bare). 눈싸움 판은 장면 사이에 first_snow.gd 가 부릅니다(BOUTS).
 """
 
+from first_snow_last import SCENE as LAST, STATES
+
 NAME = "first_snow"
 
 # --- 1. 첫눈 ----------------------------------------------------------------------
@@ -142,13 +144,14 @@ TOWN = {
     "chapter": NAME, "stage": NAME, "bare": True,
     "mounds": MOUNDS, "bump": BUMP, "meet": MEET, "ends": ENDS,
     "folk": [_person("reed"), _person("elf"), _person("priest")],
-    "states": [{"after": "wind", "until": "more1", "music": ["village_fete", -12.0, 0.0]}],      # 눈싸움의 곡은 "이건 가르침입니다!" 에서 시작해 판이 끝나고 다시 걸을 때까지 흐릅니다
+    "states": [{"after": "wind", "until": "more1", "music": ["village_fete", -12.0, 0.0]}, *STATES],      # 눈싸움의 곡은 "이건 가르침입니다!" 에서 시작해 판이 끝나고 다시 걸을 때까지 흐릅니다
     "looks": [{"id": name, "at": row["at"], "do": "눈 파 보기", "up": 74, "reach": 104, "glint": True, "after": "signpost", "until": name, "talk": row["say"]} for name, row in MOUNDS.items()],
     "scenes": [
         {"id": "first", "in": [1240, 4700, 2200, 5480], "start": [1040, 5400], "talk": FIRST},
         {"id": "signpost", "in": [2300, 4200, 3400, 5340], "start": [2110, 4990], "talk": SIGNPOST},
         {"id": "wind", "in": [4200, 3650, 5560, 5160], "start": [3960, 4440], "sides": {"elf": "left"}, "talk": WIND},      # 오른쪽에는 리드가 넘어져 있습니다
         {"id": "more1", "open": True, "after": "one", "start": MEET["hero"][:2], "talk": MORE},
+        LAST,
     ],
 }
 DATA = {"town": TOWN}

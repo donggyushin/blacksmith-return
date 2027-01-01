@@ -7,8 +7,9 @@ extends "res://tests/town.gd"
 ##   --part=again 장면의 곳곳(MOMENTS)에서 멈춤 화면의 "이 맵 처음부터"를 골라, 막 들어섰을 때와 같은지 봅니다. 장면에 새로 꺼내는 것이 생기면 그 순간을 MOMENTS 에, 볼 것을 _state 에 더합니다
 ## 모두 맞으면 FIRST_SNOW OK, 어긋나면 FIRST_SNOW FAIL.
 
-## 처음부터를 고르는 순간들 [이름, 그때인지]
-const MOMENTS := ["flake", "snowing", "sweeping", "flying", "toss", "wiping", "lying", "round", "cheering", "sitting"]
+## 처음부터를 고르는 순간 → 그 앞을 모두 본 것으로 치고 시작할 장면. "" 는 맵의 처음부터 걸어갑니다(늘 그러면 너무 깁니다). 언제가 그때인지는 _now 에 적습니다
+const MOMENTS := {"flake": "", "snowing": "", "sweeping": "wind", "flying": "wind", "toss": "wind", "wiping": "wind", "lying": "wind", "round": "wind", "cheering": "wind", "sitting": "wind",
+	"growing": "tree", "thrown": "tree", "burst": "tree", "falling": "tree", "buried": "tree", "sunlit": "tree"}
 
 var _part := "whole"
 var _end := "won"
@@ -95,6 +96,19 @@ func _amiss() -> String:
 		return "주인공이 물건 속에 서 있음 %s" % world.hero.position.round()
 	if world.hero.staged != "":
 		return "주인공이 %s 동작에 멈춰 있음" % world.hero.staged
+	return _fallen(town.did("tree"))
+
+
+## 큰 나무의 눈이 무너지기 앞(false)이나 뒤(true)의 모습인지.
+func _fallen(done: bool) -> String:
+	var last: LastThrow = town.stage._last
+	var snow := last.avalanche
+	if last.visible or last._swept > -INF or last._lumps.values().any(func(lump: Sprite2D) -> bool: return lump.visible) or snow._veil.color.a > 0.0 or not snow._heads.is_empty():
+		return "마지막 한 판의 것이 남아 있음"
+	if snow._load.visible == done or snow._pile.visible != done or world.props.has(snow._post) != done or snow._post.visible != done:
+		return "나무의 눈이 %s의 모습이 아님" % ("무너진 뒤" if done else "무너지기 앞")
+	if done and world.daylight.hour != "honey":
+		return "햇살이 든 뒤인데 때가 %s" % world.daylight.hour
 	return ""
 
 
@@ -105,10 +119,8 @@ func _again() -> void:
 	var fresh := _state()
 	for moment: String in MOMENTS:
 		_cut = moment
-		if moment in ["sweeping", "flying", "toss", "wiping", "lying", "round", "cheering", "sitting"]:      # 앞의 장면을 모두 지나가면 너무 깁니다. 본 것으로 치고 그 자리로 갑니다
-			for id: String in ["first", "signpost"]:
-				town.mark(id)
-			world.hero.position = Fight._point(world._data.town.scenes[2].start)
+		if MOMENTS[moment] != "":
+			town._skip_to(MOMENTS[moment])
 			world.party.gather()
 			world.cut_to(world.hero.position)
 		var left := 90.0
@@ -144,6 +156,12 @@ func _now() -> bool:
 		"round": return world.snowfight.on() and world.snowfight.clock > 1.0
 		"cheering": return town.folk.priest.motion == "cheer"
 		"sitting": return town.folk.elf.motion == "sit"
+		"growing": return stage._last._size >= 2 and stage.mode == "toss"
+		"thrown": return stage._last._t > 0.4
+		"burst": return stage._last._puff > 0.3
+		"falling": return stage._last.avalanche._t > 0.5
+		"buried": return not stage._last.avalanche._heads.is_empty() and stage._last.avalanche.popped()
+		"sunlit": return stage._last._swept > 0.0
 	return false
 
 
@@ -153,6 +171,8 @@ func _push_on() -> void:
 		world.snowfight._finish("won")
 	elif world.dialog.open and world.dialog.full() and not world.dialog.passed:
 		await tap(KEY_Q)
+	elif town.stage.mode == "toss" and _cut == "growing":
+		hold(KEY_Q, true)      # 떼지 않고 누르고 있습니다
 	elif town.stage.asking and _cut != "toss":
 		await _work()
 	elif not world.over and not world.cinema.busy and town.on() and town.playing == "":
@@ -180,5 +200,6 @@ func _state() -> Dictionary:
 		"hero": world.hero.position.distance_to(Fight._point(world._data.start)) < 30.0, "staged": world.hero.staged, "coat": world.coat.of(world.hero), "folk": folk,
 		"mates": world.party.mates.size(), "playing": town.playing, "on": town.on(), "round": world.snowfight.on(), "heaps": stage._heaps.keys().map(func(id: String) -> Array: return [id, world.props.has(stage._heaps[id].mound), world.props.has(stage._heaps[id].find)]),
 		"pack": stage._pack.visible, "flake": stage._flake.visible, "balls": stage._balls.size(), "flows": stage._flows.keys(), "mode": stage.mode, "asking": stage.asking, "digging": stage._digging, "bout": stage._bout,
+		"last": _fallen(false), "hour": world.daylight.hour, "glitter": world.breeze.glitter, "lean": world.hero.figure.position.x, "shade": world.hero.self_modulate.a,
 		"coach": world.coach._asked, "snow": world.breeze._snow, "tune": Sound.music_id, "done": town.story().get("done", {}).get(world.place, []).duplicate(), "held": world.hero.held, "sheathed": world.hero.sheathed,
 	}

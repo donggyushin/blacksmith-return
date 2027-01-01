@@ -20,7 +20,7 @@ const GATHER := 2.2                    # 판이 끝나고 저마다 모여 서�
 ## 여기서 직접 시키는 몸짓. 틀이 쓰기 조금 전에 뒤에서 읽어 둡니다(rehearsal.gd). 나머지는 표에서 저절로 찾습니다.
 const SHEETS := {"hurray": ["hero_bare/stretch"], "sweep": ["hero_bare/pack"], "pelt": ["hero_bare/hurt"], "whistle": ["reed/whistle"],
 	"throw": ["hero_bare/throw", "hero_bare/heave", "reed/dodge_sheathed", "priest/snowface"], "behind": ["priest/heave"], "lesson": ["reed/flop"], "copy": ["elf/pack"], "loose": ["elf/throw"],
-	"cheer": ["priest/cheer"], "cheek": ["elf/cheek"], "flat": ["reed/flop"]}
+	"cheer": ["priest/cheer"], "cheek": ["elf/cheek"], "flat": ["reed/flop"], "last": ["hero_bare/hoist", "elf/hoist", "hero_bare/heave", "elf/heave", "hero_bare/pack", "elf/pack", "elf/flop"]}
 
 ## 손으로 하는 놀이가 나오는 동안 그 이름: "toss" 눈뭉치 던지기. 아니면 "" 입니다.
 var mode := ""
@@ -36,6 +36,7 @@ var _balls: Array[Dictionary] = []     # 날고 있는 것들 {"ball", "then": �
 var _flows := {}                       # 저절로 이어지는 몸짓들(_flow)
 var _flash := {}                       # 맞아서 하얗게 번쩍이는 사람 → 남은 정도
 var _bout := ""                        # 지금 부른 눈싸움 판
+var _last := LastThrow.new()           # 마지막 한 판의 끝과 무너지는 나무의 눈
 
 
 ## 콧등에 내려앉는 눈송이 하나. 여섯 갈래의 결정을 2px 칸으로 그립니다.
@@ -92,6 +93,7 @@ func setup() -> void:
 		var mound := world.props.find_custom(func(prop: Prop) -> bool: return prop.kind.begins_with("snow_mound") and prop.position.distance_to(at) < 2.0)
 		_heaps[id] = {"mound": world.props[mound] if mound >= 0 else null, "find": _hidden(row.find, at) if row.has("find") else null}
 	_heaps.bump = {"mound": _hidden("snow_mound_a", Fight._point(_rules.bump)), "find": _hidden("snow_rock_c", Fight._point(_rules.bump))}
+	_last.setup(self)
 
 
 ## 맵에 없던 물건을 감춰 둔 채로 만듭니다.
@@ -120,6 +122,7 @@ func enter() -> void:
 	for id: String in _heaps:
 		_uncover(id, town.did("wind" if id == "bump" else id))
 	world.coat.clear()
+	_last.enter(town.did("tree"))
 	world.breeze.let_snow(-1.0 if town.did("first") else 0.0, 0.0)      # 첫 눈송이가 내려앉을 때까지는 내리지 않습니다
 
 
@@ -189,12 +192,15 @@ func act(what: String, run: int) -> bool:
 			_flow("elf", "cheek", range(many - 1, -1, -1), 0.07, town.act_out.bind("elf", "sit"))
 		"flat":
 			_knock_down("reed", Vector2.LEFT, 14.0)
+		"last":
+			return await _last.act(what.trim_prefix("last "), run)
 	return true
 
 
 func key(action: String) -> bool:
 	if mode == "toss" and action == "attack":
 		_pressed = true      # 얼마나 누르고 있는지와 떼는 순간은 _throw 가 봅니다
+		_last.pressed = true
 		return true
 	return false
 
@@ -222,6 +228,7 @@ func step(dt: float) -> void:
 			_balls.erase(one)
 			one.ball.queue_free()
 			one.then.call()
+	_last.step(dt)
 	_run_flows(dt)
 	_mind_bouts()
 

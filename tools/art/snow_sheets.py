@@ -1,9 +1,10 @@
 """눈싸움의 동작을 묶습니다: 눈을 퍼서 뭉치기(pack), 던지기(throw), 머리만 한 눈뭉치를 두 손으로 내던지기(heave). 주인공, 리드, 에일라의 여덟 방향.
 네 사람이 큰 눈뭉치에 맞아 벌러덩 넘어지기(flop), 토비의 heave(서쪽과 그것을 뒤집은 동쪽), 장면에서만 쓰는 한 방향짜리 몸짓 셋(시치미를 떼는 리드 whistle, 얼굴의 눈을 닦는 토비 snowface, 뺨의 눈을 만져 보는 에일라 cheek)도 여기서 묶습니다.
 
-    uv run --no-project --with pillow --with numpy --with scipy python -I tools/art/snow_sheets.py [인물/동작]... [--look <그림>]
+    uv run --no-project --with pillow --with numpy --with scipy python -I tools/art/snow_sheets.py [인물/동작]... [--look <그림>]      날아가는 눈뭉치만은 props/snowball_huge 처럼 적습니다
 
 장은 그림 폴더의 round-2026-12-29-north/pixellab/raw/<인물>_<동작>_<방향>/ 에 frame_000.png(준 그림)부터 있습니다. 게임의 시트에서 칸을 잘라 준 것이라(같은 폴더의 src5/cut.py) 서 있는 그림과 자리가 같습니다.
+터져서 튀는 눈덩이(props/snow_shards)는 codex 가 그린 부서진 눈사람(snow/kit/lump_burst.png)에서 떨어져 있는 조각들을 오린 것입니다.
 손에 든 눈뭉치는 방향마다 크기와 모양이 달라, 찾아서 지우고 그 자리에 게임에서 날아가는 것과 같은 눈뭉치(ball)를 몸 뒤에 다시 그립니다. 리드와 에일라는 흰 머리와 소매에 섞이지 않게 분홍 공을 쥐여 뽑았습니다.
 
 동작마다 여덟 장입니다.
@@ -14,6 +15,7 @@
     whistle 0~1 손을 뒤로 모음, 2~7 하늘을 보며 발끝을 까딱임(되풀이)
     snowface 열세 장. 0~1 얼굴이 눈에 파묻혀 굳음, 2~8 소매로 훔쳐 냄(떨어지는 눈은 게임이 그림), 9~12 팔을 내리고 눈을 감은 채 섬
     cheek  열세 장. 앉은 채로 0~4 눈이 묻은 뺨에 손을 가져감, 5~9 손을 댄 채 웃음, 10~12 손을 내림
+    hoist  마지막 한 판에서 자꾸 커지는 눈뭉치(모루는 동쪽, 에일라는 서쪽만). heave 의 몸에 눈뭉치만 더 크게 그린 것이고, 장마다의 지름은 HOIST 에 있습니다
 """
 import json
 import sys
@@ -32,6 +34,8 @@ SHIFT = json.loads((ART / "src5/shift.json").read_text())      # 동작: [너비
 LATE = {way: spot for src in ("src6", "src7") for way, spot in json.loads((ART / src / "shift.json").read_text()).items()}      # 장면을 쓰면서 나중에 뽑은 것. 인물_동작_방향마다 따로입니다
 CELL = {"pack": 256, "throw": 256, "heave": 288}      # 머리 위로 든 눈뭉치가 잘리지 않게 heave 만 큽니다. figure.gd 의 CELLS 와 같아야 합니다
 FLOP = 320      # 누우면 옆으로 길어서 더 큽니다
+HOIST = [(0, 74), (2, 92), (3, 92), (3, 114), (4, 114), (3, 138), (4, 138)]      # hoist 의 장마다 [heave 의 칸, 눈뭉치의 지름]
+TOWER = 400      # hoist 의 칸. 머리 위로 지름만큼 더 솟습니다
 WIDE = {"pack": 22, "throw": 24, "heave": 74}      # 손에 든 눈뭉치의 지름. 지운 자리가 더 크면 그만큼 키웁니다
 HELD = {"pack": range(1, 8), "throw": range(3), "heave": range(5)}      # 눈뭉치를 쥐고 있는 장. 나머지 장에서는 지우기만 합니다
 PICK = {      # 인물/동작: {방향: 쓸 장}. 적지 않은 방향은 차례대로(1~8)
@@ -63,6 +67,7 @@ HIDDEN = {
 NAMES = {"hero": "hero_bare", "reed": "reed", "elf": "elf"}
 FALLEN = {"hero": {"E": "E", "W": "W"}, "reed": {"E": "E"}, "elf": {"E": "E"}, "priest": {"E": "E"}}      # 뽑은 쪽. 주인공은 장갑이 오른손에만 있어 두 쪽을 따로 뽑았고, 나머지는 동쪽을 뒤집습니다
 ONCE = {"reed/whistle": ("SE", range(1, 9)), "priest/snowface": ("S", range(13)), "elf/cheek": ("S", range(13))}      # 한 방향만 뽑은 것: 방향과 쓸 장. 시치미 떼는 휘파람, 얼굴에 붙은 눈을 닦기, 앉아서 뺨의 눈을 만져 보기
+BALLS = [("snowball", [WIDE["throw"]], 28), ("snowball_big", [WIDE["heave"]], 80), ("snowball_huge", sorted({wide for _, wide in HOIST[1:]}), 144)]      # 날아가며 구르는 여덟 장 [이름, 줄마다의 지름, 칸]
 SIDE = {"S": "E", "SE": "E", "E": "E", "NE": "E", "N": "W", "NW": "W", "W": "W", "SW": "W"}
 LIT, MID, LOW, RIM = (251, 251, 255), (223, 233, 250), (172, 193, 228), (122, 146, 198)      # 몸에 쌓이는 눈(snow.gdshaderinc)과 같은 빛깔
 
@@ -231,9 +236,9 @@ def rinse(out):
     out[pink, :3] = np.clip(near * np.clip(bright, 0.35, 1.25)[:, None], 0, 255).astype(np.uint8)
 
 
-def page(who, act, way, column, one):
-    """[칸 하나의 그림, 쥔 눈뭉치의 자리(발에서 잰 가로, 세로, 지름)]"""
-    side = CELL[act]
+def page(who, act, way, column, one, side=0, grown=0):
+    """[칸 하나의 그림, 쥔 눈뭉치의 자리(발에서 잰 가로, 세로, 지름)]. side 는 칸의 크기, grown 은 눈뭉치의 지름을 바꿀 때만 적습니다. 커진 만큼 손 위로 솟습니다."""
+    side = side or CELL[act]
     a = np.array(Image.open(ART / f"raw/{who}_{act}_{way.lower()}/frame_{one:03d}.png").convert("RGBA"))
     a[a[..., 3] < 128] = 0
     a[..., 3] = np.where(a[..., 3] > 0, 255, 0)
@@ -251,6 +256,9 @@ def page(who, act, way, column, one):
     if spot:
         wide = max(WIDE[act], int(np.ceil(spot[2] * 2.0 + 1.0)))
         x, y = spot[0] + at[0] + 0.5, spot[1] + at[1] + 0.5
+        if grown:
+            y -= (grown - wide) * 0.46
+            wide = grown
         out.alpha_composite(Image.fromarray(ball(wide)), (max(0, round(x - wide / 2)), max(0, round(y - wide / 2))))
         held = [round(x - side / 2), round(y - (200 + (side - 256) // 2)), wide]
     body = set_down(a); close(body)
@@ -335,6 +343,12 @@ def late(asked):
             for i, one in enumerate(ones):
                 made[-1].paste(plain(who, act, way, one, 256), (i * 256, 0))
             made[-1].save(OUT / f"{name}.png", optimize=True)
+    for who, way in (("hero", "E"), ("elf", "W")):
+        if not asked or f"{who}/hoist" in asked:
+            made.append(Image.new("RGBA", (TOWER * len(HOIST), TOWER)))
+            for i, (column, wide) in enumerate(HOIST):
+                made[-1].paste(page(who, "heave", way, column, PICK[f"{who}/heave"][way][column], TOWER, wide)[0], (i * TOWER, 0))
+            made[-1].save(OUT / NAMES[who] / "hoist.png", optimize=True)
     if not asked or "priest/heave" in asked:
         side, sheet, held = CELL["heave"], Image.new("RGBA", (CELL["heave"] * 8, CELL["heave"] * len(ROWS))), {}
         for i, one in enumerate(PICK["priest/heave"]["W"]):
@@ -348,6 +362,20 @@ def late(asked):
         note_hand("priest", {"heave": held})
         made.append(sheet)
     return made
+
+
+def shards(many=8, cell=(36, 28)):
+    """부서진 눈사람에서 튀어 나간 조각을 큰 것부터 한 줄로."""
+    a = np.array(Image.open(ART.parent / "snow/kit/lump_burst.png").convert("RGBA"))
+    a[a[..., 3] < 128] = 0
+    marks, _ = ndimage.label(a[..., 3] > 0, np.ones((3, 3)))
+    order = np.argsort(-np.bincount(marks.ravel())[1:])[1:many + 1] + 1      # 가장 큰 것은 바닥에 남은 더미입니다
+    sheet = Image.new("RGBA", (cell[0] * many, cell[1]))
+    for i, mark in enumerate(order):
+        box = ndimage.find_objects(marks)[mark - 1]
+        one = Image.fromarray(np.where((marks == mark)[box][..., None], a[box], 0).astype(np.uint8))
+        sheet.alpha_composite(one, (i * cell[0] + (cell[0] - one.width) // 2, (cell[1] - one.height) // 2))
+    return sheet
 
 
 def main():
@@ -378,12 +406,16 @@ def main():
             strips.append(sheet)
         note.write_text(json.dumps(hand, ensure_ascii=False) + "\n")
     strips += late(asked)
-    if not asked:
-        for name, wide, side in [("snowball", WIDE["throw"], 28), ("snowball_big", WIDE["heave"], 80)]:      # 날아가며 구르는 여덟 장
-            sheet = Image.new("RGBA", (side * 8, side))
-            for i in range(8):
-                sheet.alpha_composite(Image.fromarray(ball(wide, i * np.pi / 4)), (i * side + (side - wide) // 2, (side - wide) // 2))
+    if not asked or "props/snow_shards" in asked:
+        shards().save(PROPS / "snow_shards.png", optimize=True)
+    for name, wides, side in BALLS:
+        if not asked or f"props/{name}" in asked:
+            sheet = Image.new("RGBA", (side * 8, side * len(wides)))
+            for j, wide in enumerate(wides):
+                for i in range(8):
+                    sheet.alpha_composite(Image.fromarray(ball(wide, i * np.pi / 4)), (i * side + (side - wide) // 2, j * side + (side - wide) // 2))
             sheet.save(PROPS / f"{name}.png", optimize=True)
+            strips.append(sheet)
     if look:
         wide = max(s.width for s in strips)
         out = Image.new("RGBA", (wide, sum(s.height for s in strips)), (126, 146, 178, 255))
