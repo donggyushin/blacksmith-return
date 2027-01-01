@@ -4,7 +4,8 @@ extends Node
 ##       절벽 너머의 적에게는 보내지 않음, 훔친 고블린을 쫓는 동안에는 받지 않음, mate_strike 가 없는 싸움에서는 아무 일도 없음, 쓰러져 다시 하면 처음으로 돌아감
 ## 모두 맞으면 KILN OK, 어긋나면 KILN FAIL.
 ## whole: 숯가마(--map=kiln)를 처음부터 끝까지 합니다. 엿듣기 → 첫 싸움 → 둘째 → 뒤에서 덮치기와 통나무 → 셋째 → 이긴 뒤 → 꾸러미를 안고 내려가기.
-##   되찾은 칼이 늘 열하나로 끝나는지 봅니다. --read=0 은 말을 바로 넘김(적지 않으면 읽는 만큼 기다림), --from=2 는 그 싸움(0부터)의 앞에서 시작, --keep 은 통나무를 베지 않음
+##   되찾은 칼이 늘 열하나로 끝나는지 봅니다. --read=0 은 말을 바로 넘김(적지 않으면 읽는 만큼 기다림), --from=2 는 그 싸움(0부터)의 앞에서 시작(3 은 다 이긴 뒤), --keep 은 통나무를 베지 않음,
+##   --slope 는 이긴 뒤에 리드를 따라 산등성이로 가지 않고, 올라온 통나무 비탈로 되돌아 내려감
 ##   --shots 와 --every=0.1 을 함께 적으면 촘촘히 찍습니다(--only=trap 은 그 마디만: hear, trap, watch, after, down, fight)
 ## again: 세 싸움에서 저마다 도중에 쓰러져 봅니다. 그 싸움의 앞에서 다시 하는지, 칼의 셈과 적과 통나무가 처음으로 돌아가는지, 장면이 또 나오지 않는지 봅니다.
 ## measure: 세 싸움의 난이도를 봇으로 잽니다. --tries=10 --slip=0.35 --alone(부르지 않음) --arm=sword(great) --keep --pick=1(그 싸움만) --tell(판마다 적음) --first=17(그 판부터)
@@ -25,7 +26,7 @@ extends Node
 ## ends: 길이 맵의 끝까지 이어지는데 나가지지 않는 데(들어온 쪽)마다, 그리로 걸으면 끝에 닿기 전에 막히고 까닭을 말하는지 봅니다. 말없이 막히면 걸을 수 있는 길과 구별되지 않습니다(tools/art/hems.py 의 ㄱ).
 ##   hints 와 gates, ends 도 장면을 비우는 시험(edge, nook, follow)과 함께 적을 때는 그 앞에 적습니다. ends 는 장면과 귀띔을 비우므로 hints 와 gates 의 뒤에 적습니다.
 ## climb: 숯가마의 두 비탈을, 위와 옆을 함께 누른 채 벽을 타고 끝까지 오를 수 있는지 봅니다. 땅의 가장자리는 들쭉날쭉해서 벽에 턱이 생기면 거기 걸립니다(kiln.py 의 BLOCKS 가 다듬습니다).
-##   그렇게 올라도 뒤에서 덮치는 장면을 지나치지 않는지도 봅니다. 싸움을 비우는 다른 시험(follow, tour)과 함께 적을 때는 맨 앞에 적습니다.
+##   그렇게 올라도 뒤에서 덮치는 장면을 지나치지 않는지, 다 이긴 뒤 윗마당에서 내려갈 때 나가는 문을 비켜 지나갈 데가 없는지도 봅니다. 싸움을 비우는 다른 시험(follow, tour)과 함께 적을 때는 맨 앞에 적습니다.
 ## tour: 숯가마(--map=kiln)의 세 층을, 싸움을 비우고 처음부터 끝까지 걸어 봅니다. --at=x,y;x,y 는 걷지 않고 그 자리들의 풍경만 찍습니다.
 ##   --film=sword,sword,bow    그 적들과 봇이 싸우는 것을 찍습니다(--shots 와 함께). --every=0.1 은 찍는 간격, --sec=8 은 길이, --near 는 사람 둘레만 오려 찍음, --alone 은 부르지 않음, --calm 은 휘청이는 적만 벰
 ## 손으로 해 보기: godot --path game -- --map=frontier --foes=sword,sword,bow --spot=2416,2792 --mate --both
@@ -44,6 +45,7 @@ const WAY := {
 const MARGIN := 12.0         # 장면의 네모가 걸을 자리보다 이만큼은 넉넉해야 합니다(skip)
 const SIDES := {"오른쪽": Vector2.RIGHT, "왼쪽": Vector2.LEFT, "위": Vector2.UP, "올라가": Vector2.UP}      # 귀띔에 적는 쪽의 말(hints)
 const DOWN: Array[Vector2] = [Vector2(4830, 1006), Vector2(4250, 1070), Vector2(3560, 1140), Vector2(3080, 1285), Vector2(2790, 1610)]      # 꾸러미를 안고 내려가는 산등성이 길
+const BEYOND := Vector2(2640, 1830)      # 산등성이 길의 문 너머, 나무에 막힌 끝
 const EDGE: Array[Vector2] = [Vector2(4380, 948), Vector2(4044, 1116)]      # 여정의 길(frontier)의 절벽 위와 아래
 
 var world: Fight
@@ -71,6 +73,7 @@ var _views: Array[Vector2] = []
 var _read := -1.0            # 말을 넘기기까지의 시간. 음수면 읽는 만큼 기다립니다
 var _from := 0               # 이 싸움의 앞에서 시작합니다
 var _keep := false           # 통나무를 베지 않습니다
+var _slope := false          # 이긴 뒤에 올라온 비탈로 되돌아 내려갑니다
 var _only: PackedStringArray = []
 var _tries := 10
 var _tell := false           # 판마다 어떻게 되었는지 적습니다
@@ -140,6 +143,8 @@ func _ready() -> void:
 			_tries = int(value)
 		elif arg == "--keep":
 			_keep = true
+		elif arg == "--slope":
+			_slope = true
 		elif arg == "--near":
 			_near = true
 		elif arg == "--alone":
@@ -315,9 +320,13 @@ func _part_climb() -> void:
 		_check("%s 벽을 타고 올라도 뒤에서 덮치는 장면이 나온다 %s" % [row[0], world.hero.position.round()], met)
 	world.kiln._rules = {}
 	world._data.fights = []
+	var doors: Array = world._data.exits
 	world._data.exits = []
 	world.begin(0)
 	await _frames(3)
+	var out := func(at: Vector2) -> bool: return doors.any(func(door: Dictionary) -> bool: return Rules.span(at - Fight._point(door.at)) < float(door.near) - MARGIN)
+	var road := _way_past(WAY.top_mid, out, {"가운데 마당": Rect2(WAY.yard, Vector2.ZERO).grow(60.0), "산등성이 길의 막다른 끝": Rect2(BEYOND, Vector2.ZERO).grow(60.0)}, [])
+	_check("다 이긴 뒤에는 어느 길로 내려가도 나가는 문을 지난다 %s" % [road], road.is_empty())
 	for row: Array in walls:
 		var up := await _hug(row, func() -> bool: return world.hero.position.y < row[3])
 		_check("%s 벽을 타고 끝까지 오른다 %s" % [row[0], world.hero.position.round()], up)
@@ -518,7 +527,11 @@ func _part_whole() -> void:
 		hero.own(id)
 	hero.wield(_arm)
 	_rolling = _every > 0.0 and _shots != "" and Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--every"))
-	if _from > 0:
+	if _from > 2:      # 이긴 뒤의 장면까지 본 것으로 치고, 꾸러미를 안고 내려가는 데부터입니다
+		kiln._mark()
+		world.begin(_from)
+		await _frames(3)
+	elif _from > 0:
 		world.begin(_from)
 		hero.position = Fight._point(world._data.fights[0].retry) if _from == 1 else WAY.yard_out
 		world.guest.place(world.settle(hero.position + Vector2(-70, 40)), Vector2.UP)
@@ -615,10 +628,13 @@ func _go_down() -> void:
 	_shoot("down")
 	await _frames(150)
 	_check("리드가 앞장서 내려간다", world.guest.position.x < hero.position.x - 200.0)
-	for i in DOWN.size():
-		await _walk_to(DOWN[i])
+	var road: Array[Vector2] = DOWN.duplicate()
+	if _slope:
+		road.assign([WAY.log_mid, Fight._point(world._data.exits[1].at)])
+	for i in road.size():
+		await _walk_to(road[i])
 		_shoot("down_%d" % i)
-	_check("산등성이 길을 다 내려가면 밤의 마을로 넘어간다", await _until(func() -> bool: return world.passage.busy, 3.0))
+	_check("%s 다 내려가면 밤의 마을로 넘어간다" % ("올라온 비탈을" if _slope else "산등성이 길을"), await _until(func() -> bool: return world.passage.busy, 3.0))
 	_check("하늘이 저물었다 %.2f" % kiln._late, kiln._late > 3.5)
 
 
@@ -967,7 +983,8 @@ func _part_skip() -> void:
 		for row: Dictionary in world._data.exits:
 			if row.has("after") and not town.holds(row):
 				goals["닫힌 문 %s" % [row.at]] = Rect2(Fight._point(row.at), Vector2.ZERO).grow(row.near)
-		var road := _way_past(Fight._point(scenes[i].get("start", world._data.start)), _box(scenes[i]["in"]).grow(-MARGIN), goals, town._rules.get("bounds", []).filter(town.holds))
+		var net := _box(scenes[i]["in"]).grow(-MARGIN)
+		var road := _way_past(Fight._point(scenes[i].get("start", world._data.start)), func(at: Vector2) -> bool: return net.has_point(at), goals, town._rules.get("bounds", []).filter(town.holds))
 		_check("%s 를 지나쳐 갈 길이 없다 %s" % [scenes[i].id, road], road.is_empty())
 	done.assign(before)
 
@@ -976,8 +993,8 @@ static func _box(area: Array) -> Rect2:
 	return Rect2(area[0], area[1], area[2] - area[0], area[3] - area[1])
 
 
-## from 에서 shut 을 밟지 않고 goals 가운데 하나에 닿는 길을 [그 이름, 지나는 자리들] 로. 없으면 [] 입니다.
-func _way_past(from: Vector2, shut: Rect2, goals: Dictionary, bounds: Array) -> Array:
+## from 에서 shut(자리를 받아, 밟으면 안 되는 데인지)을 밟지 않고 goals 가운데 하나에 닿는 길을 [그 이름, 지나는 자리들] 로. 없으면 [] 입니다.
+func _way_past(from: Vector2, shut: Callable, goals: Dictionary, bounds: Array) -> Array:
 	var wide := int(world.map_size.x / MARGIN) + 1
 	var seen := PackedByteArray()
 	seen.resize(wide * (int(world.map_size.y / MARGIN) + 1))
@@ -994,7 +1011,7 @@ func _way_past(from: Vector2, shut: Rect2, goals: Dictionary, bounds: Array) -> 
 					to = world.settle(to.clamp(_box(rule["in"]).position, _box(rule["in"]).end))
 				elif rule.has("edge") and to.distance_to(Fight._point(rule.edge)) < rule.edge[2]:
 					to = edge[k]
-			if shut.has_point(to) or not Rect2(Vector2.ZERO, world.map_size).has_point(to):
+			if shut.call(to) or not Rect2(Vector2.ZERO, world.map_size).has_point(to):
 				continue
 			var key := int(to.y / MARGIN) * wide + int(to.x / MARGIN)
 			if seen[key]:

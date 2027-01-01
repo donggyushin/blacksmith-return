@@ -125,11 +125,17 @@ class Look:
         return room & (self.doors(70) == 0)
 
     def doors(self, more):
-        """다음 맵으로 넘어가는 자리의 둘레(near 보다 more px 더). 거기는 길로 봅니다."""
+        """다음 맵으로 넘어가는 자리의 둘레(near 보다 more px 더). 거기는 길로 봅니다. 길 한가운데를 막은 문(숯가마의 비탈)은 뺍니다: 그 옆의 풀밭은 길이 이어지는 데가 아닙니다."""
         out = np.zeros(self.walk.shape, np.uint8)
         for data in self.kin.values():
             for one in data.get("exits", []):
-                cv2.circle(out, (int(one["at"][0]) // K, int(one["at"][1]) // K), int(one["near"] + more) // K, 1, -1)
+                at, near = (int(one["at"][0]) // K, int(one["at"][1]) // K), one["near"]
+                door = cv2.ellipse(np.zeros(out.shape, np.uint8), at, (int(near) // K, int(near * 0.77) // K), 0, 0, 360, 1, -1) > 0
+                _, land = cv2.connectedComponents(self.reach.astype(np.uint8), connectivity=4)
+                here = np.isin(land, np.unique(land[door & self.reach])) & self.reach                # 문이 놓인 땅
+                sizes = sorted(cv2.connectedComponentsWithStats((here & ~door).astype(np.uint8), connectivity=4)[2][1:, 4])
+                if len(sizes) < 2 or sizes[-2] * K * K < 200 * 200:                                 # 문을 지나면 걸을 땅이 더 없습니다
+                    cv2.circle(out, at, int(near + more) // K, 1, -1)
         return out
 
     def walls(self, gap=GAP, out_by=FAR):
@@ -252,6 +258,7 @@ class Look:
 
 
 # 가장자리에 심는 것(땅마다): wall 막는 것 (이름, 몫, 사이), low 그 발치에 곁들이는 풀과 꽃. 사이는 같은 것이 이만큼(px) 안에 또 나오지 않게 하는 거리입니다.
+# 한 맵 안에서 땅이 바뀌면 only 에 (이름: 그것만 심을 y 의 처음과 끝)을 적습니다
 # 그 땅에 이미 있는 것에서 고릅니다: 풀밭은 떨기나무와 돌, 숲은 그루터기와 쓰러진 나무. 울타리 토막처럼 사람이 세운 것은 외따로 서면 어색해서 넣지 않습니다
 MEADOW = [("bush_a", 5, 260), ("bush_b", 5, 260), ("rock_a", 3, 420), ("rock_b", 3, 520), ("rock_c", 1, 1100), ("log_moss", 1.4, 1300)]
 BLOOMS = ["fern_a", "fern_b", "flower_white_a", "flower_yellow_a", "flower_lavender_a", "flower_pink_b", "rock_d"]
@@ -261,10 +268,13 @@ PLANTS = {
     "ferry": {"sheet": "meadow", "wall": MEADOW, "low": BLOOMS},
     "village": {"sheet": "meadow", "wall": MEADOW, "low": BLOOMS},
     "flower_pass": {"sheet": "meadow", "wall": MEADOW, "low": BLOOMS},
+    # 벌목한 산이라 그루터기가 섞입니다. 장작더미와 통나무 더미는 사람이 쌓은 것이라 넣지 않습니다
+    "kiln": {"sheet": "meadow", "wall": [("bush_a", 5, 260), ("bush_b", 5, 260), ("rock_a", 3, 420), ("rock_b", 2, 520), ("stump1", 1.5, 900), ("stump2", 1.5, 900), ("stump3", 1.5, 900), ("stump4", 1.5, 900), ("log_moss", 1, 1300)],
+             "low": ["fern_a", "fern_b", "flower_yellow_a", "flower_blue_a", "flower_white_a", "flower_lavender_b", "rock_d"]},
 }
 
 
-KIN = {"rock": 210, "snow_rock": 210}      # 한 갈래로 보이는 것끼리의 사이(px)
+KIN = {"rock": 210, "snow_rock": 210, "stump": 360}      # 한 갈래로 보이는 것끼리의 사이(px)
 TIGHT = (30, 20)          # 심을 때는 이 틈(반)도 남기지 않습니다. 셀 때의 GAP 보다 촘촘해야 한눈에 막힌 줄로 보입니다
 
 
@@ -433,8 +443,13 @@ class Plot(Look):
             near = min(near, off(lambda one: one.startswith(kin)) / KIN[kin])
         return min(near, 1.0)
 
-    def plant(self, wall, low):
+    def here(self, kinds, y):
+        """그 높이(칸)에 심을 수 있는 것만."""
+        return [one for one in kinds if (lambda span: span[0] <= y * K < span[1])(self.only.get(one if isinstance(one, str) else one[0], (0, 1e9)))]
+
+    def plant(self, wall, low, only=None):
         """보이지 않는 벽이 없어질 때까지 막는 것을 심고, 사이사이에 풀과 꽃을 곁들입니다."""
+        self.only = only or {}
         for rule in RULES:
             for turn in range(4):
                 stretches = self.walls(TIGHT, 40)
@@ -458,8 +473,9 @@ class Plot(Look):
             if rng.random() > 0.6:
                 continue
             x, y = px // K, py // K
-            weights = np.array([share * (0.15 if kind == name else 1.0) * self.crowd(kind, gap, x, y) ** 3 + 1e-7 for kind, share, gap in wall])
-            piece = Piece(wall[rng.choice(len(wall), p=weights / weights.sum())][0], bool(rng.random() < 0.5))
+            kinds = self.here(wall, y)
+            weights = np.array([share * (0.15 if kind == name else 1.0) * self.crowd(kind, gap, x, y) ** 3 + 1e-7 for kind, share, gap in kinds])
+            piece = Piece(kinds[rng.choice(len(kinds), p=weights / weights.sum())][0], bool(rng.random() < 0.5))
             away = self.out[min(y, self.out.shape[0] - 1), x]
             spots = [(u, v) for u, v in self.beside(piece, x, y, 30, (0.06, 0.42), 0.012) if self.out[v, u] > away + 14]
             if spots:
@@ -471,7 +487,8 @@ class Plot(Look):
             rng = self.dice(2, px, py)
             if rng.random() > 0.5:
                 continue
-            piece = Piece(low[rng.integers(len(low))], bool(rng.random() < 0.5))
+            kinds = self.here(low, py // K)
+            piece = Piece(kinds[rng.integers(len(kinds))], bool(rng.random() < 0.5))
             spots = [(u, v) for u, v in self.beside(piece, px // K, py // K + 2, 22, (0.0, 0.40), 0.012) if v * K >= py - 6]
             if spots:
                 self.put(piece, *spots[rng.integers(len(spots))], rng)
@@ -487,12 +504,12 @@ class Plot(Look):
                 return
             k = np.argmin(np.hypot(xs - at[0], ys - at[1]))
             tx, ty = int(xs[k]), int(ys[k])
-            rng = self.dice(0, tx, ty)
-            far_off = [self.crowd(name, gap, tx, ty) for name, _, gap in wall]
-            weights = np.array([share * off ** 3 * (1 if off > 0.35 else 1e-4) + 1e-7 for (_, share, _), off in zip(wall, far_off)])
+            rng, kinds = self.dice(0, tx, ty), self.here(wall, ty)
+            far_off = [self.crowd(name, gap, tx, ty) for name, _, gap in kinds]
+            weights = np.array([share * off ** 3 * (1 if off > 0.35 else 1e-4) + 1e-7 for (_, share, _), off in zip(kinds, far_off)])
             done = False
-            for pick in rng.choice(len(wall), len(wall), replace=False, p=weights / weights.sum()):
-                piece = Piece(wall[pick][0], bool(rng.random() < 0.5))
+            for pick in rng.choice(len(kinds), len(kinds), replace=False, p=weights / weights.sum()):
+                piece = Piece(kinds[pick][0], bool(rng.random() < 0.5))
                 h, w = piece.on.shape
                 spots = self.spots(piece, tx - w, ty - h, tx + w, ty + h, far, rule)
                 best = max((gain for _, _, gain in spots), default=0)
@@ -523,7 +540,7 @@ def plant(names, folder=None):
         rule = PLANTS[name]
         plot = Plot(name)
         before = len(plot.walls())
-        left = plot.plant(rule["wall"], rule["low"])
+        left = plot.plant(rule["wall"], rule["low"], rule.get("only"))
         rows = sorted(plot.rows, key=lambda row: row[2])
         print(f"{name:12} 심은 것 {len(rows)}개(물건 사이에 세운 것 {sum(len(row) > 5 for row in rows)}). ㄴ {before} → {len(left)}", "  ".join(f"{one['at'][0]},{one['at'][1]}({one['long']}px)" for one in left[:8]), flush=True)
         bind(rule["sheet"])

@@ -182,7 +182,7 @@ func _hour() -> float:
 	var down := 0.0
 	for exit: Dictionary in world._data.exits:      # 산등성이 길로 내려가든, 올라온 비탈로 되돌아가든 나가는 자리에 가까워진 만큼입니다
 		var out := Fight._point(exit.at)
-		down = maxf(down, smoothstep(top.distance_to(out), 120.0, world.hero.position.distance_to(out)))
+		down = maxf(down, smoothstep(top.distance_to(out), float(exit.near) + 30.0, world.hero.position.distance_to(out)))      # 문을 밟기 조금 전에 다 저뭅니다
 	return _last() + 1.0 + down
 
 
