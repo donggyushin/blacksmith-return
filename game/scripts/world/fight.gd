@@ -396,6 +396,11 @@ func _ready() -> void:
 	remarks.world = self
 	remarks.setup(_data.get("remarks", []))
 	add_child(remarks)
+	if not bouts.is_empty():      # 눈 둔덕도 길을 막으므로, 길 찾기의 칸을 만드는 town 보다 먼저 세웁니다
+		snowfight = Snowfight.new()
+		snowfight.world = self
+		add_child(snowfight)
+		snowfight.setup(bouts)
 	town.world = self
 	add_child(town)
 	if _data.has("town"):
@@ -411,11 +416,6 @@ func _ready() -> void:
 	drama.world = self
 	add_child(drama)
 	drama.setup(_data.get("unsheathe", _data.get("sack", {})))
-	if not bouts.is_empty():
-		snowfight = Snowfight.new()
-		snowfight.world = self
-		add_child(snowfight)
-		snowfight.setup(bouts)
 	menu.restart.connect(restart)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--fight=") and not Passage.crossed():
