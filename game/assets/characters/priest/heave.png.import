@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://bkdesd4ylty0s"
+path="res://.godot/imported/heave.png-166615d2a7705813c9088d02771bd9c0.res"
+
+[deps]
+
+source_file="res://assets/characters/priest/heave.png"
+dest_files=["res://.godot/imported/heave.png-166615d2a7705813c9088d02771bd9c0.res"]
+
+[params]
+

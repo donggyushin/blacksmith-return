@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://dmxpej6kx0htw"
+path="res://.godot/imported/whistle.png-de54cde12ebd54cdd117d4f257fbe850.res"
+
+[deps]
+
+source_file="res://assets/characters/reed/whistle.png"
+dest_files=["res://.godot/imported/whistle.png-de54cde12ebd54cdd117d4f257fbe850.res"]
+
+[params]
+

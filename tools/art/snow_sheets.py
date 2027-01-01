@@ -1,4 +1,5 @@
 """눈싸움의 동작을 묶습니다: 눈을 퍼서 뭉치기(pack), 던지기(throw), 머리만 한 눈뭉치를 두 손으로 내던지기(heave). 주인공, 리드, 에일라의 여덟 방향.
+네 사람이 큰 눈뭉치에 맞아 벌러덩 넘어지기(flop), 토비의 heave(서쪽과 그것을 뒤집은 동쪽), 시치미를 떼는 리드(whistle. 남동쪽 하나)도 여기서 묶습니다.
 
     uv run --no-project --with pillow --with numpy --with scipy python -I tools/art/snow_sheets.py [인물/동작]... [--look <그림>]
 
@@ -9,6 +10,8 @@
     pack   0~3 몸을 숙여 눈을 퍼서 가슴 앞으로 가져옴(한 번), 4~7 꼭꼭 누름(되풀이)
     throw  0~1 뒤로 젖힘, 2 팔이 넘어옴, 3 손을 떠남(이 장이 시작되는 순간), 4~5 따라 나간 몸, 6~7 다시 섬
     heave  0~1 배에 안고 듦, 2~4 머리 위(3~4 는 기다리는 동안 되풀이), 5 손을 떠남(이 장이 시작되는 순간), 6~7 비틀거리다 섬
+    flop   0~2 뒤로 넘어감, 3~5 등이 땅에 닿고 다리가 들렸다 내려옴, 6~7 큰대자로 누움(토비는 5~7 이 짐 위에서 버둥거리는 되풀이). 보는 쪽은 눈뭉치가 날아온 쪽이고 그 반대쪽으로 넘어집니다
+    whistle 0~1 손을 뒤로 모음, 2~7 하늘을 보며 발끝을 까딱임(되풀이)
 """
 import json
 import sys
@@ -24,7 +27,9 @@ from loose_sheets import OUT, ROWS
 ART = Path.home() / "Documents/blacksmith-return-art/round-2026-12-29-north/pixellab"
 PROPS = OUT.parent / "props"
 SHIFT = json.loads((ART / "src5/shift.json").read_text())      # 동작: [너비, 높이, 가로, 세로]. 받은 장의 자리 = 칸의 자리 + 옮긴 만큼
+LATE = json.loads((ART / "src6/shift.json").read_text())      # flop, whistle, 토비의 heave. 인물_동작_방향마다 따로입니다
 CELL = {"pack": 256, "throw": 256, "heave": 288}      # 머리 위로 든 눈뭉치가 잘리지 않게 heave 만 큽니다. figure.gd 의 CELLS 와 같아야 합니다
+FLOP = 320      # 누우면 옆으로 길어서 더 큽니다
 WIDE = {"pack": 22, "throw": 24, "heave": 74}      # 손에 든 눈뭉치의 지름. 지운 자리가 더 크면 그만큼 키웁니다
 HELD = {"pack": range(1, 8), "throw": range(3), "heave": range(5)}      # 눈뭉치를 쥐고 있는 장. 나머지 장에서는 지우기만 합니다
 PICK = {      # 인물/동작: {방향: 쓸 장}. 적지 않은 방향은 차례대로(1~8)
@@ -33,6 +38,7 @@ PICK = {      # 인물/동작: {방향: 쓸 장}. 적지 않은 방향은 차례
     "reed/throw": {"S": [1, 2, 3, 5, 5, 6, 7, 8], "SE": [2, 3, 3, 5, 5, 6, 7, 8], "SW": [1, 1, 2, 4, 5, 6, 7, 8], "E": [2, 3, 4, 5, 6, 7, 8, 8], "W": [2, 3, 4, 6, 6, 7, 7, 8], "N": [1, 2, 4, 5, 6, 7, 8, 8], "NE": [2, 3, 4, 5, 6, 7, 8, 8], "NW": [2, 4, 5, 7, 7, 7, 8, 8]},
     "reed/pack": {"S": [1, 3, 3, 4, 5, 6, 7, 8], "E": [1, 2, 4, 5, 6, 7, 8, 7]},
     "elf/throw": {"S": [2, 2, 3, 4, 5, 6, 7, 8], "E": [1, 3, 4, 5, 6, 7, 8, 8], "SW": [2, 3, 4, 5, 6, 7, 7, 8], "W": [1, 3, 4, 5, 6, 6, 7, 8], "N": [1, 3, 4, 5, 6, 7, 8, 8], "NW": [2, 4, 5, 6, 7, 7, 8, 8]},
+    "priest/heave": {"W": [1, 2, 4, 5, 6, 8, 8, 0]},
     "reed/heave": {"S": [1, 2, 3, 4, 5, 7, 7, 8], "E": [1, 1, 2, 3, 4, 5, 6, 8], "NW": [1, 2, 3, 4, 5, 7, 7, 8], "W": [1, 2, 3, 4, 5, 7, 7, 8], "SW": [1, 3, 4, 5, 6, 7, 7, 8]},
     "elf/heave": {"S": [1, 2, 3, 3, 4, 7, 7, 8], "E": [1, 3, 4, 4, 5, 7, 7, 8], "NE": [1, 2, 3, 3, 4, 6, 7, 8], "N": [1, 3, 4, 5, 6, 7, 8, 8], "NW": [1, 2, 3, 4, 5, 7, 7, 8], "W": [1, 2, 4, 4, 5, 7, 7, 8], "SW": [1, 3, 4, 5, 6, 7, 7, 8]},
 }
@@ -53,6 +59,8 @@ HIDDEN = {
     ("elf", "heave", "N", 1): [92.0, 146.0, 26.0], ("elf", "heave", "N", 3): [92.0, 146.0, 26.0],
 }      # 몸에 거의 가려 찾을 수 없는 눈뭉치의 자리(가로, 세로, 반지름)
 NAMES = {"hero": "hero_bare", "reed": "reed", "elf": "elf"}
+FALLEN = {"hero": {"E": "E", "W": "W"}, "reed": {"E": "E"}, "elf": {"E": "E"}, "priest": {"E": "E"}}      # 뽑은 쪽. 주인공은 장갑이 오른손에만 있어 두 쪽을 따로 뽑았고, 나머지는 동쪽을 뒤집습니다
+SIDE = {"S": "E", "SE": "E", "E": "E", "NE": "E", "N": "W", "NW": "W", "W": "W", "SW": "W"}
 LIT, MID, LOW, RIM = (251, 251, 255), (223, 233, 250), (172, 193, 228), (122, 146, 198)      # 몸에 쌓이는 눈(snow.gdshaderinc)과 같은 빛깔
 
 
@@ -229,7 +237,8 @@ def page(who, act, way, column, one):
     for box in STAINED.get((who, act, way, one), []):
         skin(a, box)
     a, spot, gone = wipe(a, who, WIDE[act] if column in HELD[act] and (act, way) != ("pack", "N") else 0, HIDDEN.get((who, act, way, one)))      # 등 뒤에서는 뭉치는 눈이 보이지 않습니다
-    at = [(side - 256) // 2 - SHIFT[act][2], (side - 256) // 2 - SHIFT[act][3]]
+    moved = LATE[f"{who}_{act}_{way.lower()}"] if f"{who}_{act}_{way.lower()}" in LATE else SHIFT[act]
+    at = [(side - 256) // 2 - moved[2], (side - 256) // 2 - moved[3]]
     def set_down(small):
         big = Image.new("RGBA", (side, side)); big.alpha_composite(Image.fromarray(small), tuple(at)); return np.array(big)
     def close(big):      # 받은 그림의 끝에 닿아 잘린 손끝에 테두리를 두릅니다
@@ -248,6 +257,69 @@ def page(who, act, way, column, one):
     patch(out, body, set_down(mark)[..., 3] > 0)
     rinse(out)
     return Image.fromarray(out), held
+
+
+def plain(who, act, way, one, side):
+    """눈뭉치가 없는 장 하나를 칸에 놓습니다. 몸에서 떨어진 작은 점(뽑을 때 따라온 잔상의 부스러기)은 지웁니다."""
+    a = np.array(Image.open(ART / f"raw/{who}_{act}_{way.lower()}/frame_{one:03d}.png").convert("RGBA"))
+    a[a[..., 3] < 128] = 0
+    a[..., 3] = np.where(a[..., 3] > 0, 255, 0)
+    spots, count = ndimage.label(a[..., 3] > 0, np.ones((3, 3)))
+    sizes = ndimage.sum_labels(np.ones_like(spots), spots, range(1, count + 1))
+    crumbs = np.isin(spots, np.nonzero(sizes < 0.02 * sizes.max())[0] + 1)
+    if crumbs.any():
+        print(f"  {who}/{act} {way} {one}장: 떨어진 점 {crumbs.sum()}개를 지움")
+    a[crumbs] = 0
+    _, _, dx, dy = LATE[f"{NAMES.get(who, who)}_{act}_{way.lower()}"]
+    cell = Image.new("RGBA", (side, side))
+    cell.alpha_composite(Image.fromarray(a), ((side - 256) // 2 - dx, (side - 256) // 2 - dy))
+    return cell
+
+
+def fall(who):
+    """벌러덩 넘어지기. 방향은 둘뿐이라 여덟 줄에 나눠 씁니다."""
+    drawn = {way: [plain(who, "flop", way, one, FLOP) for one in range(1, 9)] for way in FALLEN[who]}
+    if "W" not in drawn:
+        drawn["W"] = [one.transpose(Image.Transpose.FLIP_LEFT_RIGHT) for one in drawn["E"]]
+    sheet = Image.new("RGBA", (FLOP * 8, FLOP * len(ROWS)))
+    for j, way in enumerate(ROWS):
+        for i, one in enumerate(drawn[SIDE[way]]):
+            sheet.paste(one, (i * FLOP, j * FLOP))
+    return sheet
+
+
+def note_hand(name, told):
+    """손을 떠나는 자리를 그 인물의 hand.json 에 더해 적습니다."""
+    note = OUT / name / "hand.json"
+    hand = json.loads(note.read_text()) if note.exists() else {}
+    note.write_text(json.dumps(hand | told, ensure_ascii=False) + "\n")
+
+
+def late(asked):
+    """장면을 쓰면서 나중에 뽑은 것들."""
+    made = []
+    for who in FALLEN:
+        if not asked or f"{who}/flop" in asked:
+            made.append(fall(who))
+            made[-1].save(OUT / NAMES.get(who, who) / "flop.png", optimize=True)
+    if not asked or "reed/whistle" in asked:
+        made.append(Image.new("RGBA", (256 * 8, 256)))
+        for i in range(8):
+            made[-1].paste(plain("reed", "whistle", "SE", i + 1, 256), (i * 256, 0))
+        made[-1].save(OUT / "reed/whistle.png", optimize=True)
+    if not asked or "priest/heave" in asked:
+        side, sheet, held = CELL["heave"], Image.new("RGBA", (CELL["heave"] * 8, CELL["heave"] * len(ROWS))), {}
+        for i, one in enumerate(PICK["priest/heave"]["W"]):
+            cell, spot = page("priest", "heave", "W", i, one)
+            for j, way in enumerate(ROWS):
+                turned = cell if SIDE[way] == "W" else cell.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+                sheet.paste(turned, (i * side, j * side))
+                if i == max(HELD["heave"]):
+                    held[way] = [spot[0] if SIDE[way] == "W" else -spot[0], spot[1]]
+        sheet.save(OUT / "priest/heave.png", optimize=True)
+        note_hand("priest", {"heave": held})
+        made.append(sheet)
+    return made
 
 
 def main():
@@ -277,6 +349,7 @@ def main():
             sheet.save(OUT / name / f"{act}.png", optimize=True)
             strips.append(sheet)
         note.write_text(json.dumps(hand, ensure_ascii=False) + "\n")
+    strips += late(asked)
     if not asked:
         for name, wide, side in [("snowball", WIDE["throw"], 28), ("snowball_big", WIDE["heave"], 80)]:      # 날아가며 구르는 여덟 장
             sheet = Image.new("RGBA", (side * 8, side))
