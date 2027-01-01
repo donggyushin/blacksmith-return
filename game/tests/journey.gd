@@ -1,14 +1,15 @@
 extends "res://tests/ferry.gd"
-## 막힌 굴 입구에서 나루터와 첫 마을을 지나 북쪽 길의 셋째 날까지를 사람처럼 한 판으로 이어 해 봅니다.
+## 막힌 굴 입구에서 나루터와 첫 마을을 지나 북쪽 길의 넷째 날까지를 사람처럼 한 판으로 이어 해 봅니다.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --journey [--shots=폴더]
 ## 시작 화면의 "이어하기" → cave_back(더미를 태움) → mountain_back(지도를 펴고 길을 고름) → frontier(싸우며 걸음) → ferry(한 번 밀리고, 두 번 건넌 뒤 막힘)
 ## → frontier_back(슬라임을 잡음) → ferry(끝까지 건너고, 오크들을 보내고, 하룻밤 자고, 아침에 동쪽 끝까지) → 첫 마을의 일곱 맵(할 이야기를 모두 하고, 숯가마에서 싸움)
-## → flower_pass, red_forest(넷이 함께 싸우며 걷고, 하룻밤씩 야영함) → frost_field(다리의 얼음을 녹이고, 해가 뜰 때까지 예배당의 불을 지킴). 방향키와 Q, W, E, A, M, H, I, 1, Space 만 누릅니다.
+## → flower_pass, red_forest(넷이 함께 싸우며 걷고, 하룻밤씩 야영함) → frost_field(다리의 얼음을 녹이고, 해가 뜰 때까지 예배당의 불을 지킴) → first_snow(이야기를 만드는 중이라 아직 걷기만 함). 방향키와 Q, W, E, A, M, H, I, 1, Space 만 누릅니다.
 ## 맵마다 따로 하는 시험은 보지 못하는, 맵을 넘어갈 때의 일을 봅니다(_arrive): 짐·무기·체력·본 안내가 그대로인지, 바로 저장됐는지, 로딩 화면에 그 맵의 그림이 나오는지,
 ## 카메라가 주인공에게 있고 튀지 않는지, 그 맵의 곡이 흐르는지, 동행이 곁의 걸을 수 있는 자리에 서 있는지.
 ## 맵마다 한 번씩 도중에 껐다 켜, 시작 화면의 "이어하기"로 이어 갑니다. 끝까지 가면 JOURNEY OK, 어긋나면 JOURNEY FAIL.
 ##   --part=frontier   그 맵부터 시작합니다. ferry_again 은 슬라임을 잡아 온 나루터입니다.
-##   --to=village      그 맵에 들어서는 것까지만 봅니다. 자동 시험은 --to=village, --part=village --to=flower_pass, --part=flower_pass --to=red_forest, --part=red_forest --to=frost_field, --part=frost_field 의 다섯으로 나눠 함께 돌립니다.
+##   --to=village      그 맵에 들어서는 것까지만 봅니다. 자동 시험은 --to=village, --part=village --to=flower_pass, --part=flower_pass --to=red_forest, --part=red_forest --to=frost_field, --part=frost_field --to=first_snow, --part=frost_field/leave 의 여섯으로 나눠 함께 돌립니다.
+##   --part=frost_field/leave   그 맵을, 그 장면의 바로 앞까지 다 한 기록으로 이어 합니다. 밤의 싸움 다섯을 다시 하지 않고 넷째 날로 넘어가는 것만 볼 때 씁니다(지금은 이 장면에만 맞춰 두었습니다).
 ##   --every=0.15      맵이 바뀌는 앞뒤를 그 간격(초)으로 촘촘히 찍습니다.
 ##   --again           마을에서 이야기 하나를 마칠 때마다 껐다 켭니다(적지 않으면 맵마다 한 번). 장면이 바꾼 모습을 이어 할 때의 표(town 의 states)에 빠뜨리면 여기서 걸립니다.
 
@@ -16,7 +17,7 @@ const Saves := preload("res://tests/save.gd")
 const Nights := preload("res://tests/camp.gd")
 const Walkers := preload("res://tests/frost.gd")      # 마을의 손(tests/town.gd)에, 다리의 얼음을 녹이는 것을 더한 것입니다
 const Kilns := preload("res://tests/kiln.gd")
-const TOWNS := ["village", "inn", "village_day", "kiln", "village_night", "inn_morning", "village_morning", "flower_pass", "red_forest", "frost_field"]      # 이야기를 town 의 표로 적은 맵
+const TOWNS := ["village", "inn", "village_day", "kiln", "village_night", "inn_morning", "village_morning", "flower_pass", "red_forest", "frost_field", "first_snow"]      # 이야기를 town 의 표로 적은 맵
 ## 싸우며 걷는 북쪽 길의 맵에서 차례로 나오는 장면(싸움 앞의 것과 이긴 뒤의 것)과, 곧장 달려도 끝까지 들려야 하는 걸으며 나누는 말(remarks 의 번호). 비켜선 자리의 말은 놓칠 수 있어 뺍니다.
 const NORTH := {
 	"flower_pass": {"beats": ["flower", "honey", "draw", "won"], "heard": [0, 2, 3, 4]},
@@ -38,6 +39,7 @@ var _over := false
 var _hp := 97.0            # 맵을 넘을 때마다 다른 체력으로 넘어갑니다
 var _film := false
 var _often := false        # 이야기 하나마다 껐다 켭니다
+var _scene := ""           # 시작하는 맵에서 이 장면의 앞까지는 이미 했습니다(--part=맵/장면)
 var _entered := 0.0        # 이 맵에 들어선 때
 var _times: Array[String] = []
 var _fights := 0
@@ -60,7 +62,8 @@ func _ready() -> void:
 		elif arg.begins_with("--every="):
 			_every = float(arg.trim_prefix("--every="))
 		elif arg.begins_with("--part="):
-			from = maxi(STEPS.find(arg.trim_prefix("--part=")), 0)
+			from = maxi(STEPS.find(arg.trim_prefix("--part=").get_slice("/", 0)), 0)
+			_scene = arg.get_slice("/", 1) if "/" in arg else ""
 		elif arg.begins_with("--to="):
 			to = STEPS.find(arg.trim_prefix("--to=")) - 1
 		elif arg == "--again":
@@ -70,7 +73,10 @@ func _ready() -> void:
 	await _frames(90)
 	# 우두머리의 방에서 나온 판의 기록을 만들어 두고, 시작 화면에서 이어합니다
 	var goods := _goods(from)
-	_saves._put(_saves._signed({"version": Save.VERSION, "map": _map_of(from), "entry": goods, "goods": goods}).to_utf8_buffer())
+	var saved := {"version": Save.VERSION, "map": _map_of(from), "entry": goods, "goods": goods}
+	if _scene != "":
+		saved.merge(_just_before(_scene, _map_of(from), goods), true)
+	_saves._put(_saves._signed(saved).to_utf8_buffer())
 	await _saves._reopen()
 	_take_over()
 	_check("시작 화면의 이어하기로 %s 에서 시작한다" % STEPS[from], _saves._map() == _map_of(from))
@@ -363,7 +369,7 @@ func _story(sec := 90.0) -> bool:
 	return true
 
 
-## 이야기를 town 의 표로 적은 맵 하나. 할 이야기를 모두 하고 나갑니다. 첫 이야기가 끝난 뒤에(이야기가 하나뿐이면 나가기 전에) 한 번 껐다 켭니다. 서리 싸움터의 북쪽 끝이 지금 만든 길의 끝입니다.
+## 이야기를 town 의 표로 적은 맵 하나. 할 이야기를 모두 하고 나갑니다. 첫 이야기가 끝난 뒤에(이야기가 하나뿐이면 나가기 전에) 한 번 껐다 켭니다. 첫눈 언덕의 북쪽 끝이 지금 만든 길의 끝입니다.
 func _live_in(map: String) -> void:
 	if map == "kiln":
 		_over = not await _on_kiln()
@@ -377,10 +383,16 @@ func _live_in(map: String) -> void:
 		_walker._shots = _shots
 		add_child(_walker)
 	_take_over()
-	if map == "frost_field" and not await _on_frost_field():
+	if map == "frost_field" and _scene == "" and not await _on_frost_field():
 		_over = true
 		return
 	var quits := [0]
+	if map == "first_snow":      # 넷째 날의 이야기와 눈싸움은 만드는 중입니다. 넘어온 자리에서 껐다 켠 뒤에는, 이야기를 다 한 것으로 치고 북쪽 끝까지 걷기만 합니다. 다 만들면 이 묶음을 지우고 눈싸움을 하는 손을 더합니다
+		quits[0] = 1
+		await _resume("막 넘어온 첫눈 언덕")
+		for row: Dictionary in world._data.get("town", {}).get("scenes", []) + world._data.get("town", {}).get("folk", []):
+			if row.has("talk"):
+				world.town.mark(row.id)
 	var again := func(many: int) -> bool:
 		if quits[0] > 0 and not _often:
 			return true
@@ -418,6 +430,10 @@ func _over_again() -> bool:
 	_shoot("over_again")
 	if world.menu.visible or world.passage.busy or world.passage.dark() or world.over or Rules.span(world.hero.position - Fight._point(world._data.start)) > 60.0:
 		return _end("FAIL 맨 끝에서 이 맵을 처음부터 다시 하면 화면이 까맣거나 움직일 수 없음")
+	if world.tracks:      # 아무도 밟지 않은 눈밭과, 눈이 쌓이지 않은 몸으로 돌아갑니다
+		var left := Tracks.MANY - world.tracks._born.count(INF)
+		var snow: float = world.coat._people.values().reduce(func(most: float, one: Dictionary) -> float: return maxf(most, one.sky + one.ball), 0.0)
+		_check("처음부터 다시 하면 앞서 걸은 발자국과 몸에 쌓인 눈이 없다(발자국 %d, 눈 %.2f)" % [left, snow], left < 12 and snow < 0.06)
 	return true
 
 
@@ -480,6 +496,7 @@ func _arrive(to: String) -> bool:
 	if world.party.on():      # 북쪽 길에서는 함께 싸우는 셋입니다
 		mates.assign(world.party.mates)
 		_check("%s: 셋이 함께 걷는다 %d명" % [to, mates.size()], mates.size() == 3)
+		_check("%s: 셋 모두 다친 데 없이 서 있다" % to, world.party.mates.all(func(mate: Fellow) -> bool: return mate.hp >= mate.rules.hp and mate.visible))
 	elif world.town.on():      # 마을에서는 지금 따라다니는 사람들입니다
 		mates.assign(world.town.folk.values().filter(func(one: Traveler) -> bool: return one.visible and one.following))
 	elif world.guest and not alone:      # 건너편에 있으면 곁에 없습니다
@@ -495,6 +512,9 @@ func _arrive(to: String) -> bool:
 		_check("%s: %s 가 곁의 걸을 수 있는 자리에 서 있다 %.0f" % [to, mate.get_script().get_global_name(), gap], gap > 30.0 and gap < 260.0 and world.settle(mate.position).distance_to(mate.position) < 6.0)
 	_check("%s: 카메라가 튀지 않고 주인공이 화면 안에 있다(가장자리까지 %.0f, 한 장에 %.1f)" % [to, inside, leap], inside > 60.0 and leap < 14.0)      # 여관처럼 좁은 방에서는 카메라가 벽까지만 가서, 문가에 선 주인공이 화면 아래쪽에 있습니다
 	_check("%s: 그 맵의 곡이 흐른다 %s" % [to, Sound.music_id], Sound.music_id in _tunes())
+	if not world.over and not world.cinema.busy:      # 들어서자마자 이야기가 시작되는 맵에서는 그 이야기가 사람을 돌려세웁니다
+		var ahead: Vector2 = Fight._point(world._data.get("face", [0, -1])).normalized()
+		_check("%s: 갈 쪽을 보고 서 있다 %s" % [to, world.hero.facing.snappedf(0.01)], world.hero.facing.distance_to(ahead) < 0.01)
 	print("%s → %s %.1f초, 곡 %s" % [from, to, gone, "이어짐" if tune == Sound.music_id else "%s → %s" % [tune, Sound.music_id]])
 	return true
 
@@ -743,6 +763,15 @@ func _goods(from: int) -> Dictionary:
 		tale.ferry = Camp.from("gone", rules)
 	return {"hp": 100.0, "cells": bag.cells, "quick": bag.quick, "gold": bag.gold, "owned": owned, "held": "great", "tale": tale,
 		"done": {"walk": true, "roll": true, "bag": true, "swap": true, "map": true}}
+
+
+## 그 맵의 이야기를 id 의 바로 앞까지 다 한 사람의 기록. 그 장면이 기다리는 싸움은 모두 이겼고, 길을 막은 것은 치웠습니다.
+func _just_before(id: String, map: String, goods: Dictionary) -> Dictionary:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Fight.MAP % map))
+	var ids: Array = data.town.scenes.map(func(row: Dictionary) -> String: return row.id)
+	var now := goods.duplicate(true)
+	now.tale[data.town.chapter] = {"done": {map: ids.slice(0, ids.find(id))}}
+	return {"goods": now, "fight": Town.beaten(data.town, id, data.fights) - 1, "won": true, "met": true, "begun": true, "burnt": true}
 
 
 func _here() -> bool:

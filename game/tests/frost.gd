@@ -1,6 +1,7 @@
 extends "res://tests/town.gd"
 ## 서리 싸움터(frost_field)를 사람처럼 방향키와 Q, W 만 눌러 지나갑니다: 북쪽 길의 셋째 날.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=frost_field --both --frost [--shots=폴더 --every=0.4 --read=0.5 --covers]
+##   --from=leave --cross  떠나는 장면부터 보고, 첫눈 언덕이 열리는 데까지(tests/town.gd)
 ##   --part=whole  (적지 않으면 이것) 처음부터 북쪽 끝까지: 걸으며 나누는 말, 언덕마루, 다리의 얼음을 불로 녹이기, 예배당의 마당, 밤의 싸움 다섯과 그 사이의 장면(싸움은 이긴 것으로 넘김)
 ##                 --aim=short,high,low,hit 는 활을 어떻게 쏠지 차례로(tests/town.gd 의 _aim_bow)
 ##   --part=melt   다리의 얼음을 녹이는 것만(--every=0.15 로 촘촘히 찍을 때)
@@ -35,6 +36,12 @@ func _enter_tree() -> void:
 
 
 func run() -> void:
+	if _cross:      # 떠나는 장면부터 열어(--from=leave) 넘어가는 것만 봅니다
+		await super()
+		return
+	if _maps.size() > 1:
+		end("OK 지나온 맵 %s, %.0f초" % [_maps, _clock])
+		return
 	match _part:
 		"turns": await _turns()
 		"host": await _host()
@@ -45,9 +52,6 @@ func run() -> void:
 
 
 func _all() -> void:
-	if _maps.size() > 1:
-		end("OK 지나온 맵 %s, %.0f초" % [_maps, _clock])
-		return
 	if not await stands():
 		return
 	await finish(func(_many: int) -> bool: return not town.did("anyone"))

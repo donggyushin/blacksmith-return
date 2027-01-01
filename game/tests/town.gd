@@ -116,13 +116,14 @@ func _blank(figure: Figure) -> bool:
 
 ## 이 맵을 처음부터 끝까지 지나갑니다.
 func run() -> void:
+	if _cross and _maps.size() > 1:      # 넘어온 맵에 아직 이야기의 표가 없어도 봅니다
+		await _crossed()
+		return
 	if world._data.get("town", {}).is_empty() or (_stop and _maps.size() > 1):
 		end("OK 지나온 맵 %s, %.0f초" % [_maps, _clock])
 		return
 	if _cross:
-		if _maps.size() > 1:
-			await _crossed()
-		elif await finish():
+		if await finish():
 			await leave()
 		return
 	var night := _night()
@@ -203,7 +204,7 @@ func gone() -> bool:
 func errand() -> String:
 	var best := ""
 	var least := INF
-	for row: Dictionary in town._now.values() + world._data.town.get("looks", []):
+	for row: Dictionary in town._now.values() + world._data.get("town", {}).get("looks", []):
 		if not row.is_empty() and town.news(row) and town._speaks(row):
 			var gap := world.hero.position.distance_to(_place(row))
 			if gap < least:
@@ -214,7 +215,7 @@ func errand() -> String:
 
 ## 들어서거나 멀어지면 시작되는 장면 가운데 아직 보지 않은 첫 장면. 없으면 {} 입니다.
 func ahead() -> Dictionary:
-	for scene: Dictionary in world._data.town.get("scenes", []):
+	for scene: Dictionary in world._data.get("town", {}).get("scenes", []):
 		if (scene.has("in") or scene.has("away")) and not town.did(scene.id) and town.holds(scene) and town._whole != scene.id:
 			return scene
 	return {}
@@ -264,9 +265,9 @@ func fetch() -> bool:
 ## 주인공이 아닌 사람은 장면에서 문밖이나 계산대 뒤로도 가므로 보지 않습니다.
 func stands() -> bool:
 	var bad := []
-	for spot in _steps(world._data.town):
+	for spot in _steps(world._data.get("town", {})):
 		_stood("hero", spot, bad)
-	for row: Dictionary in world._data.town.get("folk", []):
+	for row: Dictionary in world._data.get("town", {}).get("folk", []):
 		if row.has("reach"):      # 좌판이나 식탁 너머에 있는 사람입니다
 			continue
 		for spot: Array in ([row.at] if row.has("at") else []) + row.get("stroll", []):
