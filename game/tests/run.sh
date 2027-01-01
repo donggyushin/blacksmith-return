@@ -68,6 +68,7 @@ one "이야기와 싸움이 번갈아 나오는 규칙" "FROST OK" 30000 -- --ma
 one "줄지어 선 갑옷" "FROST OK" 30000 -- --map=frost_field --both --frost --part=host & pids+=($!)
 one "서리 싸움터에 갇히는 구석이 없고 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=frost_field --both --kiln --part=nook,follow --tries=100 & pids+=($!)
 one "거울 못과 떨어지는 잎" "MIRROR OK" 6000 -- --map=red_forest --mirror & pids+=($!)
+one "몸에 쌓이는 눈" "COAT OK" 12000 -- --map=red_forest --coat --both & pids+=($!)
 one "들꽃 고개의 두 싸움과 장면 넷" "UNSHEATHE OK" 40000 -- --map=flower_pass --unsheathe --part=whole & pids+=($!)
 one "들꽃 고개에서 대검을 들고 칼 뽑는 장면부터" "UNSHEATHE OK" 30000 -- --map=flower_pass --unsheathe --part=whole --from=draw --arm=great & pids+=($!)
 one "들꽃 고개에서 쓰러지기, 장면 넘기기, 가장자리로 걷기" "UNSHEATHE OK" 40000 -- --map=flower_pass --unsheathe --part=again,skip,edge & pids+=($!)

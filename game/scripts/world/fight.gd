@@ -74,6 +74,8 @@ var mirror: Mirror
 var host: Host
 ## 추운 땅에서 사람들의 입에서 나는 김(맵 json 의 breath). 없으면 null.
 var breath: Breath
+## 사람의 몸에 쌓이는 눈.
+var coat := Snowcoat.new()
 ## 굴뚝과 가마의 연기(맵 json 의 smoke). 없으면 null.
 var smoke: Smoke
 ## 마을의 집들: 창, 덧문, 문, 불(맵 json 의 homes). 없으면 null.
@@ -300,6 +302,7 @@ func _ready() -> void:
 		homes.setup(_data.homes)
 	daylight.world = self
 	add_child(daylight)
+	coat.world = self
 	party.world = self
 	var going := Party.roster(_data)
 	if not going.is_empty():
@@ -409,7 +412,7 @@ func _ready() -> void:
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--sack", "--forest", "--rim", "--fog", "--mirror", "--pace", "--hitch", "--covers", "--moods", "--frost", "--vigil"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--sack", "--forest", "--rim", "--fog", "--mirror", "--pace", "--hitch", "--covers", "--moods", "--frost", "--vigil", "--coat"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -876,6 +879,7 @@ func _process(delta: float) -> void:
 		host.step(dt)
 	if breath:
 		breath.step(dt, shown())
+	coat.step(dt)
 	remarks.step(dt)
 	_see_through(real)
 	_pick_up()

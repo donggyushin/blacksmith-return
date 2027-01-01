@@ -51,6 +51,8 @@ var _beams := Node2D.new()
 ## 밤이 된 정도와 아침 안개가 낀 정도 0~1.
 var night := 0.0
 var dawn := 0.0
+## 눈이 내리는 정도 0~1(첫눈 언덕). 사람의 몸에 쌓이는 눈(snowcoat.gd)이 읽습니다.
+var snowfall := 0.0
 ## 절벽 너머로 하늘이 보이는 동안 true(vista.gd 의 north). 구름 그림자와 아침 안개가 땅 위에만 깔리고, 비스듬한 햇살은 들지 않습니다.
 var aloft := false:
 	set(value):

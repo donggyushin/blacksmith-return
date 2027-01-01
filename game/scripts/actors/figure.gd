@@ -21,6 +21,7 @@ const TINT := {"hero": Color.WHITE, "sword": Color(1.0, 0.45, 0.4), "bow": Color
 
 const FLASH := "shader_type canvas_item;
 #include \"res://assets/shaders/sheet.gdshaderinc\"
+#include \"res://assets/shaders/snow.gdshaderinc\"
 uniform float flash = 0.0;
 uniform float lit = 0.0;
 uniform vec3 dye = vec3(-1.0, 1.0, 1.0);
@@ -30,6 +31,8 @@ uniform float gone = 0.0;
 uniform float hoar = 0.0;
 uniform float frost = 0.0;
 uniform vec3 ground = vec3(256.0, 200.0, 170.0);
+uniform float snow = 0.0;
+uniform vec4 splat[6];
 const vec2 BESIDE[12] = vec2[](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0), vec2(2.0, 0.0), vec2(-2.0, 0.0), vec2(0.0, 2.0), vec2(0.0, -2.0), vec2(1.0, 1.0), vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(-1.0, -1.0));
 vec3 to_hsv(vec3 c) { vec4 p = mix(vec4(c.bg, -1.0, 2.0 / 3.0), vec4(c.gb, 0.0, -1.0 / 3.0), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
 	float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-6)), d / (q.x + 1e-6), q.x); }
@@ -46,6 +49,8 @@ void fragment() { COLOR = tint * sheet(TEXTURE, UV, TEXTURE_PIXEL_SIZE);
 	if (frost > 0.0) { vec2 at = floor(UV / TEXTURE_PIXEL_SIZE); float up = ground.y - mod(at.y, ground.x); float edge = fract(sin(floor(at.x * 0.34) * 12.99) * 43758.5);
 		float iced = clamp((frost * ground.z * 1.12 - up + 9.0 * edge) / 9.0, 0.0, 1.0); float grey = smoothstep(0.03, 0.40, dot(sheet(TEXTURE, UV, TEXTURE_PIXEL_SIZE).rgb, vec3(0.30, 0.59, 0.11)));
 		COLOR.rgb = mix(COLOR.rgb, mix(vec3(0.08, 0.14, 0.32), vec3(1.30, 1.55, 1.80), grey) * tint.rgb, floor(iced * 3.0 + 0.5) / 3.0 * (0.66 + 0.24 * frost)); }
+	if (snow > 0.0) { vec4 white = snow_on(TEXTURE, UV, TEXTURE_PIXEL_SIZE, ground, snow, splat, dFdx(UV.x) < 0.0 ? -1.0 : 1.0);
+		COLOR = mix(COLOR, vec4(white.rgb * tint.rgb, tint.a), white.a); }
 	COLOR.rgb = COLOR.rgb * (1.0 + 1.6 * flash) + vec3(0.42, 0.36, 0.28) * flash;
 	float rim = (1.0 - sheet(TEXTURE, UV + vec2(0.0, -3.0) * TEXTURE_PIXEL_SIZE, TEXTURE_PIXEL_SIZE).a) + 0.4 * (1.0 - sheet(TEXTURE, UV + vec2(0.0, -7.0) * TEXTURE_PIXEL_SIZE, TEXTURE_PIXEL_SIZE).a);
 	COLOR.rgb = COLOR.rgb * (1.0 + 0.9 * lit * vec3(1.0, 0.55, 0.3)) + vec3(2.4, 1.1, 0.35) * min(rim, 1.0) * lit;
@@ -91,6 +96,7 @@ var shown := ["", 0, 0]
 
 var _sprite := Sprite2D.new()
 var _frost := 0.0
+var _snow := 0.0
 var _facing := Vector2.DOWN
 var _temp := true
 
@@ -371,6 +377,17 @@ func frost(amount: float) -> void:
 	_measure()
 
 
+## 몸에 쌓인 눈 0~1(world/snowcoat.gd). 머리와 어깨처럼 위를 보는 가장자리에 소복이 얹힙니다. splats 는 눈뭉치에 맞은 자국 [발에서 오른쪽으로, 위로, 반지름, 모양] 이고 여섯까지입니다.
+func snow(amount: float, splats := PackedVector4Array()) -> void:
+	_snow = amount
+	var mat := _sprite.material as ShaderMaterial
+	mat.set_shader_parameter("snow", amount)
+	if amount > 0.0:
+		splats.resize(6)
+		mat.set_shader_parameter("splat", splats)
+		_measure()
+
+
 ## 얼어 올라오는 높이를 재려고, 지금 그린 시트의 칸의 크기와 칸 안에서 발이 놓인 높이를 셰이더에 알립니다.
 func _measure() -> void:
 	var side := _sprite.region_rect.size.y if _sprite.region_enabled else 256.0
@@ -431,7 +448,7 @@ func show_frame(motion: String, frame: int, facing: Vector2) -> void:
 		_sprite.rotation = 0.0
 		_sprite.scale = Vector2.ONE * zoom
 		_sprite.position = Vector2.ZERO
-		if _frost > 0.0:
+		if _frost > 0.0 or _snow > 0.0:
 			_measure()
 	queue_redraw()
 
