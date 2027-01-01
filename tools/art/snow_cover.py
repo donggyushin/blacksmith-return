@@ -118,8 +118,10 @@ def cover(land, image, rows, spots, shade):
     thin = (here > 0.5) & (here < 0.60) & ~wall                    # 눈이 얇은 가장자리로 풀빛이 비칩니다
     image = np.where(thin[..., None], image * np.array([0.965, 0.985, 0.965], np.float32), image)
     lip = snow & (much(7) <= 0.5)                                  # 남쪽 가장자리에는 눈의 두께가 보입니다
-    image = np.where(lip[..., None], LIP, image)
-    under = ~snow & ~wall & (much(-6) > 0.5)                       # 그 밑에 드리운 그늘
+    fine = land.soft[pick, cols] if hasattr(land, "soft") else np.zeros(snow.shape, bool)      # 여기서는 두께를 얇고 옅게 그립니다
+    rim = np.where(fine, np.where(snow & (much(2) <= 0.5), 0.85, np.where(snow & (much(4) <= 0.5), 0.42, 0.0)), lip)[..., None]
+    image = image * (1 - rim) + LIP * rim
+    under = ~snow & ~wall & (np.where(fine, much(-3), much(-6)) > 0.5)      # 그 밑에 드리운 그늘
     image = np.where(under[..., None], image * np.array([0.68, 0.70, 0.86], np.float32), image)
     edge = see.side[rows] & wall & (here > 0.5)                           # 옆에서 몇 점만 보이는 벼랑의 옆면. 검은 선이 되지 않게 눈빛을 섞습니다
     image = np.where(edge[..., None], image * 0.16 + np.array([158, 168, 220], np.float32) * 0.84, image)

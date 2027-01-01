@@ -64,6 +64,15 @@ func turn(to: String, sec := 0.0) -> void:
 	_begin(to, sec)
 
 
+## 걷는 자리를 따라 흐르는 하루(hours)를 이야기가 to 까지 넘깁니다. turn 과 달리 그 뒤로도 걷는 자리를 따라 흐르고, 저장에도 닿은 때로 적힙니다. 자리를 비워 둔 줄은 이것으로만 닿습니다.
+func advance(to: String, sec := 0.0) -> void:
+	var hours: Array = world._data.hours
+	var at := hours.find_custom(func(row: Array) -> bool: return row[0] == to)
+	if at > reached:
+		reached = at
+		_begin(to, sec)
+
+
 func _begin(to: String, sec: float) -> void:
 	_from = _now()
 	_to = HOURS[to]

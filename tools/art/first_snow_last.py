@@ -44,5 +44,5 @@ LAST = [
     {"do": "last shine", "soften": 0, "wait": 0.9, "firm": True},      # 구름이 갈라지고 낮은 햇살이 듭니다. 우듬지부터 환해져 빈터로 내려옵니다
     {"view": [4960, 1560, 0.84, 2.8], "wait": 5.8, "firm": True},      # 온 빈터가 반짝입니다. 모두 이정표를 보는데, 에일라는 모루를 봅니다
 ]
-SCENE = {"id": "tree", "open": True, "after": ["more1", "three"], "start": [4416, 1740], "sides": {"reed": "left", "priest": "left"}, "talk": LAST}
+SCENE = {"id": "tree", "open": True, "after": ["more2", "three"], "start": [4416, 1740], "sides": {"reed": "left", "priest": "left"}, "talk": LAST}
 STATES = [{"hour": ["honey"], "after": "tree"}]

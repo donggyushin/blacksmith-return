@@ -475,8 +475,9 @@ func _show(move: Vector2) -> void:
 		_:
 			if move != Vector2.ZERO:
 				# 방향마다 장 수가 달라, 장이 아니라 한 바퀴에서 온 만큼(0~1)으로 넘깁니다.
-				var gait := figure.gait(facing, LAP, WALK_LAP)
-				_lap = fposmod(_lap + move.length() * Rules.HERO.speed * get_process_delta_time() / gait[1], 1.0)
+				var pace: float = move.length() * Rules.HERO.speed
+				var gait := figure.gait(facing, LAP, WALK_LAP, pace)
+				_lap = fposmod(_lap + pace * get_process_delta_time() / gait[1], 1.0)
 				var count := maxi(figure.row_frames(gait[0], gait[2]), 1)
 				figure.lean = 0.07
 				figure.squeeze = 1.0 + 0.03 * sin(_lap * TAU)

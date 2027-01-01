@@ -858,7 +858,7 @@ func _vigil() -> void:
 	_check("무너졌던 갑옷이 모두 도로 서 있고, 색유리는 꺼져 있고, 낮의 하늘이다 %s" % [field.call()], not world.host.fallen and field.call() == [many, 0, 0.0, world._data.hours[0][0]])
 
 
-## 첫눈 언덕의 첫 눈싸움. 장면과 판이 번갈아 이어지므로, 눈뭉치를 쥔 채로, 판을 하다가, 판 뒤의 장면을 보다가 꺼 봅니다.
+## 첫눈 언덕의 눈싸움들. 장면과 판이 번갈아 이어지므로, 눈뭉치를 쥔 채로, 판을 하다가, 판 뒤의 장면을 보다가, 나무가 눈을 쏟은 뒤에, 해가 기운 뒤에 꺼 봅니다.
 func _snow() -> void:
 	world.hero.owned.assign(["sword", "great"])
 	world.hero.wield("great")
@@ -888,9 +888,23 @@ func _snow() -> void:
 	await _settled_town("more1")
 	await _same("넷이 다시 걷기 시작한 뒤")
 	_check("맵의 곡으로 돌아왔고, 눈은 내리고, 넷이 함께 걷는다 %s %.2f" % [Sound.music_id, world.breeze._snow], Sound.music_id == "midvinter" and world.breeze._snow < 0.0 and walking.call() and world.hero.held == "" and not world.snowfight.on())
+	world.hero.position = _inside("woods")
+	await _cut(func() -> bool: return world.dialog.showing() == "……나무도 던지네.")
+	_check("나무가 눈을 쏟은 뒤에 껐으면 숲길의 처음부터이고, 나무는 도로 눈을 이고 있다 %s" % stage.call()._tree.state, not world.town.did("woods") and stage.call()._tree.state == "full" and world.coat.of(world.town.folk.reed) < 1.0)
+	world.hero.position = _inside("woods")
+	await _settled_town("woods")
+	await _same("숲길을 지난 뒤")
+	_check("숲길의 나무는 눈을 다 쏟은 모습이다 %s" % stage.call()._tree.state, stage.call()._tree.state == "bare" and world.daylight.hour != "slant")
+	world.hero.position = _inside("fold")
+	await _until(func() -> bool: return world.snowfight.on() and world.snowfight.clock > 1.0, 200.0)
+	_check("둘째 판이다 '%s'" % world.snowfight.bout(), world.snowfight.bout() == "two")
+	world.snowfight._finish("draw")
+	await _settled_town("more2")
+	await _same("해가 기운 뒤")
+	_check("이어 해도 해는 기운 채이고, 긴 그림자가 처음부터 누워 있다 %s %.2f %s" % [world.daylight.hour, stage.call()._shade.much, Sound.music_id], world.daylight.hour == "slant" and stage.call()._shade.much == 1.0 and Sound.music_id == "midvinter" and world.town.story().bouts == {"one": "lost", "two": "draw"} and walking.call())
 	world.menu.restart.emit()
 	await _frames(5)
-	_check("멈춤 화면의 처음부터는 눈이 오기 전의 어귀다 %.2f" % world.breeze.snowfall, not world.town.did("first") and not world.town.did("one") and world.breeze.snowfall < 0.02 and walking.call() and world.hero.position.distance_to(Fight._point(world._data.start)) < 5.0)
+	_check("멈춤 화면의 처음부터는 눈이 오기 전의 어귀이고, 해도 도로 높다 %.2f" % world.breeze.snowfall, world.daylight.hour == "white" and stage.call()._tree.state == "full" and not world.town.did("first") and not world.town.did("one") and world.breeze.snowfall < 0.02 and walking.call() and world.hero.position.distance_to(Fight._point(world._data.start)) < 5.0)
 
 
 func _laid() -> Array:

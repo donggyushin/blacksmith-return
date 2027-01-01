@@ -31,7 +31,7 @@ from loose_sheets import OUT, ROWS
 ART = Path.home() / "Documents/blacksmith-return-art/round-2026-12-29-north/pixellab"
 PROPS = OUT.parent / "props"
 SHIFT = json.loads((ART / "src5/shift.json").read_text())      # 동작: [너비, 높이, 가로, 세로]. 받은 장의 자리 = 칸의 자리 + 옮긴 만큼
-LATE = {way: spot for src in ("src6", "src7") for way, spot in json.loads((ART / src / "shift.json").read_text()).items()}      # 장면을 쓰면서 나중에 뽑은 것. 인물_동작_방향마다 따로입니다
+LATE = {way: spot for src in ("src6", "src7", "src8") for way, spot in json.loads((ART / src / "shift.json").read_text()).items()}      # 장면을 쓰면서 나중에 뽑은 것. 인물_동작_방향마다 따로입니다
 CELL = {"pack": 256, "throw": 256, "heave": 288}      # 머리 위로 든 눈뭉치가 잘리지 않게 heave 만 큽니다. figure.gd 의 CELLS 와 같아야 합니다
 FLOP = 320      # 누우면 옆으로 길어서 더 큽니다
 HOIST = [(0, 74), (2, 92), (3, 92), (3, 114), (4, 114), (3, 138), (4, 138)]      # hoist 의 장마다 [heave 의 칸, 눈뭉치의 지름]
@@ -67,6 +67,7 @@ HIDDEN = {
 NAMES = {"hero": "hero_bare", "reed": "reed", "elf": "elf"}
 FALLEN = {"hero": {"E": "E", "W": "W"}, "reed": {"E": "E"}, "elf": {"E": "E"}, "priest": {"E": "E"}}      # 뽑은 쪽. 주인공은 장갑이 오른손에만 있어 두 쪽을 따로 뽑았고, 나머지는 동쪽을 뒤집습니다
 ONCE = {"reed/whistle": ("SE", range(1, 9)), "priest/snowface": ("S", range(13)), "elf/cheek": ("S", range(13))}      # 한 방향만 뽑은 것: 방향과 쓸 장. 시치미 떼는 휘파람, 얼굴에 붙은 눈을 닦기, 앉아서 뺨의 눈을 만져 보기
+AMBLE = {"hero_bare/amble": [*range(11, 18), *range(7, 11)], "reed/amble": [16, 17, 18, *range(3, 16)]}      # 서쪽으로 느긋하게 걷기(숲길). 두 걸음이 한 바퀴이고, 선 모습에서 이어지게 두 발이 모인 장부터입니다. 여덟 줄 가운데 서쪽 줄만 채웁니다
 BALLS = [("snowball", [WIDE["throw"]], 28), ("snowball_big", [WIDE["heave"]], 80), ("snowball_huge", sorted({wide for _, wide in HOIST[1:]}), 144)]      # 날아가며 구르는 여덟 장 [이름, 줄마다의 지름, 칸]
 SIDE = {"S": "E", "SE": "E", "E": "E", "NE": "E", "N": "W", "NW": "W", "W": "W", "SW": "W"}
 LIT, MID, LOW, RIM = (251, 251, 255), (223, 233, 250), (172, 193, 228), (122, 146, 198)      # 몸에 쌓이는 눈(snow.gdshaderinc)과 같은 빛깔
@@ -342,6 +343,12 @@ def late(asked):
             made.append(Image.new("RGBA", (256 * len(ones), 256)))
             for i, one in enumerate(ones):
                 made[-1].paste(plain(who, act, way, one, 256), (i * 256, 0))
+            made[-1].save(OUT / f"{name}.png", optimize=True)
+    for name, ones in AMBLE.items():
+        if not asked or name in asked:
+            made.append(Image.new("RGBA", (256 * len(ones), 256 * len(ROWS))))
+            for i, one in enumerate(ones):
+                made[-1].paste(plain(*name.split("/"), "W", one, 256), (i * 256, ROWS.index("W") * 256))
             made[-1].save(OUT / f"{name}.png", optimize=True)
     for who, way in (("hero", "E"), ("elf", "W")):
         if not asked or f"{who}/hoist" in asked:
