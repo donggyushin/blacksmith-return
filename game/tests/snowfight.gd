@@ -4,9 +4,10 @@ extends Node
 ##   ./game/tests/godot.sh --headless --path game --fixed-fps 60 -- --map=<맵> --both --snow=one --snowfight
 ##   --part=rules    진짜 키를 눌러 규칙을 하나씩 봅니다(톡 던지기, 크게 뭉치기, 구르기, 눈 푸기, 눈사람, 털어 주기, 이기고 지기, 장면에서 이어 하기, 맨손으로 열고 닫기).
 ##   --part=woods    둘째 판에만 있는 것을 봅니다(돌담, 눈을 쏟는 나무, E 로 부르는 토비의 벽, 리드의 속임수, W 의 "반칙!").
+##   --part=last     마지막 판에만 있는 것을 봅니다(부서지지 않는 높은 눈더미, 어떻게 싸워도 모루와 에일라만 남는 끝. --case=brow 는 그 끝만).
 ##   --part=looks    네 사람을 나란히 세워 파묻힌 모습과 넘어진 모습을 찍습니다.
-##                   셋 다 --shots=<폴더> --every=0.07 을 더하면 줄곧 찍고, 본 것마다 그때의 사진 번호를 적습니다.
-##   --part=measure --tries=20 --slip=0.35    봇으로 여러 판을 해서 이긴 몫, 걸린 시간, 맞힌 것 가운데 멈춰 있던 사람의 몫, 공중에서 부딪힌 수를 잽니다. slip 은 피하지 못하는 몫(0 은 다 읽고 피하는 사람)입니다.
+##                   넷 다 --shots=<폴더> --every=0.07 을 더하면 줄곧 찍고, 본 것마다 그때의 사진 번호를 적습니다.
+##   --part=measure --tries=20 --slip=0.35    봇으로 여러 판을 해서 이긴 몫, 걸린 시간, 맞힌 것 가운데 멈춰 있던 사람의 몫, 공중에서 부딪힌 수를 잽니다. slip 은 피하지 못하는 몫(0 은 다 읽고 피하는 사람)입니다. 마지막 판은 어떤 일로 끝났는지도 셉니다.
 ##   --bout=two 는 그 판으로 합니다(재기와 찍기. 적지 않으면 one). --alone 은 E 로 토비를 부르지 않습니다.
 ##   --scene 은 이야기에서 이어지는 자리(team-leader 의 대본 3의 끝)에서 시작합니다.
 ##   --set=reed.wind=0.32,elf.rest=0.1:0.4     파일을 고치지 않고 SNOW_FOLK 의 값을 바꿔 잽니다(여러 수는 : 로 나눕니다). --brief 는 한 줄로만 적습니다.
@@ -28,6 +29,7 @@ var _cards := false            # 눈싸움의 안내를 처음 하는 사람처�
 var _scene := false
 var _which := "one"
 var _alone := false
+var _case := ""
 var _foul := INF
 var _tell := false
 var _shots := ""
@@ -71,6 +73,8 @@ func _ready() -> void:
 			_which = value
 		elif arg == "--alone":
 			_alone = true
+		elif arg.begins_with("--case="):
+			_case = value
 		elif arg.begins_with("--foul="):
 			_foul = float(value)
 		elif arg == "--tell":
@@ -602,9 +606,115 @@ func _part_last() -> void:
 	var bot: Variant = world._bot
 	world._bot = null
 	_fight.close()
-	await _last_drift()
+	if _case in ["", "drift"]:
+		await _last_drift()
+	await _last_ends()
 	_fight.close()
 	world._bot = bot
+
+
+## 마지막 판의 끝들. 어떻게 끝나든 리드와 토비만 눈사람이어야 합니다.
+func _last_ends() -> void:
+	var bury := func(id: String) -> void:      # 이미 눈사람이 된 것으로 합니다
+		for i in 6:
+			_kid(id).safe = 0.0
+			_hit(_kid(id), false)
+	var near_full := func(id: String) -> void: _kid(id).snow = Rules.SNOW.full - 1
+	var mash := func(t: float) -> void:      # 1초에 여섯 번 누르는 사람
+		if _fight.on():
+			_key(KEY_Q, _fight.hero.state == "frozen" and fmod(t, 0.166) < 0.08)
+	await _last_end("saved", "토비가 모루 대신 맞는다", ["save priest"], func() -> void:
+		bury.call("reed")
+		near_full.call("hero")
+		_throw(_kid("elf"), _fight.hero))
+	await _last_end("close", "코앞에서 던져도 토비가 먼저 닿는다", ["save priest"], func() -> void:
+		bury.call("reed")
+		near_full.call("hero")
+		_at(_kid("elf"), _fight.hero.who.position + Vector2(120, 10))
+		_throw(_kid("elf"), _fight.hero))
+	await _last_end("lob", "높이 띄운 것도 토비가 대신 맞는다", ["save priest"], func() -> void:
+		bury.call("reed")
+		near_full.call("hero")
+		_kid("elf").throw_at(_fight.hero.who.position, false, true))
+	var spot := [Vector2.ZERO]      # 막아서려던 자리
+	var mate: Node2D = world.party.mate_of("priest")
+	await _last_end("crossed", "뛰어드는 토비는 다른 눈뭉치에 맞지 않고, 막아선 자리에서 눈사람이 된다", ["save priest"], func() -> void:
+		bury.call("reed")
+		near_full.call("hero")
+		_throw(_kid("elf"), _fight.hero), func(_t: float) -> void:
+			if _fight.on() and _fight.last.flies(_kid("priest")):
+				spot[0] = _fight.last._to
+				if _fight.balls.size() < 3:
+					_fight.launch(_kid("elf"), mate.position + Vector2(20, 0), mate.position - Vector2(300, 0), false, false, mate.position))
+	if _case in ["", "crossed"]:
+		_check("  공중에서 굳지 않았다(막아선 자리에서 %.0fpx)" % mate.position.distance_to(spot[0]), mate.position.distance_to(spot[0]) < 12.0)
+	await _last_end("reed", "리드가 에일라 대신 맞는다", ["save reed"], func() -> void:
+		bury.call("priest")
+		near_full.call("elf")
+		_throw(_fight.hero, _kid("elf")))
+	await _last_end("brow", "눈썹을 그리러 온 리드가 모루가 터뜨린 눈을 뒤집어쓴다", ["brow reed"], func() -> void:
+		bury.call("priest")
+		bury.call("hero"), mash)
+	await _last_end("idle", "누르지 않아도 모루의 눈은 터진다", ["brow reed"], func() -> void:
+		bury.call("priest")
+		bury.call("hero"))
+	await _last_end("cheer", "만세를 부르던 토비가 에일라가 터뜨린 눈을 뒤집어쓴다", ["cheer priest"], func() -> void:
+		bury.call("reed")
+		bury.call("elf"))
+	await _last_end("charge", "시간이 다 되면 둘이 서로 달려들어 부딪힌다", ["charge"], func() -> void:
+		_fight.clock = _fight.rule("last"))
+	await _last_end("lone", "토비가 눈사람이면 리드는 모루에게 달려들다 제 것에 깔린다", ["charge"], func() -> void:
+		bury.call("priest")
+		_fight.clock = _fight.rule("last"))
+	await _last_end("shot", "달려드는 리드를 모루가 맞힌다", ["charge"], func() -> void:
+		bury.call("priest")
+		_fight.clock = _fight.rule("last"), func(t: float) -> void:
+			if t > 1.6 and _fight.on() and _fight.balls.is_empty() and not _fight.over():
+				_throw(_fight.hero, _kid("reed")))
+	await _last_end("elf", "리드가 눈사람이면 토비는 에일라에게 달려들다 맞는다", ["charge"], func() -> void:
+		bury.call("reed")
+		_fight.clock = _fight.rule("last"))
+
+
+## 끝 하나를 봅니다. lay 가 판을 차리고, each 는 한 장마다 불립니다. 벌어진 일의 차례가 wanted 와 같고, 모루와 에일라는 멀쩡하고,
+## 리드와 토비의 눈덩이는 끝난 순간부터 melt() 를 부를 때까지 한 장도 비지 않아야 합니다. 에일라는 모루의 곁으로 한순간에 옮겨 가지 않아야 합니다.
+func _last_end(id: String, what: String, wanted: Array, lay: Callable, each := Callable()) -> void:
+	if _case not in ["", id]:
+		return
+	_still_open("three")
+	await _frames(2)
+	lay.call()
+	var men: Array = [_kid("reed"), _kid("priest")]
+	var rest: Array = [_fight.hero, _kid("elf")]
+	var got := [""]
+	_fight.ended.connect(func(end: String) -> void: got[0] = end, CONNECT_ONE_SHOT)
+	var buried := func() -> bool: return men.all(func(kid: SnowKid) -> bool: return is_instance_valid(kid._lump) and kid._lump.visible and kid.who.get("staged") == "idle" and world.coat.of(kid.who) > 0.99)
+	var bare := 0
+	var t := 0.0
+	var sec := 0.0
+	while got[0] == "" and t < 30.0:
+		if each.is_valid():
+			each.call(t)
+		await get_tree().process_frame
+		t += 1.0 / 60.0
+		if _fight.on() and _fight.over():
+			bare += int(not buried.call())
+		else:
+			sec = t
+	_key(KEY_Q, false)
+	var standing: bool = rest.all(func(kid: SnowKid) -> bool: return kid.snow < Rules.SNOW.full)
+	var story: Array = _fight.tally.story
+	_check("%s: %s, %.1f초, 비긴다" % [what, story, sec], got[0] == "draw" and story == wanted and standing)
+	var elf: Vector2 = world.party.mate_of("elf").position
+	for i in 30:
+		bare += int(not buried.call())
+		if i == 10:
+			_check("  에일라는 다음 장면이 이어받을 때까지 그 자리에 있다(%.0fpx)" % world.party.mate_of("elf").position.distance_to(elf), world.party.mate_of("elf").position.distance_to(elf) < 2.0)
+		await get_tree().process_frame
+	_fight.melt()
+	await _frames(2)
+	var clean: bool = men.all(func(kid: SnowKid) -> bool: return not is_instance_valid(kid._lump) and kid.who.get("staged") == "")
+	_check("  눈덩이는 melt() 를 부를 때까지 그대로다(비어 보인 장 %d)" % bare, bare == 0 and clean)
 
 
 ## 높은 눈더미: 아무리 맞아도 부서지지 않고, 높이 띄운 것도 막고, 뒤에 선 사람이 비칩니다.
@@ -792,9 +902,18 @@ func _part_measure() -> void:
 	var total := {"sec": 0.0, "clash": 0, "blocked": 0, "walled": 0, "dumped": 0, "buried": 0}
 	var fates := {"at": 0, "hit": 0, "clash": 0, "bank": 0, "miss": 0, "still": 0}
 	var folk := {}
+	var ends := {}                     # 마지막 판: 마지막에 벌어진 일 → 판 수
+	var secs: Array[float] = []
+	var saves := 0
 	for i in _tries:
 		var end: String = ""
 		end = await _bout(_seed + i)
+		secs.append(_fight.tally.sec)
+		if _fight.tally.has("story"):
+			var story: Array = _fight.tally.story
+			saves += story.slice(0, -1).filter(func(one: String) -> bool: return one.begins_with("save")).size()
+			var last_one: String = "틀린 끝 " + end if end != "draw" else story.back() if not story.is_empty() else "그냥 싸우다가"
+			ends[last_one] = ends.get(last_one, 0) + 1
 		var kids := _last_kids
 		wins += int(end == "won")
 		losses += int(end == "lost")
@@ -807,7 +926,13 @@ func _part_measure() -> void:
 			for key: String in row:
 				row[key] += kid.tally[key]
 		if _trace:
-			print("  판 %d: %s %.0f초, 공중 %d, 둔덕 %d, 모루가 맞은 눈 %d" % [_seed + i, end, _fight.tally.sec, _fight.tally.clash, _fight.tally.blocked, (kids[0] as SnowKid).tally.taken])
+			print("  판 %d: %s %.0f초, 공중 %d, 둔덕 %d, 모루가 맞은 눈 %d %s" % [_seed + i, end, _fight.tally.sec, _fight.tally.clash, _fight.tally.blocked, (kids[0] as SnowKid).tally.taken, _fight.tally.get("story", "")])
+	if not ends.is_empty():
+		secs.sort()
+		var rows := ends.keys().map(func(key: String) -> String: return "%s %d%%" % [key, roundi(100.0 * ends[key] / _tries)])
+		rows.sort()
+		_failed += int(rows.any(func(row: String) -> bool: return row.begins_with("틀린 끝")))      # 마지막 판은 늘 비깁니다
+		print("줄임 slip %.2f: %.0f초(%.0f~%.0f, 가운데 %.0f), 끝 {%s}, 끝내기 앞에 대신 맞음 %.1f" % [_slip, total.sec / _tries, secs[0], secs[-1], secs[secs.size() / 2], ", ".join(rows), float(saves) / _tries])
 	if _brief:
 		var me: Dictionary = folk.hero
 		print("줄임 slip %.2f: 이김 %3d%%(짐 %d%%), %2.0f초, 모루가 맞은 눈 %.1f(눈사람 %.1f), 토비 %.1f(%.1f), 리드 %.1f(%.1f), 에일라 %.1f(%.1f), 공중 %.1f, 모루가 맞힘 %d%%, 모루를 겨눈 것 %.0f, 벽에 막힘 %.1f, 쏟아진 나무 %.1f(파묻힌 사람 %.1f)" % [_slip, 100 * wins / _tries, 100 * losses / _tries, total.sec / _tries, float(me.taken) / _tries, float(me.frozen) / _tries, float(folk.priest.taken) / _tries, float(folk.priest.frozen) / _tries, float(folk.reed.taken) / _tries, float(folk.reed.frozen) / _tries, float(folk.elf.taken) / _tries, float(folk.elf.frozen) / _tries, float(total.clash) / _tries, 100 * me.hit / maxi(me.thrown, 1), float(fates.at) / _tries, float(total.walled) / _tries, float(total.dumped) / _tries, float(total.buried) / _tries])

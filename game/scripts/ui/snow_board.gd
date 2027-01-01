@@ -36,7 +36,8 @@ func paint(face: Control, hud: Hud, fight: Snowfight, dt: float) -> void:
 
 	if fight.over():
 		var x := clampf(fight.since_end() / 0.22, 0.0, 1.0)
-		hud.banner({"won": "이겼습니다!", "lost": "졌습니다!", "draw": "비겼습니다!"}[fight.result()], 168.0 - 22.0 * (1.0 - x), 46, Color(Hud.INK, x))
+		if fight.last == null or fight.asks_again():      # 마지막 판은 마주 선 둘의 장면으로 그대로 이어집니다
+			hud.banner({"won": "이겼습니다!", "lost": "졌습니다!", "draw": "비겼습니다!"}[fight.result()], 168.0 - 22.0 * (1.0 - x), 46, Color(Hud.INK, x))
 		if fight.asks_again():
 			hud.banner("Q 를 누르시면 한 판 더 합니다", 212.0, 21, Color(Hud.INK, 0.9))
 

@@ -883,6 +883,8 @@ func _process(delta: float) -> void:
 			passage.step([] if ferry.shut() else _data.get("exits", []).filter(town.holds) if town.on() else _data.get("exits", []))
 	if hearth and hearth.frozen():
 		pass
+	elif snowfight and snowfight.settling():
+		pass
 	elif party.on():
 		for mate in party.mates:
 			mate.step(dt)
@@ -1201,8 +1203,10 @@ func _look_around(dt: float) -> void:
 			if Rect2(row[0], row[1], row[2], row[3]).has_point(hero.position):
 				want = Vector3(row[4], row[5], row[6])
 				break
-	if hearth and hearth.busy() or snowfight and snowfight.on():      # 화로와 들어오는 갑옷이, 눈싸움에서는 넷이 모두 함께 보이게 물러납니다
+	if hearth and hearth.busy():      # 화로와 들어오는 갑옷이 함께 보이게 물러납니다
 		want.z = FARTHEST / _roam
+	if snowfight and snowfight.on():      # 넷이 모두 보이게 물러나고, 마지막 판의 우스개에는 다가갑니다
+		want.z = FARTHEST / _roam * snowfight.closer()
 	_gaze = _gaze.lerp(want, 1.0 - exp(-GAZE * dt))
 
 
@@ -1217,6 +1221,8 @@ func _follow(dt: float) -> void:
 		look = hearth.view(look)
 	if snowfight and snowfight.on():
 		look = snowfight.view(look)
+	elif snowfight and snowfight.settling():
+		look = _camera.position
 	if ending.look != Vector2.ZERO:
 		look = ending.look
 		quick = 2.6
