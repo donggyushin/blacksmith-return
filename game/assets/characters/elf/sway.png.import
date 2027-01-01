@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://bcm8h0g6wh626"
+path="res://.godot/imported/sway.png-7294d9338be286e085378fc179d32c23.res"
+
+[deps]
+
+source_file="res://assets/characters/elf/sway.png"
+dest_files=["res://.godot/imported/sway.png-7294d9338be286e085378fc179d32c23.res"]
+
+[params]
+

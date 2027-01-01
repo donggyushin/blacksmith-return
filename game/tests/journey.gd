@@ -232,6 +232,9 @@ func _go_east() -> void:
 			_take_over()
 			_check("아침에 껐다 켜면 그 아침이 다시 열린다 '%s'" % world.ferry.camp.part, world.ferry.camp.part == "morning" and world.hero.hp == Rules.HERO.hp)
 			continue
+		if part == "farewell" and not await _nights._drink():      # 밤이 열리면 더운물부터 나눠 마십니다. 다 마신 것도 저장되어, 아래에서 껐다 켜도 다시 나오지 않습니다
+			_over = true
+			return
 		if not await _nights._free("%s 다음에 움직일 수 있다" % part):
 			_over = true
 			return

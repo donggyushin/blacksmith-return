@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://ii23sylrdrts"
+path="res://.godot/imported/cover.png-ce41c69787c9ca86a6f423c189f65f2c.res"
+
+[deps]
+
+source_file="res://assets/characters/reed/cover.png"
+dest_files=["res://.godot/imported/cover.png-ce41c69787c9ca86a6f423c189f65f2c.res"]
+
+[params]
+

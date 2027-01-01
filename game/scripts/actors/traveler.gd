@@ -9,16 +9,18 @@ const RUN := 380.0
 const HEAVY := 0.76       # 걷는 그림뿐인 거구는 이만큼 느리게 갑니다
 const TRUDGE := 150.0     # 걷는 그림 한 바퀴에 가는 거리(리드의 키일 때)
 const LAPS := {"orc_axe": 163.0, "orc_club": 132.0}      # 달리는 그림 한 바퀴에 가는 거리(리드의 키일 때). 디딘 발이 미끄러지지 않게 그림에서 잰 값이고, 적지 않으면 LAP 입니다
-const PACES := {"orc_axe": 106.0, "orc_club": 95.0, "orc_boss": 106.0, "priest": 108.0, "elf": 100.0, "porter": 96.0, "porter_pot": 96.0}      # 걷는 그림도 같은 방법으로 잰 값입니다. 적지 않으면 TRUDGE 입니다
+const PACES := {"orc_axe": 106.0, "orc_club": 95.0, "orc_boss": 106.0, "priest": 108.0, "elf": 100.0, "porter": 96.0, "porter_pot": 96.0, "elf_umbrella": 100.0}      # 걷는 그림도 같은 방법으로 잰 값입니다. 적지 않으면 TRUDGE 입니다
 const SLOW := 200.0       # 이보다 느리게 가라고 하면, 달리는 그림이 있어도 걷는 그림으로 갑니다
 const BOUNCE := 9.0
 const LEAP := 0.42        # 한 번 뛰는 시간
 const REED := 166.0       # 리드의 키. 보폭은 키에 맞춰 늘고 줍니다
 const RATE := {"roar": 10.0, "thump": 10.0, "panic": 10.0, "slam": 9.0, "salute": 9.0, "wave": 11.0, "sit": 5.5, "bang": 10.0, "bow": 9.0, "give": 9.0, "clasp": 9.0, "stop": 7.0, "carve": 8.0, "brush": 9.0, "work": 10.0, "swing": 6.0, "offer": 9.0, "play": 9.0, "stretch": 9.0, "stir": 9.0, "gulp": 9.0, "eat": 6.5, "down": 11.0, "rise": 10.0,
-	"flint": 9.0, "chop": 15.0, "stew": 7.0, "loud": 8.0, "grace": 9.0, "spring": 10.0, "cart": 7.0, "high": 9.0, "slurp": 8.0, "settle": 7.0, "sink": 7.0, "paper": 9.0, "prone": 13.0, "cheer": 10.0, "letter": 8.0, "pray": 9.0, "wipe": 9.0, "whistle": 7.0, "pack": 12.0, "cheek": 8.0, "laugh": 9.0}      # 1초에 넘기는 장. 적지 않은 동작은 숨쉬기와 같습니다
-const TOP := {"sit": 0.6, "wave": 1.2, "stir": 0.6, "hug": 0.6, "gulp": 0.6, "empty": 0.6, "eat": 0.6, "sit_feed": 0.6, "sit_take": 0.6, "down": 0.55, "prone": 0.4, "letter": 0.6, "pray": 0.6, "wipe": 0.6, "cheek": 0.6, "flop": 0.35}      # 선 키의 이만큼까지 차지하는 동작. 말풍선과 이름표가 그 위에 뜹니다
+	"flint": 9.0, "chop": 15.0, "stew": 7.0, "loud": 8.0, "grace": 9.0, "spring": 10.0, "cart": 7.0, "high": 9.0, "slurp": 8.0, "settle": 7.0, "sink": 7.0, "paper": 9.0, "prone": 13.0, "cheer": 10.0, "letter": 8.0, "pray": 9.0, "wipe": 9.0, "whistle": 7.0, "pack": 12.0, "cheek": 8.0, "laugh": 9.0,
+	"gift": 8.0, "accept": 8.0, "take": 8.0, "keep": 8.0, "let": 8.0, "parasol": 8.0, "sway": 6.0, "bonk": 12.0, "sob": 8.0, "note": 6.0, "cover": 8.0, "ears": 7.0, "peek": 6.0}      # 1초에 넘기는 장. 적지 않은 동작은 숨쉬기와 같습니다
+const TOP := {"sit": 0.6, "wave": 1.2, "stir": 0.6, "hug": 0.6, "gulp": 0.6, "empty": 0.6, "eat": 0.6, "sit_feed": 0.6, "sit_take": 0.6, "down": 0.55, "prone": 0.4, "letter": 0.6, "pray": 0.6, "wipe": 0.6, "cheek": 0.6, "flop": 0.35, "note": 0.6, "cover": 0.6, "ears": 0.6, "peek": 0.45, "bed": 0.3}      # 선 키의 이만큼까지 차지하는 동작. 말풍선과 이름표가 그 위에 뜹니다
 const LOOP := {"panic": 3, "slam": 8, "salute": 5, "wave": 2, "bow": 8, "give": 12, "clasp": 8, "stop": 8, "brush": 16, "offer": 7, "stretch": 16, "gulp": 99, "down": 99, "rise": 99,
-	"grace": 99, "spring": 99, "cart": 99, "high": 99, "slurp": 99, "settle": 99, "sink": 99, "paper": 99, "prone": 99, "cheer": 2, "letter": 99, "pray": 99, "wipe": 99, "whistle": 2, "pack": 4, "cheek": 99, "laugh": 2}      # 한 번 다 보인 뒤 되풀이할 첫 장. 적지 않으면 처음부터이고, 99 는 마지막 장에 멈춥니다
+	"grace": 99, "spring": 99, "cart": 99, "high": 99, "slurp": 99, "settle": 99, "sink": 99, "paper": 99, "prone": 99, "cheer": 2, "letter": 99, "pray": 99, "wipe": 99, "whistle": 2, "pack": 4, "cheek": 99, "laugh": 2,
+	"gift": 99, "accept": 99, "take": 99, "keep": 99, "let": 99, "parasol": 99, "bonk": 99, "sob": 3, "cover": 99, "ears": 99, "peek": 99}      # 한 번 다 보인 뒤 되풀이할 첫 장. 적지 않으면 처음부터이고, 99 는 마지막 장에 멈춥니다
 const CALM_ACTS := ["idle", "sit"]      # 숨만 쉬는 동작. 여럿이 한 박자로 숨 쉬지 않게, 시작한 때가 아니라 저마다의 나이로 셉니다
 
 static var _faces := {}

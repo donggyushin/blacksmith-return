@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://iqhedi3u4knk"
+path="res://.godot/imported/keep.png-628aabd7216ca874cdbc7d944bbfe519.res"
+
+[deps]
+
+source_file="res://assets/characters/hero_bare/keep.png"
+dest_files=["res://.godot/imported/keep.png-628aabd7216ca874cdbc7d944bbfe519.res"]
+
+[params]
+

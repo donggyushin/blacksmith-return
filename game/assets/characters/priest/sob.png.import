@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://dtiseg8htmxa6"
+path="res://.godot/imported/sob.png-f6f23f3eeee6bc4bbb1738a9b666e31d.res"
+
+[deps]
+
+source_file="res://assets/characters/priest/sob.png"
+dest_files=["res://.godot/imported/sob.png-f6f23f3eeee6bc4bbb1738a9b666e31d.res"]
+
+[params]
+

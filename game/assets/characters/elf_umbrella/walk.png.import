@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://c62lmk3ehhavg"
+path="res://.godot/imported/walk.png-983ca36e9ddc51a70f6028d0ad160173.res"
+
+[deps]
+
+source_file="res://assets/characters/elf_umbrella/walk.png"
+dest_files=["res://.godot/imported/walk.png-983ca36e9ddc51a70f6028d0ad160173.res"]
+
+[params]
+

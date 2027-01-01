@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://by6uhvx0muxbt"
+path="res://.godot/imported/note.png-cc234d9d74d11309f2f3b045cd35188e.res"
+
+[deps]
+
+source_file="res://assets/characters/priest/note.png"
+dest_files=["res://.godot/imported/note.png-cc234d9d74d11309f2f3b045cd35188e.res"]
+
+[params]
+
