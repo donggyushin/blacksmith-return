@@ -2,6 +2,8 @@
 
     uv run --no-project --with pillow --with numpy --with scipy python -I tools/art/snow_toby.py [--look <그림>]
 
+토비를 부르는 E 칸의 그림(ui/icon_pack)도 여기서 만듭니다. 뒤에서 본 토비의 등짐을 그대로 오려 줄인 것입니다. --icon 을 붙이면 이것만 만듭니다.
+
 장의 짜임은 다른 세 사람의 throw 와 같습니다(snow_sheets.py): 0~1 젖힘, 2 놓기 바로 앞, 3 손을 떠남, 4~7 다시 섬. 공이 떠나는 자리는 hand.json 에 적습니다.
 넣은 뒤에는 --import, pack_sheets.py, --import 의 차례로 돌립니다.
 """
@@ -13,6 +15,7 @@ from PIL import Image
 from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).parent))
+from kit_icons import shrink
 from loose_sheets import OUT, ROWS
 from snow_sheets import ball, note_hand
 
@@ -24,7 +27,26 @@ AT = {
 }
 
 
+# 뒤에서 본 토비(priest/idle 의 N 첫 장)에서 등짐의 자리 [왼, 위, 오른, 아래]: 둘둘 만 이불, 상자, 양옆의 주머니
+PACK = [(95, 72, 162, 94), (106, 88, 152, 144), (93, 113, 108, 139), (150, 113, 167, 139)]
+
+
+def icon():
+    row = ROWS.index("N") * CELL
+    body = Image.open(OUT / "priest/idle.png").convert("RGBA").crop((0, row, CELL, row + CELL))
+    made = Image.new("RGBA", (CELL, CELL))
+    for box in PACK:
+        made.paste(body.crop(box), box[:2])
+    made = shrink(made, 34)
+    made.save(OUT.parent / "ui/icon_pack.png", optimize=True)
+    print("icon_pack", made.size)
+
+
 def main():
+    if "--look" not in sys.argv:
+        icon()
+    if "--icon" in sys.argv:
+        return
     sheet = Image.open(OUT / "priest/toss.png").convert("RGBA")
     made = ball(WIDE)
     hand = {}

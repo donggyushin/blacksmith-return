@@ -111,6 +111,8 @@ one "불 지키기의 대장(내려찍기, 쓸기, 깃발, 입김)을 모두 읽
 one "벽 바깥으로 밀려난 갑옷이 모서리에 걸리지 않고 돌아온다" "VIGIL OK" 60000 --fixed-fps 120 -- --map=frost_field --both --fight=1 --vigil --part=stray & pids+=($!)
 one "눈싸움의 규칙(진짜 키로)" "SNOWFIGHT OK" 9000 -- --map=first_snow --both --snow=one --snowfight --part=rules & pids+=($!)
 one "눈싸움의 첫 판을 하는 봇" "SNOWFIGHT OK" 60000 -- --map=first_snow --both --snow=one --snowfight --part=measure --tries=4 --slip=0 & pids+=($!)
+one "눈싸움의 둘째 판에만 있는 것(돌담, 나무, 벽, 곰, 반칙)" "SNOWFIGHT OK" 9000 -- --map=first_snow --both --snow=two --snowfight --part=woods & pids+=($!)
+one "눈싸움의 둘째 판을 하는 봇" "SNOWFIGHT OK" 60000 -- --map=first_snow --both --snow=two --snowfight --part=measure --bout=two --tries=4 --slip=0.35 & pids+=($!)
 one "넷이 함께 싸우는 봇(칼)" "ALLIES OK" 60000 -- --map=den --allies --party --spot=1300,1150 --part=bot --tries=2 --slip=0 & pids+=($!)
 one "리드와 토비, 셋이서 싸우는 봇(대검)" "ALLIES OK" 60000 -- --map=den --allies --party=reed,priest --spot=1300,1150 --part=bot --arm=great --tries=2 --slip=0 & pids+=($!)
 one "숲에 흐르는 안개" "FOG OK" 9000 -- --map=den --fog --mist=1 --party --spot=1300,1150 & pids+=($!)
