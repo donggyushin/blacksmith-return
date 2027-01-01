@@ -3,6 +3,8 @@
 # 창을 뒤에 띄워 놓고 돌리며, 다 재는 데 17분쯤 걸립니다. 다른 시험이 함께 돌면 값이 크게 흔들리니 조용할 때 잽니다. SIZE=1280x720 OVER=30 READ=1 을 앞에 적어 바꿉니다.
 # 읽는 법은 hitch.gd 의 첫머리에 있습니다. 시험이 끝까지 가지 못한 맵은 "끝까지 가지 못함"이라고 적습니다.
 cd "$(dirname "$0")/../.." || exit 2
+# Mac 의 화면이 꺼져 있으면 한 장이 더 짧게 나옵니다. 앞서 잰 값과 견주려면 같은 상태에서 잽니다.
+pmset -g assertions 2>/dev/null | grep -q "while display is on" && echo "화면: 켜져 있음" || echo "화면: 꺼져 있거나 알 수 없음"
 out=$(mktemp) || exit 2
 trap 'rm "$out"' EXIT
 for map in ${@:-village inn village_day kiln village_night inn_morning village_morning flower_pass red_forest first_snow}; do

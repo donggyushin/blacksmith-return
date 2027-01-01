@@ -119,7 +119,7 @@ func stop_loop(sec := 0.0, lane := "") -> void:
 
 const MUSIC := "res://assets/music/%s.ogg"
 const QUIET := -9.0          # 가방이나 멈춤 화면을 연 동안 음악을 낮추는 정도(dB)
-const LATELY := 3            # 요즈음 튼 곡을 몇 개까지 들고 있을지
+const LATELY := 4            # 요즈음 틀었거나 곧 틀 곡을 몇 개까지 들고 있을지
 
 ## 지금 흐르는 배경음악의 이름. 없으면 "".
 var music_id := ""
@@ -150,9 +150,7 @@ func music(id: String, volume_db := 0.0, back := 0.0, sec := 2.5, from := 0.0) -
 		stream = AudioStreamMP3.load_from_file(id)
 	else:
 		var file: AudioStream = load(MUSIC % id)
-		_lately.erase(file)
-		_lately.push_front(file)
-		_lately.resize(mini(_lately.size(), LATELY))
+		_hold(file)
 		stream = file.duplicate()
 	stream.set("loop", true)
 	stream.set("loop_offset", back)
@@ -162,6 +160,28 @@ func music(id: String, volume_db := 0.0, back := 0.0, sec := 2.5, from := 0.0) -
 	add_child(_music)
 	_music.play(from)
 	_music.create_tween().tween_method(_fade_in.bind(_music), 0.0, 1.0, sec)
+
+
+## 곧 틀 곡을 뒤에서 읽어 둡니다. 그러면 music 이 그 순간에 파일을 읽지 않습니다. 다 됐으면 true 이고, 그때까지 매 프레임 부릅니다.
+func prepare(id: String) -> bool:
+	var path := MUSIC % id
+	match ResourceLoader.load_threaded_get_status(path):
+		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return false
+		ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:      # 아직 시키지 않았습니다
+			if _lately.any(func(file: AudioStream) -> bool: return file.resource_path == path):
+				return true
+			return ResourceLoader.load_threaded_request(path) != OK
+	var file := ResourceLoader.load_threaded_get(path) as AudioStream
+	if file:
+		_hold(file)
+	return true
+
+
+func _hold(file: AudioStream) -> void:
+	_lately.erase(file)
+	_lately.push_front(file)
+	_lately.resize(mini(_lately.size(), LATELY))
 
 
 func stop_music(sec := 2.5) -> void:

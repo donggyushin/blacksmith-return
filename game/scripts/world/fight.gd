@@ -98,6 +98,8 @@ var deaths := 0
 var clock := 0.0
 
 var _data: Dictionary
+var _cued := -1              # 곡을 미리 읽기로 한 싸움(_cue_tunes)
+var _cues: Array[String] = []      # 그 싸움과 다음 싸움의 곡 가운데 아직 읽지 않은 것
 var _open := false
 var _stop := 0.0
 var _shake := 0.0
@@ -926,6 +928,7 @@ func _process(delta: float) -> void:
 	herd.step(dt)
 	coach.step(real)
 	speech.step(real)
+	_cue_tunes()
 	if not hero.alive():
 		_drop += dt
 		if _drop > 1.8:
@@ -1746,6 +1749,18 @@ func play_tune(tune: Array, sec: float) -> void:
 ## 싸움에 따로 정한 곡(맵 json 의 싸움의 music)이 있으면 그 곡으로 바꿉니다.
 func play_fight_music() -> void:
 	play_tune(_data.fights[fight].get("music", []), 0.8)
+
+
+## 이번 싸움과 다음 싸움의 곡을 뒤에서 미리 읽어 둡니다. 싸움이 시작되는 순간에 읽으면 그 한 장이 10ms 넘게 길어집니다.
+func _cue_tunes() -> void:
+	if _cued != fight:
+		_cued = fight
+		_cues.clear()
+		for bout: Dictionary in _data.fights.slice(fight, fight + 2):
+			if bout.has("music"):
+				_cues.append(bout.music[0])
+	while not _cues.is_empty() and Sound.prepare(_cues[0]):
+		_cues.pop_front()
 
 
 ## 맵의 곡으로 돌아갑니다.

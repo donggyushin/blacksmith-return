@@ -65,10 +65,6 @@ func _plan() -> void:
 	for id: String in town.folk:
 		worn[id] = town.folk[id].figure.who
 	_order = coming(town._rules, town.did, worn, town.playing)
-	var world := town.world
-	var tune: Array = world._data.fights[world.fight].get("music", []) if world.fight < world._data.fights.size() else []
-	if not tune.is_empty():      # 다음 싸움의 곡. 시트는 자리가 차면 기다리므로 그보다 먼저 읽습니다
-		_order.push_front(Sound.MUSIC % tune[0])
 	_list = _order.duplicate()
 	for one: String in _mine.filter(func(was: String) -> bool: return was not in _order):      # 나오지 않고 지나갔습니다
 		Figure.drop(_who(one), _motion(one))
