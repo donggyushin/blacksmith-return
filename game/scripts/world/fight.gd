@@ -1087,6 +1087,7 @@ func _see_through(dt: float) -> void:
 	var veils: Array[Prop] = []      # 눈싸움에서는 누가 나무 뒤에 있든 비칩니다
 	if snowfight:
 		veils = snowfight.veils()
+		snowfight.show_through(bodies, dt)
 	var crowd := Rect2(bodies[0], Vector2.ZERO)      # 바깥의 맵에는 물건이 수백 개라, 사람들이 모인 자리에서 먼 물건까지 사람마다 묻지 않습니다
 	for body in bodies:
 		crowd = crowd.expand(body)

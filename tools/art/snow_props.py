@@ -26,6 +26,7 @@ NEW = {
     "snow_pine_a_bare": {"size": (320, 470), "foot": (154, 446), "radius": 46}, "snow_pine_b_bare": {"size": (250, 360), "foot": (123, 340), "radius": 40}, "snow_pine_c_bare": {"size": (160, 220), "foot": (82, 208), "radius": 24},
     # 눈싸움의 눈더미: 멀쩡한 것, 패인 것(_1), 허물어진 것(_2). 맵에는 놓지 않고 눈싸움(snowfight)이 표를 읽어 세웁니다
     "snow_bank_a": {"size": (270, 120), "foot": (135, 104), "radius": 104}, "snow_bank_a_1": {"size": (270, 120), "foot": (135, 104), "radius": 104}, "snow_bank_a_2": {"size": (270, 120), "foot": (135, 104), "radius": 0, "see": True},
+    "snow_drift": {"size": (240, 275), "foot": (120, 252), "radius": 104},      # 부서지지 않는 높은 눈더미. 속에 이정표가 파묻혀 있습니다
     "snow_bank_b": {"size": (170, 105), "foot": (85, 90), "radius": 70}, "snow_bank_b_1": {"size": (170, 105), "foot": (85, 90), "radius": 70}, "snow_bank_b_2": {"size": (170, 105), "foot": (85, 90), "radius": 0, "see": True},
     # 덤불, 울타리, 바위
     "snow_bush_a": {"size": (190, 120), "up": 14, "radius": 66}, "snow_bush_b": {"size": (130, 85), "up": 10, "radius": 46}, "snow_bush_c": {"size": (80, 55), "up": 7, "radius": 26},
@@ -44,7 +45,7 @@ NEW = {
     "signpost_stone": {"size": (150, 230), "foot": (75, 210), "radius": 44},
     "snow_shelter": {"size": (760, 500), "foot": (130, 450), "block": box(-122, 122, -64, 14)},
 }
-KIT = {"snow_bank_a": "bank_a_0", "snow_bank_b": "bank_b_0", "giant_snow": "giant_snow", "giant_green": "giant_green", "giant_heap": "giant_heap", "signpost_stone": "signpost_stone", "snow_shelter": "snow_shelter"}
+KIT = {"snow_bank_a": "bank_a_0", "snow_bank_b": "bank_b_0", "snow_drift": "drift_post", "giant_snow": "giant_snow", "giant_green": "giant_green", "giant_heap": "giant_heap", "signpost_stone": "signpost_stone", "snow_shelter": "snow_shelter"}
 OLD = dict(frost_props.PROPS)
 village_props.PROPS.update(NEW | OLD)
 PROPS = NEW | OLD

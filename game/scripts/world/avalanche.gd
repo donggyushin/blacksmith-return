@@ -128,8 +128,9 @@ func reset(done: bool) -> void:
 	_block(done)
 
 
-## 눈더미와 이정표가 길을 막는지. 사람들이 눈더미에 파묻혀 있는 동안에는 막지 않습니다.
-func _block(on: bool) -> void:
+## 눈더미와 이정표가 길을 막는지. 사람들이 눈더미에 파묻혀 있는 동안에는 막지 않습니다(저마다 밖으로 밀려납니다).
+## 길 찾기의 칸(cells)까지 고치면 0.1초쯤 멈칫하므로, 화면이 하얀 동안 한 번만 고치고 그 뒤로는 물건의 목록만 바꿉니다.
+func _block(on: bool, cells := true) -> void:
 	for prop: Prop in [_post] + _blocks:
 		if world.props.has(prop) != on:
 			if on:
@@ -137,7 +138,8 @@ func _block(on: bool) -> void:
 			else:
 				world.props.erase(prop)
 	world._patched = false
-	world.regrid(Rect2(_tree.position, Vector2.ZERO).grow_individual(520, 40, 520, 420))
+	if cells:
+		world.regrid(Rect2(_tree.position, Vector2.ZERO).grow_individual(520, 40, 520, 420))
 
 
 func creak() -> void:
@@ -167,7 +169,7 @@ func white() -> bool:
 ## 하얀 동안 눈더미와 사람들을 놓습니다. 사람들은 목까지 파묻혀 있습니다.
 func bury(people: Dictionary) -> void:
 	reset(true)
-	_block(false)
+	_block(false, false)
 	_veil.color.a = 1.0
 	for id: String in people:
 		var who: Node2D = people[id]
@@ -205,7 +207,7 @@ func laugh(on: bool) -> void:
 
 func dig_out() -> void:
 	_let_go()
-	_block(true)
+	_block(true, false)
 
 
 func _let_go() -> void:

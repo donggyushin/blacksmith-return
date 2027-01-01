@@ -476,7 +476,7 @@ func _den() -> Vector2:
 	for bank in field.banks:
 		if not bank.standing():
 			continue
-		var back := Rules.screen(Rules.ground(bank.position - enemy).normalized() * (SnowBank.DEEP + 34.0))
+		var back := Rules.screen(Rules.ground(bank.position - enemy).normalized() * (bank.deep + 34.0))
 		var at := bank.position + back
 		var far := Rules.span(at - who.position)
 		if far < least and field.inside(at, 10.0) and not field.taken(at, self) and Rules.span(at - enemy) > 240.0:
