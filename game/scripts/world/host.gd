@@ -7,6 +7,7 @@ extends Node
 ## 수백 벌이라 Prop 으로 두지 않습니다. 그러면 걸음마다 사람 수만큼 모든 물건을 살피는 코드(Fight._see_through, settle)가 느려집니다. 대신
 ##   그림은 한 장(assets/host/suits.png)에서 읽어 한꺼번에 그리고, 옆으로 나란히 선 한 줄이 노드 하나라 사람과 앞뒤로 정렬됩니다.
 ##   걷지 못하는 자리는 걸을 자리의 그림에서 이미 빠져 있고, 발밑의 그늘은 땅의 그림에 구워져 있습니다.
+##   한 줄이 다 멎으면(busy) 다시 무슨 일이 생길 때까지 그 줄의 갑옷을 하나씩 살피지 않습니다. 벌마다의 값을 바꾸는 함수는 끝에 wake 를 부릅니다.
 ##
 ## 맵 json: "host": [[y, [[종류, x, y, 방향, 그늘], ...]], ...]. 한 묶음이 한 줄이고 앞의 y 가 앞뒤를 가르는 자리입니다. 종류와 방향은 KINDS, WAYS 의 차례이고, 그늘(0~1)은 없으면 적지 않습니다.
 
@@ -17,6 +18,7 @@ const WAYS := ["south", "south-east", "east", "north-east", "north", "north-west
 const STEP := 0.13        # 한 칸 도는 데 걸리는 시간. 얼어붙은 갑옷이라 뚝뚝 끊기며 돕니다
 const HALO := 74.0        # 투구 둘레로 번지는 푸른빛의 지름
 const CLEAR := 0.34       # 사람을 가릴 때의 진하기(Prop.CLEAR)
+const BEHIND := Vector2(62, 170)      # 갑옷이 사람을 가리는 자리: 발에서 좌우로, 그리고 뒤로 이만큼 안
 const RING := 0.42        # 두드려진 갑옷이 떠는 시간
 const BLUE := Color(0.42, 0.72, 1.0)
 const SHADE := Color(0.62, 0.69, 0.84)      # 언덕 바로 너머의 그늘
@@ -45,7 +47,6 @@ var _want := 0.0
 var _ranks: Array[Rank] = []
 var _shades := Node2D.new()      # 해돋이의 긴 그림자. 땅 바로 위에 깔립니다
 var _long := false
-var _t := 0.0
 
 
 ## 한 벌. at 은 발의 자리, way 는 보는 쪽(WAYS 의 차례), eyes 는 푸른빛의 세기.
@@ -82,7 +83,24 @@ class Rank:
 	extends Node2D
 	var suits: Array[Suit] = []
 	var wide := Vector2(INF, -INF)      # 왼쪽 끝과 오른쪽 끝
+	var deep := Vector2(INF, -INF)      # 맨 뒤와 맨 앞에 선 발의 y
+	var busy := true       # 돌아서거나 떨거나 무너지거나 빛이 켜지는 도중인 것이 있음
+	var faint := false     # 사람을 가려 옅어진 것이 있음
+	var bright := false    # 푸른빛이 켜진 것이 있음
 	var glow := Node2D.new()
+
+	## 벌마다의 값이 바깥에서 바뀌었습니다. 다시 그리고, 다 멎을 때까지 살핍니다.
+	func wake() -> void:
+		busy = true
+		queue_redraw()
+		glow.queue_redraw()
+
+	## 이 줄의 누군가가 뒤에 선 사람을 가릴 만큼 가까운지. 아니면 하나씩 묻지 않아도 됩니다.
+	func veils(people: Array[Node2D]) -> bool:
+		for one in people:
+			if one.position.y < deep.y and one.position.y > deep.x - Host.BEHIND.y and one.position.x > wide.x - Host.BEHIND.x and one.position.x < wide.y + Host.BEHIND.x:
+				return true
+		return false
 
 	func _draw() -> void:
 		for suit in suits:
@@ -135,6 +153,7 @@ func setup(rows: Array, world_: Fight) -> void:
 			suit.beat = dice.randf() * TAU
 			rank.suits.append(suit)
 			rank.wide = Vector2(minf(rank.wide.x, suit.at.x), maxf(rank.wide.y, suit.at.x))
+			rank.deep = Vector2(minf(rank.deep.x, suit.at.y), maxf(rank.deep.y, suit.at.y))
 		rank.glow.material = CanvasItemMaterial.new()
 		rank.glow.material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 		rank.glow.draw.connect(rank.shine)
@@ -171,8 +190,7 @@ func face(at: Vector2, pace := 0.0) -> void:
 			suit.wait = suit.at.distance_to(at) / pace + fmod(suit.beat, 0.35) if pace > 0.0 else 0.0
 			if pace <= 0.0:
 				suit.way = suit.want
-		rank.queue_redraw()
-		rank.glow.queue_redraw()
+		rank.wake()
 
 
 ## 투구 틈의 푸른빛을 power 로 켭니다(0 이면 끔). from 에서 가까운 것부터 번집니다.
@@ -186,6 +204,7 @@ func kindle(power: float, from := Vector2.ZERO, pace := 0.0) -> void:
 			suit.lag = suit.at.distance_to(from) / pace + fmod(suit.beat * 3.0, 0.6) if pace > 0.0 else 0.0
 			if pace <= 0.0:
 				suit.eyes = power
+		rank.wake()
 
 
 ## at 에서 가장 가까운(kind 를 적으면 그 종류만) 갑옷을 줄에서 빼고 [선 자리, 보는 쪽(길이 1 의 Vector2)] 을 돌려줍니다. 싸우러 걸어 나오는 갑옷이 거기서 그 모습 그대로 나타납니다. 없으면 [at, 위쪽] 입니다.
@@ -200,7 +219,7 @@ func take(at: Vector2, kind := "") -> Array[Vector2]:
 	if best == null:
 		return [at, Vector2.UP]
 	best.gone = true
-	home.queue_redraw()
+	home.wake()
 	return [best.at, best.front if best.home != Vector2.INF else Vector2.from_angle(PI * 0.5 - best.way * TAU / 8.0)]
 
 
@@ -212,7 +231,7 @@ func lend(at: Vector2, kind: String, to: Vector2, front: Vector2) -> Suit:
 		for suit in rank.suits:
 			if suit.kind == kind and (best == null or suit.at.distance_squared_to(at) < best.at.distance_squared_to(at)):
 				best = suit
-		rank.queue_redraw()
+		rank.wake()
 	if best.home == Vector2.INF:
 		best.home = best.at
 	best.at = to
@@ -233,7 +252,6 @@ func recall() -> void:
 			suit.want = suit.born
 			suit.act = -1
 			suit.goal = -1
-		rank.glow.queue_redraw()
 	cast(false)
 	restore()
 
@@ -265,6 +283,7 @@ func cast(on: bool) -> void:
 			suit.shade = 0.0
 			if not on:
 				suit.sun = INF
+		rank.wake()
 
 
 ## 긴 그림자는 지금 그린 장의 모양을 땅에 비스듬히 눕힌 것입니다. 무너지면 저절로 짧아집니다.
@@ -283,12 +302,15 @@ func _draw_shades() -> void:
 ## at 에서 가장 가까운 한 벌이 손을 내리고, 편히 섰다가 무너집니다. 그 자리를 돌려줍니다.
 func drop(at: Vector2) -> Vector2:
 	var best: Suit
+	var home: Rank
 	for rank in _ranks:
 		for suit in rank.suits:
 			if not suit.gone and suit.goal < LAIN and (best == null or suit.at.distance_squared_to(at) < best.at.distance_squared_to(at)):
 				best = suit
+				home = rank
 	best.goal = LAIN
 	best.rest = 0.0
+	home.wake()
 	return best.at
 
 
@@ -299,6 +321,7 @@ func fall(when: Callable) -> void:
 			if suit.goal < LAIN:
 				suit.goal = LAIN
 				suit.rest = maxf(0.0, when.call(suit.at) + fmod(suit.beat * 7.0, 0.30))
+		rank.wake()
 
 
 ## 모두 이미 무너져 있습니다.
@@ -311,7 +334,7 @@ func lie() -> void:
 			suit.goal = LAIN
 			suit.way = EAST
 			suit.want = EAST
-		rank.queue_redraw()
+		rank.wake()
 
 
 ## 꺼낸 갑옷을 모두 제자리에 돌려놓습니다(싸움을 다시 시작할 때).
@@ -319,18 +342,21 @@ func restore() -> void:
 	for rank in _ranks:
 		for suit in rank.suits:
 			suit.gone = false
-		rank.queue_redraw()
+		rank.wake()
 
 
 ## at 에서 가장 가까운 갑옷이 두드려져 잘게 떱니다.
 func rap(at: Vector2) -> void:
 	var best: Suit
+	var home: Rank
 	for rank in _ranks:
 		for suit in rank.suits:
 			if not suit.gone and suit.home == Vector2.INF and (best == null or suit.at.distance_squared_to(at) < best.at.distance_squared_to(at)):
 				best = suit
+				home = rank
 	if best:
 		best.jolt = RING
+		home.wake()
 
 
 ## 벡터가 가리키는 쪽(WAYS 의 차례).
@@ -344,55 +370,66 @@ func count() -> int:
 
 
 func step(dt: float) -> void:
-	_t += dt
 	lit = move_toward(lit, _want, dt * 0.4)
 	var seen := world.shown().grow(220.0)
 	var people: Array[Node2D] = [world.hero]
 	people.append_array(world.party.mates)
 	for rank in _ranks:
 		var near := rank.position.y > seen.position.y and rank.position.y < seen.end.y + 60.0 and rank.wide.y > seen.position.x and rank.wide.x < seen.end.x
-		var drawn := false
-		var lit := false
-		for suit in rank.suits:
-			if suit.way != suit.want:
-				suit.wait -= dt
-				if suit.wait <= 0.0:
-					suit.wait = STEP
-					suit.way = posmod(suit.way + (1 if posmod(suit.want - suit.way, 8) <= 4 else -1), 8)
-					drawn = true
-			elif suit.act < suit.goal:
-				suit.rest -= dt
-				if suit.rest <= 0.0:
-					suit.act += 1
-					suit.rest = BEATS[mini(suit.act + 1, LAIN)]
-					drawn = true
-					if suit.act == SINK + 2 and near:
-						sank.emit(suit.at)
-			if suit.sun < INF and suit.shade < 1.0:
-				suit.sun -= dt
-				if suit.sun <= 0.0:
-					suit.shade = minf(1.0, suit.shade + dt * 2.0)
-			if suit.jolt > 0.0:
-				suit.jolt = maxf(0.0, suit.jolt - dt)
-				drawn = true
-			if suit.eyes != suit.glow:
-				suit.lag -= dt
-				if suit.lag <= 0.0:
-					suit.eyes = move_toward(suit.eyes, suit.glow, dt * 1.6)
-			lit = lit or suit.eyes > 0.01
-			if near:
-				var clear := CLEAR if _hides(suit, people) else 1.0
-				if suit.clear != clear:
-					suit.clear = move_toward(suit.clear, clear, dt * 4.0)
-					drawn = true
+		if rank.busy or (near and (rank.faint or rank.veils(people))):
+			_stir(rank, near, people, dt)
 		rank.visible = near
-		rank.glow.visible = lit
-		if drawn and near:
-			rank.queue_redraw()
-		if lit and near:
-			rank.glow.queue_redraw()
+		rank.glow.visible = rank.bright
 	if _long:
 		_shades.queue_redraw()
+
+
+## 줄 하나의 갑옷을 모두 한 걸음 움직입니다: 돌아서기, 떨기, 무너지기, 긴 그림자, 푸른빛, 그리고 사람을 가리는 것은 옅어지기.
+func _stir(rank: Rank, near: bool, people: Array[Node2D], dt: float) -> void:
+	var drawn := false
+	var shone := false
+	rank.busy = false
+	rank.faint = false
+	rank.bright = false
+	for suit in rank.suits:
+		if suit.way != suit.want:
+			suit.wait -= dt
+			if suit.wait <= 0.0:
+				suit.wait = STEP
+				suit.way = posmod(suit.way + (1 if posmod(suit.want - suit.way, 8) <= 4 else -1), 8)
+				drawn = true
+		elif suit.act < suit.goal:
+			suit.rest -= dt
+			if suit.rest <= 0.0:
+				suit.act += 1
+				suit.rest = BEATS[mini(suit.act + 1, LAIN)]
+				drawn = true
+				if suit.act == SINK + 2 and near:
+					sank.emit(suit.at)
+		if suit.sun < INF and suit.shade < 1.0:
+			suit.sun -= dt
+			if suit.sun <= 0.0:
+				suit.shade = minf(1.0, suit.shade + dt * 2.0)
+		if suit.jolt > 0.0:
+			suit.jolt = maxf(0.0, suit.jolt - dt)
+			drawn = true
+		if suit.eyes != suit.glow:
+			suit.lag -= dt
+			if suit.lag <= 0.0:
+				suit.eyes = move_toward(suit.eyes, suit.glow, dt * 1.6)
+				shone = true
+		if near:
+			var clear := CLEAR if _hides(suit, people) else 1.0
+			if suit.clear != clear:
+				suit.clear = move_toward(suit.clear, clear, dt * 4.0)
+				drawn = true
+		rank.bright = rank.bright or suit.eyes > 0.01
+		rank.faint = rank.faint or suit.clear != 1.0
+		rank.busy = rank.busy or suit.way != suit.want or suit.act < suit.goal or suit.jolt > 0.0 or suit.eyes != suit.glow or (suit.sun < INF and suit.shade < 1.0)
+	if drawn and near:
+		rank.queue_redraw()
+	if (drawn or shone) and near:
+		rank.glow.queue_redraw()
 
 
 ## 그 갑옷이 뒤에 선 사람을 가리는지. 무너진 것은 낮아서 가리지 않습니다.
@@ -401,6 +438,6 @@ func _hides(suit: Suit, people: Array[Node2D]) -> bool:
 		return false
 	for one in people:
 		var off := suit.at - one.position
-		if off.y > 0.0 and off.y < 170.0 and absf(off.x) < 62.0:
+		if off.y > 0.0 and off.y < BEHIND.y and absf(off.x) < BEHIND.x:
 			return suit.home == Vector2.INF
 	return false

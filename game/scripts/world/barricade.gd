@@ -137,7 +137,8 @@ func _shut(blocks: Callable) -> void:
 	var one := world.map_size / Vector2(world._walk.get_size())
 	for cell in _cells:
 		world._walk.set_bitv(cell, not blocks.call((Vector2(cell) + Vector2(0.5, 0.5)) * one - _at))
-	world._grid = null      # 길 찾기의 칸은 다시 만듭니다
+	world.regrid(Rect2(_box.position, Vector2(_box.size.x, (_cells[-1].y + 1) * one.y - _box.position.y)).grow(one.x))      # _cells 는 위에서부터 적혀 있습니다
+	world.refit()
 
 
 ## 타고 남은 숯은 양옆만 막습니다. 어귀에서 트인 가운데로 좁아지는 모양이라, 벽 곁으로 다가가도 걸리지 않고 미끄러져 들어갑니다.
