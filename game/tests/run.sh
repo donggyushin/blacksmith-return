@@ -19,8 +19,18 @@ one() {
     echo "실패 $name"; grep "^COVER!" "$out/$name"; tail -25 "$out/$name"; return 1
   fi
 }
+# 갈 수 있는 데와 막힌 데가 똑같아 보이는 자리가 새로 생겼는지 봅니다(게임을 켜지 않음. 4초쯤). 땅, 물건, 장면의 자리를 고치면 여기서 걸립니다. 고치는 법은 tools/art/hems.py 의 첫머리에 있습니다.
+hems() {
+  local name="갈 수 있는 데와 막힌 데가 눈으로 나뉜다"
+  if uv run -q --no-project --with pillow --with numpy --with opencv-python-headless python tools/art/hems.py check "$@" >"$out/$name" 2>&1; then
+    echo "통과 $name: $(tail -1 "$out/$name")"
+  else
+    echo "실패 $name"; cat "$out/$name"; return 1
+  fi
+}
 godot --headless --path game --import >/dev/null 2>&1
 pids=()
+hems mountain frontier ferry village kiln flower_pass red_forest frost_field & pids+=($!)      # 첫눈 언덕은 아직 심지 않았습니다. 심고 나면 이름을 모두 지웁니다(적지 않으면 모든 땅을 봄)
 one "첫 마을의 첫날부터 북쪽 길에 들어서기까지 한 판으로" "JOURNEY OK" 200000 -- --journey --part=village --to=flower_pass --covers & pids+=($!)
 one "북쪽 길의 첫날을 한 판으로" "JOURNEY OK" 120000 -- --journey --part=flower_pass --to=red_forest --covers & pids+=($!)
 one "북쪽 길의 둘째 날을 한 판으로" "JOURNEY OK" 150000 -- --journey --part=red_forest --to=frost_field --covers & pids+=($!)
@@ -54,7 +64,7 @@ one "호수로 돌아가는 길" "ROAD OK" 12000 -- --map=frontier --road --side
 one "싸우지 않고 달아나는 길" "ROAD OK" 12000 -- --map=frontier --road --shun & pids+=($!)
 one "들꽃 고개를 넘는 길" "ROAD OK" 12000 -- --map=flower_pass --road --peace & pids+=($!)
 one "들꽃 고개의 곁길 셋" "ROAD OK" 12000 -- --map=flower_pass --road --side --peace & pids+=($!)
-one "들꽃 고개의 귀띔이 맞는 쪽을 가리키고, 문 옆으로 지나치지 않고, 갇히는 구석이 없고, 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=flower_pass --kiln --part=hints,gates,edge,nook,follow --tries=100 & pids+=($!)
+one "들꽃 고개의 귀띔이 맞는 쪽을 가리키고, 온 길로 되돌아가려 하면 까닭을 말하며 막고, 문 옆으로 지나치지 않고, 갇히는 구석이 없고, 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=flower_pass --kiln --part=hints,gates,ends,edge,nook,follow --tries=100 & pids+=($!)
 one "붉은 안개 숲을 지나는 길" "ROAD OK" 16000 -- --map=red_forest --road --peace & pids+=($!)
 one "붉은 안개 숲에 걸어 들어가 감자를 빼앗기고, 미끼에 걸리고, 거미와 싸우고, 자루를 돌려받으며 끝까지 걷는다" "ROAD OK .* 싸움 3번" 60000 -- --map=red_forest --road --both --arm=great --sturdy --seed=5 & pids+=($!)
 one "감자 자루를 빼앗기고, 감자를 주우며 골짜기로 가서 미끼에 걸리고, 거울 못을 지나, 거미의 숲에서 고치를 베고, 자루를 돌려받기까지" "SACK OK" 60000 -- --map=red_forest --sack --part=whole --both --covers & pids+=($!)
@@ -66,7 +76,7 @@ one "서리 싸움터를 끝까지: 걸으며 나누는 말, 다리의 얼음, �
 one "서리 싸움터의 밤: 싸움마다의 불과 문과 장작" "FROST OK" 120000 -- --map=frost_field --both --frost --part=night & pids+=($!)
 one "이야기와 싸움이 번갈아 나오는 규칙" "FROST OK" 30000 -- --map=frost_field --both --frost --part=turns & pids+=($!)
 one "줄지어 선 갑옷" "FROST OK" 30000 -- --map=frost_field --both --frost --part=host & pids+=($!)
-one "서리 싸움터에 장면을 지나쳐 갈 길과 갇히는 구석이 없고, 귀띔이 맞는 쪽을 가리키고, 문 옆으로 지나치지 않고, 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=frost_field --both --kiln --part=skip,hints,gates,edge,nook,follow --tries=100 & pids+=($!)
+one "서리 싸움터에 장면을 지나쳐 갈 길과 갇히는 구석이 없고, 귀띔이 맞는 쪽을 가리키고, 문 옆으로 지나치지 않고, 온 길과 들판의 끝에서는 까닭을 말하며 막고, 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=frost_field --both --kiln --part=skip,hints,gates,ends,edge,nook,follow --tries=100 & pids+=($!)
 one "첫눈 언덕을 끝까지 걷기" "ROAD OK" 9000 -- --map=first_snow --both --road & pids+=($!)
 one "첫눈 언덕의 이야기를 처음부터 끝까지, 살펴볼 것 모두" "FIRST_SNOW OK" 40000 -- --map=first_snow --both --first_snow --covers & pids+=($!)
 one "첫눈 언덕: 큰 눈뭉치를 던지고, 두 판에서 모두 진 뒤" "FIRST_SNOW OK" 30000 -- --map=first_snow --both --first_snow --from=wind --until=more2 --straight --hold=0.9 --end=lost --covers & pids+=($!)
