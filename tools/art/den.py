@@ -86,6 +86,9 @@ PROPS = [["den_campfire", FIRE[0], FIRE[1], False, 1]] + [["den_log_seat", x, y 
     ["cave_stalagmite1", 420, 960, False, 1], ["cave_stalagmite2", 2190, 1330, True, 1], ["cave_rock1", 620, 1560, False, 1], ["cave_rock3", 1130, 1690, True, 1],
     ["cave_rock2", 1470, 1690, False, 1], ["cave_rock4", 1990, 780, True, 1]]
 ITEMS = [["potion", 2060, 1130], ["potion", 560, 1330]]
+# 말하며 막는 자리(cave.py 의 BARRED 와 같음). 남쪽은 첫 방에서 들어온 길이고, 북쪽 굴은 싸우는 동안에만 닿을 수 있습니다. 둘 다 길의 끝보다 2px 바깥이라 싸움의 땅은 그대로입니다. 말은 모루의 혼잣말입니다(초안)
+SOUTH = [1290, 4150, 2000]
+BARRED = [{"edge": SOUTH, "alone": "(여기까지 와서 돌아갈 순 없지.)"}, {"edge": [1298, -1362, 2000], "alone": "(지금은 등을 보이면 안 돼.)"}]
 
 # --- 돌아온 공터(den_back) --------------------------------------------------------
 # 우두머리에게 진 뒤, 맨손으로 T자 굴(fork.py)의 줄기를 내려와 북쪽 길로 들어섭니다(기획서 4.7 의 4번 "검을 식히는 자리").
@@ -170,6 +173,8 @@ BACK = {
     "hot": [[1212, 1356], [1372, 1334]],
     # 우두머리가 마지막에 내려찍은 자리의 금 [x, y, 뻗는 쪽 x, y, 길이]. 연출과 같은 값입니다
     "cracks": [[1320, 934, 0, 1, 210]],
+    # 남쪽 길의 끝. 싸우는 동안 그 길에 물러나 있는 리드가 말하며 막습니다(초안)
+    "barred": [{"edge": SOUTH, "ask": "지금 나가면 등에 맞아."}],
     "lamps": [[1300, 1345, 760, 1.5, "ff5a1a"], [1290, 1350, 300, 1.2, "ff8a3a"]],
     "props": [[f"cave_{c[0]}", *c[1:]] for c in COVERS] + [["den_greatsword", *SWORD, False, 1], ["den_glove", 1432, 1312, False, 1.8], ["den_glove2", 1186, 1412, False, 1.8], ["den_tongs", 1400, 1428, False, 1.3]],
 }
@@ -218,7 +223,7 @@ Image.fromarray(np.clip(image, 0, 255).astype(np.uint8)).save(OUT / "den.png", c
 Image.fromarray((walk[2::4, 2::4] > 0).astype(np.uint8) * 255).save(OUT / "den_walk.png", optimize=True)
 json.dump({"picture": "den.png", "walk": "den_walk.png", "sky": "464058", "lit": True, "size": [W, H], "start": START, "zones": {},
            "braziers": BRAZIERS, "campfires": [FIRE], "lamps": [[1300, 2230, 700, 0.45, "8c93c0"], [1330, 1210, 1500, 0.62, "a9b8ea"], [1300, 330, 620, 0.55, "ff7a3a"]],
-           "music": ["drums_of_the_deep", -1.0, 8.0], "fights": FIGHTS, "items": ITEMS, "props": PROPS},
+           "music": ["drums_of_the_deep", -1.0, 8.0], "barred": BARRED, "fights": FIGHTS, "items": ITEMS, "props": PROPS},
           open(OUT / "den.json", "w"), ensure_ascii=False, separators=(",", ":"))
 Image.fromarray((back[2::4, 2::4] > 0).astype(np.uint8) * 255).save(OUT / "den_back_walk.png", optimize=True)
 LAMPS = json.load(open(OUT / "den.json"))["lamps"]
@@ -226,7 +231,7 @@ json.dump({"picture": "den.png", "walk": "den_back_walk.png", "sky": "464058", "
            "braziers": BRAZIERS, "campfires": [FIRE], "lamps": LAMPS + BACK["lamps"],
            # 곡은 새 굴, T자 굴과 같은 임시 곡입니다
            "music": ["drums_of_the_deep", -4.0, 8.0], "unarmed": True, "guest": ["reed", *BACK["reed"]], "lead": BACK["lead"], "pace": BACK["pace"], "ghost": ghost,
-           "hot": BACK["hot"], "cracks": BACK["cracks"], "exits": [], "items": [], "props": PROPS + BACK["props"],
+           "hot": BACK["hot"], "cracks": BACK["cracks"], "barred": BACK["barred"], "exits": [], "items": [], "props": PROPS + BACK["props"],
            "fights": [{"name": "den_back", "sneak": True, "caught": True, "enemies": GUARDS, "retry": RETRY, "excuses": EXCUSES, "busted": BUSTED, "lure": LURE, "grasp": GRASP},
                       # 대검을 쥔 뒤의 싸움. 쓰러지면 쥔 자리에서 다시 합니다
                       {"name": "den_back_fight", "armed": True, "heat": 1.0, "enemies": [g[:3] for g in GUARDS], "retry": GRASP["at"], "guest": GRASP["refuge"], "music": ["juggernaut", -7.0, 6.0]},

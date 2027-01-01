@@ -66,6 +66,9 @@ PROPS = COVERS + [["rock1", 300, 1690, False, 1], ["rock3", 1010, 1720, True, 1]
                   ["bedroll", 1840, 1350, False, 1], ["barrel", 2300, 540, True, 1], ["bedroll", 1800, 520, True, 1], ["crates", 2120, 520, False, 1]]
 ITEMS = [["potion", 230, 1720], ["potion", 2470, 1500], ["potion", 2540, 640]]
 EXITS = [{"at": [950, 162], "near": 40, "to": "den"}]      # 가장 깊은 곳의 큰 공터(den.py)
+# 말하며 막는 자리(fight.gd 의 _mind_edges). 산속에서 들어온 남쪽 끝은 바닥이 그대로 이어져 보여, 말없이 멈추면 걸을 수 있는 길과 구별되지 않습니다.
+# edge 는 넘지 못하는 원 [x, y, 반지름]. 길을 가로지르는 곧은 줄이 되게 아주 크게 적었고, 길의 끝보다 2px 바깥이라 걸을 자리는 그대로입니다. alone 은 혼자일 때의 혼잣말입니다(초안)
+BARRED = [{"edge": [440, 4250, 2000], "alone": "(여기까지 와서 돌아갈 순 없지.)"}]
 FIGHTS = [{"name": "watch", "sneak": True, "enemies": GUARDS, "retry": CAMPS[0]}]
 
 # --- 들키지 않고 지나갈 길(sneak_plan.py) -----------------------------------------
@@ -85,7 +88,7 @@ Image.fromarray(np.clip(image, 0, 255).astype(np.uint8)).save(OUT / "cave.png", 
 Image.fromarray((cv2.resize(walk, (W // 4, H // 4), interpolation=cv2.INTER_AREA) > 0).astype(np.uint8) * 255).save(OUT / "cave_walk.png", optimize=True)
 # lamps: 불꽃 없이 비추기만 하는 빛 [x, y, 폭, 세기, 색]. 굴 입구로 드는 저녁빛입니다
 json.dump({"picture": "cave.png", "walk": "cave_walk.png", "sky": "464058", "lit": True, "size": [W, H], "start": [450, 2170], "zones": {},
-           "braziers": BRAZIERS, "lamps": [[450, 2320, 900, 0.8, "e8b8c8"]], "music": ["drums_of_the_deep", -1.0, 8.0], "exits": EXITS, "camps": CAMPS, "ghost": route, "rush": rush, "fights": FIGHTS, "items": ITEMS, "props": [["cave_" + row[0], *row[1:]] for row in PROPS]},
+           "braziers": BRAZIERS, "lamps": [[450, 2320, 900, 0.8, "e8b8c8"]], "music": ["drums_of_the_deep", -1.0, 8.0], "exits": EXITS, "barred": BARRED, "camps": CAMPS, "ghost": route, "rush": rush, "fights": FIGHTS, "items": ITEMS, "props": [["cave_" + row[0], *row[1:]] for row in PROPS]},
           open(OUT / "cave.json", "w"), ensure_ascii=False, separators=(",", ":"))
 spots = {"start": (450, 2170), "goal": GOAL, **{f"guard{i}": g[1:3] for i, g in enumerate(GUARDS)}, **{f"item{i}": g[1:3] for i, g in enumerate(ITEMS)}}
 print("걸을 자리", {k: int(walk[y, x]) for k, (x, y) in spots.items()})

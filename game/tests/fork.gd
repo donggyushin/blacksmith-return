@@ -76,8 +76,9 @@ func _act(hero: Hero, guest: Companion) -> Vector2:
 			hero.bag.add("potion", 4)
 			hero.position = Vector2(330, 1150)
 		return Vector2.LEFT
-	var edge := Vector2(world._data.barred.edge[0], world._data.barred.edge[1])
-	var far: float = world._data.barred.edge[2]
+	var barred: Dictionary = world._data.barred[0]
+	var edge := Vector2(barred.edge[0], barred.edge[1])
+	var far: float = barred.edge[2]
 	var fork := Fight._point(world._data.lead[1])
 	var end := Fight._point(world._data.lead[-1])
 	if hero.position.distance_to(edge) < far - 3.0:
@@ -102,7 +103,7 @@ func _act(hero: Hero, guest: Companion) -> Vector2:
 			return _to(hero, fork + Vector2(60, 0))
 		"west":
 			# 막힌 뒤에도 위아래로 비비며 계속 밀어 봅니다
-			var asking: bool = world.speech.showing().has(world._data.barred.ask)
+			var asking: bool = world.speech.showing().has(barred.ask)
 			if asking and not _was_asking:
 				_asked += 1
 				print("막힘 %s, 리드 %s 에서 말함" % [hero.position, guest.position])

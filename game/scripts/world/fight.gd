@@ -120,7 +120,9 @@ var guest: Companion
 ## 주인공이 가방을 지니고 있는지. 맵 json 에 pack 이 있으면 땅에 놓인 가방을 주워야 가방 창과 단축 칸을 씁니다.
 var packed := true
 var _asked := 0.0
+var _pushing := 0.0        # 막는 자리로 이어서 걸어가려 한 시간
 var _ember := 0.0
+const PUSHING := 0.3       # 이만큼 이어서 걸어가려 해야 막는 말을 합니다(초). 싸우다 구르거나 떠밀려 닿을 때마다 말하면 거슬립니다
 const EMBER := 0.11        # 바닥의 대검에서 불티가 오르는 간격(초)
 const PATCH := 256.0       # 가까운 물건을 빨리 찾으려고 맵을 나누는 칸의 너비
 const REACH := 160.0       # 물건의 둘레로 이만큼 더 넓게, 그 물건을 살펴야 하는 칸으로 봅니다
@@ -658,6 +660,7 @@ func begin(index: int, going_on := false) -> void:
 	Sound.soften(0.0)
 	packed = not _data.has("pack")
 	_asked = 0.0
+	_pushing = 0.0
 	_caught = -1.0
 	_excused = 0
 	_turn_wait = 0.0
@@ -928,7 +931,7 @@ func _process(delta: float) -> void:
 	_see_through(real)
 	_pick_up()
 	_smoulder(dt)
-	_mind_edges(dt)
+	_mind_edges(dt, move)
 	finds.step(dt)
 	ferry.step(dt)
 	town.step(dt)
@@ -1165,21 +1168,31 @@ func _smoulder(dt: float) -> void:
 		ember(_point(_data.hot[0]).lerp(_point(_data.hot[1]), randf()))
 
 
-## 가방을 챙기지 않고 떠나려 하거나(맵 json 의 pack) 가면 안 되는 길로 가려 하면(barred) 동행이 말하고, 더 가지 못합니다.
-func _mind_edges(dt: float) -> void:
+## 가방을 챙기지 않고 떠나려 하거나(맵 json 의 pack) 가면 안 되는 길로 가려 하면(barred 의 줄마다) 더 가지 못하고, 그래도 그쪽으로 걸으면 까닭을 말합니다. move 는 지금 걸어가려는 쪽입니다.
+## 앞장서 걷던 동행은, 줄에 fetch 가 있으면 곁으로 돌아와 따라다닙니다. 없으면 선 자리에서 말만 합니다.
+func _mind_edges(dt: float, move: Vector2) -> void:
 	_asked -= dt
 	if over:
 		return
+	var rules: Array = [finds.hold(), ferry.hold()].filter(func(rule: Dictionary) -> bool: return not rule.is_empty()) + _data.get("barred", [])
 	if not packed and _data.has("pack"):
-		_hold_back(_data.pack)
-	if _data.has("barred") and _hold_back(_data.barred) and guest:
-		guest.fetch()
-	for stay: Dictionary in [finds.hold(), ferry.hold()]:
-		if not stay.is_empty():
-			_hold_back(stay)
+		rules.append(_data.pack)
+	var faced: Array = rules.filter(_pushes.bind(move))
+	_pushing = 0.0 if faced.is_empty() else _pushing + dt
+	for rule: Dictionary in rules:
+		if _hold_back(rule) and guest and rule.get("fetch", false):
+			guest.fetch()
+	if _pushing >= PUSHING and _asked <= 0.0 and not remarks.talking():
+		_say_why(faced[0])
 
 
-## 주인공을 rule.edge([x, y, 반지름]) 밖으로 세우고 동행이 rule.ask 를 말합니다. 동행이 없으면 주인공이 rule.alone 을 속으로 말합니다. 막았으면 true.
+## 막는 자리의 바로 앞에서 그쪽으로 걸어가려 하는지. 구르거나 떠밀리거나 휘두르다 닿은 것은 아닙니다.
+func _pushes(rule: Dictionary, move: Vector2) -> bool:
+	var off := hero.position - Vector2(rule.edge[0], rule.edge[1])
+	return hero.state == "idle" and off.length() < rule.edge[2] + 10.0 and move.dot(off) < -0.5 * off.length()
+
+
+## 주인공을 rule.edge([x, y, 반지름]) 밖으로 세웁니다. 막았으면 true. 길의 끝 바로 바깥에 적은 줄(굴의 어귀)은 닿지 않으므로, 세우지 않고 말만 하게 됩니다.
 func _hold_back(rule: Dictionary) -> bool:
 	var edge: Array = rule.edge
 	var off := hero.position - Vector2(edge[0], edge[1])
@@ -1190,10 +1203,25 @@ func _hold_back(rule: Dictionary) -> bool:
 		hero.position = settle(Vector2(edge[0], edge[1]) + out * (edge[2] + more))
 		if hero.position.distance_to(Vector2(edge[0], edge[1])) > edge[2] - 1.0:
 			break
-	if _asked <= 0.0 and (guest or rule.has("alone")) and not remarks.talking():
-		_asked = 3.2
-		speech.say(guest if guest else hero, rule.ask if guest else rule.alone, 0.01, 2.2)
 	return true
+
+
+## 막는 까닭을 말합니다: 동행이 rule.ask 를, 동행이 없거나 ask 가 없으면 주인공이 rule.alone 을 속으로. 싸우는 중이면 적의 몸짓을 가리지 않게 옆으로 비켜 놓입니다.
+func _say_why(rule: Dictionary) -> void:
+	var who: Node2D = guest if guest and rule.has("ask") else hero
+	var why: String = rule.ask if who == guest else rule.get("alone", "")
+	if why != "":
+		_asked = 3.2
+		speech.say(who, why, 0.01, 2.2, "", _closest_foe())
+
+
+## 주인공에게 가장 가까운 적. 없으면 null.
+func _closest_foe() -> Bandit:
+	var best: Bandit = null
+	for foe in foes:
+		if best == null or Rules.span(foe.position - hero.position) < Rules.span(best.position - hero.position):
+			best = foe
+	return best
 
 
 ## 주인공을 따라갈 때 카메라가 볼 자리.

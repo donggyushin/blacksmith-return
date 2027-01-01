@@ -140,6 +140,7 @@ one "여정의 길에서 문 옆으로 지나치지 않고, 온 길로 되돌아
 for map in ferry fork inn jail_back; do one "맵의 끝에서 멈추고, 나가는 자리에 걸어 닿는다($map)" "KILN OK" 12000 -- --map=$map --kiln --part=edge & pids+=($!); done
 for map in village_day village_morning; do one "문 옆으로 지나치지 않고, 나가지지 않는 길의 끝에서는 까닭을 말하며 막고, 맵의 끝에서 멈춘다($map)" "KILN OK" 12000 -- --map=$map --kiln --part=gates,ends,edge & pids+=($!); done
 one "되돌아온 길의 서쪽 끝에서도 까닭을 말하며 막는다" "KILN OK" 6000 -- --map=frontier_back --both --kiln --part=ends & pids+=($!)
+for map in cave den "den --fight=1" "den_back --fight=1" "den_back --fight=2" fork; do one "막힌 길로 계속 걸으면 까닭을 말하고, 싸우다 구르거나 떠밀려 닿은 것으로는 말하지 않는다($map)" "KILN OK" 20000 -- --map=$map --kiln --part=barred & pids+=($!); done
 one "숯가마에서 쓰러져 다시 하기" "KILN OK" 40000 -- --map=kiln --kiln --part=again & pids+=($!)
 one "놓인 자리에서 싸우는 봇" "MONSTERS OK" 40000 -- --map=frontier --monsters --part=packs --tries=1 & pids+=($!)
 one "몬스터와 싸우는 봇(칼)" "MONSTERS OK" 40000 -- --map=mountain_back --monsters --part=bot --arm=sword --tries=2 & pids+=($!)
