@@ -372,6 +372,9 @@ for _ in range(9000):                                 # 길섶과 빈 숲 바닥
     far = to_walk[int(y), int(x)]
     if flat[int(y), int(x)] and far > 4 and not wood[int(y), int(x)] and clear_of(x, y, 64 if far < 60 else 92):
         put(str(rng.choice(["bush1", "bush2", "bush3", "bush4", "rock1", "rock2", "rock3", "rock4", "stump1", "stump3"], p=[0.19, 0.16, 0.16, 0.19, 0.06, 0.06, 0.06, 0.06, 0.03, 0.03])), x, y, 60, 0.95)
+# 걸을 자리의 안쪽에 난 덤불은 몸을 막지 않는데 막는 것처럼 보여 뺍니다(hems.py 의 약속)
+deep = cv2.distanceTransform(walk.astype(np.uint8), cv2.DIST_L2, 5)
+props = [p for p in props if not (p[0].startswith("bush") and 0 <= p[2] < H and 0 <= p[1] < W and deep[int(p[2]), int(p[1])] > 24)]
 print("물건", len(props), {k: sum(1 for p in props if p[0].startswith(k)) for k in ("pine", "spruce", "bush", "rock", "stump")})
 
 # 땅에 놓인 회복약. 갈림길 끝까지 가 본 사람이 얻습니다
@@ -421,3 +424,13 @@ json.dump({"picture": "mountain.png", "walk": "mountain_walk.png", "water": "mou
 # 곡은 막힌 입구가 무너질 때부터 흐르던 것(cave.py)이라 끊기지 않고 이어집니다
 json.dump({"picture": "mountain.png", "walk": "mountain_walk.png", "water": "mountain_water.png", "sky": "ffffff", "music": ["world_op2", -10.0, 8.0], "size": [W, H], "start": BACK["start"], "zones": {},
            "great": True, "guest": ["reed", *BACK["reed"]], "plan": BACK["plan"], "fights": [], "items": [], "exits": [], "props": props}, open(OUT / "mountain_back.json", "w"), ensure_ascii=False, separators=(",", ":"))
+
+# 눈에 보이는 것의 지도(tools/art/seen/mountain.png). 막힌 데와 걸을 수 있는 데가 똑같아 보이는 자리를 찾는 hems.py 가 읽습니다
+from journey_ground import SHOWN, keep_seen
+
+small = lambda a: cv2.resize(np.ascontiguousarray(a).astype(np.float32), (W // 4, H // 4), interpolation=cv2.INTER_AREA)
+see = np.zeros((H // 4, W // 4), np.uint8)
+see[small(edge) > 6] = SHOWN["길"]
+see[small(wall & (tall > 30)) > 0.5] = SHOWN["절벽"]
+see[small(wet) > 0.5] = SHOWN["물"]
+keep_seen(see, "mountain")

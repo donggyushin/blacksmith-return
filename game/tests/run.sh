@@ -124,8 +124,9 @@ one "숯가마에 갇히는 구석이 없고 동행이 걸리지 않는다" "KIL
 one "동행이 낮은 물건에 걸리지 않고 따라온다" "KILN OK" 60000 --fixed-fps 120 -- --map=cave_back --kiln --part=follow --tries=200 & pids+=($!)
 one "첫 마을에 갇히는 구석이 없고 동행들이 걸리지 않는다" "KILN OK" 60000 --fixed-fps 120 -- --map=village --kiln --part=edge,nook,follow --tries=200 & pids+=($!)
 one "첫 마을의 이튿날에도 걸리지 않는다" "KILN OK" 60000 --fixed-fps 120 -- --map=village_day --kiln --part=nook,follow --tries=200 & pids+=($!)
+one "여정의 길에서 문 옆으로 지나치지 않고, 갇히는 구석이 없고, 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=frontier --kiln --part=gates,edge,nook,follow --tries=100 & pids+=($!)
 for map in ferry fork inn jail_back; do one "맵의 끝에서 멈추고, 나가는 자리에 걸어 닿는다($map)" "KILN OK" 12000 -- --map=$map --kiln --part=edge & pids+=($!); done
-for map in frontier village_day village_morning; do one "문 옆으로 지나치지 않고, 맵의 끝에서 멈춘다($map)" "KILN OK" 12000 -- --map=$map --kiln --part=gates,edge & pids+=($!); done
+for map in village_day village_morning; do one "문 옆으로 지나치지 않고, 맵의 끝에서 멈춘다($map)" "KILN OK" 12000 -- --map=$map --kiln --part=gates,edge & pids+=($!); done
 one "숯가마에서 쓰러져 다시 하기" "KILN OK" 40000 -- --map=kiln --kiln --part=again & pids+=($!)
 one "놓인 자리에서 싸우는 봇" "MONSTERS OK" 40000 -- --map=frontier --monsters --part=packs --tries=1 & pids+=($!)
 one "몬스터와 싸우는 봇(칼)" "MONSTERS OK" 40000 -- --map=mountain_back --monsters --part=bot --arm=sword --tries=2 & pids+=($!)
