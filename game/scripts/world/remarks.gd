@@ -77,6 +77,11 @@ func step(dt: float) -> void:
 			told.emit(line[2])
 
 
+## 지금 말을 나누고 있는지. 마지막 말의 말풍선이 떠 있는 동안도 칩니다.
+func talking() -> bool:
+	return not _queue.is_empty() or _wait > 0.0
+
+
 func _who(id: String) -> Node2D:
 	return world.hero if id == "hero" else world.guest if id == "guest" else world.party.mate_of(id)
 

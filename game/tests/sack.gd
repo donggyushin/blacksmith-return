@@ -258,6 +258,10 @@ func _whole_pond(fresh: bool) -> void:
 	await _frames(4)
 	await _until_near(GOALS.pond)
 	_check("한 번만 나온다", stage.beat == "" and hero.position.distance_to(GOALS.pond) < 30.0)
+	var hints: Array = world._data.town.nudges.map(func(rule: Dictionary) -> String: return rule.say[0][1])
+	from = world.clock
+	await _until(func() -> bool: return world.speech.showing().any(hints.has), 40.0)
+	_check("다음 싸움이 남은 길에서도, 가만히 서 있으면 %.0f초 뒤에 갈 쪽을 일러 준다 %s" % [world.clock - from, world.speech.showing()], world.speech.showing().any(func(text: String) -> bool: return text.contains("못의 오른쪽")))
 
 
 func _whole_cocoon(fresh: bool) -> void:
