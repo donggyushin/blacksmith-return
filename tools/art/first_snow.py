@@ -73,13 +73,13 @@ UPPER = {
 }
 SPOTS = {name: (x, y, lift(x, y), rx, ry) for name, (x, y, rx, ry) in LOWER.items()} | {name: (x, y, round(float(brow(x))), rx, ry) for name, (x, y, rx, ry) in UPPER.items()}
 # 북쪽 벼랑의 끝. 이 너머로 눈 덮인 비탈과 초록 평야와 수도가 보입니다
-RIM = [(1000, -900), (1010, 60), (950, 220), (1030, 380), (960, 520), (1060, 640), (1400, 690), (1720, 700), (1860, 790), (2060, 800), (2200, 715), (2600, 745), (3000, 770), (3300, 850), (3600, 950), (3900, 1000), (4300, 1030), (4700, 995), (5100, 1035), (5500, 1005), (5850, 1080), (6200, 1215), (6600, 1345), (7400, 1500)]
+RIM = [(470, -900), (640, -420), (760, -120), (835, 80), (890, 230), (950, 380), (1030, 520), (1130, 630), (1400, 690), (1720, 700), (1860, 790), (2060, 800), (2200, 715), (2600, 745), (3000, 770), (3300, 850), (3600, 950), (3900, 1000), (4300, 1030), (4700, 995), (5100, 1035), (5500, 1005), (5850, 1080), (6200, 1215), (6600, 1345), (7400, 1500)]
 # 높은 땅의 남쪽 끝(동쪽에서 서쪽으로). 이 밑으로 눈을 인 바위벽이 섭니다
 LEDGE = [(7400, 2210), (6900, 2220), (6500, 2280), (6100, 2330), (5700, 2310), (5300, 2350), (4900, 2315), (4500, 2350), (4180, 2310), (3960, 2270), (3600, 2010), (3420, 1880), (3180, 1750), (2860, 1650), (2460, 1570), (2050, 1530), (1650, 1490), (1200, 1440), (700, 1410), (200, 1430), (-300, 1400)]
 TERRACES = [
     (lambda land: rise(land.X, land.V).astype(np.float32), [(-400, 2050), (7500, 2050), (7500, 6800), (-400, 6800)]),
     (lambda land: brow(land.X).astype(np.float32), flat(high(RIM)) + flat(high(LEDGE)) + [(-300, -900)]),
-    (PEAK, [(x, y + PEAK) for x, y in [(330, -1600), (345, 60), (300, 260), (350, 430), (260, 620), (120, 740), (-300, 800), (-300, -1600)]]),
+    (PEAK, [(x, y + PEAK) for x, y in [(560, -1600), (545, -760), (500, -420), (430, -190), (330, 0), (210, 150), (90, 250), (-60, 320), (-300, 360), (-300, -1600)]]),
 ]
 SKY = [(-900, -900), (7900, -900), (7900, 2100), (-900, 2100)]
 CLIMB = [(3240, 2490, MID), (3500, 2310, 245), (3800, 2080, TOP)]      # 숲에서 빈터로 오르는 비탈
@@ -90,12 +90,14 @@ TRAILS = [
     ((1000, 5800, 0), "start", 0, 54), ("start", "mouth", 0, 44), ("mouth", "slope_a", 0, BARE), ("slope_a", "slope_b", 0, BARE), ("slope_b", "slope_c", 0, BARE), ("slope_c", "one_w", 0, BARE), ("one_w", "one_e", 0, BARE),
     ("one_e", "flowers_in", 20, BARE), ("flowers_in", "flowers", 0, BARE), ("one_e", "one_n", 0, BARE), ("one_n", "wood_a", 30, BARE), ("wood_a", "wood_b", -20, BARE), ("wood_b", "wood_c", 20, BARE), ("wood_c", (3600, 3060, MID), 0, BARE), ((3600, 3060, MID), "two_e", 0, BARE),
     ("wood_a", "doll", 50, BARE), ("two_w", "spring", 20, BARE), ("two_e", "two_n", 0, BARE), ("two_n", CLIMB[0], 0, BARE),
+    ((2030, 1112, round(float(brow(2030)))), (2370, 1104, round(float(brow(2370)))), 0, 46),
     (CLIMB[-1], "gate", 0, BARE), ("gate", "three_w", 0, BARE), ("three_w", "three_e", 0, BARE), ("three_e", "east", 0, BARE), ("east", "east_far", 0, BARE), ("east_far", (7100, 1740, 190), 0, BARE),
     ("three_w", "edge_a", 0, BARE), ("edge_a", "edge_b", 0, BARE), ("edge_b", "camp", 0, BARE), ("camp", "west", -60, BARE), ("west", "notch", 0, BARE), ("notch", "exit", 0, BARE), ("exit", (660, -40, 410), 0, BARE),
 ]
 CREEKS, FORDS, FALLS = [], [], []
 LAKES = [(820, 3060 + lift(820, 3060), 250, 92)]       # 살얼음 낀 샘
 DIP = (16, 40)
+pool, still = frost_field.pool, frost_field.still      # 물가에서부터 살얼음이 자라 나와, 한가운데에만 검푸른 물이 남아 있습니다
 # 완만한 둔덕: (x, v, 가로 반지름, 세로 반지름, 높이). 걷는 데는 상관없고, 눈밭이 너울져 보입니다. 판 안에서는 낮게 둡니다
 MOUNDS = [(x, y + lift(x, y), rx, ry, tall) for x, y, rx, ry, tall in [
     (2100, 4980, 620, 190, 18), (2900, 4600, 680, 210, 20), (1500, 4450, 720, 300, 44), (600, 4700, 620, 420, 52), (3500, 5380, 900, 230, 46), (5000, 5450, 980, 200, 50), (6300, 5150, 760, 320, 58),
@@ -160,9 +162,19 @@ def ROUGH(land):
     return 0.36 + 0.50 * smooth(land.V - rim[None, :], 120, 460)
 
 
+# 눈이 닿지 않은 마른 자리: (x, 화면 y, 가로 반지름, 세로 반지름). 야영지의 바위 지붕 밑, 큰 나무의 뿌리 둘레
+SHELTERED = [(2190, 1098, 330, 86), (GIANT[0] + 6, GIANT[1] - 8, 262, 66)]
+
+
 def sunny(land):
     """햇살의 얼룩은 지지 않습니다. 눈이 쌓인 정도(land.snow)와 너울(land.relief)을 여기서 정해 둡니다."""
     land.snow = snowy(land.X, land.V - np.maximum(land.L, 0)).astype(np.float32)
+    for a, b, rx, ry in SHELTERED:
+        up = float(brow(a))
+        box = (slice(max(int((b + up - 2 * ry) / land.q), 0), int((b + up + 2 * ry) / land.q)), slice(max(int((a - 2 * rx) / land.q), 0), int((a + 2 * rx) / land.q)))
+        X, V = land.X[box], land.V[box]
+        near = 1.22 - np.hypot((X - a) / rx, (V - b - up) / ry) + 0.16 * journey_ground.noise(X, V * 1.5, 90, 154) + 0.07 * journey_ground.noise(X, V * 1.5, 26, 155)
+        land.snow[box] -= 2.6 * smooth(near, 0, 0.42)
     land.leaf = np.zeros(land.X.shape, np.float32)
     land.bank = land.along([(x, y + up) for x, y, up in CLIMB])[0] < 640      # 비탈의 옆은 바위가 드러나지 않는 눈 둔치입니다
     if land.q == 1:
@@ -247,10 +259,39 @@ def shadows(image, garden):
         image[y:y + 400] = (image[y:y + 400] * (1 - part * (1 - DIM))).astype(np.uint8)
 
 
+HARE = [[(1330, 3560), (1215, 3455), (1130, 3395), (1010, 3330), (905, 3262), (842, 3222)], [(790, 3226), (700, 3272), (590, 3300), (505, 3372), (452, 3460), (330, 3520)]]      # 숲에서 나와 샘에서 물을 마시고 돌아간 토끼의 길
+PAW = [(6.0, -5.5, 5.2, 2.5), (6.0, 5.5, 5.2, 2.5), (-7.0, 1.0, 2.9, 2.1), (-14.0, -1.0, 2.9, 2.1)]      # 깡충 한 번에 남는 발자국 넷 [앞뒤, 좌우, 앞뒤 반지름, 좌우 반지름]: 나란한 뒷발 둘이 앞에, 작은 앞발 둘이 뒤에 찍힙니다
+
+
+def hare(image):
+    """샘으로 난 토끼 발자국."""
+    for line in HARE:
+        line = np.array(line, np.float32)
+        far = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(line, axis=0).T))])
+        at = np.arange(20, far[-1], 58.0)
+        for k, d in enumerate(at):
+            x, y = (float(np.interp(d, far, line[:, i])) for i in (0, 1))
+            x1, y1 = (float(np.interp(d + 20, far, line[:, i])) for i in (0, 1))
+            x, y = x + 5 * np.sin(k * 2.1), y + 4 * np.sin(k * 1.3)
+            way = np.arctan2((y1 - y) / 0.62, x1 - x)
+            l, t = int(x) - 24, int(y) - 18
+            gy, gx = np.mgrid[t:t + 36, l:l + 48].astype(np.float32)
+            a, b = gx - x, (gy - y) / 0.62
+            u, side = a * np.cos(way) + b * np.sin(way), -a * np.sin(way) + b * np.cos(way)
+            into = np.maximum.reduce([1 - np.hypot((u - p) / (rp + 0.4), (side - q) / (rq + 0.4)) for p, q, rp, rq in PAW])
+            hole = into > 0
+            lit = ~hole & (np.roll(hole, (1, 1), (0, 1)))                       # 볕을 받는 오른쪽 아래의 벽
+            deep_ = hole & ~np.roll(hole, (1, 1), (0, 1))                       # 그늘진 왼쪽 위의 벽
+            part = image[t:t + 36, l:l + 48]
+            for where, tone, much in ((hole, (176, 184, 228), 0.75), (deep_, (134, 145, 206), 0.85), (lit, (243, 240, 237), 0.7)):
+                part[where] = (part[where] * (1 - much) + np.array(tone) * much).astype(np.uint8)
+
+
 def sow(image, garden):
     """그림자와, 눈을 뚫고 나온 마른 풀 포기. 풀은 게임의 물건으로 두지 않아 화면을 느리게 하지 않습니다."""
     from PIL import Image
     shadows(image, garden)
+    hare(image)
     rng, step = np.random.default_rng(31), 30
     cuts = {}
     for name in TUFTS:
@@ -279,11 +320,17 @@ def sow(image, garden):
 ROUTE = [[SPOTS[name][0], SPOTS[name][1]] for name in ("start", "mouth", "slope_a", "slope_b", "slope_c", "one_w", "one_e", "one_n", "wood_a", "wood_b", "wood_c", "two_e", "two_n")] + [[x, y] for x, y, _ in CLIMB[::2]] + [[SPOTS[name][0], SPOTS[name][1]] for name in ("gate", "three_w", "edge_a", "edge_b", "camp", "west", "notch", "exit")]
 EXITS = [{"at": [660, 380], "near": 90, "to": "", "unmade": "(다섯째 날의 길은 아직 만드는 중입니다)"}]
 CAMPS = [[1000, 5420], [2560, 4800], [3900, 4700], [4760, 3060], [2980, 3200], [3960, 1960], [2280, 1080]]
-VISTA = {"views": [{"in": [[0, 0, W, 1700]], "low": 1100, "north": {"set": "snow", "at": [5480, 1040], "look": [1050, 430]}}]}
+VISTA = {"views": [{"in": [[0, 0, W, 1700]], "low": 1520, "north": {"set": "snow", "at": [5480, 1040], "look": [1050, 430]}}]}
 # 하루의 때(world/daylight.gd): 눈 내리는 흰 아침 → 첫 눈밭에 드는 햇살 → 눈 쌓인 숲의 푸른 그늘 → 벼랑 위의 늦은 오후. 그 뒤는 이야기가 넘깁니다
 HOURS = [["white", 0, []], ["clear", 10, [[2900, 3650, 4100, 1700]]], ["pines", 10, [[0, 2200, 3300, 1650]]], ["honey", 14, [[0, 0, W, 2160]]]]
-BREEZE = [{"kind": "snow", "in": [0, 0, W, H], "much": {"white": 0.62, "clear": 0.10, "pines": 0.34, "honey": 0.06}}]
-DATA = {"hours": HOURS, "vista": VISTA, "breeze": BREEZE, "tracks": "first_snow_deep.png", "breath": True, "exits": EXITS, "music": ["midvinter", -12.0, 8.0], "start": [1000, 5480], "face": [0, -1], "great": True, "party": ["reed", "elf", "priest"], "fights": [], "items": [], "camps": CAMPS, "route": ROUTE, "snowfight": SNOWFIGHT}
+# 둘러보는 자리 [x, y, 너비, 높이, 옆으로, 아래로, 크기]. 눈싸움 판 안에는 두지 않습니다(싸우는 동안 카메라의 크기가 달라짐)
+GAZE = [[2380, 4560, 560, 420, -330, 150, 0.9],       # 하얀 비탈의 위: 걸어온 네 줄의 발자국을 뒤돌아봅니다
+        [5660, 1000, 1300, 420, 0, -250, 0.9],        # 동쪽 벼랑의 끝: 초록 평야와 수도, 에일라가 내려갈 길
+        [2780, 700, 860, 420, 0, -230, 0.9],          # 빈터에서 야영지로 가는 벼랑
+        [1760, 690, 1000, 170, 0, -350, 0.9],         # 야영지 뒤의 벼랑 끝: 비탈의 작은 빈터까지 보입니다. 밤에 혼자 켜지는 불의 자리입니다
+        [1480, 860, 1300, 230, 40, -210, 0.9]]        # 야영지
+BREEZE = [{"kind": "snow", "in": [0, 0, W, H], "much": {"white": 0.80, "clear": 0.08, "pines": 0.34, "honey": 0.05}}]
+DATA = {"hours": HOURS, "vista": VISTA, "gaze": GAZE, "breeze": BREEZE, "tracks": "first_snow_deep.png", "breath": True, "exits": EXITS, "music": ["midvinter", -12.0, 8.0], "start": [1000, 5480], "face": [0, -1], "great": True, "party": ["reed", "elf", "priest"], "fights": [], "items": [], "camps": CAMPS, "route": ROUTE, "snowfight": SNOWFIGHT}
 
 
 def deep(out):

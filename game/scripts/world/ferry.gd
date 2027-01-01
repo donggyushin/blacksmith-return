@@ -29,7 +29,7 @@ var trip := 0
 var fails := 0
 ## 졸개 오크의 냄비에 든 슬라임의 빛깔. 아직 잡지 않았으면 "".
 var slime := ""
-var boat := SkyBoat.new()
+var boat: SkyBoat                  # 나루터에서만 만듭니다. 다른 맵에서 만들어만 두면 맵을 떠날 때 지워지지 않고 남습니다
 var pet := Critter.new()          # 다 건너간 뒤 냄비에서 풀려난 슬라임
 var folk := {}                    # 이름 → Traveler. 주인공은 없습니다
 var sides := {}                   # 이름 → 어느 편인지(us, orc, 슬라임은 none)
@@ -144,6 +144,7 @@ func _needs(id: String) -> int:
 
 func setup(rules: Dictionary) -> void:
 	_rules = rules
+	boat = SkyBoat.new()
 	var people := world.people_layer()
 	for row: Dictionary in rules.folk:
 		var one := Traveler.new()
