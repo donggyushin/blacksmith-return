@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://df5jdt286i0tc"
+path="res://.godot/imported/cheek.png-b019d12d7b36537b986196798816a891.res"
+
+[deps]
+
+source_file="res://assets/characters/elf/cheek.png"
+dest_files=["res://.godot/imported/cheek.png-b019d12d7b36537b986196798816a891.res"]
+
+[params]
+

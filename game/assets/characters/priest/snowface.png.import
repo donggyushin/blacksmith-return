@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://dqxdhaa55es4v"
+path="res://.godot/imported/snowface.png-ec5ed24a41b3df13472e058ae0857abd.res"
+
+[deps]
+
+source_file="res://assets/characters/priest/snowface.png"
+dest_files=["res://.godot/imported/snowface.png-ec5ed24a41b3df13472e058ae0857abd.res"]
+
+[params]
+

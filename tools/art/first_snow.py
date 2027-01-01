@@ -17,6 +17,7 @@ import numpy as np
 from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).parent))
+import first_snow_story
 import frost_field
 import journey_ground
 import snow_cover
@@ -379,8 +380,12 @@ LOOKS = [
         ["priest", "안 됩니다!"],
         ["reed", "……농담이야. 다들 눈뭉치부터 내려놔."]], "again": [["hero", "토끼야, 얼음 조심해."]]},
 ]
+LOOKS[-1]["after"] = "one"      # 첫 판을 마친 뒤의 길입니다. "다들 눈뭉치부터 내려놔"는 그 뒤에야 할 수 있는 말입니다
+for name, row in first_snow_story.MOUNDS.items():
+    assert any(kind.startswith("snow_mound") and [x, y] == row["at"] for kind, x, y, _ in LANDMARKS), f"{name} 의 자리에 눈더미가 없습니다"
+TOWN = {**first_snow_story.TOWN, "looks": first_snow_story.TOWN["looks"] + LOOKS}
 BREEZE = [{"kind": "snow", "in": [0, 0, W, H], "much": {"white": 0.80, "clear": 0.08, "pines": 0.34, "honey": 0.05}}]
-DATA = {"hours": HOURS, "vista": VISTA, "gaze": GAZE, "breeze": BREEZE, "tracks": "first_snow_deep.png", "breath": True, "exits": EXITS, "music": ["midvinter", -12.0, 8.0], "start": [1000, 5480], "face": [0, -1], "great": True, "party": ["reed", "elf", "priest"], "fights": [], "items": [], "camps": CAMPS, "route": ROUTE, "snowfight": SNOWFIGHT}
+DATA = {"hours": HOURS, "vista": VISTA, "gaze": GAZE, "breeze": BREEZE, "tracks": "first_snow_deep.png", "breath": True, "exits": EXITS, "music": ["midvinter", -12.0, 8.0], "start": [1000, 5480], "face": [0, -1], "great": True, "party": ["reed", "elf", "priest"], "fights": [], "items": [], "camps": CAMPS, "route": ROUTE, "snowfight": SNOWFIGHT, "town": TOWN}
 
 
 def deep(out):

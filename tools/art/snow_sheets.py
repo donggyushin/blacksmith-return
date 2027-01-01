@@ -1,5 +1,5 @@
 """눈싸움의 동작을 묶습니다: 눈을 퍼서 뭉치기(pack), 던지기(throw), 머리만 한 눈뭉치를 두 손으로 내던지기(heave). 주인공, 리드, 에일라의 여덟 방향.
-네 사람이 큰 눈뭉치에 맞아 벌러덩 넘어지기(flop), 토비의 heave(서쪽과 그것을 뒤집은 동쪽), 시치미를 떼는 리드(whistle. 남동쪽 하나)도 여기서 묶습니다.
+네 사람이 큰 눈뭉치에 맞아 벌러덩 넘어지기(flop), 토비의 heave(서쪽과 그것을 뒤집은 동쪽), 장면에서만 쓰는 한 방향짜리 몸짓 셋(시치미를 떼는 리드 whistle, 얼굴의 눈을 닦는 토비 snowface, 뺨의 눈을 만져 보는 에일라 cheek)도 여기서 묶습니다.
 
     uv run --no-project --with pillow --with numpy --with scipy python -I tools/art/snow_sheets.py [인물/동작]... [--look <그림>]
 
@@ -12,6 +12,8 @@
     heave  0~1 배에 안고 듦, 2~4 머리 위(3~4 는 기다리는 동안 되풀이), 5 손을 떠남(이 장이 시작되는 순간), 6~7 비틀거리다 섬
     flop   0~2 뒤로 넘어감, 3~5 등이 땅에 닿고 다리가 들렸다 내려옴, 6~7 큰대자로 누움(토비는 5~7 이 짐 위에서 버둥거리는 되풀이). 보는 쪽은 눈뭉치가 날아온 쪽이고 그 반대쪽으로 넘어집니다
     whistle 0~1 손을 뒤로 모음, 2~7 하늘을 보며 발끝을 까딱임(되풀이)
+    snowface 열세 장. 0~1 얼굴이 눈에 파묻혀 굳음, 2~8 소매로 훔쳐 냄(떨어지는 눈은 게임이 그림), 9~12 팔을 내리고 눈을 감은 채 섬
+    cheek  열세 장. 앉은 채로 0~4 눈이 묻은 뺨에 손을 가져감, 5~9 손을 댄 채 웃음, 10~12 손을 내림
 """
 import json
 import sys
@@ -27,7 +29,7 @@ from loose_sheets import OUT, ROWS
 ART = Path.home() / "Documents/blacksmith-return-art/round-2026-12-29-north/pixellab"
 PROPS = OUT.parent / "props"
 SHIFT = json.loads((ART / "src5/shift.json").read_text())      # 동작: [너비, 높이, 가로, 세로]. 받은 장의 자리 = 칸의 자리 + 옮긴 만큼
-LATE = json.loads((ART / "src6/shift.json").read_text())      # flop, whistle, 토비의 heave. 인물_동작_방향마다 따로입니다
+LATE = {way: spot for src in ("src6", "src7") for way, spot in json.loads((ART / src / "shift.json").read_text()).items()}      # 장면을 쓰면서 나중에 뽑은 것. 인물_동작_방향마다 따로입니다
 CELL = {"pack": 256, "throw": 256, "heave": 288}      # 머리 위로 든 눈뭉치가 잘리지 않게 heave 만 큽니다. figure.gd 의 CELLS 와 같아야 합니다
 FLOP = 320      # 누우면 옆으로 길어서 더 큽니다
 WIDE = {"pack": 22, "throw": 24, "heave": 74}      # 손에 든 눈뭉치의 지름. 지운 자리가 더 크면 그만큼 키웁니다
@@ -60,6 +62,7 @@ HIDDEN = {
 }      # 몸에 거의 가려 찾을 수 없는 눈뭉치의 자리(가로, 세로, 반지름)
 NAMES = {"hero": "hero_bare", "reed": "reed", "elf": "elf"}
 FALLEN = {"hero": {"E": "E", "W": "W"}, "reed": {"E": "E"}, "elf": {"E": "E"}, "priest": {"E": "E"}}      # 뽑은 쪽. 주인공은 장갑이 오른손에만 있어 두 쪽을 따로 뽑았고, 나머지는 동쪽을 뒤집습니다
+ONCE = {"reed/whistle": ("SE", range(1, 9)), "priest/snowface": ("S", range(13)), "elf/cheek": ("S", range(13))}      # 한 방향만 뽑은 것: 방향과 쓸 장. 시치미 떼는 휘파람, 얼굴에 붙은 눈을 닦기, 앉아서 뺨의 눈을 만져 보기
 SIDE = {"S": "E", "SE": "E", "E": "E", "NE": "E", "N": "W", "NW": "W", "W": "W", "SW": "W"}
 LIT, MID, LOW, RIM = (251, 251, 255), (223, 233, 250), (172, 193, 228), (122, 146, 198)      # 몸에 쌓이는 눈(snow.gdshaderinc)과 같은 빛깔
 
@@ -259,14 +262,37 @@ def page(who, act, way, column, one):
     return Image.fromarray(out), held
 
 
+BEADS = {7: (6, [(106, 48, 8), (107, 62, 9), (106, 78, 11)]), 8: (10, [(110, 56, 8), (109, 75, 10), (109, 113, 13)]), 9: (10, [(109, 76, 9)]), 10: (11, [(110, 92, 9), (109, 118, 11)])}      # 토비가 닦아 낸 눈이 손 곁에 구슬처럼 이어져 나온 장: (팔꿈치를 빌려 올 장, [가로, 세로, 반지름]...)
+
+
+def brush_off(a, one, folder):
+    """구슬처럼 이어진 눈을 지우고, 가려 있던 팔꿈치는 이웃 장의 것으로 메웁니다. 떨어지는 눈은 게임이 그립니다."""
+    lender, beads = BEADS[one]
+    spare = np.array(Image.open(folder / f"frame_{lender:03d}.png").convert("RGBA"))
+    warm = (spare[..., 3] > 127) & (spare[..., 2].astype(int) <= spare[..., 0].astype(int) + 2)
+    y, x = np.mgrid[:a.shape[0], :a.shape[1]]
+    gone = np.zeros(a.shape[:2], bool)
+    for cx, cy, r in beads:
+        gone |= (x - cx) ** 2 + (y - cy) ** 2 <= r * r
+    gone &= (a[..., 3] > 0) & ((a[..., 2].astype(int) > a[..., 0].astype(int) + 2) | ndimage.binary_erosion(gone, iterations=2))
+    a[gone] = 0
+    fill = gone & warm & (y > 64)
+    a[fill] = spare[fill]
+    holes = ndimage.binary_closing(a[..., 3] > 0, np.ones((3, 3)), iterations=3) & (a[..., 3] == 0) & gone & (y > 58) & (y < 92)      # 그래도 빈 데는 옷의 흰색입니다
+    a[holes] = (238, 228, 222, 255)
+    a[..., 3] = np.where(a[..., 3] > 0, 255, 0)
+
+
 def plain(who, act, way, one, side):
     """눈뭉치가 없는 장 하나를 칸에 놓습니다. 몸에서 떨어진 작은 점(뽑을 때 따라온 잔상의 부스러기)은 지웁니다."""
     a = np.array(Image.open(ART / f"raw/{who}_{act}_{way.lower()}/frame_{one:03d}.png").convert("RGBA"))
     a[a[..., 3] < 128] = 0
     a[..., 3] = np.where(a[..., 3] > 0, 255, 0)
+    if act == "snowface" and one in BEADS:
+        brush_off(a, one, ART / f"raw/{who}_{act}_{way.lower()}")
     spots, count = ndimage.label(a[..., 3] > 0, np.ones((3, 3)))
     sizes = ndimage.sum_labels(np.ones_like(spots), spots, range(1, count + 1))
-    crumbs = np.isin(spots, np.nonzero(sizes < 0.02 * sizes.max())[0] + 1)
+    crumbs = np.isin(spots, np.nonzero(sizes < (1.0 if act == "snowface" else 0.02) * sizes.max())[0] + 1)
     if crumbs.any():
         print(f"  {who}/{act} {way} {one}장: 떨어진 점 {crumbs.sum()}개를 지움")
     a[crumbs] = 0
@@ -302,11 +328,13 @@ def late(asked):
         if not asked or f"{who}/flop" in asked:
             made.append(fall(who))
             made[-1].save(OUT / NAMES.get(who, who) / "flop.png", optimize=True)
-    if not asked or "reed/whistle" in asked:
-        made.append(Image.new("RGBA", (256 * 8, 256)))
-        for i in range(8):
-            made[-1].paste(plain("reed", "whistle", "SE", i + 1, 256), (i * 256, 0))
-        made[-1].save(OUT / "reed/whistle.png", optimize=True)
+    for name, (way, ones) in ONCE.items():
+        if not asked or name in asked:
+            who, act = name.split("/")
+            made.append(Image.new("RGBA", (256 * len(ones), 256)))
+            for i, one in enumerate(ones):
+                made[-1].paste(plain(who, act, way, one, 256), (i * 256, 0))
+            made[-1].save(OUT / f"{name}.png", optimize=True)
     if not asked or "priest/heave" in asked:
         side, sheet, held = CELL["heave"], Image.new("RGBA", (CELL["heave"] * 8, CELL["heave"] * len(ROWS))), {}
         for i, one in enumerate(PICK["priest/heave"]["W"]):

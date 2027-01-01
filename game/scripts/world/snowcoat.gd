@@ -13,8 +13,9 @@ const TUMBLE := 0.5       # 구르는 동안의 것
 const CRUMB := 0.22       # 걸을 때 부스러기가 떨어지는 간격
 const STEP := 1.0 / 48.0  # 이만큼 달라질 때마다 다시 그립니다
 const WHITE := [Color("ffffff"), Color("dfe9fa"), Color("f4f8ff")]
-## 눈뭉치가 붙는 자리 [발에서 오른쪽으로, 위로]. 사람마다 차례를 달리합니다. 얼굴(발에서 100~140)에는 붙이지 않습니다.
-const SPOTS: Array[Vector2] = [Vector2(-9, 84), Vector2(11, 50), Vector2(13, 90), Vector2(-4, 60), Vector2(-12, 34), Vector2(3, 74)]
+## 눈뭉치가 붙는 자리 [발에서 오른쪽으로, 위로]. 가슴과 어깨부터 차례로 붙고 다리는 나중입니다. 사람에 따라 왼쪽과 오른쪽을 바꿉니다.
+## 얼굴(발에서 100~140)에는 붙이지 않습니다. 허리띠 아래의 가운데도 비웁니다(바지를 적신 것처럼 보임).
+const SPOTS: Array[Vector2] = [Vector2(-10, 91), Vector2(11, 77), Vector2(-15, 64), Vector2(3, 95), Vector2(14, 42), Vector2(-12, 27)]
 const SMALL := 12.0       # 작은 눈뭉치와 큰 눈뭉치가 붙은 자국의 반지름
 const BIG := 18.0
 
@@ -40,7 +41,7 @@ func lay(who: Node2D, amount: float) -> void:
 	var one := _of(key(who))
 	one.ball = clampf(one.ball + amount, 0.0, 1.0)
 	if one.marks.size() < SPOTS.size():
-		var spot: Vector2 = SPOTS[(one.marks.size() + key(who).hash() % SPOTS.size() + SPOTS.size()) % SPOTS.size()]
+		var spot: Vector2 = SPOTS[one.marks.size()] * Vector2(-1 if key(who).hash() % 2 else 1, 1)
 		one.marks.append(Vector4(spot.x, spot.y, (BIG if amount > 0.25 else SMALL) + randf_range(-1.0, 1.5), one.marks.size() + randi() % 7))
 	_paint(key(who))
 

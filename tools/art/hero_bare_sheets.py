@@ -77,12 +77,13 @@ def body(image: Image.Image) -> tuple[float, int]:
     return float(np.where(a)[1].mean()), int(rows.max())
 
 
-def pick(name: str, rows: dict, ground: bool = False) -> None:
+def pick(name: str, rows: dict, ground: bool = False, flips: dict = {}) -> None:
     """방향마다 고른 장을 그 순서대로 묶습니다. rows 는 방향: (동작 폴더, [장 번호…]). 장은 번호, 또는 (다른 동작, 번호).
-    ground 이면 장마다 몸을 가운데에 두고 땅에 붙입니다(구르기가 공중에 떠서 나오므로)."""
+    ground 이면 장마다 몸을 가운데에 두고 땅에 붙입니다(구르기가 공중에 떠서 나오므로). flips 는 다른 방향을 뒤집어 쓸 방향입니다."""
     columns = max(len(frames) for _, frames in rows.values())
     sheet = Image.new("RGBA", (columns * CELL, len(DIRS) * CELL))
-    for j, d in enumerate(DIRS):
+    for j, way in enumerate(DIRS):
+        d = flips.get(way, way)
         if d not in rows:       # 아직 뽑지 않은 방향의 줄은 비워 둡니다
             continue
         folder, frames = rows[d]
@@ -96,7 +97,7 @@ def pick(name: str, rows: dict, ground: bool = False) -> None:
                 at = (round(128 - x), 206 - low)
             cell = Image.new("RGBA", (CELL, CELL))
             cell.paste(image, at)
-            sheet.paste(cell, (i * CELL, j * CELL))
+            sheet.paste(cell.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if way in flips else cell, (i * CELL, j * CELL))
     OUT.mkdir(parents=True, exist_ok=True)
     sheet.save(OUT / f"{name}.png", optimize=True)
     print(name, sheet.size)
@@ -128,8 +129,9 @@ DOWN_FRAMES = {
     "north-east": ("fall_bare", [3, 4, 5, 6, 12]), "north": ("fall_bare", [2, 3, 4, 5, 12]), "north-west": ("fall_bare", [3, 5, 6, 7, 12]),
     "west": ("fall_bare", [5, 6, 7, 8, 12]), "south-west": ("fall_bare", [4, 5, 6, 7, 12]),
 }
-# 맞기(hurt): 쓰러지기의 움찔하는 한 장
-HURT = {"south": 1, "south-east": 4, "east": 4, "north-east": 3, "north": 3, "north-west": 3, "west": 4, "south-west": 4}
+# 맞기(hurt): 쓰러지기의 움찔하는 한 장. 서와 남서의 원본은 오른쪽을 보고 있어 동과 남동을 뒤집습니다(hero_sheets.py 와 같음)
+HURT = {"south": 1, "south-east": 4, "east": 4, "north-east": 3, "north": 3, "north-west": 3}
+FALLS = {"west": "east", "south-west": "south-east"}
 # 구르기: 웅크림 → 구름 → 일어섬의 여덟 장
 ROLL = {
     "south": ("roll_bare", [2, 3, 4, 5, 6, 7, 8, 9]), "south-east": ("roll_bare", [2, 3, 4, 5, 6, 7, 9, 10]),
@@ -145,7 +147,7 @@ if __name__ == "__main__":
     pick("glove", GLOVE)
     pick("reach", REACH)
     pick("down", DOWN_FRAMES)
-    pick("hurt", {d: ("fall_bare", [n]) for d, n in HURT.items()})
+    pick("hurt", {d: ("fall_bare", [n]) for d, n in HURT.items()}, flips=FALLS)
     pick("roll", ROLL, ground=True)
     # 서 있는 한 장(still.png). 칼 든 주인공의 still 과 같은 쓰임
     still = clean(Image.open(ART / "rotations" / "south.png").convert("RGBA"))

@@ -122,6 +122,8 @@ func think(dt: float) -> Vector2:
 		for row: Dictionary in world._data.get("town", {}).get("scenes", []) + world._data.get("town", {}).get("folk", []):
 			if row.has("talk"):
 				world.town.mark(row.id)
+		for row: Dictionary in world._data.get("snowfight", []):      # 이야기 사이에 이어지는 눈싸움도 이미 한 것으로 칩니다
+			world.town.mark(row.id)
 	for text: String in world.speech.showing():
 		_words[text] = true
 	if not _listen():
