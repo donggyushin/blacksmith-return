@@ -22,6 +22,7 @@ extends CanvasLayer
 ##   still true 면 말을 걸어도 돌아보지 않음, reach 말을 걸 수 있는 거리(좌판이나 식탁 너머처럼 곁에 설 수 없는 사람에게 적음), noise [동작, 장(여럿이면 [장, ...]), 소리, dB] 그 장이 보일 때 나는 소리
 ##   follow 주인공을 이만큼 뒤에서 따라다님(0 부터), stroll [[x, y, 쉬는 초], ...] 거니는 길
 ##   party true 면 이때는 함께 걷고 싸우는 동료(party.gd)가 그 사람입니다. 장면이 시작되면 같은 자리에서 연기하는 사람으로 바뀌고, 끝나면 도로 동료가 됩니다
+##   gone true 면 그때부터 일행을 떠난 사람입니다. 이 맵을 처음부터 다시 하면 돌아옵니다. 다음 맵의 일행은 그 맵 json 의 party 입니다
 ##   sides {누구: "left" 나 "right"} 그 이야기에서만 이름표와 초상화가 설 쪽. 적지 않으면 주인공은 왼쪽, 나머지는 오른쪽입니다. 카메라가 더 갈 수 없는 구석이라 초상화가 이야기하는 사람을 가릴 때만 적습니다(tests/covers.gd 가 찾음)
 ##   glint [x, y] 새로 할 이야기가 있는 동안 반짝이는 자리(그 사람 곁의 물건), do 말을 걸 수 있을 때 머리 위에 뜨는 말("빵 사기")
 ##   같은 id 를 여러 줄 적으면 지금의 때에 맞는 마지막 줄이 그 사람의 모습입니다. 맞는 줄이 없으면 보이지 않습니다. 줄이 바뀌면 보는 앞에서 걸어갑니다.
@@ -297,6 +298,8 @@ func _pick_up() -> void:
 		if arg.begins_with("--from=") and not Passage.crossed():
 			_skip_to(arg.trim_prefix("--from="))
 	if world.party.on():      # 야영하다가 맵을 처음부터 다시 했으면 감춰 둔 동료들이 있습니다
+		for id: String in folk:
+			world.party.keep(id, not _left_us(id))
 		for mate in world.party.mates:
 			mate.visible = true
 		world.party.gather()
@@ -440,12 +443,17 @@ func _rows(id: String) -> Array:
 	return _rules.folk.filter(func(row: Dictionary) -> bool: return row.id == id)
 
 
+## 그 사람의 지금 줄. 때가 맞는 줄이 없거나 일행을 떠났으면(gone) 비어 있습니다.
 func _row(id: String) -> Dictionary:
 	var out := {}
 	for row: Dictionary in _rules.folk:
 		if row.id == id and holds(row):
 			out = row
-	return out
+	return {} if out.get("gone", false) else out
+
+
+func _left_us(id: String) -> bool:
+	return _rows(id).any(func(row: Dictionary) -> bool: return row.get("gone", false) and holds(row))
 
 
 ## 지금의 줄대로 세웁니다. live 면 보는 앞에서 걸어가고, 아니면 바로 그 자리에 놓습니다.
@@ -455,6 +463,7 @@ func _stand(id: String, live: bool) -> void:
 	_now[id] = row
 	_legs.erase(id)
 	_glance.erase(id)
+	world.party.keep(id, not _left_us(id))
 	if _walks(id):
 		if playing == "":      # 장면이 나오는 동안에는 끝난 뒤에(_let_go) 바꿔 세웁니다
 			_trade(id, true)

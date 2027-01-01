@@ -18,10 +18,10 @@ const MOMENTS := {"flake": "", "snowing": "", "sweeping": "wind", "flying": "win
 	"capped": "woods", "braced": "fold", "second": "fold", "toppled": "fold", "pleading": "more2", "found": "more3", "laughing": "more3", "third": "more3",
 	"growing": "tree", "thrown": "tree", "burst": "tree", "falling": "tree", "buried": "tree", "sunlit": "tree"}
 
-const END := "tree"      # 지금 만든 데까지의 마지막 장면이나 판
+const END := "leave"      # 지금 만든 데까지의 마지막 장면이나 판
 
 ## 끝나면 다음 장면까지 걸어가야 하는 장면과, 그 다음 장면. "" 는 북쪽 끝의 문입니다
-const LEGS := {"first": "signpost", "signpost": "wind", "more1": "woods", "woods": "fold", "more2": "more3", "tree": ""}
+const LEGS := {"first": "signpost", "signpost": "wind", "more1": "woods", "woods": "fold", "more2": "more3", "fork": "edge", "edge": "camp", "leave": ""}
 ## 그 장면 뒤에 지나온 데나 곁길로 되돌아간 사람이 설 만한 자리
 const STRAYS := {"more1": [Vector2(2560, 4800), Vector2(1500, 5200), Vector2(5990, 3150)], "woods": [Vector2(5990, 3150)], "more2": [Vector2(700, 3200), Vector2(4200, 2900), Vector2(3660, 2600)], "tree": [Vector2(4200, 2900), Vector2(2980, 3200), Vector2(3800, 2300)]}
 ## 장면의 끝에 카메라가 비추는 길목의 양 끝. 둘이 한 화면에 들어와 있어야 갈 길이 보입니다

@@ -25,6 +25,7 @@ var world: Fight:
 		pack.world = value
 		webs.world = value
 var mates: Array[Fellow] = []
+var _all: Array[Fellow] = []      # 이 맵에 들어설 때의 일행 모두. 도중에 떠난 사람도 여기에는 남습니다
 ## 늑대 떼의 규칙(둘째 날). 늑대가 없는 싸움에서는 아무 일도 하지 않습니다.
 var pack := Pack.new()
 ## 거미줄: 날아가는 것, 바닥에 깔린 것, 묶인 사람. 거미가 없는 싸움에서는 아무 일도 하지 않습니다.
@@ -82,6 +83,7 @@ func setup(ids: Array) -> void:
 		world.people_layer().add_child(mate)
 		mate.setup(world, id)
 		mates.append(mate)
+	_all.assign(mates)
 	world.guest = mate_of("reed") if mate_of("reed") else mates[0]
 	if not world._data.get("fights", []).is_empty():
 		for mate in mates:
@@ -93,6 +95,15 @@ func setup(ids: Array) -> void:
 
 func on() -> bool:
 	return not mates.is_empty()
+
+
+## id 가 지금 일행인지를 정합니다. 떠난 사람(town 의 folk 의 gone)은 화면 왼쪽의 이름에서도, 주인공의 둘레에 서는 자리에서도 빠집니다.
+func keep(id: String, here: bool) -> void:
+	for mate in _all:
+		if mate.id == id and mates.has(mate) != here:
+			mate.visible = false
+			mate.following = false
+			mates.assign(_all.filter(func(one: Fellow) -> bool: return here if one == mate else mates.has(one)))      # 돌아오면 처음의 차례대로 섭니다
 
 
 func mate_of(id: String) -> Fellow:

@@ -7,6 +7,8 @@
 이 날에는 괴물이 없어, 모루가 무기를 넣고 맨손으로 다닙니다(bare). 눈싸움 판은 장면 사이에 first_snow.gd 가 부릅니다(BOUTS).
 """
 
+import first_snow_camp as camp
+import first_snow_part as part
 from first_snow_last import SCENE as LAST, STATES
 
 NAME = "first_snow"
@@ -279,38 +281,35 @@ NUDGES = [
     hint("signpost", "wind", "priest", "저 앞에도 볼록한 데가 있습니다! 오른쪽입니다!"),
     hint("signpost", "wind", "reed", "여긴 없나 보네. 오른쪽으로 더 가 보자."),
     hint("more1", None, "reed", "그쪽은 온 길이잖아. 오른쪽이야, 오른쪽.", SLOPE),
-    hint("more1", None, "elf", "아까 눈싸움한 데로 가요. 오른쪽이에요.", SLOPE),
+    hint("more1", "fork", "elf", "아까 눈싸움한 데로 가요. 오른쪽이에요.", SLOPE),
     hint("more1", None, "reed", "저 위, 울타리랑 건초 수레 사이로 올라가면 돼.", FIELD),
-    hint("more1", None, "elf", "수레 왼쪽이 트여 있어요. 저 위로 올라가 봐요.", FIELD),
+    hint("more1", "fork", "elf", "수레 왼쪽이 트여 있어요. 저 위로 올라가 봐요.", FIELD),
     hint("more1", "woods", "elf", "왼쪽 위로 숲길이 트여 있어요.", PINES),
     hint("more1", "woods", "reed", "왼쪽 위가 트였네. 저 나무들 사이로 가자.", PINES),
     hint("woods", "more2", "reed", "왼쪽으로 쭉 가자. 혼자 선 나무 있는 쪽.", PINES),
     hint("woods", "more2", "elf", "왼쪽으로 더 가면, 돌담이 나와요.", PINES),
     hint("more2", None, "reed", "비탈은 왼쪽 위야. 이 숲은 아까 지나왔잖아.", PINES),
-    hint("more2", None, "elf", "오른쪽 비탈로 올라가요. 해가 지기 전에요.", DALE),
+    hint("more2", "fork", "elf", "오른쪽 비탈로 올라가요. 해가 지기 전에요.", DALE),
+    hint("fork", None, "reed", "도로 내려왔네. 오른쪽 비탈로 올라가자.", DALE),
     hint("more2", "more3", "priest", "오른쪽 위 비탈입니다! 딱 한 판 하러 가시지요!", DALE),
     hint("more2", "more3", "elf", "이 비탈만 올라가면 돼요.", CREST),
-    hint("tree", None, "reed", "위로 쭉 올라가자. 벼랑길은 저 위야.", CREST),
-    hint("tree", None, "reed", "물결 화살표가 호수 쪽이야. 나무 왼쪽 위로 가자.", GLADE),
-    hint("tree", None, "priest", "호수는 왼쪽 위입니다! 벼랑을 따라가면 됩니다!", GLADE),
-    hint("tree", None, "reed", "벼랑만 따라가면 돼. 계속 왼쪽.", BRINK, 20),      # 걷는 데에만 15초가 걸리는 길이라, 곧장 걷는 사람에게 나오지 않게 더 기다립니다
-    hint("tree", None, "elf", "벼랑 옆으로 길이 이어져요. 왼쪽이에요.", BRINK, 20),
-    hint("tree", None, "reed", "저 위로 고갯길이 났네. 올라가자.", NOTCH, 20),
-    hint("tree", None, "priest", "위쪽입니다! 벼랑 왼쪽으로 길이 나 있습니다!", NOTCH, 20),
 ]
 
 
 def _person(name):
-    """한 사람의 하루: 장면이 아니면 줄곧 함께 걷습니다."""
-    return {"id": name, "party": True}
+    """한 사람의 하루: 함께 걷다가, 저녁에는 불 둘레에 앉고, 아침에 다시 함께 걷습니다."""
+    return [{"id": name, "party": True, "until": "camp"}, *camp.SEATS[name], {"id": name, "party": True, "after": "leave"}]
+
+
+ELF = [{"id": "elf", "party": True, "until": "fork"}, {"id": "elf", "gone": True, "after": "fork"}]      # 갈림길에서 떠납니다
 
 
 TOWN = {
     "chapter": NAME, "stage": NAME, "bare": True,
     "mounds": MOUNDS, "bump": BUMP, "tree": TREE, "meet": MEET, "ends": ENDS,
-    "folk": [_person("reed"), _person("elf"), _person("priest")],
-    "states": [{"after": "wind", "until": "more1", "music": ["village_fete", -12.0, 0.0]}, {"after": "fold", "until": "more2", "music": ["village_fete", -12.0, 0.0]}, {"after": "more3", "until": "tree", "music": ["village_fete", -12.0, 0.0]}, *STATES],      # 눈싸움의 곡은 판의 앞에서 시작해, 판이 끝나고 다시 걸을 때까지 흐릅니다
-    "looks": [{"id": name, "at": row["at"], "do": "눈 파 보기", "up": 74, "reach": 104, "glint": True, "after": "signpost", "until": name, "talk": row["say"]} for name, row in MOUNDS.items()],
+    "folk": [*_person("reed"), *ELF, *_person("priest")],
+    "states": [{"after": "wind", "until": "more1", "music": ["village_fete", -12.0, 0.0]}, {"after": "fold", "until": "more2", "music": ["village_fete", -12.0, 0.0]}, {"after": "more3", "until": "tree", "music": ["village_fete", -12.0, 0.0]}, *STATES, *part.STATES, *camp.STATES],      # 눈싸움의 곡은 판의 앞에서 시작해, 판이 끝나고 다시 걸을 때까지 흐릅니다
+    "looks": [{"id": name, "at": row["at"], "do": "눈 파 보기", "up": 74, "reach": 104, "glint": True, "after": "signpost", "until": name, "talk": row["say"]} for name, row in MOUNDS.items()] + camp.LOOKS,
     "scenes": [
         {"id": "first", "in": [1240, 4700, 2200, 5480], "start": [1040, 5400], "talk": FIRST},
         {"id": "signpost", "in": [2300, 4200, 3400, 5340], "start": [2110, 4990], "talk": SIGNPOST},
@@ -320,8 +319,11 @@ TOWN = {
         {"id": "fold", "in": [2300, 2360, 3580, 3720], "after": "woods", "start": [3700, 3050], "talk": FOLD},      # 동쪽 벽에 붙어 곧장 비탈을 오르는 사람도 걸리게 넓습니다
         {"id": "more2", "open": True, "after": ["fold", "two"], "start": MEET["two"]["hero"][:2], "talk": MORE2},
         {"id": "more3", "in": [3600, 1100, 4700, 2420], "after": "more2", "start": [3500, 2320], "sides": {"priest": "left"}, "talk": MORE3},      # 비탈을 다 올라 빈터로 들어서자마자 시작합니다. 둘레로 돌아 북쪽 길로 가지 못하게 빈터의 서쪽 절반을 모두 덮습니다
-        LAST,
+        LAST, *part.FAREWELL, *camp.EVENING, *part.BEACON, *camp.NIGHT,
     ],
-    "nudges": NUDGES,
+    "bounds": part.BOUNDS + camp.BOUNDS,
+    "nudges": NUDGES + part.NUDGES + camp.NUDGES,
 }
+if camp.CAMP:
+    TOWN["camp"] = camp.CAMP
 DATA = {"town": TOWN}

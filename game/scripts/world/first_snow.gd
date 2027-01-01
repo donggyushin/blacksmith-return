@@ -44,6 +44,8 @@ var _flows := {}                       # 저절로 이어지는 몸짓들(_flow)
 var _flash := {}                       # 맞아서 하얗게 번쩍이는 사람 → 남은 정도
 var _bout := ""                        # 지금 부른 눈싸움 판
 var _last := LastThrow.new()           # 마지막 한 판의 끝과 무너지는 나무의 눈
+var _parting := Parting.new()         # 갈림길의 작별과, 밤에 혼자 켜진 불빛
+var _camp := SnowCamp.new()           # 셋이 맞는 첫 저녁과 이튿날 아침
 var _shade := LongShade.new()          # 해가 기운 뒤(slant)에만 눕는 긴 그림자
 var _tip := Sprite2D.new()             # 마지막 판의 높은 눈더미에 잠깐 드러나는 화살표의 끝
 var _slow := Figure.AMBLES.keys()      # 느린 걸음의 그림을 아직 읽지 않은 사람. 표에는 걸어갈 자리만 있어, 틀은 느린 걸음이 나올지 모릅니다
@@ -108,6 +110,8 @@ func setup() -> void:
 		one.figure.ambles = true
 	_tree.setup(world.snowfight, world.props[world.props.find_custom(func(prop: Prop) -> bool: return prop.kind.begins_with("snow_pine") and prop.position.distance_to(tree) < 2.0)])
 	_last.setup(self)
+	_parting.setup(self)
+	_camp.setup(self)
 	_shade.setup(world)
 	var drift: SnowBank = world.snowfight.all_banks().filter(func(bank: SnowBank) -> bool: return bank.hard())[0]
 	_tip.texture = TIP
@@ -149,6 +153,8 @@ func enter() -> void:
 	else:
 		_tree.load_up()
 	_last.enter(town.did("tree"))
+	_parting.enter()
+	_camp.enter()
 	world.breeze.let_snow(-1.0 if town.did("first") else 0.0, 0.0)      # 첫 눈송이가 내려앉을 때까지는 내리지 않습니다
 
 
@@ -241,6 +247,10 @@ func act(what: String, run: int) -> bool:
 			_flow(what.get_slice(" ", 1), "pack", [4], 0.1, Callable(), [4, 5, 6, 7], 0.12)
 		"last":
 			return await _last.act(what.trim_prefix("last "), run)
+		"part":
+			return await _parting.act(what.trim_prefix("part "), run)
+		"camp":
+			return await _camp.act(what.trim_prefix("camp "), run)
 	return true
 
 
@@ -249,7 +259,7 @@ func key(action: String) -> bool:
 		_pressed = true      # 얼마나 누르고 있는지와 떼는 순간은 _throw 가 봅니다
 		_last.pressed = true
 		return true
-	return false
+	return _parting.key(action) or _camp.key(action)
 
 
 func press(id: String) -> bool:
@@ -279,6 +289,8 @@ func step(dt: float) -> void:
 			one.then.call()
 	_tree.step(dt)
 	_last.step(dt)
+	_parting.step(dt)
+	_camp.step(dt)
 	_shade.much = world.daylight.part() if world.daylight.hour == "slant" else maxf(0.0, _shade.much - dt / 5.0)
 	_run_flows(dt)
 	_mind_bouts()
