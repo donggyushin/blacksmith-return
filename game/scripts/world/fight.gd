@@ -120,6 +120,7 @@ var _ember := 0.0
 const EMBER := 0.11        # 바닥의 대검에서 불티가 오르는 간격(초)
 const PATCH := 256.0       # 가까운 물건을 빨리 찾으려고 맵을 나누는 칸의 너비
 const REACH := 160.0       # 물건의 둘레로 이만큼 더 넓게, 그 물건을 살펴야 하는 칸으로 봅니다
+const SHORE := 20.0       # 사람은 맵의 끝에서 이만큼 안쪽까지만 갑니다(land). 이보다 나가면 그림자부터 잘립니다
 var _ajar: Prop
 var _stands: Array[Vector2] = []      # 굴 안에 세운 화로. 몸이 지나가지 못합니다
 ## 걸을 자리를 칠한 그림(맵 json 의 walk). 흰 곳만 걸을 수 있습니다. 없으면 zones 의 다각형을 씁니다.
@@ -1797,6 +1798,7 @@ func spotted(foe: Bandit) -> void:
 ## 걸을 수 있는 자리로 고칩니다. 밖이면 가장 가까운 가장자리로 옮겨, 벽을 따라 미끄러집니다.
 ## 걸을 자리는 4px 칸이고 벽에 막히면 칸의 가운데로 되돌리므로, 한 장에 2px 도 가지 못하면(1초에 120장) 비켜선 만큼이 지워져 모서리에서 제자리걸음을 합니다.
 ## close 를 켜면 칸의 가운데가 아니라 그 칸에서 가장 가까운 점으로 되돌려, 조금씩 비켜서도 미끄러집니다. 스스로 길을 찾아 걷는 동행이 씁니다.
+## 걸을 자리가 그림의 끝까지 칠해진 길(앞 맵에서 들어온 길)에서도 맵 밖으로는 나가지 않습니다. 걷기, 구르기, 밀려나기가 모두 여기를 지납니다.
 func settle(at: Vector2, close := false) -> Vector2:
 	for prop: Prop in _near(at):
 		at = prop.push_out(at, 14.0)
@@ -1808,7 +1810,7 @@ func settle(at: Vector2, close := false) -> Vector2:
 			off = off.normalized() * 44.0 if off != Vector2.ZERO else Vector2(0, 44)
 			at = stand + Vector2(off.x, off.y * Rules.SQUASH)
 	if _walk:
-		return _on_path(at, close)
+		return _on_path(at.clamp(land().position, land().end), close)
 	var best := at
 	var least := INF
 	for id: String in zones:
@@ -1824,6 +1826,11 @@ func settle(at: Vector2, close := false) -> Vector2:
 				least = d
 				best = near
 	return best
+
+
+## 사람이 갈 수 있는 네모. 맵의 끝에서 SHORE 만큼 안쪽입니다.
+func land() -> Rect2:
+	return Rect2(Vector2.ZERO, map_size).grow(-SHORE)
 
 
 ## at 에 선 몸이 부딪힐 수 있는 물건들. 바깥의 맵에는 물건이 700개라, 스무 명이 걸음마다 모두 살피면 화면이 느려집니다.
