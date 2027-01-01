@@ -348,13 +348,18 @@ func _stroll(dt: float) -> Array:
 	if Rules.span(world.hero.position - position) > JUMP:
 		position = at
 		return STILL
-	if far < 12.0:
+	if far < 12.0 or _jammed(at, far):
 		_moving = false
 	elif far > 44.0:
 		_moving = true
 	if not _moving or not world.hero.alive():
 		return STILL
 	return [_toward(at, dt), Rules.HERO.speed * clampf(0.42 + far / 150.0, 0.45, 1.16)]
+
+
+## 맵의 끝에서, 갈 자리에 이미 다른 동료가 서 있는지. 끝의 한 줄에서는 서로 비켜설 데가 없어, 그대로 두면 밀고 밀리며 제자리에서 달립니다.
+func _jammed(at: Vector2, far: float) -> bool:
+	return far < WIDE * 1.5 and not world.land().grow(-WIDE * 2.0).has_point(at) and world.party.mates.any(func(mate: Fellow) -> bool: return mate != self and Rules.span(mate.position - at) < WIDE)
 
 
 ## at 으로 갈 쪽. 곧게 갈 수 없으면 돌아가는 길을 찾습니다.

@@ -143,7 +143,7 @@ func gather() -> void:
 	_trail.clear()
 	for i in range(CRUMBS, 0, -1):      # 들어온 쪽에 발자취가 있던 것으로 칩니다
 		var at := hero.position - hero.facing * CRUMB * i
-		if world.open_line(hero.position, at):
+		if world.land().has_point(at) and world.open_line(hero.position, at):
 			_trail.append(at)
 	for mate in mates:
 		mate.place(spot(mate), hero.facing)

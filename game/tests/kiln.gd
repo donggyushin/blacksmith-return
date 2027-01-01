@@ -13,6 +13,8 @@ extends Node
 ##   첫 마을의 밤(village_night)은 보지 않습니다. 옮겨 놓은 풀무 곁에 한 칸짜리 구석이 있지만, 거기 닿기 전에 장면이 시작되고 그 뒤로는 걸을 일이 없습니다.
 ## follow: 어느 맵이든, 주인공과 동행을 아무 데나 떨어뜨려 놓고(--tries=200 쌍) 동행이 물건에 걸리지 않고 곁으로 오는지 봅니다. 여럿이 따라다니면 한 사람씩 돌아가며 봅니다.
 ##   걸을 자리의 모서리에 걸리는 일은 한 장에 조금씩 가는 빠른 화면에서 더 잦습니다. `--` 앞에 --fixed-fps 120 을 적으면 1초에 120장으로 봅니다.
+## edge: 어느 맵이든, 걸을 자리가 그림의 끝에 닿는 데마다 그쪽 키를 누른 채 걷고, 비스듬히 걷고, 구르고, 떠밀려도 맵 안에 머무는지 봅니다(Fight.SHORE). 그 뒤에 가만히 서 있으면 동행도 맵 안에 멈춰 섭니다.
+##   나가는 자리가 모두 걸어 닿는 데 있는지도 봅니다.
 ## skip: 어느 맵이든, 들어서면 시작되는 장면(town 의 scenes 의 in)마다 그 네모를 밟지 않고 다음 장면이나 아직 닫힌 문까지 걸어갈 길이 있는지 찾습니다. 있으면 플레이어가 장면을 지나쳐 아무 일도 없는 데를 헤매게 됩니다.
 ##   그때의 넘지 못하는 자리(bounds)도 셈합니다. 네모는 걸을 자리보다 MARGIN 만큼 넉넉히 적어야 합니다(벽에 붙어 지나가는 사람도 걸리게). 장면을 비우는 다른 시험(nook, follow)과 함께 적을 때는 맨 앞에 적습니다.
 ##   한 길로 이어지는 맵에서만 봅니다. 마을처럼 아무 데나 먼저 갈 수 있는 맵에서는 어긋난다고 나옵니다.
@@ -137,6 +139,9 @@ func _ready() -> void:
 			_alone = true
 		elif arg == "--calm":
 			_calm = true
+	if _parts.has("edge"):      # 맵이 열리면서 시작하는 장면과, 앞장서 걷는 동행
+		for part: String in ["wake", "lockup", "plan", "stroll", "lead"]:
+			world._data.erase(part)
 	if _film != "" or _parts.has("call"):
 		_spot = Monsters.spot_of(world._data)
 		Monsters.muster(world._data, _film if _film != "" else "sword")
@@ -870,6 +875,71 @@ func _part_nook() -> void:
 				if not await _comes(one, world.settle(at), 12.0):
 					bad.append("%s 에서 동행이 따라오지 못함(%s)" % [at, one.position.round()])
 	_check("구석 %d곳의 %d자리에서 길을 찾아 드나든다 %s" % [lands.size() - 1, tried, bad], bad.is_empty())
+
+
+func _part_edge() -> void:
+	await _bare()
+	if world._data.has("barricade"):      # 길을 막은 것은 언젠가 치워집니다
+		world.barricade.burn_down()
+	var doors: Array = world._data.get("exits", [])
+	var bad := doors.filter(func(door: Dictionary) -> bool: return Rules.span(world.settle(Fight._point(door.at)) - Fight._point(door.at)) >= float(door.near))
+	_check("나가는 자리 %d곳이 모두 걸어 닿는 데 있다 %s" % [doors.size(), bad], bad.is_empty())
+	world._data.exits = []
+	bad = []
+	var seen := 0
+	for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		for mouth: Vector2 in _mouths(way):
+			seen += 1
+			world.hero.position = world.settle(mouth - way * 240.0)
+			for one: Companion in _walkers():
+				one.place(world.settle(world.hero.position - way * 90.0), way)
+				one.following = true
+			var aside := Vector2(-way.y, way.x)
+			for row: Array in [["걸으면", way, ""], ["비스듬히 걸으면", (way + aside).normalized(), ""], ["반대로 비스듬히 걸으면", (way - aside).normalized(), ""], ["구르면", way, "roll"], ["떠밀리면", Vector2.ZERO, "shove"]]:
+				_move = row[1]
+				for i in 110:
+					if row[2] == "roll" and world.hero.state == "idle":
+						world.hero.press("roll")
+					elif row[2] == "shove" and i % 30 == 0:
+						world.hero.shove(way, 260.0)
+					await _frames(1)
+					if _outside(world.hero.position):
+						bad.append("%s 쪽 끝 %s 에서 %s 주인공이 %s" % [way, mouth.round(), row[0], world.hero.position.round()])
+						break
+				_move = Vector2.ZERO
+			await _frames(150)
+			var stood := _walkers().map(func(one: Companion) -> Vector2: return one.position)
+			await _frames(20)
+			_shoot("edge_%d" % seen)
+			for i in stood.size():
+				var one: Companion = _walkers()[i]
+				if _outside(one.position) or one._speed > 12.0 and one.position.distance_to(stood[i]) < 20.0:
+					bad.append("%s 쪽 끝 %s 에서 동행이 %s(빠르기 %.0f)" % [way, mouth.round(), one.position.round(), one._speed])
+	_check("맵의 끝에 닿은 %d곳에서 밖으로 나가지 않는다 %s" % [seen, bad], bad.is_empty())
+	world._data.exits = doors
+
+
+## 벽에 붙어 미끄러질 때는 걸을 자리의 칸(4px)에 맞추느라 조금 더 나갈 수 있습니다.
+func _outside(at: Vector2) -> bool:
+	return not world.land().grow(6.0).has_point(at)
+
+
+## 걸을 자리가 그림의 way 쪽 끝에 닿은 데들. 이어진 것마다 그 한가운데입니다.
+func _mouths(way: Vector2) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	if world._walk == null:
+		return out
+	var many := world._walk.get_size()
+	var one := world.map_size / Vector2(many)
+	var from := -1
+	for i in (many.y if way.x != 0.0 else many.x) + 1:
+		var cell := Vector2i(0 if way.x < 0.0 else many.x - 1, i) if way.x != 0.0 else Vector2i(i, 0 if way.y < 0.0 else many.y - 1)
+		if i < (many.y if way.x != 0.0 else many.x) and world._walk.get_bitv(cell):
+			from = i if from < 0 else from
+		elif from >= 0:
+			out.append((Vector2((cell.x if way.x != 0.0 else (from + i - 1) / 2), ((from + i - 1) / 2 if way.x != 0.0 else cell.y)) + Vector2(0.5, 0.5)) * one)
+			from = -1
+	return out
 
 
 func _part_skip() -> void:

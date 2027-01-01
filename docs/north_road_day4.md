@@ -19,6 +19,7 @@
   - `--snow=0` 눈발을 그만큼으로 붙잡음, `--glitter=1` 눈밭을 반짝이게 함, `--fire=1` 먼 비탈의 작은 모닥불, `--walk=0.35` 그 비탈의 길을 내려가는 사람(0 에서 1 까지).
 - 사람이 갇히는 구석이 있는지, 동행이 물건에 걸리는지: `./game/tests/godot.sh --behind --path game --fixed-fps 120 -- --map=first_snow --both --kiln --part=nook,follow --tries=200`.
 - 들어서면 시작되는 장면을 밟지 않고 지나쳐 갈 길이 있는지: `-- --map=first_snow --both --kiln --part=skip`(`nook,follow` 와 함께 적을 때는 맨 앞에). 장면을 더하거나 걸을 자리를 고치면 돌립니다.
+- 걸을 자리가 맵의 끝에 닿는 데에서 걷고 구르고 떠밀려도 밖으로 나가지 않는지(어느 맵이나): `-- --map=first_snow --both --kiln --part=edge`. 사람은 맵의 끝에서 20px 안쪽(`fight.gd` 의 `SHORE`)에서 멈춥니다.
 - 화면 끝에 빈 곳이 보이는지: `./game/tests/rim.sh first_snow`.
 - 몸에 쌓이는 눈만 모아 보기: `-- --map=red_forest --coat --both`.
 - 빛이 바뀌는 장면에서 한 장만 번쩍이는 순간을 찾기: `./game/tests/flash.sh --map=first_snow --both --first_snow --from=tree --until=tree`(약 1분. 어느 맵에나 쓸 수 있음).
