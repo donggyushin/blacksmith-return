@@ -31,6 +31,11 @@ float snow_roof(sampler2D skin, vec2 uv, vec2 pixel, float x, float room) {
 	return 99.0;
 }
 
+// 몸이 끝난 자리(up 만큼 위)의 위가 트여 있는지. 머리 위로 든 눈뭉치나 팔 바로 밑의 좁은 틈에는 눈이 들지 않습니다.
+bool snow_open(sampler2D skin, vec2 uv, vec2 pixel, float up, float room) {
+	return up + 11.0 > room || !(snow_solid(skin, uv, pixel, 0.0, -up - 5.0) || snow_solid(skin, uv, pixel, 0.0, -up - 11.0));
+}
+
 // [빛깔, 덮는 정도]. ground 는 [칸의 크기, 칸 안에서 발의 높이, 키], much 는 쌓인 양 0~1, side 는 뒤집어 그리면 -1.
 vec4 snow_on(sampler2D skin, vec2 uv, vec2 pixel, vec3 ground, float much, vec4 splat[6], float side) {
 	vec2 cell = mod(floor(uv / pixel), ground.x);
@@ -44,7 +49,7 @@ vec4 snow_on(sampler2D skin, vec2 uv, vec2 pixel, vec3 ground, float much, vec4 
 			}
 			if (snow_solid(skin, uv, pixel, 0.0, float(i))) {
 				bool even = snow_solid(skin, uv, pixel, -3.0, float(i) + 2.0) && snow_solid(skin, uv, pixel, 3.0, float(i) + 2.0);
-				return even ? vec4(SNOW_LIT, 1.0) : vec4(0.0);
+				return even && snow_open(skin, uv, pixel, 0.0, cell.y) ? vec4(SNOW_LIT, 1.0) : vec4(0.0);
 			}
 		}
 		return vec4(0.0);
@@ -77,6 +82,9 @@ vec4 snow_on(sampler2D skin, vec2 uv, vec2 pixel, vec3 ground, float much, vec4 
 	float deep = mix(mix(3.0, 21.0, much) * (0.45 + 0.8 * lump), mix(3.5, 14.0, much) * (0.6 + 0.5 * lump), crown);
 	float up = snow_roof(skin, uv, pixel, 0.0, cell.y);
 	if (up > deep) {
+		return vec4(0.0);
+	}
+	if (!snow_open(skin, uv, pixel, up, cell.y)) {
 		return vec4(0.0);
 	}
 	float left = snow_roof(skin, uv, pixel, -4.0, cell.y);

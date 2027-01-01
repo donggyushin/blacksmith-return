@@ -207,6 +207,19 @@ def patch(out, body, gone):
         out[hole] = body[at[0][hole], at[1][hole]]
 
 
+def rinse(out):
+    """공의 자홍색이 테두리에 밴 점을, 밝기는 그대로 두고 가까운 몸의 빛깔로 바꿉니다."""
+    c = out[..., :3].astype(int)
+    pink = (out[..., 3] > 0) & (c[..., 0] - c[..., 1] > 26) & (c[..., 2] - c[..., 1] > 8) & (c[..., 2] > c[..., 0] * 0.42)
+    clean = (out[..., 3] > 0) & ~pink & ~(c.min(-1) > 150)      # 눈뭉치의 흰빛은 빌리지 않습니다
+    if not pink.any():
+        return
+    at = ndimage.distance_transform_edt(~clean, return_distances=False, return_indices=True)
+    near = c[at[0][pink], at[1][pink]]
+    bright = c[pink] @ [0.30, 0.59, 0.11] / np.maximum(near @ [0.30, 0.59, 0.11], 1.0)
+    out[pink, :3] = np.clip(near * np.clip(bright, 0.35, 1.25)[:, None], 0, 255).astype(np.uint8)
+
+
 def page(who, act, way, column, one):
     """[칸 하나의 그림, 쥔 눈뭉치의 자리(발에서 잰 가로, 세로, 지름)]"""
     side = CELL[act]
@@ -233,6 +246,7 @@ def page(who, act, way, column, one):
     out = np.array(out)
     mark = np.zeros(a.shape, np.uint8); mark[gone] = 255
     patch(out, body, set_down(mark)[..., 3] > 0)
+    rinse(out)
     return Image.fromarray(out), held
 
 
