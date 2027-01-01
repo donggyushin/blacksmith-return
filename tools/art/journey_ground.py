@@ -374,6 +374,151 @@ class Light:
         self.crook = full(smooth(cv2.GaussianBlur(np.maximum(L, WATER - 60), (0, 0), 10) - L, 4, 80))      # 절벽 아래 구석의 어둠
 
 
+class Fall:
+    """폭포 하나. 물이 넘어가는 절벽의 끝선(brim)과 절벽의 발치(toe)를 그려진 땅에서 찾아, 물길의 끝에서 끝선까지, 끝선에서 발치까지, 발치에서 아래의 물까지 끊기지 않게 잇습니다.
+    표(FALLS)의 꼭대기와 물에 닿는 y 는 그 절벽이 어느 것인지 찾는 데만 씁니다. 반듯하게 자르면 물이 허공에서 시작한 것처럼 보입니다(기획자가 받은 화면에서 찾음, 2027-01-01)."""
+    REACH = 150                                        # 끝선에서 이만큼 위부터 물길이 폭포의 너비로 벌어집니다
+
+    def __init__(self, land, fx, half, top, low, behind=None):
+        see, m = land.view, land.m
+        self.fx, self.half, self.behind = fx, half, behind
+        x0, x1 = max(fx - half - 170, 0), min(fx + half + 170, m.W)
+        a, b = max(top - 200, 0), min(low + 60, m.H)
+        tall = see.wall[a:b, x0:x1] & (see.ledge[a:b, x0:x1] - see.foot[a:b, x0:x1] > 60)
+        if behind is not None:
+            tall &= see.ledge[a:b, x0:x1] > behind
+        brim, toe = np.full(x1 - x0, np.nan), np.full(x1 - x0, np.nan)
+        for c in range(x1 - x0):
+            edge = np.flatnonzero(np.diff(np.concatenate([[0], cv2.morphologyEx(tall[:, c].astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 1), np.uint8)).ravel(), [0]])))
+            if len(edge):
+                k = int(np.argmax(edge[1::2] - edge[::2]))
+                if edge[1::2][k] - edge[::2][k] > 40:
+                    brim[c], toe[c] = a + edge[::2][k], a + edge[1::2][k]
+        self.x = np.arange(x0, x1, dtype=np.float32)
+        good = ~np.isnan(brim)
+        assert good[np.abs(self.x - fx) < half * 0.6].any(), f"({fx}, {top}) 에 절벽이 없습니다"
+
+        def calm(line):
+            line = np.interp(self.x, self.x[good], line[good]).astype(np.float32)
+            wide = np.pad(line, 24, mode="edge")
+            line = np.median(np.stack([wide[24 + k:len(wide) - 24 + k] for k in range(-15, 16)]), axis=0)
+            return cv2.GaussianBlur(line[None].astype(np.float32), (0, 0), 6)[0]
+        self.brim, self.toe = calm(brim), calm(toe)
+        mid = np.abs(self.x - fx) < half
+        self.up, self.low = float(self.brim[mid].mean()), float(self.toe[mid].mean())
+        # 위의 물길이 오는 자리(화면): 끝선 위에서 가장 가까운 물길. 없으면 곧게 위로 이어 그립니다
+        self.above = None
+        for wide, points in m.CREEKS:
+            line = [(px, v - land.L[int(np.clip(v, 0, m.VH - 1)), int(np.clip(px, 0, m.W - 1))]) for px, v in points]
+            line = [(line[k][0] + (line[k + 1][0] - line[k][0]) * t, line[k][1] + (line[k + 1][1] - line[k][1]) * t) for k in range(len(line) - 1) for t in np.linspace(0, 1, 40)]
+            line = [(px, y) for px, y in line if self.up - 420 < y < self.up + 30 and abs(px - fx) < half + 190]
+            if line and max(y for _, y in line) > self.up - 200:
+                line.sort(key=lambda p: p[1])
+                self.above = np.array([p[1] for p in line], np.float32), np.array([p[0] for p in line], np.float32), wide
+        # 아래의 물: 발치 가까이에 있는 못이나 물길의 첫머리까지 이어 줍니다
+        self.below = None
+        if behind is None:
+            spots = [(one[0], one[1]) for lake in m.LAKES for one in (lake if isinstance(lake, list) else [lake])] + [points[0] for _, points in m.CREEKS]
+            spots = [(px, v - land.L[int(np.clip(v, 0, m.VH - 1)), int(np.clip(px, 0, m.W - 1))]) for px, v in spots]
+            spots = [(np.hypot(px - fx, y - self.low), px, y) for px, y in spots if self.low - 30 < y < self.low + 330 and abs(px - fx) < 220]
+            self.below = min(spots)[1:] if spots else None
+        high = self.up - (self.REACH if self.above else 420)
+        self.box = (x0, int(max(high - 40, 0)), x1, int(min(max(self.low + 150, self.below[1] + 90 if self.below else 0), m.H)))
+        print(f"폭포 ({fx}): 끝선 {self.up:.0f}, 발치 {self.low:.0f}, 위의 물길 {'있음' if self.above else '없음'}, 아래의 물 {self.below}")
+
+    def window(self, y0, y1):
+        a, b = max(self.box[1], y0), min(self.box[3], y1)
+        x, y = np.meshgrid(self.x, np.arange(a, b, dtype=np.float32))
+        return (slice(a - y0, b - y0), slice(self.box[0], self.box[2])), x, y
+
+    def fill(self, deep, drowned, y0, y1):
+        """끝선 위의 물길과 발치의 웅덩이를 물의 깊이에 더합니다. drowned 는 웅덩이에 잠겨 그리지 않을 바위입니다."""
+        at, x, y = self.window(y0, y1)
+        if not x.size:
+            return
+        sway = 6 * noise(x, y, 34, 61) + 1.5 * noise(x, y, 11, 62)
+        up = self.brim - y                                    # 끝선에서 위로 잰 길이
+        if self.above:
+            wide = self.above[2]
+            t = smooth(up, 0, self.REACH)
+            centre = self.fx + (np.interp(y, self.above[0], self.above[1]) - self.fx) * t
+            width = self.half + 3 + (wide - self.half) * t
+            band = np.where(up < self.REACH, width, -99) + sway * smooth(up, 0, 40) - np.abs(x - centre)
+        else:
+            centre = self.fx + 16 * np.sin(up / 62) * smooth(up, 10, 120)
+            band = self.half + 3 - 14 * smooth(up, 20, 200) + sway * smooth(up, 0, 40) - np.abs(x - centre)
+        if not self.above:
+            deep[at] = np.where((up > -2) & (np.abs(x - self.fx) < self.half + 150), -99, deep[at])
+        deep[at] = np.maximum(deep[at], np.where(up > -2, band, -99))
+        drowned[at] |= (up > 0) & (band > 0)
+        if self.behind is not None:
+            return
+        low = np.interp(np.clip(self.x, self.fx - self.half, self.fx + self.half), self.x, self.toe)
+        pool = (1 - np.hypot((x - self.fx) / (self.half + 84), (y - low - 42) / 70)) * 56 + sway
+        if self.below:                                        # 웅덩이에서 아래의 물까지 넘쳐 흐르는 물
+            (ax, ay), (bx, by) = (self.fx, self.low + 30), self.below
+            t = np.clip(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 + 1e-6), 0, 1)
+            pool = np.maximum(pool, self.half * 1.35 + sway - np.hypot(x - ax - t * (bx - ax), (y - ay - t * (by - ay)) * 1.1))
+        pool = np.where(y > self.toe - 10, pool, -99)
+        deep[at] = np.maximum(deep[at], pool)
+        drowned[at] |= (pool > 0) | (deep[at] > 0) & (y > low + 8) & (np.abs(x - self.fx) < self.half + 120)
+
+    def pour(self, image, spray, y0, y1):
+        """끝선을 넘어 떨어지는 물과, 발치에서 부서지는 물보라."""
+        at, x, y = self.window(y0, y1)
+        if not x.size:
+            return
+        down, low = y - self.brim, self.toe + (6 if self.behind is None else 0)
+        side = self.half + (4 * noise(np.sign(x - self.fx) * 40, y, 34, 32) + 2 * noise(x, y, 6, 33)) * smooth(down, 0, 30) - np.abs(x - self.fx) + 9 * smooth(y, self.brim, low)
+        body = (side > 0) & (down >= 0) & (y < low)
+        run = down + 3000
+        streak = 0.35 + noise(x, run * 0.06, 5, 28) + 0.7 * noise(x, run * 0.035, 13, 29) - 0.6 * smooth(-side, -14, 0)
+        bend = smooth(down, 2, 12) * (1 - smooth(down, 16, 44))      # 끝선을 막 넘은 물은 고개를 숙이며 잠깐 짙어집니다
+        streak = streak - 1.1 * bend
+        veil = np.where((streak > 0.95)[..., None], np.array([250, 254, 255]), np.where((streak > 0.1)[..., None], np.array([190, 234, 244]), np.where((streak > -0.8)[..., None], np.array([130, 208, 230]), np.array([84, 172, 208]))))
+        part = image[at]
+        part = np.where(body[..., None], veil, part)
+        # 끝선 바로 위에서는 물낯이 빨라지며 세로로 가는 결이 서고, 끝선을 따라 흰 물결이 끊어졌다 이어졌다 합니다
+        rush = (side > 3) & (down < 0) & (down > -44)
+        line = noise(x, y * 0.10, 3.4, 63) + 0.9 * smooth(down, -44, 0)
+        part = np.where((rush & (line > 1.9))[..., None], np.array([196, 238, 244]), np.where((rush & (line > 1.45))[..., None], np.array([112, 200, 218]), part))
+        crest = (side > 0) & (np.abs(down + 1.5 * noise(x, y, 11, 65)) < 2.6) & (noise(x, np.zeros_like(x), 10, 66) > -0.35)
+        part = np.where(crest[..., None], np.array([250, 254, 255]), part)
+        spray[at] |= body
+        if self.behind is None:
+            foam = 1 - np.hypot((x - self.fx) / (self.half + 44), (y - low) / 30) + 0.30 * noise(x, y, 9, 34) + 0.16 * noise(x, y, 4, 35)      # 떨어진 물이 부서지는 자리
+            part = np.where((foam > 0.42)[..., None], np.array([250, 254, 255]), np.where((foam > 0.20)[..., None], np.array([198, 238, 244]), part))
+            ring = np.hypot((x - self.fx) / (self.half + 62), (y - low - 8) / 40)      # 웅덩이로 번져 가는 흰 물결
+            wave = (np.abs(ring - 0.98 + 0.05 * noise(x, y, 16, 67)) < 0.028) & (noise(x, y, 12, 68) > -0.2) & (y > low + 6)
+            part = np.where(wave[..., None], np.array([214, 244, 248]), part)
+            spray[at] |= foam > 0.20
+        image[at] = part
+
+
+def falls(land):
+    """맵의 폭포들. 땅을 다 만든 뒤 한 번만 셉니다."""
+    if not hasattr(land, "falls"):
+        land.falls = [Fall(land, *row) for row in land.m.FALLS]
+    return land.falls
+
+
+def planted(land, garden):
+    """심은 것들: (게임의 물건, 땅에 구울 것). 폭포의 물길과 웅덩이에 잠긴 풀과 나무는 뺍니다. 손으로 놓은 것(LANDMARKS)은 둡니다."""
+    see, by_hand = land.view, {tuple(row[:3]) for row in land.m.LANDMARKS}
+    live, baked = garden.split()
+    for one in falls(land):
+        x0, y0, x1, y1 = one.box
+        deep, drowned = -land.water[see.pick[y0:y1], see.cols[y0:y1]], np.zeros((y1 - y0, see.wall.shape[1]), bool)
+        one.fill(deep, drowned, y0, y1)
+        wet = (deep > 0) & (~see.wall[y0:y1] | drowned)
+
+        def soaked(row):
+            return x0 <= row[1] < x1 and y0 <= row[2] < y1 and tuple(row[:3]) not in by_hand and wet[row[2] - y0, row[1]]
+        print(f"폭포 ({one.fx})의 물에 잠겨 뺀 것", [row[:3] for row in live + baked if soaked(row)])
+        live, baked = [row for row in live if not soaked(row)], [row for row in baked if not soaked(row)]
+    return live, baked
+
+
 def band(land, light, y0, y1):
     """화면의 y0~y1 줄을 그려 (색, 비치는 정도)로 돌려줍니다."""
     see = land.view
@@ -445,33 +590,27 @@ def band(land, light, y0, y1):
     if hasattr(land.m, "cover"):
         image = land.m.cover(land, image, slice(y0, y1), spots, shade)
     # 물
-    deep = -at(land.water)
-    wet = (deep > 0) & ~wall
+    pours = [fall for fall in falls(land) if fall.box[1] < y1 and fall.box[3] > y0]
+    deep, drowned = -at(land.water), np.zeros(wall.shape, bool)
+    for fall in pours:
+        fall.fill(deep, drowned, y0, y1)
+    wet = (deep > 0) & (~wall | drowned)
     pool = tile("t_water", sy, x)
     ripple = spots(18, 27)
     near = smooth(30 - deep + 8 * ripple, 0, 34)[..., None]
     pool = pool * (1 - 0.35 * near) + np.array([178, 224, 206]) * 0.35 * near
     pool = np.where(((deep < 2.2) & (deep > 0))[..., None], np.array([206, 240, 234]), pool)
     image = np.where(wet[..., None], land.m.pool(land, at, spots, sy, x, deep, tone) if hasattr(land.m, "pool") else pool * (0.55 + 0.45 * tone), image)
-    fall = np.zeros(wall.shape, bool)
-    for fx, half, top, low, *behind in land.m.FALLS:
-        from_side = half + 5 * noise(np.zeros_like(x) + np.sign(x - fx) * 40, sy, 34, 32) + 2 * noise(x, sy, 6, 33) - np.abs(x - fx) + 10 * smooth(sy, top, low)
-        pour = (from_side > 0) & (sy >= top) & (sy < low)
-        if behind:                                     # 앞에 있는 땅의 뒤로 떨어져 물이 닿는 자리가 보이지 않는 폭포
-            pour &= wall & (ledge > behind[0])
-        streak = noise(x, sy * 0.07, 6, 28) + 0.7 * noise(x, sy * 0.04, 15, 29) - 0.5 * smooth(-from_side, -14, 0)
-        veil = np.where((streak > 0.95)[..., None], np.array([250, 254, 255]), np.where((streak > 0.1)[..., None], np.array([190, 234, 244]), np.where((streak > -0.8)[..., None], np.array([130, 208, 230]), np.array([84, 172, 208]))))
-        image = np.where(pour[..., None], veil, image)
-        foam = 1 - np.hypot((x - fx) / (half + 44), (sy - low) / 32) + 0.30 * noise(x, sy, 9, 34) + 0.16 * noise(x, sy, 4, 35) - (9 if behind else 0)      # 떨어진 물이 부서지는 자리
-        image = np.where((foam > 0.42)[..., None], np.array([250, 254, 255]), np.where((foam > 0.20)[..., None], np.array([198, 238, 244]), image))
-        fall |= pour | (foam > 0.20)
+    spray = np.zeros(wall.shape, bool)
+    for fall in pours:
+        fall.pour(image, spray, y0, y1)
     # 골짜기로 떨어지는 절벽은 아래로 갈수록 멀리 있는 땅의 푸르스름한 빛(valley.py 의 HAZE)에 잠깁니다
     haze = (smooth(-lift, 40, 400) * wall)[..., None]
     image = image * (1 - 0.72 * haze) + np.array(getattr(land.m, "HAZE", (136, 178, 188))) * 0.72 * haze
     alpha = np.where(see.open[y0:y1] & ~see.brim[y0:y1], 0.0, 1 - smooth(-lift, 300, 424) * wall)
     if land.turf is not None:
-        land.turf[y0:y1] = grown & ~wet & ~fall & (alpha > 0)
-    return np.clip(image, 0, 255).astype(np.uint8), (alpha * 255).astype(np.uint8), (wet | fall)
+        land.turf[y0:y1] = grown & ~wet & ~spray & (alpha > 0)
+    return np.clip(image, 0, 255).astype(np.uint8), (alpha * 255).astype(np.uint8), (wet | spray)
 
 
 # --- 물건 --------------------------------------------------------------------
@@ -761,7 +900,7 @@ def make(m, kit, out):
     walk = land.walk()
     garden = Garden(land, walk)
     garden.grow()
-    live, baked = garden.split()
+    live, baked = planted(land, garden)
     image[alpha < 8] = 0
     if hasattr(m, "sow"):
         m.sow(image, garden)
@@ -777,6 +916,8 @@ def make(m, kit, out):
         stamp(image, a, x - a.shape[1] // 2, y - a.shape[0] // 2)
     for name, x, y in getattr(m, "BAKED", []):          # 땅과 한 몸인 것(돌계단 등). (x, y) 는 그림의 아래 가운데
         a = piece(name)[0]
+        if name.startswith("rock"):
+            puddle(image, x + 4, y - 10, a.shape[1] * 0.50, a.shape[1] * 0.17, 0.40)
         stamp(image, a, x - a.shape[1] // 2, y - a.shape[0])
         wet[y - a.shape[0]:y, x - a.shape[1] // 2:x - a.shape[1] // 2 + a.shape[1]] &= a[..., 3] <= 127      # 다리 위로는 물결이 흐르지 않습니다
     for name, x, y, flip in live:                       # 집은 둥근 그림자 대신 네모난 그늘을 땅에 굽습니다
@@ -799,6 +940,9 @@ def make(m, kit, out):
     image[alpha == 0] = 0
     if hasattr(m, "export"):
         m.export(land, garden, image, out)
+    for one in falls(land):                             # 새로 흐르는 물 위로는 걷지 못합니다
+        box = slice(one.box[1], one.box[3]), slice(one.box[0], one.box[2])
+        walk[box] &= ~cv2.dilate(wet[box].astype(np.uint8), np.ones((13, 19), np.uint8)).astype(walk.dtype) & 1
     if not getattr(m, "WET", True):
         wet[:] = False
     if hasattr(m, "still"):
@@ -825,8 +969,8 @@ def streams(land):
             far = np.hypot(x - ax - t * dx, y - ay - t * dy)
             side = np.where(far < best, 255 if abs(dy) > abs(dx) else 170 if dx < 0 else 212, side).astype(np.uint8)
             best = np.minimum(best, far)
-    for fx, half, top, low, *_ in m.FALLS:
-        side[(np.abs(x - fx) < half + 60) & (y > top - 8) & (y < low + 40)] = 255
+    for one in falls(land):
+        side[(np.abs(x - one.fx) < one.half + 60) & (y > one.brim.min() - 8) & (y < one.toe.max() + 40)] = 255
     return cv2.resize(side, (m.W, m.H), interpolation=cv2.INTER_NEAREST)
 
 
