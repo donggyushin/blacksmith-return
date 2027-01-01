@@ -183,7 +183,7 @@
 | 대장이 문을 부수고 들어오는 순간 | 대장의 걷는 그림을 미리 읽어 두고도, `SHEETS` 에 앞의 일로 적혀 있어 쓰기 전에 놓아 버림 | 쓰는 일(`breach`)로 옮김 |
 | 싸우는 내내(0.3ms 쯤) | 들판에 줄지어 선 826벌을, 다 멎은 뒤에도 걸음마다 하나씩 살핌 | 다 멎은 줄은 건너뜀(`host.gd` 의 `busy`) |
 
-곡이 바뀌는 장마다 늦던 것도 고쳤습니다. 예전에는 싸움이 시작되고 끝나고 다시 시작할 때마다 곡의 파일을 처음부터 다시 읽느라(`Sound.music`) 9~12ms 를 썼습니다. 이제 `Sound` 가 요즈음 튼 곡 넷을 들고 있고, `Fight` 가 이번 싸움과 다음 싸움의 곡을 뒤에서 미리 읽습니다(`Sound.prepare`). 이 밤의 이야기를 따라가며 재면 곡이 바뀌는 데 1ms 를 넘지 않습니다.
+곡이 바뀌는 장마다 늦던 것은 위의 값을 잰 뒤에 고쳤습니다. 예전에는 싸움이 시작되고 끝나고 다시 시작할 때마다 곡의 파일을 처음부터 다시 읽느라(`Sound.music`) 9~12ms 를 썼습니다. 이제 `Sound` 가 요즈음 튼 곡 넷을 들고 있고, `Fight` 가 이번 싸움과 다음 싸움의 곡을 뒤에서 미리 읽습니다(`Sound.prepare`). 이 밤의 이야기를 따라가며 재면 곡이 바뀌는 데 1ms 를 넘지 않습니다.
 
 - 다시 재기: `./game/tests/godot.sh --behind --path game --disable-vsync --max-fps 0 --resolution 2880x1800 -- --map=frost_field --both --pace --fight=3 --wait=25 --sec=10`.
 - 한 장씩 늦는 자리는 싸우는 봇에 `--hitch` 를 얹어 찾습니다: `./game/tests/godot.sh --behind --path game --fixed-fps 60 --disable-vsync --resolution 2880x1800 -- --map=frost_field --both --fight=3 --vigil --arm=sword --tries=2 --slip=0 --seed=11 --hitch --over=22`. 같은 씨앗이면 몇 번째 장인지까지 똑같으므로, 두 번 재어 두 번 모두 늦은 장만 게임의 것으로 봅니다.
