@@ -8,6 +8,8 @@ extends "res://tests/town.gd"
 ##   --hold=0.9   장면에서 눈뭉치를 큰 것으로 던집니다(tests/town.gd)
 ##   --straight   볼록한 눈과 살펴볼 것에 들르지 않고 장면만 지나갑니다. 한 장면을 찍어 볼 때 씁니다(--from=woods --until=woods --straight)
 ##   --part=corners 마지막 판을 눈밭의 구석구석에서 끝내 보고, 모루와 에일라가 어디에 있었든 마주 선 자리까지 걸어간 뒤에 말을 시작하는지 봅니다
+##   --part=stuck 장면이 끝난 자리마다 갈 곳을 모르는 사람처럼 가만히 서서 귀띔(town 의 nudges)을 듣고, 그 말에 적힌 쪽만 믿고 걸어 다음 장면에 닿는지 봅니다. 번갈아 나오는 말을 모두 한 번씩 믿어 봅니다
+##                쉼표로 이어 적으면 차례로 봅니다(--part=corners,stuck)
 ##   --part=again 장면의 곳곳(MOMENTS)에서 멈춤 화면의 "이 맵 처음부터"를 골라, 막 들어섰을 때와 같은지 봅니다. 장면에 새로 꺼내는 것이 생기면 그 순간을 MOMENTS 에, 볼 것을 _state 에 더합니다
 ## 모두 맞으면 FIRST_SNOW OK, 어긋나면 FIRST_SNOW FAIL.
 
@@ -18,12 +20,24 @@ const MOMENTS := {"flake": "", "snowing": "", "sweeping": "wind", "flying": "win
 
 const END := "tree"      # 지금 만든 데까지의 마지막 장면이나 판
 
+## 끝나면 다음 장면까지 걸어가야 하는 장면과, 그 다음 장면. "" 는 북쪽 끝의 문입니다
+const LEGS := {"first": "signpost", "signpost": "wind", "more1": "woods", "woods": "fold", "more2": "more3", "tree": ""}
+## 그 장면 뒤에 지나온 데나 곁길로 되돌아간 사람이 설 만한 자리
+const STRAYS := {"more1": [Vector2(2560, 4800), Vector2(1500, 5200), Vector2(5990, 3150)], "woods": [Vector2(5990, 3150)], "more2": [Vector2(700, 3200), Vector2(4200, 2900), Vector2(3660, 2600)], "tree": [Vector2(4200, 2900), Vector2(2980, 3200), Vector2(3800, 2300)]}
+## 장면의 끝에 카메라가 비추는 길목의 양 끝. 둘이 한 화면에 들어와 있어야 갈 길이 보입니다
+const GATES := {"more1": [Vector2(4480, 3866), Vector2(5240, 4000)], "more2": [Vector2(3300, 2440), Vector2(3880, 2020)]}
+## 귀띔에 적힌 쪽
+const WAYS := {"오른쪽": Vector2.RIGHT, "왼쪽": Vector2.LEFT, "위": Vector2.UP, "올라가": Vector2.UP}
+
 var _part := "whole"
 var _end := ""
 var _slip := -1.0       # 0 이상이면 봇이 판을 끝까지 합니다
 var _player: GDScript   # 그 봇. 판이 열린 뒤에 읽으면 그 한 장이 30ms 길어져, 게임이 멈칫한 것처럼 잡힙니다
 var _straight := false
 var _cut := ""          # 지금 기다리는 순간
+var _hints: Array[String] = []      # 이 맵의 귀띔 모두
+var _gate := ""         # 지금 하고 있는, 끝에 길목(GATES)을 비추는 장면
+var _shown := 0.0       # 그 장면에서 길목이 대화 창 없이 보인 시간
 
 
 func _init() -> void:
@@ -43,10 +57,15 @@ func _init() -> void:
 func run() -> void:
 	if not await stands():
 		return
-	if _part == "again":
-		await _again()
-	elif _part == "corners":
-		await _corners()
+	_hints.assign(town._rules.nudges.map(func(rule: Dictionary) -> String: return rule.say[0][1]))
+	if _part != "whole":
+		var told := PackedStringArray()
+		for part in _part.split(","):
+			var done: String = await {"again": _again, "corners": _corners, "stuck": _stuck}[part].call()
+			if done == "":      # 어긋난 것은 이미 적었습니다
+				return
+			told.append(done)
+		end("OK %s, %.0f초" % [". ".join(told), _clock])
 	elif not await _before():
 		return
 	elif await finish(_between):
@@ -56,6 +75,32 @@ func run() -> void:
 			end("FAIL 다 지난 뒤: " + _amiss())
 		else:
 			end("OK 지나온 장면 %s, %.0f초" % [town.story().done[world.place], _clock])
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if town == null or gone():
+		return
+	if town.playing != "" or snowing():
+		for text: String in world.speech.showing():
+			if _hints.has(text):
+				end("FAIL 장면이나 판을 하는 중에 귀띔이 나옴: %s (%s)" % [text, where()])
+				return
+	var gate: String = town.playing if GATES.has(town.playing) else ""
+	if gate != _gate:
+		if town.did(_gate) and _shown < 1.0:
+			end("FAIL %s 의 끝에 카메라가 갈 길목을 %.1f초만 비춤" % [_gate, _shown])
+			return
+		_gate = gate
+		_shown = 0.0
+	if _gate != "" and not world.dialog.open and GATES[_gate].all(_sight(world.shown().get_center()).grow_individual(0.0, -120.0, 0.0, -120.0).has_point):      # 위아래의 검은 띠를 뺀 자리
+		_shown += delta
+
+
+## center 를 보는 1280x720 화면에 들어오는 맵의 자리. 창 없이 돌리면 화면이 정사각형이라, world.shown() 은 위아래가 실제보다 훨씬 넓습니다.
+func _sight(center: Vector2) -> Rect2:
+	var size := Vector2(16, 9) * world.shown().size.x / 16.0
+	return Rect2(center.clamp(size / 2.0, Fight._point(world._data.size) - size / 2.0) - size / 2.0, size)
 
 
 ## 막 들어섰을 때에는 눈이 내리지 않습니다.
@@ -172,7 +217,7 @@ func _fallen(done: bool) -> String:
 # --- 마지막 판이 끝난 자리 ---
 
 ## 마지막 판은 눈밭 어디에서나 끝납니다. 에일라는 모루의 맞은편 구석에, 눈사람이 될 둘은 그 사이에 둡니다.
-func _corners() -> void:
+func _corners() -> String:
 	await frames(30)
 	var field: Array = world._data.snowfight.filter(func(row: Dictionary) -> bool: return row.id == "three")[0].field
 	var area := Rect2(field[0], field[1], field[2], field[3]).grow(-16.0)
@@ -185,7 +230,7 @@ func _corners() -> void:
 			town.story().done[world.place].erase("three")
 			world.party.gather()
 			if not await wait_for("마지막 판이 열림", func() -> bool: return world.snowfight.on(), 5.0):
-				return
+				return ""
 			await frames(6)
 			var spots := {"hero": Vector2(x, y), "elf": Vector2(1.0 - x, 1.0 - y), "reed": Vector2(0.4, 0.55), "priest": Vector2(0.6, 0.55)}
 			for kid: SnowKid in world.snowfight.kids:
@@ -195,24 +240,221 @@ func _corners() -> void:
 			for id: String in ["reed", "priest"]:
 				world.snowfight.last._bury(world.snowfight._mind(id))
 			if not await wait_for("장면이 이어짐", func() -> bool: return town.playing == "tree", 8.0):
-				return
+				return ""
 			var t := _clock
 			if not await wait_for("첫 말", func() -> bool: return world.dialog.open, 12.0):
-				return
+				return ""
 			slowest = maxf(slowest, _clock - t)
 			for id: String in face:
 				var off := town.who(id).position.distance_to(Fight._point(face[id]))
 				if off > 10.0:      # 주인공은 8px 안에 들면 다 온 것으로 칩니다(town.gd 의 _lead_hero)
 					end("FAIL 판이 %s 에서 끝나면 %s 가 마주 설 자리에서 %.0fpx 떨어진 채 말을 시작함(%.1f초)" % [from, id, off, _clock - t])
-					return
+					return ""
 			world.restart()
 			await frames(40)
-	end("OK 눈밭의 열두 곳 어디에서 끝나도 마주 선 뒤에 말을 시작함(첫 말까지 길어야 %.1f초)" % slowest)
+	return "눈밭의 열두 곳 어디에서 끝나도 마주 선 뒤에 말을 시작함(첫 말까지 길어야 %.1f초)" % slowest
+
+
+# --- 갈 곳을 모르고 선 사람 ---
+
+## 눈이 길을 다 덮어, 장면이 끝난 자리에서는 갈 곳이 보이지 않습니다. 번갈아 나오는 두 말을 한 번씩 믿어 보고, 엉뚱한 데(STRAYS)로 되돌아간 사람도 해 봅니다.
+func _stuck() -> String:
+	await frames(30)
+	var told := {}      # 믿고 걸어 본 말
+	for id: String in LEGS:
+		var spots: Array = [Vector2.INF, Vector2.INF] + STRAYS.get(id, [])      # INF 는 장면이 끝난 자리
+		for turn in spots.size():
+			await _stop_after(id, spots[turn])
+			var wrong := _wrong(LEGS[id]) if turn == 0 else ""
+			if wrong != "":
+				end("FAIL %s 뒤에 %s" % [id, wrong])
+				return ""
+			var road := PackedStringArray()
+			while not _there(LEGS[id]):
+				var text := await _hear(told, spots[turn] != Vector2.INF)
+				if text == "" or road.size() == 8:      # 두 자리 사이를 오가기만 하면 여기에 걸립니다
+					end("FAIL %s 뒤에 %s (들은 말 %s, %s)" % [id, "귀띔이 나오지 않음" if text == "" else "귀띔대로 걸어도 다음 장면에 닿지 못함", road, where()])
+					return ""
+				await frames(20)      # 말풍선이 다 떠오를 때까지
+				shoot("told_%s_%d_%d" % [id, turn, road.size()])
+				told[text] = true
+				road.append(text)
+				await _trust(text, LEGS[id])
+			let_go()
+			await frames(12)
+			print("FIRST_SNOW %s 뒤%s: %s" % [id, "" if spots[turn] == Vector2.INF else " %s 에서" % spots[turn], " → ".join(road)])
+	var left := _hints.filter(func(text: String) -> bool: return not told.has(text))
+	if not left.is_empty():
+		end("FAIL 아무 데서도 듣지 못한 귀띔: %s" % [left])
+		return ""
+	return "가만히 서 있으면 어디서나 갈 곳을 일러 주고, 말 %d 가지를 어느 것이나 믿고 걸으면 다음 장면에 닿음" % told.size()
+
+
+## 그 장면까지 모두 보고 막 조작이 돌아온 때로. spot 을 주면 거기까지 걸어가 있습니다.
+func _stop_after(id: String, spot: Vector2) -> void:
+	world.restart()
+	await frames(20)
+	town._skip_to(id)
+	town.story().done[world.place].append(id)
+	var scene: Dictionary = town._rules.scenes.filter(func(row: Dictionary) -> bool: return row.id == id)[0]
+	world.hero.position = Fight._point(_last_step(scene)) if spot == Vector2.INF else world.settle(spot)
+	town._fresh = true      # 이어 할 때처럼, 끝난 것만 보고 사람과 물건과 하늘빛을 놓습니다
+	await frames(30)
+
+
+## 장면이 끝나며 주인공이 서 있는 자리. 표에 적힌 마지막 걸음입니다.
+static func _last_step(scene: Dictionary) -> Array:
+	var at: Array = scene.start
+	for line: Variant in scene.talk:
+		var what: Variant = line if line is Dictionary else line[2] if line.size() > 2 else null
+		for how: String in ["go", "put"]:
+			if what is Dictionary and what.get(how) is Dictionary and what[how].has("hero"):
+				at = what[how].hero
+	return at
+
+
+## 다음 장면이 시작되었는지. 마지막에는 북쪽 끝의 문을 나섰는지.
+func _there(next: String) -> bool:
+	return town.playing == next if next != "" else world.passage.busy
+
+
+## 가만히 서서 귀띔을 기다립니다. 이미 믿어 본 말(told)이고 이 자리에서 들을 새 말이 남아 있으면 한 번 더 듣습니다. hurry 이면 벌써 한참 서 있은 것으로 칩니다.
+func _hear(told: Dictionary, hurry: bool) -> String:
+	let_go()
+	var text := ""
+	for i in 2:
+		if hurry:
+			town._still = 19.5
+		var left := 26.0
+		while left > 0.0 and not world.speech.showing().any(_hints.has):
+			left -= get_process_delta_time()
+			await frames(1)
+		if left <= 0.0:
+			return ""
+		text = world.speech.showing().filter(_hints.has)[0]
+		if not told.has(text) or _said_here().all(func(line: String) -> bool: return told.has(line)):
+			break
+		while world.speech.showing().has(text):
+			await frames(1)
+	return text
+
+
+## 귀띔에 적힌 쪽으로 갑니다. 화면에 보이는 데까지 가서 다시 보고, 더 갈 수 없거나 다른 말을 들을 자리에 들어서면 멈춥니다.
+func _trust(text: String, next: String) -> void:
+	if text.contains("수레"):
+		await _walk_to(_gap(), next)
+	var way := _way(text, world.hero.position)
+	var here := _said_here()
+	while not _there(next) and _said_here() == here:
+		var at := _farthest(way)
+		if at == Vector2.INF:
+			return
+		await _walk_to(at, next)
+
+
+## 그 말을 at 에서 들은 사람이 갈 쪽. 수레를 말하면 먼저 그 길목으로, 거기서는 위로 갑니다.
+func _way(text: String, at: Vector2) -> Vector2:
+	if text.contains("수레"):
+		return at.direction_to(_gap()) if at.distance_to(_gap()) > 200.0 else Vector2.UP
+	var way := Vector2.ZERO
+	for word: String in WAYS:
+		if text.contains(word):
+			way += WAYS[word]
+	return way.sign().normalized()
+
+
+## 울타리와 건초 수레 사이를 막 지난 데.
+func _gap() -> Vector2:
+	return world.settle(world.props.filter(func(prop: Prop) -> bool: return prop.kind == "snow_hay")[0].position + Vector2(-300, -250))
+
+
+func _walk_to(at: Vector2, next: String) -> void:
+	var here := _said_here()
+	var road := _road(at)
+	var left := 12.0
+	while left > 0.0 and not _there(next) and not road.is_empty():
+		while not road.is_empty() and world.hero.position.distance_to(road[0]) < STEP:
+			road.pop_front()
+		if road.is_empty() or (_said_here() != here and world.hero.position.distance_to(at) < 400.0):
+			break
+		steer(road[0])
+		left -= get_process_delta_time()
+		await frames(1)
+	let_go()
+
+
+## 지금 선 자리에서 들을 수 있는 말들.
+func _said_here() -> Array:
+	return town._rules.nudges.filter(func(rule: Dictionary) -> bool: return town.holds(rule) and (not rule.has("in") or town._due(rule))).map(func(rule: Dictionary) -> String: return rule.say[0][1])
+
+
+## 화면에 보이는 데 가운데 곧장 걸어갈 만하면서 way 쪽으로 가장 먼 자리. 거의 나아가지 못하면 Vector2.INF.
+func _farthest(way: Vector2) -> Vector2:
+	var from := world.hero.position
+	var view := _sight(from).grow(-70.0)
+	var spots := []
+	for x in range(int(view.position.x), int(view.end.x), 60):
+		for y in range(int(view.position.y), int(view.end.y), 60):
+			var at := Vector2(x, y)
+			var gain := (at - from).dot(way) - 0.7 * absf((at - from).cross(way))      # 옆으로 새는 만큼은 덜 간 것으로 칩니다
+			if gain > 90.0 and world.settle(at).distance_to(at) < 1.0:
+				spots.append([gain, at])
+	spots.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for spot: Array in spots.slice(0, 40):
+		var road := world.way_to(from, spot[1])
+		var far := from.distance_to(road[0])
+		for i in range(1, road.size()):
+			far += road[i - 1].distance_to(road[i])
+		if far < from.distance_to(spot[1]) * 1.5:
+			return spot[1]
+	return Vector2.INF
+
+
+## 다음 장면의 네모(마지막에는 북쪽 끝의 문)를 밟지 않고 갈 수 있는 데를 모두 훑어, 서 있어도 들을 말이 없는 자리와 들은 말이 엉뚱한 쪽을 가리키는 자리를 찾습니다. 없으면 "".
+func _wrong(next: String) -> String:
+	var exits: Array = world._data.exits
+	var goal := Fight._point(exits[0].at)
+	var shut := func(at: Vector2) -> bool: return exits.any(func(exit: Dictionary) -> bool: return Rules.span(at - Fight._point(exit.at)) < exit.near)
+	if next != "":
+		var area := _rect(town._rules.scenes.filter(func(row: Dictionary) -> bool: return row.id == next)[0]["in"])
+		goal = area.get_center()
+		shut = area.has_point
+	world.way_to(world.hero.position, goal)      # 길 찾기의 칸을 만들어 둡니다
+	var grid := world._grid
+	var rules: Array = town._rules.nudges.filter(town.holds)
+	var edge: Array[Vector2i] = [world._open_cell(world.hero.position)]
+	var seen := {edge[0]: true}
+	while not edge.is_empty():
+		var cell: Vector2i = edge.pop_back()
+		var at := grid.get_point_position(cell)
+		var heard := rules.filter(func(rule: Dictionary) -> bool: return not rule.has("in") or _rect(rule["in"]).has_point(at))
+		if heard.is_empty():
+			return "%s 에 서 있으면 아무도 갈 곳을 일러 주지 않음" % at
+		if cell.x % 6 == 0 and cell.y % 6 == 0:      # 120px 마다
+			var ahead := at
+			for spot in world.way_to(at, goal):
+				ahead = spot
+				if at.distance_to(ahead) > 400.0:
+					break
+			for rule: Dictionary in heard:
+				var off := rad_to_deg(absf(_way(rule.say[0][1], at).angle_to(ahead - at)))
+				if off > 100.0 and at.distance_to(ahead) > 200.0:
+					return "%s 에서 들은 말이 엉뚱한 쪽을 가리킴: %s (갈 데는 %s, %.0f도 어긋남)" % [at, rule.say[0][1], ahead.round(), off]
+		for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var to := cell + side
+			if not seen.has(to) and grid.region.has_point(to) and not grid.is_point_solid(to) and not shut.call(grid.get_point_position(to)):
+				seen[to] = true
+				edge.append(to)
+	return ""
+
+
+static func _rect(area: Array) -> Rect2:
+	return Rect2(area[0], area[1], area[2] - area[0], area[3] - area[1])
 
 
 # --- 도중에 처음부터 ---
 
-func _again() -> void:
+func _again() -> String:
 	await frames(30)
 	var fresh := _state()
 	for moment: String in MOMENTS:
@@ -226,7 +468,7 @@ func _again() -> void:
 			left -= get_process_delta_time()
 			if left < 0.0:
 				end("FAIL %s 의 순간이 오지 않음(%s)" % [moment, where()])
-				return
+				return ""
 			await _push_on()
 		shoot("again_" + moment)
 		let_go()
@@ -235,9 +477,9 @@ func _again() -> void:
 		var now := _state()
 		if now != fresh:
 			end("FAIL %s 에서 처음부터를 고른 뒤가 막 들어섰을 때와 다름\n  처음 %s\n  지금 %s" % [moment, fresh, now])
-			return
+			return ""
 		print("FIRST_SNOW 처음부터: %s 괜찮음" % moment)
-	end("OK 곳곳 %d 에서 처음부터를 골라도 막 들어섰을 때와 같음, %.0f초" % [MOMENTS.size(), _clock])
+	return "곳곳 %d 에서 처음부터를 골라도 막 들어섰을 때와 같음" % MOMENTS.size()
 
 
 ## 지금이 그 순간인지.
