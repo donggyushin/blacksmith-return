@@ -244,5 +244,5 @@ if __name__ == "__main__":
         journey_ground.KIT = [Path(one) for one in sys.argv[1].split(":")]
         ashen()
     journey_ground.run(sys.modules[__name__])
-    if "--plan" not in sys.argv:
+    if not {"--plan", "--seen"} & set(sys.argv):
         seal(sys.argv[2])

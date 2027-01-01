@@ -3,6 +3,7 @@
 맵 하나는 표를 적은 파이썬 모듈 하나입니다(frontier.py 를 보기로 씁니다). 그 파일의 끝에서 run(표) 를 부르면
     <표>.py <재료 폴더> <내보낼 폴더>          땅의 그림, 걸을 자리, 물, 맵 json 을 씁니다(약 1분)
     <표>.py x y --plan <그림>                  땅의 모양과 걸을 자리만 작은 그림으로 봅니다(몇 초). 자리나 길을 고치면 이것부터 봅니다
+    <표>.py <재료 폴더> --seen                 땅은 두고, 눈에 보이는 것의 지도(seen/<이름>.png)만 다시 씁니다(1~7분). 보이지 않는 벽을 찾는 hems.py 가 읽습니다. 땅을 그리면 저절로 함께 써집니다
 
 표에 적는 것: NAME, W, H(화면의 크기), VH(땅의 앞뒤. H 에 가장 높은 땅의 높이와 100 을 더한 값 이상), SPOTS, REACH(걸어서 닿는지 볼 자리의 이름들), TERRACES, SKY, RAMPS, TRAILS,
 CREEKS, LAKES, FORDS, FALLS, LANDMARKS, sunny(land), place(x, y, 햇살), DATA(맵 json 에 그대로 들어갈 것). 없어도 되는 것: STONES, BAKED, PRINTS, GROWTH, ALWAYS, SEEN(연출의 카메라가 가서 더 그려 둘 곳 [(왼쪽, 위, 오른쪽, 아래), ...]. 다섯째 값은 심는 차례이고 없으면 0. SIGHTS),
@@ -901,6 +902,7 @@ def make(m, kit, out):
     garden = Garden(land, walk)
     garden.grow()
     live, baked = planted(land, garden)
+    survey(m, land, baked, wet)
     image[alpha < 8] = 0
     if hasattr(m, "sow"):
         m.sow(image, garden)
@@ -956,6 +958,46 @@ def make(m, kit, out):
     print("걸을 자리", {k: int(walk[min(y, H - 1), x]) for k, (x, y, *_r) in m.SPOTS.items()}, f"{walk.mean():.3f}", f"{time.time() - begun:.0f}초")
 
 
+SHOWN = {"땅": 0, "길": 1, "절벽": 2, "물": 3, "하늘": 4, "물건": 5, "밭": 6}      # seen/<이름>.png 의 값. hems.py 가 읽습니다
+CROPS = ("t_wheat",)      # 들어갈 수 없는 것으로 보이는 무늬
+# 막는 것으로 보이지 않는 물건(이름의 앞부분): 밟거나 헤치고 지나갈 것 같은 꽃과 고사리, 작은 버섯, 낙엽, 거미줄
+SOFT = ("flower_", "fern_", "tall_", "reed_red", "snow_bloom", "grass_frost", "frost_", "shroom_small", "forage", "herb_", "leafpile", "web_big", "web_mid", "web_torn", "web_floor", "antler", "spoons", "den_log_seat", "print_")
+
+
+def survey(m, land, baked, wet):
+    """땅의 그림에서 플레이어의 눈에 보이는 것의 지도(맵의 1/4)를 tools/art/seen/<이름>.png 에 둡니다. 막힌 데와 걸을 수 있는 데가 똑같아 보이는 자리를 찾는 hems.py 가 읽습니다.
+    게임의 물건은 맵 json 에 있지만, 땅에 구운 나무와 바위는 여기에만 적힙니다."""
+    from PIL import Image
+    see, size = land.view, (m.W // 4, m.H // 4)
+    small = lambda a: cv2.resize(np.ascontiguousarray(a).astype(np.float32), size, interpolation=cv2.INTER_AREA)
+    out = np.zeros(size[::-1], np.uint8)
+    out[small(see.at(land.road)) > 6] = SHOWN["길"]
+    for name in CROPS:
+        if name in land.patch:
+            out[small((see.at(land.patch[name]) > 0) & ~see.wall) > 0.5] = SHOWN["밭"]
+    out[small(see.wall) > 0.5] = SHOWN["절벽"]
+    out[small(wet) > 0.5] = SHOWN["물"]
+    whole = [(name, x - piece(name)[0].shape[1] // 2, y - piece(name)[0].shape[0], False) for name, x, y in getattr(m, "BAKED", [])]      # 왼쪽 위의 자리
+    for name, x0, y0, flip in whole + [(name, x - flipped(name, flip)[1][0], y - flipped(name, flip)[1][1], flip) for name, x, y, flip in baked]:
+        a, x0, y0 = flipped(name, flip)[0], x0 // 4, y0 // 4
+        on = cv2.resize((a[..., 3] > 127).astype(np.uint8), (max(a.shape[1] // 4, 1), max(a.shape[0] // 4, 1)), interpolation=cv2.INTER_AREA) > 0
+        l, t, r, b = max(x0, 0), max(y0, 0), min(x0 + on.shape[1], size[0]), min(y0 + on.shape[0], size[1])
+        if l < r and t < b and not name.startswith(SOFT):
+            out[t:b, l:r][on[t - y0:b - y0, l - x0:r - x0]] = SHOWN["물건"]
+    out[(small(see.open) > 0.5) & (out != SHOWN["물건"])] = SHOWN["하늘"]
+    keep_seen(out, m.NAME)
+
+
+def keep_seen(out, name):
+    """눈으로도 알아볼 수 있게 빛깔을 입혀 둡니다."""
+    from PIL import Image
+    picture = Image.fromarray(out, "P")
+    picture.putpalette([118, 158, 84, 206, 170, 120, 104, 92, 132, 60, 170, 200, 176, 206, 230, 44, 84, 48, 226, 186, 70])
+    folder = Path(__file__).parent / "seen"
+    folder.mkdir(exist_ok=True)
+    picture.save(folder / f"{name}.png", optimize=True)
+
+
 def streams(land):
     """물이 흐르는 쪽(화면의 점마다). 255 는 화면 아래로, 170 은 서쪽으로, 212 는 동쪽으로 흐릅니다(assets/shaders/creek.gdshader). 가장 가까운 물길(CREEKS)의 쪽을 따르고, 폭포는 늘 아래로 떨어집니다."""
     m, k = land.m, 8
@@ -1009,8 +1051,35 @@ def seal(m, folder):
     Image.fromarray(walk.astype(np.uint8) * 255).save(path, optimize=True)
 
 
+def look(m, kit):
+    """땅의 그림은 그대로 두고, 땅의 모양과 물건의 자리를 다시 셈해 눈에 보이는 것의 지도(survey)만 씁니다. 땅을 그릴 때와 같은 씨앗이라 물건은 그린 그대로 나옵니다."""
+    global KIT, OWN, OWN_TABLE
+    KIT, OWN, OWN_TABLE = [Path(one) for one in str(kit).split(":")], getattr(m, "PROPS", {}), getattr(m, "PROPS_BY", None)
+    land = Land(m, 1)
+    wet = paint(land)[2]
+    garden = Garden(land, land.walk())
+    garden.grow()
+    live, baked = planted(land, garden)
+    old = json.loads((Path(__file__).parents[2] / f"game/assets/map/{m.NAME}.json").read_text())
+    same = lambda rows: [[LOW.get(row[0], row[0]), *row[1:4]] for row in rows]      # 길 가운데의 덤불은 고사리로 바뀌어 적혀 있습니다(trodden)
+    if same(old["props"][:old["grown"]]) != same(live):
+        raise SystemExit(f"{m.NAME}: 다시 셈한 물건이 맵 json 과 다릅니다. 표를 고친 뒤 땅을 아직 다시 그리지 않았으면 그것부터 합니다")
+    survey(m, land, baked, wet)
+
+
+LOW = {"bush_a": "fern_a", "bush_b": "fern_b", "bush_red_a": "fern_gold_a", "bush_red_b": "fern_gold_b"}      # 덤불 → 헤치고 지나갈 것으로 보이는 풀
+
+
+def trodden(live, walk):
+    """걸을 자리의 안쪽에 난 덤불은 몸을 막지 않아 그대로 지나가집니다. 막는 것으로 보이지 않게 고사리로 바꿉니다. 막는 것처럼 보이는 것은 정말 막아야 합니다(hems.py 의 약속)."""
+    deep = cv2.distanceTransform(walk[::4, ::4].astype(np.uint8), cv2.DIST_L2, 5) * 4
+    inside = lambda x, y: 0 <= y // 4 < deep.shape[0] and 0 <= x // 4 < deep.shape[1] and deep[y // 4, x // 4] > 24
+    return [[LOW[row[0]], *row[1:]] if row[0] in LOW and inside(row[1], row[2]) else row for row in live]
+
+
 def write(m, live, walk, out):
     """맵 json 을 씁니다. live 는 땅과 함께 자란 물건들이고, 그 수를 grown 에 적어 두어 표만 다시 쓸 때(tell) 골라냅니다."""
+    live = trodden(live, walk)
     data = {"picture": f"{m.NAME}.webp", "walk": f"{m.NAME}_walk.png", "water": f"{m.NAME}_water.png", "sky": "ffffff", "size": [m.W, m.H], "zones": {}, "grown": len(live)} | ({"turf": f"{m.NAME}_turf.png"} if getattr(m, "WIND", False) else {}) | m.DATA
     data["props"] = live + data.get("props", [])
     check(data, walk)
@@ -1054,6 +1123,8 @@ def run(m):
         plan(m, sys.argv[sys.argv.index("--plan") + 1])
     elif "--tell" in sys.argv:
         tell(m, sys.argv[sys.argv.index("--tell") + 1])
+    elif "--seen" in sys.argv:      # 땅은 그대로 두고, 눈에 보이는 것의 지도만 다시 씁니다(hems.py)
+        look(m, sys.argv[1])
     elif "--seal" in sys.argv:      # 땅은 그대로 두고, 이미 그려 둔 걸을 자리에서 구석만 뺍니다
         seal(m, sys.argv[sys.argv.index("--seal") + 1])
     else:
