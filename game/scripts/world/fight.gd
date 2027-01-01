@@ -60,6 +60,8 @@ var kiln := Kiln.new()
 var drama := Drama.new()
 ## 불을 지키는 싸움의 화로(hearth.gd). 맵 json 에 chapel 이 있는 맵에만 있고, 다른 맵에서는 null 입니다.
 var hearth: Hearth
+## 넷째 날의 눈싸움(snowfight.gd). 맵 json 에 snowfight 가 있는 맵에만 있고, 다른 맵에서는 null 입니다.
+var snowfight: Snowfight
 ## 절벽 너머로 멀리 내려다보이는 계곡(맵 json 의 vista). 없으면 null.
 var vista: Vista
 ## 바람에 실려 떠다니는 꽃잎과 홀씨, 구름 그림자(맵 json 의 breeze). 없으면 null.
@@ -194,6 +196,7 @@ func _ready() -> void:
 			_roam = float(arg.trim_prefix("--away="))
 	place = map
 	_data = JSON.parse_string(FileAccess.get_file_as_string(MAP % map))
+	var bouts := Snowfight.rows_of(map, _data)
 	passage.world = self
 	passage.tale = Save.opened.get("goods", Passage.brought).get("tale", {}).duplicate(true)      # 장면들이 setup 에서 읽을 수 있게 먼저 채웁니다
 	map_size = _point(_data.size)
@@ -402,6 +405,11 @@ func _ready() -> void:
 	drama.world = self
 	add_child(drama)
 	drama.setup(_data.get("unsheathe", _data.get("sack", {})))
+	if not bouts.is_empty():
+		snowfight = Snowfight.new()
+		snowfight.world = self
+		add_child(snowfight)
+		snowfight.setup(bouts)
 	menu.restart.connect(restart)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--fight=") and not Passage.crossed():
@@ -412,7 +420,7 @@ func _ready() -> void:
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--sack", "--forest", "--rim", "--fog", "--mirror", "--pace", "--hitch", "--covers", "--moods", "--frost", "--vigil", "--coat"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--sack", "--forest", "--rim", "--fog", "--mirror", "--pace", "--hitch", "--covers", "--moods", "--frost", "--vigil", "--coat", "--snowfight"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -521,6 +529,8 @@ func restart() -> void:
 		plan.play(_data.plan)
 	if _first > 0 and "--scene" in OS.get_cmdline_user_args():
 		_come_back()
+	if snowfight and Snowfight.asked() != "":
+		snowfight.rehearse(Snowfight.asked())
 
 
 ## 쓰러진 싸움 앞에서 다시 합니다. 맵 json 의 싸움에 retry 자리가 있으면 거기서, 주운 물건을 그대로 들고 일어납니다.
@@ -571,6 +581,8 @@ func begin(index: int, going_on := false) -> void:
 	plan.stop()
 	kiln.stop()
 	drama.stop()
+	if snowfight:
+		snowfight.stop()
 	loot.refund()
 	party.calm()
 	_fallen = 0
@@ -762,6 +774,8 @@ func _process(delta: float) -> void:
 		if dialog.open:
 			if Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("roll"):
 				dialog.press()
+		elif snowfight and snowfight.on():      # 눈싸움에서는 공격 키가 눈뭉치입니다
+			snowfight.listen(move, get_global_mouse_position() - hero.position if Controls.pointing else Vector2.ZERO)
 		elif drama.beat != "":      # 장면의 말풍선을 넘깁니다
 			if Input.is_action_just_pressed("attack"):
 				drama.press()
@@ -826,6 +840,8 @@ func _process(delta: float) -> void:
 			_retry()
 			return
 	else:
+		if snowfight and snowfight.on():
+			move = snowfight.steer(move)
 		hero.step(dt, move if not over else ending.walk, aim)
 		_turn_wait -= dt
 		_mind_rush(dt)
@@ -839,6 +855,8 @@ func _process(delta: float) -> void:
 			_fly(dt)
 		tandem.step(real, dt)
 		party.step(dt)
+		if snowfight:
+			snowfight.step(dt)
 		loot.step(dt)
 		blaze.step(dt)
 		flames.step(dt)
@@ -1180,6 +1198,8 @@ func _follow(dt: float) -> void:
 		look = _fit_both(look, boss.position)
 	if hearth and hearth.watched():
 		look = hearth.view(look)
+	if snowfight and snowfight.on():
+		look = snowfight.view(look)
 	if ending.look != Vector2.ZERO:
 		look = ending.look
 		quick = 2.6
