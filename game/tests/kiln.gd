@@ -25,6 +25,8 @@ extends Node
 ## gates: 맵의 끝으로 난 문(exits)이 있는 맵이면 어디든, 길의 가장자리에서 문 쪽으로 곧장 걸어도 그 문을 지나치지 않는지 봅니다. 문이 길보다 좁으면 그 옆으로 지나가, 열린 문을 두고 맵의 끝에 서게 됩니다. near 를 길의 너비만큼 적습니다.
 ## ends: 길이 맵의 끝까지 이어지는데 나가지지 않는 데(들어온 쪽)마다, 그리로 걸으면 끝에 닿기 전에 막히고 까닭을 말하는지 봅니다. 말없이 막히면 걸을 수 있는 길과 구별되지 않습니다(tools/art/hems.py 의 ㄱ).
 ##   hints 와 gates, ends 도 장면을 비우는 시험(edge, nook, follow)과 함께 적을 때는 그 앞에 적습니다. ends 는 장면과 귀띔을 비우므로 hints 와 gates 의 뒤에 적습니다.
+## barred: 어느 맵이든, 말하며 막는 자리(맵 json 의 barred)마다 그쪽으로 걸으면 넘지 못하고 곧 말하는지, 구르거나 떠밀리거나 휘두르다 닿은 것으로는 말하지 않는지 봅니다.
+##   싸움이 있는 맵이면(--fight=1 은 그 싸움으로) 말이 떠 있는 동안에도 적이 그대로 움직이는지, 물러나 있는 동행이 그 자리에 남는지도 봅니다.
 ## climb: 숯가마의 두 비탈을, 위와 옆을 함께 누른 채 벽을 타고 끝까지 오를 수 있는지 봅니다. 땅의 가장자리는 들쭉날쭉해서 벽에 턱이 생기면 거기 걸립니다(kiln.py 의 BLOCKS 가 다듬습니다).
 ##   그렇게 올라도 뒤에서 덮치는 장면을 지나치지 않는지, 다 이긴 뒤 윗마당에서 내려갈 때 나가는 문을 비켜 지나갈 데가 없는지도 봅니다. 싸움을 비우는 다른 시험(follow, tour)과 함께 적을 때는 맨 앞에 적습니다.
 ## tour: 숯가마(--map=kiln)의 세 층을, 싸움을 비우고 처음부터 끝까지 걸어 봅니다. --at=x,y;x,y 는 걷지 않고 그 자리들의 풍경만 찍습니다.
@@ -1108,7 +1110,7 @@ func _part_gates() -> void:
 
 func _part_ends() -> void:
 	var town: Dictionary = world._data.get("town", {})
-	var says: Array = town.get("bounds", []).filter(func(rule: Dictionary) -> bool: return rule.has("say")).map(func(rule: Dictionary) -> String: return rule.say[0][1]) + ([world._data.barred.ask, world._data.barred.get("alone", "")] if world._data.has("barred") else [])
+	var says: Array = town.get("bounds", []).filter(func(rule: Dictionary) -> bool: return rule.has("say")).map(func(rule: Dictionary) -> String: return rule.say[0][1]) + world._data.get("barred", []).map(func(rule: Dictionary) -> String: return rule.ask if world.guest and rule.has("ask") else rule.get("alone", ""))
 	for part: String in ["scenes", "nudges"]:
 		town.erase(part)
 	world.remarks.setup([])
@@ -1154,6 +1156,145 @@ func _part_ends() -> void:
 			_shoot("end_%d" % seen)
 			_check("%s 쪽 끝 %s 에서 %.0fpx 앞에 막히며 말한다: %s" % [way, mouth.round(), close, heard], heard != "" and close > Fight.SHORE + 12.0)
 	_check("나가지지 않는 끝이 %d곳 있다" % seen, seen > 0)
+
+
+func _part_barred() -> void:
+	var hero := world.hero
+	var guest := world.guest
+	world.remarks.setup([])
+	world.remarks.reset()
+	await _until(func() -> bool: return not world.passage.dark() and not world.cinema.busy and world.town.quiet(), 20.0)
+	var rules: Array = world._data.get("barred", [])
+	_check("말하며 막는 자리가 %d곳 있다" % rules.size(), not rules.is_empty())
+	var bout: Dictionary = world._data.fights[world.fight] if world.fight < world._data.fights.size() else {}
+	var battle: bool = not bout.is_empty() and not bout.get("sneak", false) and not bout.get("wild", false)
+	var calm := func() -> void:      # 앞의 장면을 빼고, 싸움은 아래에서 시작할 때까지 기다리게 합니다. 적은 막는 자리에서 먼 맵의 가운데로 옮깁니다
+		if battle:
+			bout.erase("scene")
+			bout.erase("wake_near")
+			bout.wake_y = -INF
+			world.begin(world.fight)
+			for foe in world.foes:
+				foe.position = world.settle(world.map_size * 0.5)
+			await _frames(3)
+	await calm.call()
+	for rule: Dictionary in rules:
+		var mid := Fight._point(rule.edge)
+		var far := float(rule.edge[2])
+		var way := (mid - _brink(mid, far)).normalized()
+		var from := world.settle(mid - way * (far + 110.0))
+		var who: Node2D = guest if guest and rule.has("ask") else hero
+		var text: String = rule.ask if who == guest else rule.alone
+		var deep := INF      # 막는 원의 가운데에 가장 가까이 간 거리
+		var apart: bool = guest != null and not guest.following and not rule.get("fetch", false)      # 물러나 있는 동행은 말만 하고 그 자리에 남아야 합니다
+		var stood := guest.position if guest else Vector2.ZERO
+		var back := func() -> void:
+			hero.enter("idle")
+			hero.slide = Vector2.ZERO
+			hero.position = from
+			hero.hp = Rules.HERO.hp
+			_move = Vector2.ZERO
+			world.speech.clear()
+			world._asked = 0.0
+			await _frames(2)
+		var on := func() -> bool: return world.speech.showing().has(text)
+
+		# 구르고, 떠밀리고, 휘두르며 닿는 것. 구르는 사람은 쪽을 누른 채이고, 다 구른 뒤에도 손을 바로 떼지는 못합니다
+		for row: Array in [["구르다", "roll"], ["떠밀려", ""], ["휘두르다", "attack"]]:
+			var spoke := 0
+			var met := 0
+			for turn in 5:
+				await back.call()
+				hero.position = world.settle(mid - way * (far + (110.0 if row[1] == "roll" else 30.0)))
+				hero.facing = way
+				_move = way if row[1] != "" else Vector2.ZERO
+				if row[1] == "":
+					hero.shove(way, 260.0)
+				var late := 0
+				for i in 90:
+					if row[1] != "" and i % 30 == 0 and (i == 0 or row[1] == "attack"):
+						hero.press(row[1])
+					await _frames(1)
+					late = late + 1 if hero.state == "idle" and i > 6 else 0
+					if late > 8:      # 0.15초
+						_move = Vector2.ZERO
+					deep = minf(deep, hero.position.distance_to(mid))
+					met += int(hero.position.distance_to(mid) < far + 10.0)
+					spoke += int(on.call())
+			if row[1] == "attack" and world.unarmed():
+				continue
+			_check("%s 쪽: %s 닿아서는 말하지 않는다(다섯 번에 %d장을 닿아 있음)" % [way.round(), row[0], met], spoke == 0 and met > 10)
+
+		# 그쪽으로 계속 걷는 것
+		await back.call()
+		_move = way
+		var hit := -1.0
+		var said: Array[float] = []
+		var was := false
+		var start := world.clock
+		while world.clock - start < 8.0:
+			await _frames(1)
+			hero.hp = Rules.HERO.hp
+			deep = minf(deep, hero.position.distance_to(mid))
+			if hit < 0.0 and hero.position.distance_to(mid) < far + 10.0:
+				hit = world.clock
+			if on.call() and not was:
+				said.append(world.clock - hit)
+				_check("%s 쪽: 말하는 사람이 %s" % [way.round(), "동행" if who == guest else "주인공"], world.speech.talking().has(who))
+				await _frames(20)
+				_shoot("barred_%d_%d" % [int(hero.position.x), int(hero.position.y)])
+			was = on.call()
+		_move = Vector2.ZERO
+		_check("%s 쪽: 막힌 뒤 %s초에 말한다: %s" % [way.round(), said.map(func(t: float) -> String: return "%.2f" % t), text], said.size() in [2, 3] and said[0] > 0.2 and said[0] < 0.7 and said[1] - said[0] > 3.1)
+		_check("%s 쪽: 넘지 못한다(가장 가까이 간 자리가 줄에서 %.1fpx)" % [way.round(), deep - far], deep > far - 1.5)
+		if guest and rule.get("fetch", false):
+			_check("%s 쪽: 앞장서던 동행이 곁으로 돌아왔다" % way.round(), guest.following and Rules.span(guest.position - hero.position) < Companion.FAR + 10.0)
+		if apart:
+			_check("%s 쪽: 물러나 있는 동행이 그 자리에 남는다(%.1fpx)" % [way.round(), guest.position.distance_to(stood)], guest.position.distance_to(stood) < 3.0 and not guest.following)
+
+		# 싸우는 동안. 맞지 않게 해 두고 그쪽으로 계속 걷습니다
+		if battle:
+			bout.erase("wake_y")
+			_check("%s 쪽: 싸움이 시작된다" % way.round(), await _until(func() -> bool: return world.fighting, 2.0))
+			await back.call()
+			stood = guest.position if guest else Vector2.ZERO
+			_move = way
+			var clock := -1.0
+			var moved := 0.0
+			var spots := {}
+			for i in 150:
+				hero.safe = 1.0
+				await _frames(1)
+				if clock < 0.0 and on.call():
+					clock = world.clock
+				for foe in world.foes:
+					moved += foe.position.distance_to(spots.get(foe, foe.position)) if on.call() else 0.0
+					spots[foe] = foe.position
+				if clock >= 0.0 and world.clock - clock >= 1.0:
+					break
+			_shoot("fight_%d_%d" % [int(hero.position.x), int(hero.position.y)])
+			_check("%s 쪽: 말이 떠 있는 1초 동안 적이 모두 %.0fpx 움직였다(싸움이 멈추지 않는다)" % [way.round(), moved], clock >= 0.0 and moved > 20.0 and world.fighting)
+			if apart:
+				_check("%s 쪽: 싸우는 동안에도 동행이 그 자리에 남는다(%.1fpx)" % [way.round(), guest.position.distance_to(stood)], guest.position.distance_to(stood) < 3.0 and not guest.following)
+			_move = Vector2.ZERO
+			await calm.call()
+
+
+## 막는 원의 둘레에서 걸어 다닐 수 있는 데의 한가운데. 여러 곳이면 맵의 시작에서 가까운 쪽입니다(T자 굴의 서쪽 팔은 원의 양쪽이 다 길).
+func _brink(mid: Vector2, far: float) -> Vector2:
+	var runs: Array[Array] = [[]]
+	for i in 3000:
+		var out := Vector2.from_angle(TAU * i / 3000.0)
+		if world.open_line(mid + out * (far + 60.0), mid + out * (far + 8.0)):
+			runs[-1].append(mid + out * far)
+		elif not runs[-1].is_empty():
+			runs.append([])
+	var start := Fight._point(world._data.start)
+	var best := Vector2.INF
+	for run: Array in runs:
+		if not run.is_empty() and (run[run.size() / 2] as Vector2).distance_to(start) < best.distance_to(start):
+			best = run[run.size() / 2]
+	return best
 
 
 func _part_follow() -> void:

@@ -18,7 +18,8 @@ plant 는 ㄴ 이 없어질 때까지 가장자리에 덤불과 바위와 통나
     씨앗이 정해져 있어 다시 돌리면 같은 자리에 심습니다. 땅이나 물건, 장면의 자리를 고쳤으면 다시 돌리고, 그 뒤에 godot --headless --path game --import 를 한 번 돌립니다. 심은 것을 게임에서 보는 시험은 tests/hems.gd 입니다.
 
 읽는 것: 맵 json 과 걸을 자리(<땅>_walk.png), 그리고 땅의 그림에서 눈에 보이는 것의 지도(tools/art/seen/<땅>.png). 그 지도는 땅을 그릴 때 함께 써집니다.
-땅은 그대로인데 지도만 없으면 <표>.py <재료 폴더들> --seen 으로 씁니다(땅을 처음부터 다시 칠해 셈하므로 맵에 따라 1~7분. 산속 맵은 terrain.py 를 임시 폴더에 돌리면 됩니다). 굴과 실내는 벽이 곧 걸을 자리의 끝이라 세지 않습니다.
+땅은 그대로인데 지도만 없으면 <표>.py <재료 폴더들> --seen 으로 씁니다(땅을 처음부터 다시 칠해 셈하므로 맵에 따라 1~7분. 산속 맵은 terrain.py 를 임시 폴더에 돌리면 됩니다).
+굴(맵 json 의 lit)은 벽이 곧 걸을 자리의 끝이라 ㄱ 만 봅니다(holes). 집 안은 세지 않습니다.
 """
 import json
 import sys
@@ -38,8 +39,10 @@ K = 4                     # 한 칸의 px. 걸을 자리의 그림과 같습니�
 GAP = (45, 30)            # 사람 하나가 지나갈 만한 틈의 반(가로, 세로 px)
 FAR = 50                  # 그 틈의 한가운데가 걸을 자리에서 이만큼 나가도록 막는 것이 없으면 보이지 않는 벽입니다
 BODY = 14                 # 물건에 부딪히는 몸의 반지름(fight.gd 의 settle)
+DARK = 60                 # 굴에서 길의 끝 너머가 이보다 어두우면(0~255) 어둠에 잠긴 것으로 봅니다. 지금 굴들은 잠기는 끝이 40 아래, 이어져 보이는 끝이 77 위입니다
 MAPS = ["mountain", "frontier", "ferry", "village", "kiln", "flower_pass", "red_forest", "frost_field", "first_snow"]      # 플레이하는 차례
 MAPS += sorted(one.stem for one in SEEN.glob("*.png") if one.stem not in MAPS)
+CAVES = sorted(one.stem for one in (GAME / "map").glob("*.json") if json.loads(one.read_text()).get("lit"))
 TABLE = json.loads((GAME / "props/props.json").read_text())
 _arts = {}
 
@@ -198,7 +201,7 @@ class Look:
         """그 대목에 stood 의 자리들에서 걸어 닿는 데. 동행이 말하며 막는 줄과, 밟으면 시작되는 아직 보지 않은 장면은 넘지 못합니다(장면을 비켜 갈 틈이 없는지는 시험 --kiln --part=skip 이 봅니다)."""
         land = self.reach.astype(np.uint8)
         town = data.get("town", {})
-        for rule in [rule for rule in town.get("bounds", []) if rule.get("say") and self.holds(rule, done)] + ([data["barred"]] if "barred" in data else []):
+        for rule in [rule for rule in town.get("bounds", []) if rule.get("say") and self.holds(rule, done)] + data.get("barred", []):
             if "edge" in rule:
                 x, y, r = (int(v) // K for v in rule["edge"])
                 cv2.circle(land, (x, y), r, 0, -1)
@@ -646,9 +649,40 @@ def bind(sheet):
     (GAME / f"hems/{sheet}.json").write_text(json.dumps(table, ensure_ascii=False, separators=(",", ":")))
 
 
+def holes(name):
+    """굴의 ㄱ [(x, y)]. 길이 곧은 줄로 끊기는데 그 너머의 바닥이 그대로 밝고, 문도 막는 말도 없는 데. 너머가 어둠에 잠기는 끝은 거기까지인 줄 압니다."""
+    data = json.loads((GAME / f"map/{name}.json").read_text())
+    walk = (np.array(Image.open(GAME / "map" / data["walk"]).convert("L")) > 127).astype(np.uint8)
+    light = cv2.resize(np.array(Image.open(GAME / "map" / data["picture"]).convert("L")), walk.shape[::-1], interpolation=cv2.INTER_AREA).astype(np.float32)
+    land = walk.copy()
+    for rule in data.get("barred", []):
+        x, y, r = (int(v) // K for v in rule["edge"])
+        cv2.circle(land, (x, y), r + 3, 0, -1)      # 줄이 길의 끝 바로 바깥에 있어도 말합니다(fight.gd 의 _pushes)
+    _, label = cv2.connectedComponents(land, connectivity=4)
+    land = label == label[int(data["start"][1]) // K, int(data["start"][0]) // K]
+    ys, xs = np.mgrid[:walk.shape[0], :walk.shape[1]]
+    out = []
+    for turn in range(4):      # 네 쪽을 차례로 위로 돌려놓고, 위쪽의 끝만 봅니다
+        w, lit, ok, gx, gy = (np.rot90(one, turn) for one in (walk, light, land, xs, ys))
+        rim = w & ~np.vstack([np.zeros_like(w[:1]), w[:-1]]) & 1
+        for row in np.flatnonzero(rim.sum(1) >= 22):
+            steps = np.flatnonzero(np.diff(np.concatenate([[0], rim[row].astype(int), [0]])))
+            for a, b in zip(steps[::2], steps[1::2]):
+                past = lit[max(row - 12, 0):row - 2, a:b] if row > 4 else lit[row:row + 10, a:b]      # 그림의 끝까지 이어진 길이면 안쪽의 밝기로 봅니다
+                x, y = int(gx[row, (a + b) // 2]) * K, int(gy[row, (a + b) // 2]) * K
+                if 22 <= b - a <= 75 and past.mean() > DARK and ok[row, a:b].any() and not any(np.hypot(one["at"][0] - x, one["at"][1] - y) < one["near"] + 120 for one in data.get("exits", [])):
+                    out.append((x, y))
+    return out
+
+
 def count(names, folder=None):
     total = [0, 0, 0, 0]
     for name in names:
+        if name in CAVES:
+            ends = holes(name)
+            total[0] += len(ends)
+            print(f"{name:12} ㄱ {len(ends):2}  (굴)   " + "  ".join(f"ㄱ {x},{y}" for x, y in ends))
+            continue
         look = Look(name)
         walls, ends, shams = look.walls(), look.ends(), look.shams()
         rim = cv2.morphologyEx(look.reach.astype(np.uint8), cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)).sum() / 2 * K
@@ -667,9 +701,9 @@ if __name__ == "__main__":
     folder = args[args.index("--draw") + 1] if "--draw" in args else None
     names = [a for a in args[1:] if not a.startswith("--") and a != folder]
     if args[:1] == ["count"]:
-        count(names or MAPS, folder)
+        count(names or MAPS + CAVES, folder)
     elif args[:1] == ["check"]:
-        if left := count(names or MAPS):
+        if left := count(names or MAPS + CAVES):
             sys.exit(f"막힌 데와 걸을 수 있는 데가 똑같아 보이는 자리가 {left}곳 남았습니다. 어디인지는 count --draw 로 봅니다")
         print("HEMS OK")
     elif args[:1] == ["plant"]:
