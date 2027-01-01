@@ -49,6 +49,9 @@ var night := 0.0
 var aside := 0.0
 ## 북쪽 풍경(horizon.gd)에서 하늘을 올려다본 만큼(px). 산과 호수가 내려가고 하늘이 넓게 열립니다.
 var tilt := 0.0
+## 북쪽 풍경의 비탈에 켜진 작은 모닥불 0~1 과, 그 길을 걸어 내려간 사람 0~1(음수면 아무도 없음). 이야기가 바꿉니다(horizon.gd. 첫눈 언덕에만 있습니다).
+var fire := 0.0
+var walk := -1.0
 var _land := Sprite2D.new()
 var _river := Sprite2D.new()
 var _lights: Array[Dictionary] = []
@@ -182,6 +185,8 @@ func step(dt: float, seen: Rect2) -> void:
 		_birds.visible = open and (breeze == null or breeze.night < 0.3)
 		if open:
 			_horizon.tilt = tilt
+			_horizon.fire = fire
+			_horizon.walk = walk
 			_horizon.step(dt, seen)
 			_birds.queue_redraw()
 		return

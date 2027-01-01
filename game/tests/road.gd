@@ -4,7 +4,7 @@ extends Node
 ## 길은 맵 json 의 route 이고, --side 를 붙이면 호수로 돌아가는 길(side)을 걷습니다. 끝까지 가면 ROAD OK, 막히면 ROAD FAIL.
 ## 길에 있는 이야기(맵 json 의 town)는 이미 한 것으로 치고, 싸움의 앞뒤에 나오는 장면(scripts/world/drama.gd)은 바로 넘깁니다. 걸으며 나누는 말은 마디마다 시작하고 끝난 때와 자리를 적습니다.
 ## --dash --hear=0,2,3 은 어디에도 들르지 않고 가장 짧은 길로 문까지 달려도, 그 차례의 말들이 다음 장면의 자리(싸움의 scene 의 in)에 닿기 전에 끝까지 나오는지 봅니다. 싸움은 하지 않습니다.
-## --at=x,y;x,y 는 걷지 않고 그 자리들에 서서 한 장씩만 찍습니다(풍경 보기. 적은 나오지 않음). --hour=sunset 은 그 때로 바꿔 놓고(daylight.gd), --wait=3 은 자리마다 그만큼 서 있다가, --bare 는 화면 틀과 안내 창을 감추고, --tilt=250 은 하늘을 그만큼 올려다보고 찍습니다.
+## --at=x,y;x,y 는 걷지 않고 그 자리들에 서서 한 장씩만 찍습니다(풍경 보기. 적은 나오지 않음). --hour=sunset 은 그 때로 바꿔 놓고(daylight.gd), --wait=3 은 자리마다 그만큼 서 있다가, --bare 는 화면 틀과 안내 창을 감추고, --tilt=250 은 하늘을 그만큼 올려다보고 찍습니다. --fire=1 과 --walk=0.4 는 첫눈 언덕의 먼 비탈에 작은 모닥불과 길을 내려가는 사람을 보이고(horizon.gd), --glitter=1 은 눈밭을 반짝이게 합니다(glitter.gd). --snow=0 은 이야기가 눈발을 그만큼으로 붙잡은 때를 보이고(breeze.gd 의 let_snow), 자리를 옮겨 때가 바뀌어도 그대로인지 봅니다.
 ## 걸리는 시간을 잴 때(measure_road.sh): --arm=sword 는 드는 무기, --shun 은 싸우지 않고 문까지 달아나기, --peace 는 적이 없는 길, --slip=0.3 은 예고를 놓치는 비율, --seed=3 은 운.
 ## --sturdy 는 싸우는 동안 체력이 줄지 않습니다. 이 봇은 곧장 다가가 베고 구를 뿐이라 큰 싸움에서는 지므로, 끝까지 이어지는지만 볼 때 씁니다(싸움의 난이도는 forest.gd 와 allies.gd 가 잽니다).
 
@@ -38,6 +38,10 @@ var _look := 0.0           # 다음에 길을 다시 살필 때까지
 var _hour := ""
 var _bare := false
 var _tilt := 0.0
+var _fire := 0.0
+var _walk := -1.0
+var _glitter := 0.0
+var _snow := -1.0
 var _hear: Array = []      # 끝까지 들려야 하는 말들의 차례
 var _told := {}            # 말의 차례 → [시작한 때, 자리]
 var _ended := []           # 끝까지 나온 말들
@@ -63,6 +67,14 @@ func _ready() -> void:
 			_wait = float(arg.trim_prefix("--wait="))
 		if arg.begins_with("--tilt="):
 			_tilt = float(arg.trim_prefix("--tilt="))
+		if arg.begins_with("--fire="):
+			_fire = float(arg.trim_prefix("--fire="))
+		if arg.begins_with("--walk="):
+			_walk = float(arg.trim_prefix("--walk="))
+		if arg.begins_with("--glitter="):
+			_glitter = float(arg.trim_prefix("--glitter="))
+		if arg.begins_with("--snow="):
+			_snow = float(arg.trim_prefix("--snow="))
 		if arg.begins_with("--hear="):
 			_hear = Array(arg.trim_prefix("--hear=").split(",")).map(func(one: String) -> int: return int(one))
 		if arg.begins_with("--arm="):
@@ -296,13 +308,23 @@ func _look_around(dt: float) -> Vector2:
 		if world.guest:
 			world.guest.place(world.settle(_views[_leg] + Vector2(-90, 30)), Vector2.DOWN)
 			world.guest.following = true
+		if _snow >= 0.0 and _leg == 0:
+			world.breeze.let_snow(_snow, 0.0)
 		world.cut_to(world._hero_view())
 	world.vista.tilt = _tilt
+	world.vista.fire = _fire
+	world.vista.walk = _walk
+	if _glitter > 0.0:
+		world.breeze.glitter = _glitter
 	if _bare:
 		world.hud.hide()
 		world.coach.hide()
 	_still += dt
 	if _still > _wait:
+		if _snow >= 0.0:
+			print("ROAD 때 %s 눈발 %.2f" % [world.daylight.hour, world.breeze.snowfall])
+			if not is_equal_approx(world.breeze.snowfall, _snow):
+				return _end("FAIL 붙잡아 둔 눈발이 %.2f 에서 바뀜" % _snow, 1)
 		_snap("view_%02d" % _leg)
 		_still = 0.0
 		_leg += 1

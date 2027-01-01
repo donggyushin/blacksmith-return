@@ -71,11 +71,23 @@ def picture(name, find):
 
 # 자국의 종류마다 한 칸의 크기와, 땅 위에서 본 모양. 모양은 양 끝이 둥근 토막들입니다 [앞뒤, 좌우, 굵기 → 앞뒤, 좌우, 굵기]. 칸은 열여섯 방향이고, tracks.gd 의 CELLS 와 같아야 합니다
 TRACKS = {
-    "foot": ((30, 24), [(-7.0, 0, 4.0, 4.0, 0, 5.4)]),
-    "roll": ((46, 32), [(-5.0, 0, 10.0, 5.0, 0, 10.0)]),
+    "foot": ((38, 30), [(-9.5, 0, 5.0, 5.5, 0, 7.2)]),
+    "roll": ((54, 38), 16.0),      # 구르며 쓸린 넓은 고랑의 한 토막(고랑의 절반 너비). 앞뒤 끝이 옅어서, 이어 찍으면 한 줄로 이어집니다
     "body": ((124, 84), [(37, 0, 9.0, 37, 0, 9.0), (28, 0, 5.5, 20, 0, 9.0), (17, 0, 12.0, -12, 0, 10.5), (15, 10, 6.0, 23, 37, 4.6), (15, -10, 6.0, 23, -37, 4.6), (-14, 6, 6.6, -50, 15, 5.2), (-14, -6, 6.6, -50, -15, 5.2)]),
 }
 DENT = [((120, 131, 198), 205), ((150, 160, 217), 175), ((180, 188, 230), 150), ((250, 248, 244), 190)]      # 눌린 눈의 짙은 그늘, 그늘, 바닥, 볕을 받는 벽
+
+
+def groove(u, side, way, half):
+    """쓸린 고랑의 한 토막. 벽은 양옆에만 있고, 어느 쪽 벽이 그늘지는지는 향한 쪽(way)에 달렸습니다."""
+    edge = half + 1.6 * np.sin(u * 0.45) + 0.9 * np.sin(u * 1.1 + 1.0) - np.abs(side)      # 고랑의 가장자리에서 안으로 들어온 만큼
+    sun = np.sign(side) * (-np.sin(way) * 0.62 + np.cos(way) * 0.78)      # 햇살이 왼쪽 위에서 드니, 오른쪽 아래의 벽이 밝습니다
+    fade = np.clip(1.25 - np.abs(u) / 13.0, 0, 1)
+    out = np.zeros(u.shape + (4,), np.uint8)
+    for where, tone in ((edge > 0, 2), ((edge > 0) & (edge < 4.5 * np.maximum(-sun, 0.2)), 1), ((edge > 0) & (edge < 2.4 * np.maximum(-sun, 0)), 0), ((edge > -2.2 * np.maximum(sun, 0)) & (edge < 0.8) & (sun > 0.1), 3)):
+        out[where] = (*DENT[tone][0], DENT[tone][1])
+    out[..., 3] = (out[..., 3] * fade).astype(np.uint8)
+    return out
 
 
 def tracks():
@@ -88,6 +100,9 @@ def tracks():
         for k in range(16):
             way = k * np.pi / 8
             u, side = x * np.cos(way) + y * np.sin(way), -x * np.sin(way) + y * np.cos(way)
+            if isinstance(shape, float):
+                row[:, k * w:k * w + w] = groove(u, side, way, shape)
+                continue
             into = np.full((h, w), -9.0, np.float32)
             for u0, s0, r0, u1, s1, r1 in shape:
                 far = (u1 - u0) ** 2 + (s1 - s0) ** 2

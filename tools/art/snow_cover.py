@@ -122,7 +122,15 @@ def cover(land, image, rows, spots, shade):
     under = ~snow & ~wall & (much(-6) > 0.5)                       # 그 밑에 드리운 그늘
     image = np.where(under[..., None], image * np.array([0.68, 0.70, 0.86], np.float32), image)
     edge = see.side[rows] & wall & (here > 0.5)                           # 옆에서 몇 점만 보이는 벼랑의 옆면. 검은 선이 되지 않게 눈빛을 섞습니다
-    image = np.where(edge[..., None], image * 0.42 + np.array([150, 158, 212], np.float32) * 0.58, image)
+    image = np.where(edge[..., None], image * 0.16 + np.array([158, 168, 220], np.float32) * 0.84, image)
+
+    def sky(up):
+        """up 만큼 위가 벼랑 너머의 하늘인 자리."""
+        y0 = rows.start - up
+        part = see.open[max(y0, 0):rows.stop - up]
+        return np.vstack([np.zeros((max(-y0, 0), part.shape[1]), bool), part]) & ~see.open[rows]
+    image = np.where((sky(14) & snow)[..., None], image + (np.array([246, 243, 240], np.float32) - image) * 0.38, image)      # 벼랑의 끝은 둥글게 넘어가며 볕을 받고, 마지막 두 점은 그늘져 먼 비탈의 눈과 갈라져 보입니다
+    image = np.where((sky(2) & snow)[..., None], np.array([172, 181, 226], np.float32), image)
     # 절벽의 위 끝에는 눈이 도톰하게 넘쳐 있습니다
     down = np.maximum(see.ledge[rows] - see.lift[rows], 0)
     lap = np.clip(19 + 9 * noise(x, np.zeros_like(x), 48, 120) + 5 * noise(x, np.zeros_like(x), 15, 121), 7, 44) * np.where(see.ledge[rows] - see.foot[rows] < 46, 0.5, 1.0)

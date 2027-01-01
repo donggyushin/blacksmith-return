@@ -22,7 +22,7 @@ const SKY := preload("res://assets/shaders/north_sky.gdshader")
 const SETS := {
 	"pass": {"far": "north_far.webp", "near": "north_near.webp", "side": 360.0, "near_top": 198.0, "fog": Vector2(230, 426), "ridge": 80.0, "solid": 88.0, "lake": Rect2(709, 162, 220, 58), "beam": Rect2(792, 76, 66, 88)},
 	"frost": {"far": "frost_far.webp", "near": "frost_near.webp", "side": 684.0, "near_top": 180.0, "fog": Vector2(250, 500), "ridge": 108.0, "solid": 122.0, "lake": Rect2(636, 164, 479, 57), "beam": Rect2(805, 40, 140, 126), "host": "res://assets/host/far.png"},
-	"snow": {"far": "snow_far.webp", "near": "snow_near.webp", "side": 480.0, "near_top": 390.0, "fog": Vector2(330, 640), "ridge": 124.0, "solid": 134.0, "city": "res://assets/props/snow_lights.json", "hearth": Vector2(760, 560),
+	"snow": {"far": "snow_far.webp", "near": "snow_near.webp", "side": 480.0, "near_top": 390.0, "fog": Vector2(330, 640), "ridge": 124.0, "solid": 136.0, "city": "res://assets/props/snow_lights.json", "hearth": Vector2(760, 560),
 		"road": [[1912, 1010, 46], [1830, 880, 34], [1740, 790, 27], [1600, 722, 21], [1420, 690, 18], [1318, 664, 16], [1350, 634, 14], [1480, 606, 12], [1514, 590, 11], [1400, 574, 10], [1200, 568, 9], [1152, 556, 8], [1200, 532, 8], [1340, 508, 7], [1376, 492, 6], [1310, 470, 5], [1220, 452, 4], [1206, 440, 4]]},
 }
 const WALKER := "res://assets/map/snow_walker.png"      # 양산을 쓰고 걸어가는 사람의 뒷모습 여덟 칸
@@ -43,6 +43,8 @@ const HOURS := {
 	"slant": ["6d9dd8", "b4cbe2", "ffe9c6", "ffe6b04a", "fff2dc", "d2d8f2", "fff0d8", "d2d2ea", "f2e6d8", "fff4de", "dccfc8", [300.0, -150.0, 0.0, 0.5]],
 	"gold": ["5593da", "a3c6e6", "ffe0a8", "ffe2a066", "fff0d2", "d8d6f4", "ffeecb", "dccbe0", "f8e0c2", "fff2d4", "e6c8b2", [300.0, -150.0, 0.0, 0.45]],
 	"honey": ["5f9fe0", "a9cdea", "ffe9c2", "ffe2a04a", "fff6e2", "dcdcf6", "fff2dc", "dadcf6", "f4e8da", "fff6e4", "e0d2cc", [150.0, -40.0, 0.0, 0.0]],      # 첫눈 언덕의 늦은 오후
+	"blush": ["5a68b8", "d59abc", "ffc490", "ff9a6acc", "ffd6c0", "a89adc", "ffcfc0", "a892cc", "eab4b4", "ffccae", "bc86a8", [150.0, 70.0, 0.0, 0.0]],      # 첫눈 언덕의 노을
+	"starry": ["0a1030", "16224e", "2e4080", "00000000", "7a90ce", "425290", "6070a4", "3c4a80", "36467c", "33417c", "18214a", [1130.0, 400.0, 1.0, 0.0]],      # 그 밤. 비탈의 눈이 별빛에 희미하게 하얗습니다
 	"sunset": ["4a58ac", "c486b0", "ffb878", "ff9a55cc", "ffcfae", "a290d6", "ffc090", "9c7ab4", "e6a6a6", "ffc08c", "b06f98", [243.0, 66.0, 0.0, 0.8]],
 	"dusk": ["242a62", "5f4f98", "e0929a", "ff8a6a66", "b69cd2", "6660aa", "9670a4", "504a88", "8672a8", "c0809e", "4c4280", [243.0, 130.0, 0.55, 1.0]],
 	"night": ["0a1030", "16224e", "2e4080", "00000000", "7a90ce", "425290", "424c84", "262e5a", "36467c", "33417c", "18214a", [1130.0, 400.0, 1.0, 1.0]],
@@ -293,8 +295,8 @@ func _city() -> void:
 		var much := smoothstep(luck * 0.6, luck * 0.6 + 0.25, _now[11][2]) * (0.80 + 0.20 * sin(_t * (0.5 + luck) + i * 1.7))
 		if much <= 0.0:
 			continue
-		if int(pane[2]) > 1:
-			_spark.draw_rect(Rect2(pane[0] - 2, pane[1] - 2, 6, 6), Color(1.0, 0.70, 0.34, much * 0.22))
+		for ring: Array in ([[4, 0.10], [2, 0.20]] if int(pane[2]) > 1 else [[3, 0.07], [1, 0.16]]):      # 창마다 번지는 불빛이 겹쳐, 도시 위가 온통 불그스름합니다
+			_spark.draw_rect(Rect2(pane[0] - ring[0], pane[1] - ring[0], pane[2] + ring[0] * 2, pane[2] + ring[0] * 2), Color(1.0, 0.70, 0.34, much * ring[1]))
 		_spark.draw_rect(Rect2(pane[0], pane[1], pane[2], pane[2]), Color(PANE, much))
 
 
