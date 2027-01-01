@@ -119,7 +119,7 @@ func step(dt: float) -> void:
 		one.gone += moved
 		var gone: Vector2 = who.position - one.at
 		var far := gone.length()
-		if far > JUMP:
+		if far > JUMP or world.snowfight and world.snowfight.aloft(who):
 			one.at = who.position
 			one.gone = 0.0
 		elif who.get("state") == "roll" or fast > DASH:

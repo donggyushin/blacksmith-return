@@ -71,9 +71,12 @@ func step(dt: float) -> void:
 		_choose()
 	match state:
 		"free":
-			_mind(dt)
-			if state == "free":
-				_walk(dt)
+			if field.last and field.last.hushes(self):
+				_look_on(dt)
+			else:
+				_mind(dt)
+				if state == "free":
+					_walk(dt)
 		"wind":
 			if foe == null:
 				enter("free")
@@ -350,12 +353,18 @@ func gasp(by: SnowMind) -> void:
 
 ## "반칙!" 하며 대검을 꺼낸 모루에게 던집니다.
 func protest() -> void:
-	if state in GROUNDED or walling():
+	if state in GROUNDED or walling() or state == "act":
 		return
-	_calm_down()
-	_prey = field.hero
-	foe = _prey
+	snap(field.hero)
 	foul = true
+	field.shout(self, "foul")
+
+
+## 하던 것을 그치고 at 에게 급히 던집니다.
+func snap(at: SnowKid) -> void:
+	_calm_down()
+	_prey = at
+	foe = at
 	_quick = true
 	big = false
 	lob = false
@@ -363,7 +372,47 @@ func protest() -> void:
 	hands = maxi(hands, 1)
 	enter("wind")
 	_track()
-	field.shout(self, "foul")
+
+
+# --- 마지막 판의 연출(world/snow_last.gd) ---
+
+## 하던 것을 놓고 연출을 따릅니다. 그동안에는 맞아도 쌓이지 않습니다.
+func seize() -> void:
+	_drop()
+	_road.clear()
+	_road_to = Vector2.INF
+	safe = 99.0
+	enter("act")
+
+
+## 연출이 끝나 다시 마음대로 움직입니다.
+func let_loose() -> void:
+	safe = 0.3
+	_rest = 0.5
+	_goal = Vector2.INF
+	enter("free")
+
+
+## to 쪽으로 speed 로 한 걸음 옮기고, 남은 거리를 돌려줍니다.
+func tread(to: Vector2, speed: float, dt: float) -> float:
+	_vel = Rules.screen(Rules.ground(_step_to(to) - who.position).normalized()) * speed
+	_stride(dt)
+	return Rules.span(to - who.position)
+
+
+## 걸음에 맞춘 달리는 그림.
+func stride_pose() -> void:
+	_play("run", int(_lap * maxi(figure().row_frames("run", who.facing), 1)))
+
+
+## 던지지 않고 그 자리에 서서 그쪽을 구경합니다.
+func _look_on(dt: float) -> void:
+	_dash_t = 0.0
+	_vel = _vel.move_toward(Vector2.ZERO, PUSH * dt)
+	_stride(dt)
+	var to := (field.last.sight() - who.position).normalized()
+	if _vel == Vector2.ZERO:
+		who.facing = who.facing.slerp(to, 1.0 - exp(-7.0 * dt)).normalized() if who.facing.dot(to) > -0.9 else to
 
 
 ## 짝의 곁에 서서 눈을 털어 줍니다. 맞으면 그쳤다가 다시 털고, 턴 만큼은 남습니다.
@@ -565,8 +614,11 @@ func _drop() -> void:
 func pose() -> void:
 	super()
 	match state:
+		"act":
+			field.last.pose(self)
+			return
 		"rush":
-			_play("run", int(_lap * maxi(figure().row_frames("run", who.facing), 1)))
+			stride_pose()
 			return
 		"wall":
 			_play("shield", int(t / 0.07) if t < 0.14 else 2 + int(t * 9.0) % 10)
@@ -589,10 +641,10 @@ func pose() -> void:
 		if id == "reed":
 			_play("dodge_sheathed", 2 + int(x * 5.0))
 		else:
-			_play("run", int(_lap * maxi(figure().row_frames("run", who.facing), 1)))
+			stride_pose()
 		figure().position.y = -18.0 * sin(x * PI)
 	elif _vel.length() > 20.0:
-		_play("run", int(_lap * maxi(figure().row_frames("run", who.facing), 1)))
+		stride_pose()
 	else:
 		_play("idle", int(field.clock * 6.0) % maxi(figure().row_frames("idle", who.facing), 1))
 

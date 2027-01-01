@@ -52,6 +52,11 @@ static func height(x: float, arc: float) -> float:
 	return lerpf(Rules.SNOW.low, Rules.SNOW.top, x) + arc * 4.0 * x * (1.0 - x)
 
 
+## when 초 뒤의 높이.
+func height_in(when: float) -> float:
+	return height((t + when) / sec, _arc)
+
+
 ## 바닥에서 잰 속도.
 func velocity() -> Vector2:
 	return Rules.ground(to - from) / sec

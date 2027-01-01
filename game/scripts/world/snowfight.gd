@@ -6,13 +6,16 @@ extends Node
 ## 맵 json: "snowfight": [{"id": "one", "field": [x, y, 너비, 높이], "ours": [[모루], [토비]], "theirs": [[리드], [에일라]], "banks": [[x, y, 그림], ...], "trees": [[x, y, 그림], ...]}, ...]
 ## trees 는 맵의 props 에도 있는 나무이고, 판 안에 선 돌담(STONES)은 저절로 찾습니다.
 ## 장면에서 쓰기: var end: String = await world.snowfight.play("one")      → "won", "lost", "draw"
+## 마지막 판(three)은 어떻게 싸워도 모루와 에일라만 남고 "draw" 로 끝납니다(snow_last.gd). 눈사람이 된 리드와 토비의 눈덩이는 장면이 melt() 를 부를 때까지 남아 있습니다.
 ## 해 보기: godot --path game -- --map=<맵> --both --snow=one      끝나면 Q 로 한 판 더 합니다.
 
 signal ended(end: String)
 
 const EDGE := 14.0        # 판의 끝에서 이만큼 안쪽까지 걷습니다
 const SLOW := [0.28, 0.9]      # 끝나는 순간의 빠르기와, 그렇게 흐르는 시간(실제 초)
-const SHOW := 2.2         # 끝난 모습을 보이는 시간
+const SHOW := 2.2         # 끝난 모습을 보이는 시간과,
+const SHOW_LAST := 1.3    # 장면이 그대로 이어받는 마지막 판의 것
+const SETTLE := 0.25      # 판이 끝나고 동료들이 그 자리에 서서 다음 장면을 기다리는 시간
 const FLOAT := 0.34       # 카메라가 판의 한가운데에서 모루 쪽으로 따라가는 몫과
 const ROOM := Vector2(70, 60)      # 판이 화면에 다 들어올 때 따라가는 가장 먼 거리
 ## 판 안의 돌담: 그림 → 밑자리(그림의 발에서 잰 것). tools/art/snow_props.py 의 block 과 같습니다.
@@ -56,20 +59,27 @@ var _end_t := 0.0
 var _said := {}
 var _turn := {}
 var _marks := Node2D.new()
+var _chunks := SnowChunks.new()
 var _armed := ""          # 판이 끝나면 도로 들 무기
 var _again := false       # 해 보기: 끝나면 한 판 더
+var _settle := 0.0        # 판이 막 끝나, 동료들이 제자리에 서 있을 남은 시간
 var _slow := 0.0          # 끝나는 순간이 느리게 흐르는 남은 시간
 var _oops := 0.0
 var _bear_in := INF       # 리드가 속이기까지
 var _fouled := false      # 대검에 손을 댄 우스개는 한 번뿐입니다
 ## 토비를 다시 부를 수 있을 때까지.
 var wall_wait := 0.0
+## 마지막 판에만 있는 일(snow_last.gd). 다른 판에서는 null 입니다.
+var last: SnowLast
+var _left: Array[SnowKid] = []      # 판이 끝나고도 눈사람인 채로 남아 있는 사람들
 
 
 func setup(rows: Array) -> void:
 	_rows = rows
 	_marks.draw.connect(_paint_floor)
 	world.floor_layer().add_child(_marks)
+	_chunks.world = world
+	world.people_layer().add_child(_chunks)
 	for row: Dictionary in rows:
 		_yards[row.id] = []
 		for spot: Array in row.get("banks", []):
@@ -147,9 +157,14 @@ func asks_again() -> bool:
 	return _again and _end_t > SHOW
 
 
+## 판이 막 끝나, 다음 장면이 이어받을 때까지 동료들과 카메라가 그 자리에 있는지(fight.gd). 눈싸움은 넓게 벌어지므로, 여기서 따라 걷게 두면 멀리 있던 사람이 모루의 곁으로 한순간에 옮겨 가 버립니다(companion.gd 의 JUMP).
+func settling() -> bool:
+	return _settle > 0.0
+
+
 ## 세상이 흐르는 빠르기(fight.gd). 마지막 한 방은 천천히 보입니다.
 func pace() -> float:
-	return SLOW[0] if _slow > 0.0 else 1.0
+	return SLOW[0] if _slow > 0.0 else last.pace() if last else 1.0
 
 
 func middle() -> Vector2:
@@ -209,6 +224,9 @@ func open(id: String, here := false) -> void:
 		if kid is SnowMind:
 			(kid as SnowMind).begin(place)
 	world.coat.clear()
+	if float(rule("last")) > 0.0:
+		last = SnowLast.new()
+		last.setup(self)
 
 
 ## 해 보기: 판을 열고, 끝나면 몇 번이고 다시 합니다.
@@ -218,9 +236,17 @@ func rehearse(id: String) -> void:
 	world._camera.position = middle()
 
 
-func close() -> void:
+## stay 이면 눈사람이 된 사람들을 그대로 남겨 둡니다. melt() 로 걷습니다.
+func close(stay := false) -> void:
+	melt()
 	for kid in kids:
-		kid.leave()
+		if stay and kid.snow >= Rules.SNOW.full:
+			_left.append(kid)
+		else:
+			kid.leave()
+	if last:
+		last.leave()
+	last = null
 	if hero and _armed != "":      # 넣어 두었던 무기를 도로 듭니다
 		world.hero.wield(_armed)
 	_armed = ""
@@ -234,6 +260,13 @@ func close() -> void:
 	stones.clear()
 	_row = {}
 	_marks.queue_redraw()
+
+
+## 마지막 판이 끝나고도 남아 있던 눈덩이를 걷습니다. 장면이 제 눈덩이를 씌우는 그 순간에 부릅니다(그래서 맨몸은 한 장도 보이지 않습니다). 부르지 않으면 다음 판이 열리거나 맵을 처음부터 할 때 걷힙니다.
+func melt() -> void:
+	for kid in _left:
+		kid.leave()
+	_left.clear()
 
 
 ## 맵을 처음부터 다시 할 때.
@@ -316,7 +349,7 @@ func steer(move: Vector2) -> Vector2:
 ## 토비가 달려와 짐으로 막아 줄 수 있는지.
 func wall_ready() -> bool:
 	var toby := hero.mate() as SnowMind
-	return not over() and rule("wall") and wall_wait <= 0.0 and toby.state not in SnowKid.GROUNDED and not toby.walling()
+	return not over() and rule("wall") and wall_wait <= 0.0 and toby.state not in SnowKid.GROUNDED and toby.state != "act" and not toby.walling()
 
 
 ## 화면의 E 칸이 찬 만큼(0~1).
@@ -331,7 +364,7 @@ func call_wall() -> void:
 
 ## 대검에 손을 댔습니다. 셋이 한꺼번에 "반칙!" 하며 던집니다. 한 판에 한 번뿐입니다.
 func foul() -> void:
-	if _fouled or over() or calm() or hero.state in SnowKid.GROUNDED or hero.rolling() or not world.hero.owned.has("great"):
+	if _fouled or over() or calm() or hero.state in SnowKid.GROUNDED or hero.rolling() or not world.hero.owned.has("great") or last and last.act != "":
 		return
 	_fouled = true
 	hero.enter("foul")
@@ -370,6 +403,8 @@ func _mind(id: String) -> SnowMind:
 # --- 한 장마다 ---
 
 func step(dt: float) -> void:
+	_settle = maxf(0.0, _settle - dt)
+	_chunks.step(dt)
 	if not on():
 		return
 	clock += dt
@@ -377,9 +412,10 @@ func step(dt: float) -> void:
 	if over():
 		_slow -= dt / pace()
 		_end_t += dt
-		if _end_t > SHOW and not _again:
+		if _end_t > (SHOW_LAST if last else SHOW) and not _again:
 			var end := _end
-			close()
+			close(last != null)
+			_settle = SETTLE
 			ended.emit(end)
 			return
 	else:
@@ -390,15 +426,25 @@ func step(dt: float) -> void:
 		bank.step(dt)
 	for tree in trees:
 		tree.step(dt)
+	if last:
+		last.step(dt)
 	for kid in kids:
 		kid.step(dt)
-		kid.who.position = keep(kid.who.position)
+		if not (last and last.flies(kid)):
+			kid.who.position = keep(kid.who.position)
 	_part()
 	_bump()
 	_fly(dt)
 	for kid in kids:
 		kid.pose()
+	if last:
+		last.follow()
 	_marks.queue_redraw()
+
+
+## 그 사람에게 쌓일 수 있는 가장 많은 눈. 이만큼 쌓여 SNOW.full 이면 눈사람입니다.
+func most(kid: SnowKid) -> int:
+	return last.most(kid) if last else Rules.SNOW.full
 
 
 ## 누군가를 가려 비치게 할 나무(fight.gd 의 _see_through). 돌담은 몸의 반만 가리므로 모루가 뒤에 있을 때만 비칩니다.
@@ -492,6 +538,11 @@ static func _brushes(at: Vector2, from: Vector2, to: Vector2, near: float) -> bo
 	return Geometry2D.get_closest_point_to_segment(spot, Rules.ground(from), Rules.ground(to)).distance_to(spot) < near
 
 
+## 몸을 날려 공중에 떠 있는 사람인지. 눈밭에 쓸린 자국을 남기지 않습니다(tracks.gd).
+func aloft(who: Node2D) -> bool:
+	return last != null and kids.any(func(kid: SnowKid) -> bool: return kid.who == who and last.flies(kid))
+
+
 ## 사람끼리 겹치지 않게 밀어냅니다.
 func _part() -> void:
 	for i in kids.size():
@@ -500,7 +551,7 @@ func _part() -> void:
 			var b := kids[j]
 			var off := Rules.ground(b.who.position - a.who.position)
 			var need := 46.0
-			if off.length() >= need or off == Vector2.ZERO:
+			if off.length() >= need or off == Vector2.ZERO or last and (last.flies(a) or last.flies(b)):
 				continue
 			var push := Rules.screen(off.normalized() * (need - off.length()))
 			if a.still() and not b.still():
@@ -657,7 +708,7 @@ func _hits_someone(ball: Snowball) -> bool:
 	var reach: float = Rules.SNOW.big_reach if ball.big else Rules.SNOW.reach
 	for kid in kids:
 		var slip := kid == hero and ball.thrower.id == "priest" and _oops <= 0.0 and ball.t > 0.05 and not hero.still()
-		if (kid.team == ball.thrower.team and not slip and not (ball.foul and kid == hero)) or kid.ducking() or kid.state == "wall":
+		if (kid.team == ball.thrower.team and not slip and not (ball.foul and kid == hero)) or kid.ducking() or kid.state == "wall" or last and last.flies(kid):
 			continue
 		var at := Rules.ground(kid.who.position)
 		if Geometry2D.get_closest_point_to_segment(at, Rules.ground(ball.was), Rules.ground(ball.position)).distance_to(at) > reach:
@@ -674,6 +725,8 @@ func _hits_someone(ball: Snowball) -> bool:
 
 
 func _land(ball: Snowball, kid: SnowKid) -> void:
+	if last and not over() and last.takes(ball, kid):
+		return
 	var still := kid.still()
 	fates.hit += int(ball.target == hero and kid == hero)
 	fates.still += int(ball.target == hero and kid == hero and still)
@@ -705,12 +758,22 @@ func burst(at: Vector2, high: float, way: Vector2, count: int, power: float) -> 
 	world.splash(at + Vector2(0, -high), way, count, power, SnowArt.BURST)
 
 
+## 발이 at 인 사람을 덮은 눈이 통째로 터집니다. way 는 눈이 더 튀는 쪽입니다.
+func shatter(at: Vector2, power: float, way := Vector2.ZERO) -> void:
+	for i in 7:
+		world.splash(at + Vector2(randf_range(-54.0, 54.0), randf_range(-100.0, -12.0)), way, 7, power, SnowArt.BURST)
+	_chunks.burst(at, roundi(15.0 * power), power, way)
+
+
 ## 눈사람이 됐습니다. 한 편의 둘이 모두 눈사람이면 끝입니다.
 func froze(kid: SnowKid) -> void:
 	Sound.play("snow_hit_big", -2.0, 0.02)
 	Sound.play("boing", -12.0)
 	burst(kid.who.position, 60.0, Vector2.ZERO, 34, 0.9)
 	world.shake(5.0)
+	if last:
+		last.froze(kid)
+		return
 	var other := kid.mate()
 	if other and other.state == "frozen":
 		_finish("lost" if kid.team == 0 else "won")
@@ -751,7 +814,13 @@ func say(kid: SnowKid, what: String, chance: float) -> void:
 ## 카메라가 볼 자리. 넷이 늘 함께 보이게 한가운데에 두고, 모루 쪽으로 조금만 따라갑니다(물러나는 것은 fight.gd 의 _look_around).
 func view(look: Vector2) -> Vector2:
 	var room := ((_area.size - world.shown().size) * 0.5).max(Vector2.ZERO) + ROOM
-	return middle() + ((look - middle()) * FLOAT).clamp(-room, room)
+	var at := middle() + ((look - middle()) * FLOAT).clamp(-room, room)
+	return at.lerp(last.focus, smoothstep(0.0, 1.0, last.lean)) if last else at
+
+
+## 카메라가 평소보다 다가간 정도(1 은 넷이 다 보이는 만큼).
+func closer() -> float:
+	return 1.0 + 0.45 * smoothstep(0.0, 1.0, last.lean) if last else 1.0
 
 
 func _paint_floor() -> void:

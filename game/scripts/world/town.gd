@@ -422,6 +422,7 @@ func _trade(id: String, walking: bool) -> void:
 		else:
 			one.put(mate.position)
 			one.facing = mate.facing
+			one._show()      # 보는 쪽까지 바로 그립니다. 다음 걸음까지 두면 한 장 동안 앞을 봅니다
 		mate.visible = walking
 		mate.following = walking
 	if walking:

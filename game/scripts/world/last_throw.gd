@@ -90,6 +90,7 @@ func act(what: String, run: int) -> bool:
 	var town := stage.town
 	match what.get_slice(" ", 0):
 		"face":
+			stage.world.snowfight.melt()      # 판에서 눈사람이 된 그대로 이어받습니다. 눈을 씌운 뒤에 걷으면 씌운 눈까지 떨어집니다
 			for id: String in _lumps:
 				_lumps[id].visible = true
 				stage.world.coat.lay(town.who(id), 1.0)

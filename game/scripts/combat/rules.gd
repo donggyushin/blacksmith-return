@@ -701,12 +701,13 @@ const SNOW_FOLK := {
 	"priest": {"speed": 200.0, "near": 300.0, "far": 500.0, "rest": [0.5, 1.2], "wind": 0.55, "again": 0.0, "after": 0.30, "scoop": 1.10, "fan": [0.5], "miss": 56.0, "dodge": 0.40, "dodge_wait": 2.0, "big": 0.0, "lob": 0.0, "hero": 0.0, "tree": 0.2, "quick": [0.0, 0.25, 0.20, 0.35, 520.0]},
 }
 ## 판마다 리드와 에일라에게 곱하는 것: rest 던지기 앞에 쉬는 시간, scoop 눈을 푸는 시간(맞힐 때가 길어짐), quick 빈틈을 보고 급히 던질 확률.
-## 첫 판은 배우는 판이라 쉽게 이기고, 둘째 판은 지기도 합니다(기획자가 셋째 날의 싸움을 어려워서 좋았다고 했고, 눈싸움은 웃으며 하는 놀이라 첫 판만 봐줍니다). 잰 값은 docs/north_road_day4.md 에 있습니다.
+## 첫 판은 배우는 판이라 쉽게 이기고, 둘째 판은 지기도 합니다(기획자가 셋째 날의 싸움을 어려워서 좋았다고 했고, 눈싸움은 웃으며 하는 놀이라 첫 판만 봐줍니다). 잰 값은 docs/north_road_day4_fight.md 에 있습니다.
 ## wall 은 E 로 토비를 부를 수 있는 판인지, bear 는 리드가 "뒤에 곰이다!" 하고 한 번 속이는 판인지, feint 는 리드가 팔을 젖힌 채 멈췄다가 모루가 구르면 그때 던질 확률입니다.
+## last 는 마지막 판에만 적습니다. 어떻게 싸워도 모루와 에일라만 남는 판이고(world/snow_last.gd), 이만큼(초) 지나면 아직 성한 리드와 토비가 서로 달려듭니다.
 const SNOW_BOUTS := {
-	"one": {"rest": 1.75, "scoop": 1.38, "quick": 0.65, "wall": false, "bear": false, "feint": 0.0},
-	"two": {"rest": 0.85, "scoop": 0.90, "quick": 1.1, "wall": true, "bear": true, "feint": 0.35},
-	"three": {"rest": 1.0, "scoop": 1.0, "quick": 1.0, "wall": true, "bear": false, "feint": 0.35},
+	"one": {"rest": 1.75, "scoop": 1.38, "quick": 0.65, "wall": false, "bear": false, "feint": 0.0, "last": 0.0},
+	"two": {"rest": 0.85, "scoop": 0.90, "quick": 1.1, "wall": true, "bear": true, "feint": 0.35, "last": 0.0},
+	"three": {"rest": 1.0, "scoop": 1.0, "quick": 1.0, "wall": true, "bear": false, "feint": 0.35, "last": 75.0},
 }
 ## 값을 바꾸면 tools/art/cave.py 의 같은 값도 바꾸고 다시 돌립니다. 숨어 갈 길이 남는지와 난이도(--plan)를 거기서 잽니다.
 ## 눈치채지 못한 적의 시야. 바닥의 노란 부채꼴과 판정이 같은 값을 읽습니다. 벽 너머는 보지 못합니다.
