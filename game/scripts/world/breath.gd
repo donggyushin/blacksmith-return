@@ -14,10 +14,14 @@ const MOUTH := 0.78       # 발에서 입까지가 키의 얼마인지. 네 사�
 const SEATED := {"reed": 0.50, "elf": 0.42, "priest": 0.55}      # 앉은 그림에서의 그 높이. 적지 않은 사람(모루)은 0.48 입니다
 const PRONE := 0.12       # 엎드린 그림에서의 그 높이
 const LOW := {"letters": 0.50, "umbrella": 0.50, "hush": 0.52, "flint": 0.55, "palm": 0.48}      # 키의 표(Traveler.TOP)에 없는, 앉은 그림에서의 그 높이
-const HELD := ["pack", "rise", "sorry", "spring"]      # 머리가 장마다 크게 움직이는 몸짓. 김을 둘 자리가 없어 그동안은 숨을 참았다가 바로 뒤에 쉽니다
+const HELD := ["pack", "rise", "sorry", "spring", "stretch", "throw", "heave", "hoist", "flop", "bonk", "laugh", "whistle", "snowface"]      # 머리가 장마다 크게 움직이거나 얼굴이 덮인 몸짓. 김을 둘 자리가 없어 그동안은 숨을 참았다가 바로 뒤에 쉽니다
+const DRAWN := {"hero_bare/take": Vector2.RIGHT, "hero_bare/keep": Vector2.RIGHT, "elf/accept": Vector2.RIGHT, "elf/give": Vector2.LEFT, "elf/let": Vector2.LEFT, "priest/gift": Vector2.LEFT}      # 한 방향만 그린 몸짓 가운데 앞이 아니라 옆을 보고 있는 것
 const NOSE := 20.0        # 옆을 볼 때 발에서 김까지, 앞을 볼 때 입에서 그 밑의 김까지, 뒤를 볼 때 머리의 가운데에서 그 곁의 김까지
 const CHIN := 14.0
 const EAR := 24.0
+const STOOP := Vector2(9, 6)      # 달리는 그림에서는 몸을 숙여, 얼굴이 이만큼 앞으로 나가고 내려와 있습니다. 앞으로 달려올 때는 뒤처지는 김이 얼굴로 올라오므로 WAKE 만큼 더 내려서 피웁니다
+const WAKE := 10.0
+const FLEET := 600.0      # 1초에 이보다 빨리 옮겨 갔으면 걸은 것이 아니라 다른 자리에 놓인 것입니다
 ## 키로 셈할 수 없는 자세(무릎 꿇기, 눕기)에서 김이 피어나는 자리와 흘러가는 쪽 [발에서 잰 x, y, 1초에 가는 x, y]. 뒤의 것은 여섯째 장부터의 것입니다(누웠다가 일어나 앉는 그림)
 const LIPS := {"knelt": [Vector4(0, -47, 0, 5)], "set_l": [Vector4(-7, -33, 0, 5)], "set_r": [Vector4(9, -37, 0, 5)], "chop": [Vector4(2, -44, 0, 5)], "bed": [Vector4(-32, -44, 8, -16)],
 	"cover": [Vector4(-44, -62, -22, -4), Vector4(-28, -70, -22, -4)], "ears": [Vector4(0, -73, 0, 5), Vector4(0, -47, 0, 5)],
@@ -28,6 +32,7 @@ var _world: Fight
 var _lungs := {}          # 사람 → {"at": 다음에 내쉴 때까지, "last": 앞의 자리, "tall": 키}
 var _puffs: Array[Dictionary] = []
 var _side := 1.0          # 뒤를 보는 사람의 김이 머리의 어느 쪽으로 나올지. 번갈아 나옵니다
+var _dice := RandomNumberGenerator.new()      # 싸움과 같은 난수를 쓰면, 숨 쉬는 때만 바뀌어도 같은 씨앗의 싸움이 다르게 흘러갑니다
 
 
 func setup(world: Fight) -> void:
@@ -59,17 +64,19 @@ func step(dt: float, seen: Rect2) -> void:
 		if not is_instance_valid(one) or not one.visible:
 			continue
 		if not _lungs.has(one):
-			_lungs[one] = {"wait": randf() * REST, "last": one.position, "tall": (one as Traveler).tall if one is Traveler else Figure.body(one.figure.who)[0]}
+			_lungs[one] = {"wait": _dice.randf() * REST, "last": one.position, "tall": (one as Traveler).tall if one is Traveler else Figure.body("hero" if one == _world.hero else one.figure.who)[0]}      # 대검을 든 그림은 어깨 위의 대검까지 키로 칩니다
 		var lung: Dictionary = _lungs[one]
-		var moving: bool = one.position.distance_to(lung.last) > 40.0 * dt
+		var pace: Vector2 = (one.position - lung.last) / maxf(dt, 0.001)
 		lung.last = one.position
-		lung.wait -= dt * (REST / WALK if moving else 1.0)
+		lung.wait -= dt * (REST / WALK if pace.length() > 40.0 else 1.0)
 		if lung.wait <= 0.0 and not _held(one):
-			lung.wait = REST * randf_range(0.85, 1.15)
+			lung.wait = REST * _dice.randf_range(0.85, 1.15)
 			if seen.has_point(one.position):
-				_exhale(one, lung.tall)
+				_exhale(one, lung.tall, pace if pace.length() < FLEET else Vector2.ZERO)
 	for puff in _puffs:
 		puff.age += dt
+		if is_instance_valid(puff.by) and puff.by.figure.shown.slice(0, 2) != puff.pose:      # 돌아서거나 다른 몸짓을 하면 얼굴이 김 앞으로 옮겨 오므로 얼른 거둡니다
+			puff.age = LIFE if puff.age <= 0.0 else puff.age + dt * 4.0
 	_puffs = _puffs.filter(func(puff: Dictionary) -> bool: return puff.age < LIFE)
 	queue_redraw()
 
@@ -79,12 +86,17 @@ func _held(one: Node2D) -> bool:
 	return shown[0] in HELD or (shown[0] == "peek" and shown[2] in [1, 2, 3, 4, 5])      # 누웠다가 일어나 앉는 동안
 
 
-func _exhale(one: Node2D, tall: float) -> void:
+## pace 는 걷는 빠르기입니다. 김도 처음에는 그만큼 함께 가다가 처집니다. 그 자리에 두면 걷는 사람의 얼굴이 제 김을 뚫고 지나갑니다.
+func _exhale(one: Node2D, tall: float, pace: Vector2) -> void:
 	var puff := _posed(one)
 	if puff.is_empty():
-		puff = _standing(one.facing.normalized() if one.facing != Vector2.ZERO else Vector2.DOWN, _mouth(one, tall), tall)
+		var way: Vector2 = DRAWN.get(one.figure.who + "/" + one.figure.shown[0], one.figure._facing)      # 그 방향의 그림이 없으면 facing 과 상관없이 앞을 본 그림이 나옵니다
+		way = way.normalized() if way != Vector2.ZERO else Vector2.DOWN
+		puff = _standing(way, _mouth(one, tall), tall)
+		if one.figure.shown[0] == "run" and way.y > -0.35:
+			puff.from += Vector2(way.x * STOOP.x, STOOP.y + maxf(way.y, 0.0) * WAKE)
 	for k in PUFFS:
-		_puffs.append({"at": one.position + puff.from, "way": puff.way * randf_range(0.75, 1.2), "age": -GAP * k, "big": randf_range(3.0, 5.0), "much": puff.much})
+		_puffs.append({"by": one, "pose": one.figure.shown.slice(0, 2), "at": one.position + puff.from + pace * GAP * k, "way": puff.way * _dice.randf_range(0.75, 1.2) + pace, "age": -GAP * k, "big": _dice.randf_range(3.0, 5.0), "much": puff.much})
 
 
 func _posed(one: Node2D) -> Dictionary:

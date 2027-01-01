@@ -146,7 +146,7 @@ LANDMARKS = [
 ] + [(name, x, y, k % 2 == 1) for k, (x, y, name) in enumerate(SNOWFIGHT[1]["trees"])]
 
 # --- 눈밭의 얼굴 ---------------------------------------------------------------
-dirt, HANG, HAZE, BLANK = frost_field.dirt, frost_field.HANG, (206, 214, 238), (214, 214, 238)      # 눈이 얇은 어귀에서 비치는 언 흙길은 셋째 날의 것입니다
+HANG, HAZE, BLANK = frost_field.HANG, (206, 214, 238), (214, 214, 238)
 GREEN = ((139, 140, 142), (112, 146, 112))             # 서리 풀의 평균 빛깔과, 눈 밑에서 비치는 여름 풀의 평균 빛깔
 
 
@@ -178,6 +178,12 @@ def ROUGH(land):
 
 # 눈이 닿지 않은 마른 자리: (x, 화면 y, 가로 반지름, 세로 반지름). 야영지의 바위 지붕 밑, 큰 나무의 뿌리 둘레, 들꽃의 자리
 SHELTERED = [(2190, 1098, 330, 86), (GIANT[0] + 6, GIANT[1] - 8, 262, 66), PATCH]
+SPECK = 60                                             # 이보다 작게(점의 수) 떨어져 나온 맨땅은 눈으로 덮습니다
+
+
+def dirt(land, at, spots, sy, x):
+    """눈이 얇은 데서 비치는 언 흙길은 셋째 날의 것입니다. 마른 자리에는 얼어붙은 웅덩이를 두지 않습니다. 눈 밖으로 드러난 데가 좁아, 웅덩이의 끄트머리만 잘려 남으면 유리 조각처럼 보입니다."""
+    return frost_field.dirt(land, at, spots, sy, x, np.any([np.hypot((x - a) / (rx + 40), (sy - b) / (ry + 40)) < 1 for a, b, rx, ry in SHELTERED], axis=0))
 
 
 def bare(X, V, a, b, rx, ry):
@@ -203,6 +209,9 @@ def sunny(land):
         far = np.where(ndimage.binary_dilation((part > 0) & ~main, iterations=max(12 // land.q, 1)) & ~main, -40, far)
         land.snow[box] = np.minimum(land.snow[box], np.interp(far, (-24, -9, 0, 14, 34), (9, 0.95, 0.50, 0.14, -1.0)))      # 가장자리로 갈수록 얇아지다가, 풀 위에 희끗희끗 앉기만 합니다
         land.soft[box] = True
+        if land.q == 1:                                # 가장자리를 들쭉날쭉하게 하고 나면 한두 점만 드러난 맨땅이 남아, 눈밭에 떨어진 까만 점처럼 보입니다
+            part, _ = ndimage.label(land.snow[box] + snow_cover.ragged(land.X[box], land.V[box]) <= 0.5)
+            land.snow[box][(part > 0) & (np.bincount(part.ravel())[part] < SPECK)] = 1.2
     land.leaf = np.zeros(land.X.shape, np.float32)
     land.bank = land.along([(x, y + up) for x, y, up in CLIMB])[0] < 640      # 비탈의 옆은 바위가 드러나지 않는 눈 둔치입니다
     if land.q == 1:
