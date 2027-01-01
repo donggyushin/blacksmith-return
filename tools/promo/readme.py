@@ -58,7 +58,7 @@ CLIPS = {
     "wolves": ["--map=red_forest --both --forest --pick=0 --tries=1 --slip=0 --arm=great", 45, 16.2, 6.0, 40],
     "sneak": ["--sneak", 45, 10.4, 6.6, 60],
     "orcs": ["--map=ferry --ferry --only=solve --fast", 100, 48.0, 6.4, 36],
-    "night": ["--map=ferry --camp --camp=fire --stop --read=1.4", 70, 12.8, 6.2, 60],
+    "night": ["--map=ferry --camp --camp=talk --stop --read=1.4", 70, 12.8, 6.2, 60],
     "forge": ["--map=village_night --forge --from=hammer", 110, 98.0, 8.0, 50],
     "hearth": ["--map=frost_field --both --fight=1 --vigil --film=fight --sec=62 --slip=0 --arm=great", 64, 26.4, 6.8, 46],
 }

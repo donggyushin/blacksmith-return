@@ -450,8 +450,20 @@ func _night() -> void:
 	await _frames(400)
 	await _reopen()
 	_check("작별하는 도중에 꺼도 작별부터 다시 본다 '%s'" % _part(), _part() == "farewell" and world.over and world.ferry.folk.boss.visible)
+	await _until(func() -> bool: return _part() == "fire" and world.dialog.open, 90.0)
+	await _frames(240)
+	_check("넷이 더운물을 나눠 마시는 중이다 '%s'" % world.dialog.showing(), world.over and not world.ferry.camp.tea)
+	await _reopen()
+	_check("더운물을 마시는 도중에 껐으면 처음부터 다시 마신다", _part() == "fire" and world.over and not world.ferry.camp.tea and world.hero.staged == "sit")
 	await _open_night("fire")
 	await _same("모닥불에 둘러앉은 뒤", 9.0)
+	var again: Array = []
+	await _reopen()
+	await _until(func() -> bool:
+		if world.dialog.open:
+			again.append(world.dialog.showing())
+		return not world.over)
+	_check("다 마셨으면 이어 해도 다시 마시지 않는다 %s" % [again], world.ferry.camp.tea and again.is_empty() and world.ferry.camp.awake().size() == 3)
 	_check("서로 이름을 나눈 밤이면 이름표도 이름이다 %s %s" % [Names.tag("elf"), Names.tag("priest")], Names.known("elf") and Names.known("priest"))
 	_check("밤에는 불과 풀벌레 소리가 함께 들린다 %s" % [Sound._loops.keys()], Sound._loops.has("fire") and Sound._loops.has("night"))
 	get_tree().change_scene_to_file(TITLE)

@@ -155,6 +155,11 @@ func own(id: String) -> void:
 		owned.append(id)
 
 
+## 장면에서 그 자리에서 폴짝 뜁니다. 앉은 채로도 됩니다.
+func hop(tall := 26.0, sec := 0.28) -> void:
+	create_tween().tween_method(func(t: float) -> void: figure.position.y = -roundf(tall * sin(t * PI)), 0.0, 1.0, sec)
+
+
 ## 연출에서 대검의 불을 보이거나(1) 감추거나(-1) 있는 그대로(0) 둡니다. 열과 남은 불은 바뀌지 않습니다.
 func pose_fire(how: int) -> void:
 	var shown := _hot.posing > 0

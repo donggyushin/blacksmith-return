@@ -88,6 +88,8 @@ func act(what: String, run: int) -> bool:
 			_creak()
 		"smoke":
 			_kiln.power("", 1.0)
+		"count":
+			_count()
 	return true
 
 
@@ -96,7 +98,12 @@ func finished(id: String) -> void:
 	for goods: Array in rules.get("goods", []):
 		world.hud.toast(goods[0], goods[1])
 	if MARKS.has(id):
-		world.hud.notice("icon_hammer", "망치 표시 %d / %d" % [MARKS.filter(town.did).size(), MARKS.size()])
+		_count()
+
+
+## 찾은 망치 표시의 수를 화면 위에 잠깐 보입니다.
+func _count() -> void:
+	world.hud.notice("icon_hammer", "망치 표시 %d / %d" % [MARKS.filter(town.did).size(), MARKS.size()])
 
 
 func step(dt: float) -> void:

@@ -50,7 +50,7 @@ extends CanvasLayer
 ##   camp {"gear": [놓아둘 무리, ...], "fire": [크기 0~1, 초]} 야영지(campsite.gd). 적지 않은 무리는 거둡니다    bare true 무기를 내려놓기, false 다시 들기    rest true 하룻밤을 푹 잔 것. 모두의 체력이 다 찹니다
 ##   mist [짙기 0~1, 초] 숲의 안개(mist.gd). -1 은 그 맵의 짙기로 돌아가기
 ##   dark [세기 0~1, 초] 화면을 덮거나(1) 걷기(0). 자리를 옮기거나 때가 바뀌는 사이에 씁니다
-##   mark 살펴보는 것의 그림(ui/closeup.gd), "" 거두기
+##   mark 살펴보는 것의 그림(ui/closeup.gd), "" 거두기    glint [x, y] 그 자리의 반짝임, [] 거두기(장면이 끝나면 저절로 거둠)
 ##   read 장부의 장 을 펼쳐 끝까지 읽기, "" 덮기(ui/ledger.gd)    gain, lose [물건, ...] 가방에 넣기(이미 있으면 그대로), 빼기
 ##   bubble [누가, 말]    shake 세기    do stage.act 에 넘길 글    wait 초(firm true 면 눌러도 넘어가지 않는 침묵)    still true 면 go 로 보낸 사람이 다 설 때까지
 ##   words {낱말: 일, ...} 이 줄의 말에서 그 낱말이 찍히는 순간에 하는 일들. 눌러서 말을 한꺼번에 넘기면 그때 모두 합니다. 기다리는 일(wait, still)은 적지 않습니다
@@ -265,6 +265,7 @@ func reset() -> void:
 		camp.turn({"gear": [], "fire": [0.0, 0.0]})
 	ledger.close(0.0)
 	glass.clear()
+	panel.shown = []
 	world.dialog.close()
 	world.ending.zoom = 1.0
 	world.ending.dark(0.0)
@@ -1018,6 +1019,7 @@ func _let_go() -> void:
 	world.dialog.close()
 	world.dialog.sides = {}
 	glass.look("")
+	panel.shown = []
 	Sound.soften(0.0)
 	world.cinema.close(0.35)
 	world.ending.walk = Vector2.ZERO
@@ -1118,8 +1120,10 @@ func happen(what: Variant, run: int) -> bool:
 	for id: String in what.get("blend", []):
 		stage.fade_in(who(id))
 	for id: String in what.get("leap", []):
-		var one: Traveler = folk[id]
-		one.leap(one.position, Callable(), 26.0, 0.28)
+		if id == "hero":
+			world.hero.hop()
+		else:
+			folk[id].leap(folk[id].position, Callable(), 26.0, 0.28)
 	if what.has("view"):
 		_see(what.view)
 	if what.has("hour"):
@@ -1181,6 +1185,8 @@ func happen(what: Variant, run: int) -> bool:
 			Sound.soften(what.soften)
 	if what.has("mark"):
 		glass.look(what.mark)
+	if what.has("glint"):
+		panel.shown = what.glint
 	if what.has("shake"):
 		world.shake(what.shake)
 	if what.has("bubble"):

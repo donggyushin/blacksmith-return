@@ -1,7 +1,7 @@
 class_name Camp
 extends Node
 ## 나루터에서 보내는 하룻밤(기획서 4.7.3 「나루터의 새 구성」). 맵 json 의 ferry.camp(tools/art/ferry_camp.py)를 읽습니다.
-## 대목(part): farewell 해가 지고 오크들이 떠남 → fire 모닥불 둘레에서 셋과 이야기함 → watch 깊은 밤, 잠들지 않는 엘프 → morning 아침 → gone 셋이 앞서 간 뒤의 낮.
+## 대목(part): farewell 해가 지고 오크들이 떠남 → fire 넷이 더운물을 나눠 마신 뒤, 모닥불 둘레에서 셋과 따로 이야기함 → watch 깊은 밤, 잠들지 않는 엘프 → morning 아침 → gone 셋이 앞서 간 뒤의 낮.
 ## 대목이 시작될 때마다 저장하므로(_enter), 도중에 꺼도 그 대목부터 다시 봅니다(resume). 사람과 말풍선과 카메라는 나룻배의 놀이(ferry.gd)의 것을 함께 씁니다.
 ## 밤은 하늘빛과 모닥불의 빛, 골짜기의 불빛(vista.gd), 반딧불이(breeze.gd)로 이루어지고, 모두 _shine 이 정합니다.
 
@@ -21,6 +21,7 @@ const BIRDS := -2.0
 const SNORE := 6.4           # 코를 고는 간격
 const SWELL := [0.95, 2.75]      # 코 고는 소리에서 숨을 다 들이쉰 때와 다 내쉰 때(snore.ogg 에서 잰 값)
 const SEEN_OFF := 330.0      # 앞서 간 둘은 주인공이 이만큼 다가오면 먼저 길을 나섭니다
+const START := 14.0          # 놀란 모루가 앉은 채로 튀어 오르는 높이
 
 var ferry: Ferry
 var world: Fight
@@ -28,6 +29,8 @@ var world: Fight
 var part := ""
 ## 모닥불 둘레에서 이미 이야기한 사람.
 var met: Array = []
+## 넷이 더운물을 나눠 마시며 에일라의 나이를 알게 되었는지.
+var tea := false
 ## "들어가 자기"가 뜨는 자리.
 var door := Node2D.new()
 
@@ -45,6 +48,8 @@ var _far := false             # 이야기하며 골짜기를 내려다보는 중
 var _asked := 0.0
 var _t := 0.0
 var _gear := {}               # 밤에만 놓이는 물건의 이름 → Prop
+var _cups := {}               # 불가에 놓인 컵: 누구의 것 → Prop. 엎지른 모루의 컵은 "spilt" 입니다
+var _steam := Node2D.new()    # 컵에서 오르는 김
 var _lamp: PointLight2D
 var _halo := Sprite2D.new()   # 밤의 모닥불 둘레에 번지는 빛
 var _ledge: PointLight2D      # 해가 진 뒤에도 절벽 위에만 남은 마지막 햇빛
@@ -88,6 +93,9 @@ func setup() -> void:
 	world.people_layer().add_child(_moon)
 	_smoke.draw.connect(_paint_smoke)
 	ferry._camp.add_child(_smoke)
+	_steam.draw.connect(_paint_steam)
+	_steam.z_index = 1
+	world.people_layer().add_child(_steam)
 	door.position = Fight._point(_rules.beds.hero) + Vector2(0, -44)
 	world.people_layer().add_child(door)
 
@@ -97,6 +105,7 @@ func reset() -> void:
 	var was := part
 	part = ""
 	met.clear()
+	tea = false
 	_arms = ""
 	_sun = -1.0
 	_haze = 0.0
@@ -134,18 +143,19 @@ func _exit_tree() -> void:
 
 ## 어느 대목이었는지. ferry.gd 의 _write_down 이 함께 적습니다. camp 의 값은 로딩 화면도 봅니다(story/places.gd).
 func note() -> Dictionary:
-	return {"camp": part, "met": met.duplicate(), "arms": _arms}
+	return {"camp": part, "met": met.duplicate(), "tea": tea, "arms": _arms}
 
 
-## 대목 where 부터 해 보는 기록. `-- --map=ferry --camp=fire` 처럼 엽니다(stew, fire, watch, morning).
+## 대목 where 부터 해 보는 기록. `-- --map=ferry --camp=fire` 처럼 엽니다(stew, fire, talk, watch, morning). talk 는 더운물을 다 마시고 셋에게 말을 걸 수 있는 밤입니다.
 static func from(where: String, rules: Dictionary) -> Dictionary:
 	var was := Ferry.after(2, rules)
 	was.trip = 3
 	was.far.append_array(["runt", "hero", "slime"])
 	was.slime = "yellow"
 	was.done = true
-	was.camp = "farewell" if where == "stew" else where
-	was.met = ["reed", "priest", "elf"] if where in ["watch", "morning", "gone"] else []
+	was.camp = {"stew": "farewell", "talk": "fire"}.get(where, where)
+	was.tea = where in ["talk", "watch", "morning", "gone"]
+	was.met = ["reed", "priest", "elf"] if was.tea and where != "talk" else []
 	was.arms = "great"
 	return was
 
@@ -153,7 +163,10 @@ static func from(where: String, rules: Dictionary) -> Dictionary:
 ## 다 건넌 판을 이어 합니다. 이 밤이 생기기 전의 기록에는 대목이 적혀 있지 않아, 오크들과 작별하는 데서부터 봅니다.
 func resume(was: Dictionary) -> void:
 	met.assign(was.get("met", []))
+	tea = was.get("tea", not met.is_empty())      # 더운물을 마시는 장면이 생기기 전에, 벌써 누군가와 이야기한 기록
 	_arms = was.get("arms", "")
+	if was.get("camp", "") in Names.NIGHT:      # `-- --camp=fire` 처럼 이름을 나눈 뒤의 대목부터 열었을 때
+		Names.heard.merge({"elf": true, "priest": true})
 	ferry._run += 1
 	var run := ferry._run
 	var folk := ferry.folk
@@ -222,6 +235,8 @@ func step(dt: float) -> void:
 		_mind_road()
 	if _smoking:
 		_smoke.queue_redraw()
+	if not _cups.is_empty():
+		_steam.queue_redraw()
 
 
 ## 넷이 야영하는 밤인지. 무기를 내려놓고 쉬므로 공격 키는 말을 거는 데 씁니다.
@@ -527,7 +542,7 @@ func _send_off() -> void:
 
 # --- 모닥불 둘레 ---
 
-## 어둠 속에서 천막을 다 치고, 넷이 불가에 앉은 밤이 열립니다. 셋에게 어떤 차례로든 말을 걸 수 있습니다.
+## 어둠 속에서 천막을 다 치고, 넷이 불가에 앉은 밤이 열립니다. 처음에는 더운물을 나눠 마시고(_drink), 그 뒤에는 셋에게 어떤 차례로든 말을 걸 수 있습니다.
 func _fireside(run: int) -> void:
 	_lay_down_arms()
 	_sun = 1.0
@@ -543,15 +558,100 @@ func _fireside(run: int) -> void:
 		_bed = 60.0
 		_abed("reed")
 		_abed("priest")
+	var first := not tea and _bed < 0.0
+	if first:
+		for id: String in _rules.tea.at:
+			_sit_round(id)
 	_enter("fire")
 	world.over = true
 	world.hud.visible = false
-	ferry._gaze = Fight._point(_rules.night.look)
-	world.ending.zoom = 1.0
+	var look: Array = _rules.tea.look if first else _rules.night.look
+	ferry._gaze = Fight._point(look)
+	world.ending.zoom = look[2] if first else 1.0
 	world.cut_to(ferry._gaze)
+	if first:
+		world.cinema.open(0.0)
 	_shade(0.0, 1.8)
-	if await ferry._wait(1.5, run):
+	if await ferry._wait(1.5, run) and (not first or await _drink(run)):
 		ferry._hand_back("free")
+
+
+## 더운물을 나눠 마시는 동안의 자리에 둘러앉힙니다.
+func _sit_round(id: String) -> void:
+	var at := Fight._point(_rules.tea.at[id])
+	var way := Fight._point(_rules.tea.face[id]).normalized()
+	if id == "hero":
+		world.hero.position = at
+		world.hero.facing = way
+		world.hero.staged = "sit"
+		world.hero.staged_frame = 0
+	else:
+		ferry.folk[id].position = at
+		ferry.folk[id].facing = way
+
+
+## 막 이름을 나눈 넷이 더운물을 나눠 마십니다. 에일라를 또래로 알던 모루가, 용이 날아다니던 때부터 활을 쏘았다는 말에 놀라 컵을 엎지릅니다. 다 들으면 셋은 제가 보던 쪽으로 돌아앉고 조작이 돌아옵니다.
+func _drink(run: int) -> bool:
+	for line: Array in _rules.tea.talk:
+		if line.size() > 2 and not await _at_tea(line[2], run):
+			return false
+		if not await _say(line, run):
+			return false
+	world.dialog.close()
+	tea = true
+	for id: String in _rules.sits:
+		_go_sit(id)
+	_right_cup(true)
+	_get_up(ferry.folk.reed)
+	ferry._write_down()
+	world.save.mark()
+	return true
+
+
+## 모닥불 둘레의 제자리에 앉습니다. 다른 데 앉아 있었으면 일어나 걸어갑니다.
+func _go_sit(id: String) -> void:
+	var one: Traveler = ferry.folk[id]
+	var at := Fight._point(_rules.sits[id].at)
+	if one.position.distance_to(at) < 2.0:
+		_face_back(one)
+		return
+	one.motion = ""
+	one.gentle = true
+	one.walk(at, 130.0, _sit.bind(id))
+
+
+## 더운물을 마시며 말하기 전에 일어나는 일. 뜻은 표(ferry_camp.py 의 TEA)에 있습니다.
+func _at_tea(what: String, run: int) -> bool:
+	var hero := world.hero
+	var folk := ferry.folk
+	match what:
+		"ask":
+			folk.reed.look_at_spot(hero.position)
+		"hush":      # 셋이 말없이 엘프를 봅니다. 장작이 튀는 소리만 들립니다
+			world.dialog.close()
+			for id: String in ["reed", "priest"]:
+				folk[id].look_at_spot(folk.elf.position)
+			_view(_rules.tea.close, 1.5)
+			if not await ferry._wait(0.75, run):
+				return false
+			Sound.play("fire_pop", -7.0)
+			return await ferry._wait(0.95, run)
+		"spill":
+			world.dialog.close()
+			_right_cup(false)
+			Sound.play("bowl_down", -4.0)
+			world.shake(2.5)
+			hero.hop(START)
+			return await ferry._wait(0.34, run)
+		"mess":
+			_view(_rules.tea.look, 1.2)
+			hero.facing = Vector2(-1, 1).normalized()
+		"me":
+			folk.priest.look_at_spot(folk.elf.position)
+			hero.facing = Fight._point(_rules.tea.face.hero).normalized()
+		"calm":
+			folk.elf.facing = Vector2.DOWN
+	return true
 
 
 ## 무기를 내려놓습니다. 무엇을 들고 있었는지는 아침까지 적어 둡니다.
@@ -624,13 +724,20 @@ func _beside(sit: Dictionary) -> Vector2:
 func _talk(lines: Array, one: Traveler, run: int) -> bool:
 	world.speech.clear()
 	for line: Array in lines:
-		world.dialog.say(line[0], line[1])
 		_turn(line[2] if line.size() > 2 else "", one)
-		while not world.dialog.passed:
-			await get_tree().process_frame
-			if run != ferry._run:
-				return false
+		if not await _say(line, run):
+			return false
 	world.dialog.close()
+	return true
+
+
+## 대화 창의 말 한 줄. 플레이어가 넘길 때까지 기다립니다.
+func _say(line: Array, run: int) -> bool:
+	world.dialog.say(line[0], line[1])
+	while not world.dialog.passed:
+		await get_tree().process_frame
+		if run != ferry._run:
+			return false
 	return true
 
 
@@ -982,6 +1089,10 @@ func _pitch() -> void:
 		world.people_layer().add_child(prop)
 		world.props.append(prop)
 		_gear[row[0]] = prop
+	for who: String in _rules.tea.cups:
+		_put_cup(who, "cup", _rules.tea.cups[who])
+	_put_cup("spilt", "cup_down", _rules.tea.cups.hero)
+	_right_cup(true)
 	_uncover(false)
 	_replan()
 
@@ -992,9 +1103,27 @@ func _strike() -> void:
 	for prop: Prop in _gear.values():
 		world.props.erase(prop)
 		prop.queue_free()
+	for cup: Prop in _cups.values():
+		cup.queue_free()
 	_gear.clear()
+	_cups.clear()
+	_steam.queue_redraw()
 	_uncover(true)
 	_replan()
+
+
+## 컵은 작아서 몸을 막지 않고, 길 찾기도 모릅니다.
+func _put_cup(who: String, kind: String, at: Array) -> void:
+	var cup := Prop.new()
+	cup.setup(kind, Fight._point(at), false)
+	world.people_layer().add_child(cup)
+	_cups[who] = cup
+
+
+## 모루의 컵을 세우거나(true) 엎지릅니다.
+func _right_cup(up: bool) -> void:
+	_cups.hero.visible = up
+	_cups.spilt.visible = not up
 
 
 ## 천막에 가려지는 맵의 물건을 감추거나 다시 보입니다.
@@ -1039,3 +1168,14 @@ func _paint_smoke() -> void:
 		var x := fposmod(_t * 0.12 + i / 26.0, 1.0)
 		var at := Vector2(9.0 * sin(_t * 0.8 + x * 8.0) * x + 46.0 * x * x, -10.0 - 230.0 * x)
 		_smoke.draw_circle((at * 0.5).round() * 2.0, 3.5 + 12.0 * x, Color(1.0, 0.99, 0.97, 0.34 * sin(PI * minf(x * 1.1 + 0.08, 1.0))))
+
+
+## 컵마다 오르는 가는 김.
+func _paint_steam() -> void:
+	for who: String in _cups:
+		if who == "spilt" or not _cups[who].visible:
+			continue
+		for i in 6:
+			var x := fposmod(_t * 0.34 + i / 6.0 + _cups[who].position.x * 0.013, 1.0)
+			var at: Vector2 = _cups[who].position + Vector2(-2.0 + 3.0 * sin(_t * 1.3 + x * 5.0 + _cups[who].position.y), -14.0 - 26.0 * x)
+			_steam.draw_rect(Rect2((at * 0.5).round() * 2.0, Vector2(2, 2)), Color(0.94, 0.97, 1.0, 0.42 * sin(PI * x)))

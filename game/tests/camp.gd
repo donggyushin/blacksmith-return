@@ -2,7 +2,7 @@ extends "res://tests/ferry.gd"
 ## 나루터에서 보내는 하룻밤의 시험. 해가 지고 오크들이 떠나는 데서부터 아침에 동쪽 끝으로 나갈 때까지, 방향키와 Q 만 눌러 지나갑니다.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=ferry --camp --camp=stew [--shots=폴더]
 ## 다 지나가면 CAMP OK, 어긋나면 CAMP FAIL. 도중에 껐다 켜는 것은 tests/save.gd(--part=night)가, 앞의 놀이에서 이어지는 것은 tests/journey.gd 가 봅니다.
-##   --camp=fire        그 대목부터(stew, fire, watch, morning).
+##   --camp=fire        그 대목부터(stew, fire, talk, watch, morning. talk 는 더운물을 다 마신 뒤부터).
 ##   --order=elf,reed,priest   모닥불에서 말을 거는 차례.
 ##   --orders           모닥불의 대목만, 말을 거는 여섯 가지 차례로 되풀이합니다.
 ##   --stop             시작한 대목이 끝나면 멈춥니다. 대목마다 나눠 동시에 찍어 볼 때 씁니다.
@@ -163,6 +163,8 @@ func _by_the_fire() -> bool:
 	var camp := ferry.camp
 	var rules: Dictionary = world._data.ferry.camp
 	var from := _clock
+	if not camp.tea and not await _drink():
+		return false
 	if not await _free("모닥불 둘레에서 움직일 수 있다"):
 		return false
 	_shoot("fire")
@@ -190,6 +192,17 @@ func _by_the_fire() -> bool:
 	await _tap(KEY_Q, false)
 	print("모닥불 둘레 %.0f초" % (_clock - from))
 	return await _wait_for("깊은 밤이 된다", func() -> bool: return camp.part == "watch", 6.0)
+
+
+## 밤이 열리면 넷이 더운물을 나눠 마시며 이야기합니다. 모루의 컵은 놀라는 동안에만 엎어져 있고, 끝나면 도로 서 있습니다.
+func _drink() -> bool:
+	var camp := world.ferry.camp
+	var spilt: Array = []      # 컵이 엎어져 있는 동안의 말
+	if not await _read_out("더운물을 마시며", world._data.ferry.camp.tea.talk, "tea", func() -> void: if camp._cups.spilt.visible: spilt.append(world.dialog.showing())):
+		return false
+	if spilt.is_empty() or camp._cups.spilt.visible or not camp._cups.hero.visible:
+		return _end("FAIL 모루가 컵을 엎지르지 않았거나 그대로 엎어져 있음")
+	return await _wait_for("더운물을 다 마시고 셋이 제자리에 앉는다", func() -> bool: return camp.tea and camp.awake().size() == 3, 4.0)
 
 
 ## 셋과 다 이야기하기 전에는 천막 앞에 서도 잘 수 없습니다.
@@ -308,18 +321,25 @@ func _talk_to(id: String, lines: Array, last := false) -> bool:
 	await _frames(12)
 	_shoot("call_" + id)
 	await _tap(KEY_Q, false)
+	if not await _read_out("%s 와" % id, lines, "talk_" + id):
+		return false
+	return last or (await _free("%s 와 이야기한 뒤 움직일 수 있다" % id) and _folded())
+
+
+## 대화 창의 말을 끝까지 읽습니다. 표의 말과 차례까지 같아야 합니다. watch 는 말마다 살펴볼 것입니다.
+func _read_out(what: String, lines: Array, tag: String, watch := Callable()) -> bool:
 	var said: Array = []
 	var from := _clock
 	while said.size() < lines.size() and _clock - from < 120.0:
 		await _frames(1)
 		if world.dialog.open and not world.dialog.passed and world.dialog.full():
 			said.append(world.dialog.showing())
+			if watch.is_valid():
+				watch.call()
 			await _frames(int(_read * 60.0))
-			_shoot("talk_" + id)
+			_shoot(tag)
 			await _tap(KEY_Q, false)
-	if said != lines.map(func(line: Array) -> String: return line[1]):
-		return _end("FAIL %s 와 나눈 말이 다름 %s" % [id, said])
-	return last or (await _free("%s 와 이야기한 뒤 움직일 수 있다" % id) and _folded())
+	return said == lines.map(func(line: Array) -> String: return line[1]) or _end("FAIL %s 나눈 말이 다름 %s" % [what, said])
 
 
 ## 펴 본 지도는 이야기가 끝나기 전에 접혀 있어야 합니다.
