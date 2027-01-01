@@ -2,9 +2,11 @@ extends "res://tests/town.gd"
 ## 첫눈 언덕(first_snow)을 사람처럼 방향키와 Q 만 눌러 지나갑니다: 북쪽 길의 넷째 날.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=first_snow --both --first_snow [--shots=폴더 --every=0.4 --read=0.5 --covers]
 ##   볼록한 눈을 모두 파 보고, 장면을 모두 지나며, 장면마다 눈이 쌓인 사람과 곡과 내리는 눈이 뜻한 대로인지 봅니다.
-##   --end=lost   눈싸움의 판을 이렇게 끝냅니다(won, lost, draw). 적지 않으면 won. 마지막 판은 늘 비깁니다. 판은 열리는 것만 보고 바로 끝냅니다(판의 규칙과 난이도는 tests/snowfight.gd)
+##   --end=lost   눈싸움의 판을 이렇게 끝냅니다(won, lost, draw). 판은 열리는 것만 보고 바로 끝냅니다(판의 규칙과 난이도는 tests/snowfight.gd). 적지 않으면 앞의 두 판은 이기고,
+##                마지막 판은 시간이 다 된 것으로 해서 리드와 토비가 맞부딪쳐 눈사람이 되는 데까지 봅니다. 적으면 마지막 판도 바로 비긴 것으로 끝냅니다(둘이 눈사람이 아닌 채로 다음 장면이 시작됨)
 ##   --hold=0.9   장면에서 눈뭉치를 큰 것으로 던집니다(tests/town.gd)
 ##   --straight   볼록한 눈과 살펴볼 것에 들르지 않고 장면만 지나갑니다. 한 장면을 찍어 볼 때 씁니다(--from=woods --until=woods --straight)
+##   --part=corners 마지막 판을 눈밭의 구석구석에서 끝내 보고, 모루와 에일라가 어디에 있었든 마주 선 자리까지 걸어간 뒤에 말을 시작하는지 봅니다
 ##   --part=again 장면의 곳곳(MOMENTS)에서 멈춤 화면의 "이 맵 처음부터"를 골라, 막 들어섰을 때와 같은지 봅니다. 장면에 새로 꺼내는 것이 생기면 그 순간을 MOMENTS 에, 볼 것을 _state 에 더합니다
 ## 모두 맞으면 FIRST_SNOW OK, 어긋나면 FIRST_SNOW FAIL.
 
@@ -16,7 +18,7 @@ const MOMENTS := {"flake": "", "snowing": "", "sweeping": "wind", "flying": "win
 const END := "tree"      # 지금 만든 데까지의 마지막 장면이나 판
 
 var _part := "whole"
-var _end := "won"
+var _end := ""
 var _straight := false
 var _cut := ""          # 지금 기다리는 순간
 
@@ -37,6 +39,8 @@ func run() -> void:
 		return
 	if _part == "again":
 		await _again()
+	elif _part == "corners":
+		await _corners()
 	elif not await _before():
 		return
 	elif await finish(_between):
@@ -83,9 +87,12 @@ func bout() -> bool:
 	await frames(90)
 	shoot("round")
 	await frames(60)
-	var how := "draw" if id == "three" else _end
-	world.snowfight._finish(how)
-	if not await wait_for("판 %s 이 끝난 것으로 적힘" % id, func() -> bool: return town.did(id), 8.0):
+	var how := "draw" if id == "three" else "won" if _end == "" else _end
+	if id == "three" and _end == "":
+		world.snowfight.clock = world.snowfight.rule("last")
+	else:
+		world.snowfight._finish(how)
+	if not await wait_for("판 %s 이 끝난 것으로 적힘" % id, func() -> bool: return town.did(id), 20.0):
 		return false
 	if town.story().bouts[id] != how:
 		return end("FAIL 판의 결과가 %s 로 적힘" % town.story().bouts[id])
@@ -101,6 +108,8 @@ func bout() -> bool:
 ## 걸을 수 있을 때마다 보는 것. 어긋난 것을 글로 돌려주고, 맞으면 "" 입니다.
 func _amiss() -> String:
 	var stage := town.stage
+	if not world.snowfight._left.is_empty():
+		return "마지막 판의 눈덩이가 %s 에게 남아 있음" % ", ".join(world.snowfight._left.map(func(kid: SnowKid) -> String: return kid.id))
 	if not stage._balls.is_empty() or not stage._flows.is_empty() or stage._pack.visible or stage._flake.visible or stage._tip.visible or world.coach._asked != "":
 		return "장면의 것이 남아 있음(공 %d, 몸짓 %s, 짐 %s, 눈송이 %s, 화살표 %s, 안내 '%s')" % [stage._balls.size(), stage._flows.keys(), stage._pack.visible, stage._flake.visible, stage._tip.visible, world.coach._asked]
 	for id: String in stage._heaps:
@@ -133,6 +142,47 @@ func _fallen(done: bool) -> String:
 	if done and world.daylight.hour != "honey":
 		return "햇살이 든 뒤인데 때가 %s" % world.daylight.hour
 	return ""
+
+
+# --- 마지막 판이 끝난 자리 ---
+
+## 마지막 판은 눈밭 어디에서나 끝납니다. 에일라는 모루의 맞은편 구석에, 눈사람이 될 둘은 그 사이에 둡니다.
+func _corners() -> void:
+	await frames(30)
+	var field: Array = world._data.snowfight.filter(func(row: Dictionary) -> bool: return row.id == "three")[0].field
+	var area := Rect2(field[0], field[1], field[2], field[3]).grow(-16.0)
+	var scene: Dictionary = town._rules.scenes.filter(func(row: Dictionary) -> bool: return row.id == "tree")[0]
+	var face: Dictionary = scene.talk[0].go
+	var slowest := 0.0
+	for x: float in [0.0, 0.33, 0.66, 1.0]:
+		for y: float in [0.0, 0.5, 1.0]:
+			town._skip_to("tree")
+			town.story().done[world.place].erase("three")
+			world.party.gather()
+			if not await wait_for("마지막 판이 열림", func() -> bool: return world.snowfight.on(), 5.0):
+				return
+			await frames(6)
+			var spots := {"hero": Vector2(x, y), "elf": Vector2(1.0 - x, 1.0 - y), "reed": Vector2(0.4, 0.55), "priest": Vector2(0.6, 0.55)}
+			for kid: SnowKid in world.snowfight.kids:
+				kid.who.position = world.settle(area.position + area.size * spots[kid.id])
+			await frames(2)
+			var from := [world.hero.position.round(), world.party.mate_of("elf").position.round()]
+			for id: String in ["reed", "priest"]:
+				world.snowfight.last._bury(world.snowfight._mind(id))
+			if not await wait_for("장면이 이어짐", func() -> bool: return town.playing == "tree", 8.0):
+				return
+			var t := _clock
+			if not await wait_for("첫 말", func() -> bool: return world.dialog.open, 12.0):
+				return
+			slowest = maxf(slowest, _clock - t)
+			for id: String in face:
+				var off := town.who(id).position.distance_to(Fight._point(face[id]))
+				if off > 10.0:      # 주인공은 8px 안에 들면 다 온 것으로 칩니다(town.gd 의 _lead_hero)
+					end("FAIL 판이 %s 에서 끝나면 %s 가 마주 설 자리에서 %.0fpx 떨어진 채 말을 시작함(%.1f초)" % [from, id, off, _clock - t])
+					return
+			world.restart()
+			await frames(40)
+	end("OK 눈밭의 열두 곳 어디에서 끝나도 마주 선 뒤에 말을 시작함(첫 말까지 길어야 %.1f초)" % slowest)
 
 
 # --- 도중에 처음부터 ---

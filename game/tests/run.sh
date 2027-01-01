@@ -71,6 +71,7 @@ one "첫눈 언덕을 끝까지 걷기" "ROAD OK" 9000 -- --map=first_snow --bot
 one "첫눈 언덕의 이야기를 처음부터 끝까지, 살펴볼 것 모두" "FIRST_SNOW OK" 40000 -- --map=first_snow --both --first_snow --covers & pids+=($!)
 one "첫눈 언덕: 큰 눈뭉치를 던지고, 두 판에서 모두 진 뒤" "FIRST_SNOW OK" 30000 -- --map=first_snow --both --first_snow --from=wind --until=more2 --straight --hold=0.9 --end=lost --covers & pids+=($!)
 one "첫눈 언덕: 두 판 모두 비긴 뒤" "FIRST_SNOW OK" 30000 -- --map=first_snow --both --first_snow --from=wind --until=more2 --straight --end=draw --covers & pids+=($!)
+one "첫눈 언덕: 마지막 판이 눈밭 어디에서 끝나든 마주 선다" "FIRST_SNOW OK" 20000 -- --map=first_snow --both --first_snow --part=corners & pids+=($!)
 one "첫눈 언덕: 장면과 판의 곳곳에서 이 맵 처음부터" "FIRST_SNOW OK" 60000 -- --map=first_snow --both --first_snow --part=again & pids+=($!)
 one "첫눈 언덕에 장면을 지나쳐 갈 길과 갇히는 구석이 없고 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=first_snow --both --kiln --part=skip,edge,nook,follow --tries=100 & pids+=($!)
 one "거울 못과 떨어지는 잎" "MIRROR OK" 6000 -- --map=red_forest --mirror & pids+=($!)
