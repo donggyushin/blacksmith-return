@@ -37,6 +37,7 @@ const BOSS_HOLE := Vector2(50, 22)      # 우두머리의 막대 틀(boss_frame)
 
 var world: Fight
 var _face := Control.new()
+var _snow := SnowBoard.new()      # 눈싸움 동안의 칸(snow_board.gd)
 var _title := Label.new()
 var _shade := ColorRect.new()
 var _lag := 1.0
@@ -154,7 +155,26 @@ func _process(delta: float) -> void:
 	_face.queue_redraw()
 
 
+## 사람의 둥근 초상화.
+func plate(id: String) -> Texture2D:
+	return _art["plate_" + id]
+
+
+## 화면 가운데에 맞춘 한 줄(y 는 글자의 밑줄). 어두운 테를 두릅니다.
+func banner(text: String, y: float, size: int, color: Color) -> void:
+	var at := Vector2(roundf((_face.size.x - _strong.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x) * 0.5), y)
+	_face.draw_string_outline(_strong, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, roundi(size * 0.34), Color(0.10, 0.12, 0.26, 0.9 * color.a))
+	_face.draw_string(_strong, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+
 func _paint() -> void:
+	if world.snowfight and world.snowfight.on():      # 눈싸움에서는 체력도 가방도 없습니다
+		_snow.paint(_face, self, world.snowfight, get_process_delta_time())
+		for slot: Dictionary in SLOTS:
+			if slot.id in ["attack", "roll"]:
+				_slot(slot)
+		_notes()
+		return
 	_health()
 	_boss()
 	if world.hearth and _fire_in > 0.0:
@@ -380,6 +400,8 @@ func _slot(slot: Dictionary) -> void:
 			_face.draw_circle(at, _ring(slot) + 2.0 + i * 5.0 + 3.0 * beat, Color(GOLD, (0.34 - i * 0.09) * (0.4 + 0.6 * beat)), true, -1.0, true)
 		_middle(slot.frame, at, tint)
 		_middle("icon_bag", at, tint)
+	elif id == "attack" and world.snowfight and world.snowfight.on():
+		_snow.hand(_face, at, hole, world.snowfight.hero)
 	elif id == "skill_1":
 		_heat(at, hole)
 	elif id == "skill_2":

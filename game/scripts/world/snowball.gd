@@ -84,7 +84,7 @@ func _draw() -> void:
 		var left := 1.0 - i / float(TRAIL)
 		var wide := 2.0 * maxf(1.0, roundf(half * 0.34 * left))
 		var spot := _trail[i] - position + Vector2(sin(i * 2.4 + t * 9.0), cos(i * 1.7)) * half * 0.35 * (1.0 - left)
-		draw_rect(Rect2(((spot - Vector2.ONE * wide * 0.5) / 2.0).round() * 2.0, Vector2.ONE * wide), Color(SnowArt.DEEP if i % 2 else SnowArt.SHADE, 0.85 * left))
+		draw_rect(Rect2(((spot - Vector2.ONE * wide * 0.5) / 2.0).round() * 2.0, Vector2.ONE * wide), Color(SnowArt.DEEP if i % 2 else SnowArt.LOW, 0.85 * left))
 	var art: Texture2D = ART[big]
 	var cell := art.get_height()
 	var at := ((shown_at() - position - Vector2.ONE * cell * 0.5) / 2.0).round() * 2.0

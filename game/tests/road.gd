@@ -169,6 +169,8 @@ func think(dt: float) -> Vector2:
 	if _leg >= _route.size():
 		return (Fight._point(world._data.exits[0].at) - hero.position).normalized()
 	var goal := _route[_leg]
+	if world.snowfight:
+		goal = world.snowfight.skirt(goal, 20.0)      # 들를 자리에 눈싸움의 둔덕이 놓였으면 그 가장자리까지만 갑니다
 	if hero.position.distance_to(goal) < 16.0:
 		_leg += 1
 		_since = 0.0
@@ -176,7 +178,7 @@ func think(dt: float) -> Vector2:
 	_stuck = _stuck + dt if hero.position.distance_to(_last) < 0.5 else 0.0
 	_last = hero.position
 	_since += dt
-	if _stuck > 0.5 and _strayed:      # 싸우던 자리와 다음 자리 사이에 물건이 있으면 사람처럼 돌아갑니다. 싸우지 않았는데 걸리면 길이 막힌 것입니다
+	if _stuck > 0.5 and (_strayed or _at_bank(goal)):      # 싸우던 자리와 다음 자리 사이에 물건이 있으면 사람처럼 돌아갑니다. 싸우지 않았는데 걸리면 길이 막힌 것입니다
 		_strayed = false
 		var detour := world.way_to(hero.position, goal)
 		for i in detour.size() - 1:
@@ -184,6 +186,14 @@ func think(dt: float) -> Vector2:
 	if _stuck > 1.5 or _since > 14.0:
 		return _end("FAIL %s 에서 %s 로 가다 막힘" % [hero.position, goal], 1)
 	return (goal - hero.position).normalized()
+
+
+## 눈싸움의 둔덕에 걸렸는지. 눈밭 한가운데에 훤히 보이게 놓인 것이라 누구나 돌아갑니다. 길이 막힌 것이 아닙니다.
+func _at_bank(goal: Vector2) -> bool:
+	if not world.snowfight:
+		return false
+	var next := world.hero.position + (goal - world.hero.position).normalized() * 6.0
+	return not world.snowfight.skirt(next, 14.0).is_equal_approx(next)
 
 
 ## 불로 태우거나 녹여야 하는 것(barricade.gd, thaw.gd)이 바로 앞을 막고 있는지.

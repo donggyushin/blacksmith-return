@@ -44,7 +44,7 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("bag") and (visible or world.packed):      # 가방을 챙기기 전에는 열리지 않습니다
 		if visible:
 			close()
-		elif not get_tree().paused and not world.over and not world.cinema.busy and world.hero.alive():
+		elif not get_tree().paused and not world.over and not world.cinema.busy and world.hero.alive() and not (world.snowfight and world.snowfight.on()):
 			open()
 		return
 	if not visible:

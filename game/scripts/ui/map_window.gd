@@ -53,7 +53,7 @@ func _process(_delta: float) -> void:
 
 func _ready_to_open() -> bool:
 	return (world.hero.bag.count("map") > 0 or not _styles.is_empty()) and world.hero.alive() \
-		and not (get_tree().paused or world.over or world.cinema.busy or world.dialog.open or world.passage.busy)
+		and not (get_tree().paused or world.over or world.cinema.busy or world.dialog.open or world.passage.busy or world.snowfight and world.snowfight.on())
 
 
 func open() -> void:

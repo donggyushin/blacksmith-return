@@ -21,6 +21,10 @@ const CARDS := {
 	"chill": ["추위", ["꽁꽁 얼면", {"key": "Q"}, "나", {"key": "Shift"}, "를 여러 번 누르세요"], "불에서 멀리 있을수록 발끝부터 얼어 올라옵니다. 불가로 돌아오면 녹습니다"],
 	"beat": ["망치질", ["대장장이가 짚은 박자대로", {"action": "attack"}, "를 누르세요"]],
 	"bow": ["활", ["활을 당기시려면", {"action": "attack"}, "를 누르고 계세요"], "손을 떼면 화살이 날아갑니다"],
+	"snowball": ["눈싸움", ["눈뭉치를 던지시려면", {"action": "attack"}, "를 누르세요"], "누르고 계시면 크게 뭉칩니다. 크게 맞은 사람은 벌러덩 넘어집니다"],
+	"snow_scoop": ["눈뭉치", ["눈뭉치가 떨어지면", {"action": "attack"}, "를 눌러 다시 뭉치세요"], "뭉치는 동안은 맞기 쉽습니다. 눈 둔덕 뒤에 숨어서 뭉치세요"],
+	"snow_friend": ["눈사람", ["토비를 구하시려면 곁에 잠깐 멈춰 서 계세요"], "둘이 함께 눈사람이 되면 집니다"],
+	"snow_stuck": ["눈사람", ["눈을 터시려면", {"action": "attack"}, "를 여러 번 누르세요"], "토비가 무사하면 달려와서 털어 줍니다"],
 	"bowls": ["저녁", ["그릇을 놓으시려면", {"action": "attack"}, "를 누르세요"]],
 	"kindle": ["화로", ["화로에 불을 붙이시려면", {"key": "W"}, "를 누르세요"]],
 	"release": ["대검의 불", ["달아오른 불을 푸시려면", {"key": "W"}, "를 누르세요"]],
@@ -32,7 +36,7 @@ const FIRST := 1.2        # 동행을 부르는 안내는 싸움이 시작되고
 const READ := 2.5         # 이만큼 떠 있었으면 읽은 것으로 봅니다
 const SLOW := 0.12        # 회피를 알려 줄 때의 시간의 빠르기. 적의 칼이 오는 동안 읽을 수 있게 합니다
 const SLOW_FOR := 4.0
-const HOT := ["roll", "mate", "opening", "raise", "web", "chill"]      # 싸우는 동안에 나오는 안내. 이때만 시간이 느려집니다
+const HOT := ["roll", "mate", "opening", "raise", "web", "chill", "snow_scoop", "snow_friend", "snow_stuck"]      # 싸우는 동안에 나오는 안내. 이때만 시간이 느려집니다
 const GOLD := Color("e8c27a")
 const INK := Color("f7efdf")
 const FONT := "res://assets/fonts/Hahmlet-Variable.ttf"
@@ -115,6 +119,8 @@ func step(dt: float) -> void:
 	_fought = _fought + dt if world.fighting else 0.0
 	if world.over or world.cinema.busy or not world.hero.alive() or (_age > (LONG if now != "" and CARDS[now].size() > 2 else STAY) and now != "ledger"):      # 장부는 꺼내야만 이야기가 나아가므로, 가방을 열 때까지 둡니다
 		now = ""
+	if now.begins_with("snow") and not (world.snowfight.on() and world.snowfight.still_needs(now)):
+		now = ""
 	if now == "raise" and not _someone_down():      # 일으켜 세웠거나, 그새 토비가 일으켰습니다
 		now = ""
 	if now in ["web", "chill"] and not world.party.bound(world.hero):      # 토비의 약병이나 불에 풀렸습니다
@@ -136,6 +142,8 @@ func step(dt: float) -> void:
 
 func _need() -> String:
 	var hero := world.hero
+	if world.snowfight and world.snowfight.on():
+		return world.snowfight.advice()
 	if not done.has("roll") and world.foes.any(func(f: Bandit) -> bool: return f.alive() and f.warning() and (f.kind == "bow" or Rules.span(f.position - hero.position) < 190.0)):
 		return "roll"
 	if world.fighting and world.party.bound(hero) and not done.has(world.party.ills[hero].id):

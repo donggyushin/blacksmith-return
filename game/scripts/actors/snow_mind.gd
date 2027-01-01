@@ -27,13 +27,23 @@ var _dash := Vector2.ZERO
 var _dash_t := 0.0
 var _rescue_in := 0.0
 var _den_t := 0.0         # 눈을 풀 자리를 찾아가는 동안
+var _quick := false       # 빈틈을 보고 급히 던지는 중인지
+var _noticed := {}        # 사람 → 이미 본 빈틈이 시작된 때
 
 
-func begin() -> void:
-	rules = Rules.SNOW_FOLK[id]
-	_rest = randf_range(0.9, 1.9)
+## seat 은 판이 열릴 때 서는 자리입니다. 다른 데 있었으면 그리로 달려갑니다.
+func begin(seat: Vector2) -> void:
+	rules = (Rules.SNOW_FOLK[id] as Dictionary).duplicate(true)
+	if team == 1:
+		var pace: Dictionary = Rules.SNOW_BOUTS[field.bout()]
+		rules.scoop *= pace.scoop
+		for i in 2:
+			rules.rest[i] *= pace.rest
+			rules.quick[i] *= pace.quick
 	_look_in = 0.0
-	_goal = Vector2.INF
+	_goal = seat if who.position.distance_to(seat) > 40.0 else Vector2.INF
+	_goal_t = who.position.distance_to(seat) / float(rules.speed) + 0.4
+	_rest = maxf(randf_range(0.9, 1.9), minf(_goal_t, 5.0))      # 제 자리에 닿기 전에는 멈춰 서서 던지지 않습니다
 
 
 func step(dt: float) -> void:
@@ -85,7 +95,7 @@ func step(dt: float) -> void:
 
 
 func _windup() -> float:
-	return float(rules.again) - 0.06 if _nth > 0 else float(rules.wind) * (1.75 if big else 1.0)
+	return float(rules.quick[3]) if _quick else float(rules.again) - 0.06 if _nth > 0 else float(rules.wind) * (1.75 if big else 1.0)
 
 
 func _scoop_time() -> float:
@@ -121,7 +131,8 @@ func _mind(dt: float) -> void:
 		if _rescue_in <= 0.0:
 			_goal = _beside(other)
 			_goal_t = 0.5
-			if Rules.span(other.who.position - who.position) < Rules.SNOW.brush_near + 14.0:
+			var far := Rules.span(other.who.position - who.position)
+			if who.position.distance_to(_goal) < 16.0 or far < float(Rules.SNOW.brush_near[0]) + 12.0 or far < float(Rules.SNOW.brush_near[1]) - 6.0 and _vel.length() < 50.0:
 				enter("brush")
 				field.say(self, "rescue", 0.6)
 			return
@@ -139,7 +150,18 @@ func _mind(dt: float) -> void:
 			enter("scoop")
 			Sound.play("snow_pack", -15.0, 0.1)
 		return
-	if _rest <= 0.0:
+	var open := _opening()
+	if open:
+		foe = open
+		_quick = true
+		lob = false
+		big = false
+		_nth = 0
+		enter("wind")
+		_track()
+		field.say(self, "quick", 0.5)
+		return
+	if _rest <= 0.0 and not (team == 1 and field.calm()):
 		var far := Rules.span(foe.who.position - who.position)
 		if far > 880.0:
 			_rest = 0.3
@@ -156,9 +178,24 @@ func _mind(dt: float) -> void:
 				return
 		big = not lob and far < 560.0 and randf() < float(rules.big)
 		_nth = 0
+		_quick = false
 		enter("wind")
 		_track()
 		return
+
+
+## 눈을 푸느라(짝을 터느라) 멈춰 선 상대. 한 번 본 빈틈은 다시 보지 않습니다. 둔덕에 가려 있으면 보이지 않습니다.
+func _opening() -> SnowKid:
+	for kid in field.kids:
+		if kid.team == team or not kid.state in ["scoop", "brush"] or kid.t < float(rules.quick[2]) or kid.t > 0.30:
+			continue
+		var since := field.clock - kid.t
+		if absf(_noticed.get(kid, -9.0) - since) < 0.3:
+			continue
+		_noticed[kid] = since
+		if randf() < float(rules.quick[0 if kid == field.hero else 1]) and Rules.span(kid.who.position - who.position) < float(rules.quick[4]) and not field.blocked(who.position, kid.who.position):
+			return kid
+	return null
 
 
 ## 겨눌 자리를 고칩니다. 달리는 쪽을 미리 짚는 몫은 사람마다 다릅니다.
@@ -171,13 +208,14 @@ func _track() -> void:
 func _loose() -> void:
 	var off := Vector2.from_angle(randf() * TAU) * float(rules.miss) * sqrt(randf())
 	throw_at(aim + Rules.screen(off), big, lob)
-	_nth = _nth + 1 if not big and not lob and hands > 0 and _nth + 1 < rules.fan.size() else 0
+	_nth = _nth + 1 if not big and not lob and not _quick and hands > 0 and _nth + 1 < rules.fan.size() else 0
+	_quick = false
 
 
 ## 짝의 곁에 서서 눈을 털어 줍니다. 맞으면 그쳤다가 다시 털고, 턴 만큼은 남습니다.
 func _brush(dt: float) -> void:
 	var other := mate()
-	if other == null or other.state != "frozen" or Rules.span(other.who.position - who.position) > Rules.SNOW.brush_near + 40.0:
+	if other == null or other.state != "frozen" or Rules.span(other.who.position - who.position) > float(Rules.SNOW.brush_near[1]) + 20.0:
 		enter("free")
 		return
 	brush(dt)
@@ -194,9 +232,9 @@ func _beside(other: SnowKid) -> Vector2:
 	var least := INF
 	for i in 12:
 		var way := Vector2.from_angle(TAU * i / 12.0)
-		var at := other.who.position + Rules.screen(way * float(Rules.SNOW.brush_near))
+		var at := other.who.position + Rules.screen(way * float(Rules.SNOW.brush_near[0]))
 		var cost := Rules.span(at - who.position) - way.dot(away) * 40.0 + absf(way.y) * 30.0
-		if field.inside(at, 10.0) and cost < least:
+		if field.inside(at, 10.0) and not field.in_bank(at, 18.0) and cost < least:
 			least = cost
 			best = at
 	return best
@@ -310,13 +348,13 @@ func _watch() -> void:
 		_dash_t = DASH_TIME
 		_dodge_wait = rules.dodge_wait
 		_goal = Vector2.INF
-		field.say(self, "dodge", 0.12)
 		return
 
 
 func _drop() -> void:
 	_dash_t = 0.0
 	_nth = 0
+	_quick = false
 	if state == "wind":
 		hands = maxi(0, hands - 1)
 		_rest = maxf(_rest, 0.25)
@@ -341,9 +379,9 @@ func pose() -> void:
 		_play("idle", int(field.clock * 6.0) % maxi(figure().row_frames("idle", who.facing), 1))
 
 
-## 연달아 던질 때는 팔을 다 젖힐 틈이 없어 뒤의 두 장만 씁니다.
+## 연달아 던지거나 급히 던질 때는 팔을 다 젖힐 틈이 없어 뒤의 두 장만 씁니다.
 func _wind_up(x: float) -> void:
-	if _nth > 0:
+	if _nth > 0 or _quick:
 		_play("throw", 1 if x < 0.5 else 2)
 	else:
 		super(x)
@@ -370,11 +408,6 @@ func _flinch(x: float) -> void:
 		super(x)
 
 
-func _lie(x: float) -> void:
-	if id != "priest":
-		super(x)
-	elif x < 0.6:
-		_play("down", mini(int(x / 0.24 * 4.0), 7))
-		figure().position.y = -30.0 * sin(clampf(x / 0.24, 0.0, 1.0) * PI)
-	else:
-		_play("rise", mini(int((x - 0.6) / 0.4 * 6.0), 5))
+## 토비는 짐 위에 뒤집혀 거북이처럼 버둥거립니다.
+func _sprawl() -> int:
+	return 5 + int(t * 9.0) % 3 if id == "priest" else super()

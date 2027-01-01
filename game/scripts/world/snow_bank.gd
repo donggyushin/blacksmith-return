@@ -1,7 +1,8 @@
 class_name SnowBank
 extends Node2D
-## 눈싸움의 눈 둔덕 하나. 낮게 날아온 눈뭉치를 막다가, 몇 대 맞으면 깎이고 부서집니다. 새 판을 시작할 때마다 다시 섭니다(snowfight.gd).
-## 그림은 assets/props/<이름>.png(성한 것), <이름>_1(깎인 것), <이름>_2(부서져 낮게 남은 눈)이고, 없으면 임시 그림입니다. 세 장은 너비와 밑변이 같습니다.
+## 눈싸움의 눈 둔덕 하나. 맵이 열릴 때부터 놓여 길을 막고, 눈싸움에서는 낮게 날아온 눈뭉치를 막다가 몇 대 맞으면 깎이고 부서집니다.
+## 판이 열릴 때마다 성한 모습으로 서고, 끝나면 부서진 채로 남습니다(snowfight.gd).
+## 그림은 assets/props/<이름>.png(성한 것), <이름>_1(깎인 것), <이름>_2(부서져 낮게 남은 눈)이고, 세 장은 너비와 밑변이 같습니다.
 
 const PROP := "res://assets/props/%s.png"
 ## 그림마다 [발의 자리, 막는 자리의 가로 반지름]. 발의 자리는 props.json 과 같습니다.
@@ -27,6 +28,13 @@ func setup(kind_: String, at: Vector2) -> void:
 	_look()
 
 
+## 성한 모습으로 다시 세웁니다.
+func mend() -> void:
+	hp = HP
+	_shake = 0.0
+	_look()
+
+
 func standing() -> bool:
 	return hp > 0
 
@@ -36,18 +44,22 @@ func tall() -> float:
 	return TALL * (0.72 + 0.28 * hp / HP)
 
 
-## 사람이 둔덕 속으로 들어오지 않게 밀어냅니다.
+## 사람이 둔덕 속으로 들어오지 않게 밀어냅니다. 타원의 가장자리에서 바깥쪽으로 밀어서, 넓은 앞뒤에서는 거의 멈추고 양 끝에서는 옆으로 미끄러져 돌아갑니다.
 func push_out(at: Vector2, body: float) -> Vector2:
 	if not standing():
 		return at
 	var gap := Rules.ground(at - position)
 	var need := Vector2(half + body, DEEP + body)
-	if (gap / need).length() >= 1.0:
+	var near := gap / need
+	if near.length() >= 1.0:
 		return at
-	# 가로로 넓은 타원이라, 앞뒤로 밀어내는 쪽이 대개 가깝습니다
-	var edge := need.y * sqrt(maxf(0.0, 1.0 - pow(clampf(gap.x / need.x, -1.0, 1.0), 2.0)))
-	gap.y = edge * (1.0 if gap.y >= 0.0 else -1.0)
-	return position + Rules.screen(gap)
+	var out := (near / need).normalized()
+	if out == Vector2.ZERO:
+		out = Vector2.DOWN
+	# |(gap + out * far) / need| = 1 이 되는 far
+	var way := out / need
+	var far := (-near.dot(way) + sqrt(pow(near.dot(way), 2.0) + way.length_squared() * (1.0 - near.length_squared()))) / way.length_squared()
+	return position + Rules.screen(gap + out * far)
 
 
 ## 눈뭉치가 from 에서 to 로(화면의 자리) 높이 high 로 지나가다 이 둔덕에 부딪히는지.
@@ -76,13 +88,8 @@ func step(dt: float) -> void:
 
 func _look() -> void:
 	var name_ := kind if hp > HP * 0.5 else kind + "_1" if standing() else kind + "_2"
-	if ResourceLoader.exists(PROP % name_):
-		_sprite.texture = load(PROP % name_)
-		_sprite.offset = -KINDS[kind][0]
-	else:
-		_sprite.texture = SnowArt.bank(Vector2i(int(half * 2.2), 104))
-		_sprite.offset = Vector2(-_sprite.texture.get_width() * 0.5, -_sprite.texture.get_height() + 14.0)
-		_sprite.scale = Vector2(1.0, 0.6 + 0.4 * hp / HP) if standing() else Vector2(1.08, 0.22)
+	_sprite.texture = load(PROP % name_)
+	_sprite.offset = -KINDS[kind][0]
 	queue_redraw()
 
 

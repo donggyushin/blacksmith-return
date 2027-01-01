@@ -11,7 +11,8 @@ extends RefCounted
 const STILL := ["wind", "toss", "scoop", "flinch", "fall", "frozen", "brush"]      # 이 동안에는 제자리에 멈춰 있습니다. 맞힐 때입니다
 const GROUNDED := ["flinch", "fall", "frozen", "done"]                                # 이 동안에는 아무것도 하지 못합니다
 const SHEETS := {"hero": "hero_bare"}      # 시트의 이름이 id 와 다른 사람
-const LUMP := "res://assets/props/snow_lump_a.png"
+const LUMP := preload("res://assets/props/snow_lump_a.png")
+const FASTEST := 900.0    # 움직이는 빠르기를 잴 때의 끝. 자리를 옮겨 세운 것을 달린 것으로 보지 않게 합니다
 
 static var _hands := {}   # 사람마다 읽어 둔 hand.json
 
@@ -46,12 +47,12 @@ func setup(field_: Snowfight, who_: Node2D, id_: String, team_: int, at: Vector2
 	who.position = at
 	_was = at
 	who.facing = Vector2.RIGHT if team == 0 else Vector2.LEFT
-	_lump.texture = load(LUMP) if ResourceLoader.exists(LUMP) else SnowArt.lump()
+	_lump.texture = LUMP
 	_lump.centered = false
 	_lump.offset = Vector2(-_lump.texture.get_width() * 0.5, -_lump.texture.get_height() + 6.0)
 	_lump.visible = false
 	who.add_child(_lump)
-	for motion: String in ["pack", "throw", "heave", "hurt", "down", "rise"]:
+	for motion: String in ["pack", "throw", "heave", "flop", "hurt", "down", "rise"]:
 		Figure.warm(sheet_name(), motion)
 
 
@@ -64,7 +65,8 @@ func leave() -> void:
 	_lump.queue_free()
 	who.staged = ""
 	_stand_straight()
-	field.world.coat.shake(who)
+	field.world.coat.flatten(who, false)
+	field.world.coat.shake(who, minf(field.world.coat.of(who), float(Rules.SNOW.left) / Rules.SNOW.full))
 
 
 func figure() -> Figure:
@@ -97,13 +99,18 @@ func step(dt: float) -> void:
 	t += dt
 	safe = maxf(0.0, safe - dt)
 	_pop = maxf(0.0, _pop - dt * 4.0)
-	drift = drift.lerp((who.position - _was) / maxf(dt, 0.001), 1.0 - exp(-14.0 * dt))
+	drift = drift.lerp(((who.position - _was) / maxf(dt, 0.001)).limit_length(FASTEST), 1.0 - exp(-14.0 * dt))
 	_was = who.position
 	match state:
 		"flinch":
 			if t >= Rules.SNOW.flinch:
 				enter("free")
 		"fall":
+			if t - dt < 0.18 and t >= 0.18:      # 등이 눈밭에 닿습니다
+				field.burst(who.position, 6.0, Vector2.ZERO, 22, 0.7)
+				Sound.play("snow_hit_big", -12.0, 0.08)
+				if field.world.tracks:
+					field.world.tracks.fall(who.position, _blow)
 			if t >= Rules.SNOW.fall:
 				safe = maxf(safe, Rules.SNOW.fall_safe)
 				enter("free")
@@ -115,37 +122,39 @@ func throw_at(aim: Vector2, big_: bool, lob := false) -> void:
 	hands -= 1
 	tally.thrown += 1
 	who.facing = (aim - who.position).normalized()
-	field.launch(self, who.position + Rules.screen(Rules.ground(who.facing).normalized() * 16.0), aim, big, lob, who.position + _hand_at("heave" if big else "throw"))
+	field.launch(self, who.position + Rules.screen(Rules.ground(who.facing).normalized() * 16.0), aim, big, lob, who.position + hand(sheet_name(), "heave" if big else "throw", who.facing))
 	enter("toss")
 	Sound.play("snow_throw", -5.0 if big else -7.0, 0.1)
 
 
-## 공이 손을 떠나는 자리. 발에서 잰 것입니다.
-func _hand_at(motion: String) -> Vector2:
-	var name_ := sheet_name()
-	if not _hands.has(name_):
-		_hands[name_] = JSON.parse_string(FileAccess.get_file_as_string("res://assets/characters/%s/hand.json" % name_))
-	var table: Dictionary = _hands[name_]
+## 공이 손을 떠나는 자리. 발에서 잰 것입니다. sheet 는 인물 폴더의 이름(hero_bare, reed …), motion 은 throw 나 heave 입니다. 장면에서도 씁니다.
+static func hand(sheet: String, motion: String, facing: Vector2) -> Vector2:
+	if not _hands.has(sheet):
+		_hands[sheet] = JSON.parse_string(FileAccess.get_file_as_string("res://assets/characters/%s/hand.json" % sheet))
+	var table: Dictionary = _hands[sheet]
 	if not table.has(motion):
 		return Vector2(0, -Rules.SNOW.low)
-	var way: String = Figure.ROWS_ALL[posmod(2 - roundi(Rules.ground(who.facing).angle() / (PI / 4.0)), 8)]
+	var way: String = Figure.ROWS_ALL[posmod(2 - roundi(Rules.ground(facing).angle() / (PI / 4.0)), 8)]
 	return Vector2(table[motion][way][0], table[motion][way][1])
 
 
-## ball 에 맞았습니다. 쌓인 눈의 양을 돌려줍니다(쌓이지 않았으면 0).
+## ball 에 맞았습니다. 쌓인 눈의 양을 돌려줍니다(쌓이지 않았으면 0). 넘어져 있는 사람에게도 쌓이지만, 벌떡 일어나지는 않습니다.
 func take(ball: Snowball) -> int:
-	_blow = Rules.screen(ball.velocity().normalized())
 	if state == "frozen" or safe > 0.0:
 		return 0
+	var lying := state == "fall"
+	if not lying:
+		_blow = Rules.screen(ball.velocity().normalized())
 	var much: int = Rules.SNOW.big if ball.big else Rules.SNOW.small
 	tally.taken += much
 	snow = mini(snow + much, Rules.SNOW.full)
 	field.world.coat.lay(who, float(much) / Rules.SNOW.full)
-	who.slide = _blow.normalized() * float(Rules.SNOW.big_push if ball.big else Rules.SNOW.push) * Actor.SLIDE_DRAG
+	if not lying:
+		who.slide = _blow.normalized() * float(Rules.SNOW.big_push if ball.big else Rules.SNOW.push) * Actor.SLIDE_DRAG
 	_drop()
 	if snow >= Rules.SNOW.full:
 		freeze()
-	else:
+	elif not lying:
 		who.facing = -_blow.normalized()      # 던진 쪽을 보며 움찔합니다
 		enter("fall" if ball.big else "flinch")
 	return much
@@ -197,6 +206,7 @@ func _stand_straight() -> void:
 
 func pose() -> void:
 	_stand_straight()
+	field.world.coat.flatten(who, state == "fall" and t > 0.16 and t < float(Rules.SNOW.fall) - 0.18)
 	_lump.visible = state == "frozen" or (state == "done" and snow >= Rules.SNOW.full)
 	match state:
 		"wind":
@@ -208,7 +218,7 @@ func pose() -> void:
 		"flinch":
 			_flinch(clampf(t / Rules.SNOW.flinch, 0.0, 1.0))
 		"fall":
-			_lie(t / Rules.SNOW.fall)
+			_lie()
 		"frozen":
 			_play("idle", 0, Vector2.DOWN)
 			var puff := 1.0 + 0.22 * _pop * sin(_pop * 9.0)
@@ -264,12 +274,26 @@ func _out() -> float:
 	return signf(_blow.x) if absf(_blow.x) > 0.15 else 1.0
 
 
-## 벌러덩 넘어졌다가 일어납니다. x 는 0~1. 리드와 에일라가 맨손으로 넘어지는 그림은 아직 없어, 선 그림을 눕힙니다.
-func _lie(x: float) -> void:
-	var flat := clampf(x / 0.22, 0.0, 1.0) if x < 0.66 else 1.0 - clampf((x - 0.66) / 0.34, 0.0, 1.0)
-	_play("idle", 0)
-	figure().rotation = 1.42 * _out() * flat * flat * (3.0 - 2.0 * flat)
-	figure().position = Vector2(-34.0 * _out() * flat, -14.0 * flat - 46.0 * sin(clampf(x / 0.3, 0.0, 1.0) * PI))
+## 벌러덩 넘어졌다가(0~2 발이 뜸, 3~5 등이 닿고 다리가 들림, 6~7 큰대자) 거꾸로 일어납니다. 시간은 초입니다.
+func _lie() -> void:
+	const DOWN := [0.05, 0.11, 0.18, 0.25, 0.33, 0.41]      # 0~5 장이 끝나는 때
+	const RISE := [5, 4, 2, 1, 0]
+	var up := t - (float(Rules.SNOW.fall) - 0.30)
+	if up >= 0.0:
+		_play("flop", RISE[mini(int(up / 0.06), 4)])
+		return
+	var frame := 0
+	while frame < DOWN.size() and t >= DOWN[frame]:
+		frame += 1
+	if frame >= DOWN.size():
+		frame = _sprawl()
+	_play("flop", frame)
+	figure().position.y = -26.0 * sin(clampf(t / 0.18, 0.0, 1.0) * PI)
+
+
+## 누워 있는 동안의 장.
+func _sprawl() -> int:
+	return 6 + int(t * 5.0) % 2
 
 
 func _play(motion: String, frame: int, toward := Vector2.INF) -> void:

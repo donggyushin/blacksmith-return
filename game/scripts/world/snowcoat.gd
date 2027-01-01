@@ -18,8 +18,10 @@ const SPOTS: Array[Vector2] = [Vector2(-9, 84), Vector2(11, 50), Vector2(13, 90)
 const SMALL := 12.0       # 작은 눈뭉치와 큰 눈뭉치가 붙은 자국의 반지름
 const BIG := 18.0
 
+const FLAT := 0.2         # 누운 몸에 그리는 가장 많은 눈. 누우면 온몸이 위를 보아, 그대로 그리면 하얀 덩어리가 됩니다
+
 var world: Fight
-var _people := {}         # 사람 → {"sky", "ball", "marks": [Vector4], "last": 앞의 자리, "crumb", "seen": 지금 그려진 것}
+var _people := {}         # 사람 → {"sky", "ball", "marks": [Vector4], "last": 앞의 자리, "crumb", "seen": 지금 그려진 것, "flat": 누워 있는지}
 
 
 ## 그 사람의 이름. 주인공은 든 무기에 따라 시트의 이름이 달라집니다.
@@ -54,6 +56,14 @@ func shake(who: Node2D, left := 0.0) -> void:
 	if fell > 0.05 and who.is_visible_in_tree():
 		world.splash(who.position + Vector2(0, -96), Vector2.DOWN, int(6 + 22 * fell), 0.45, WHITE)
 	_paint(key(who))
+
+
+## 벌러덩 누웠는지(눈싸움). 셈은 그대로이고 그리는 것만 얇아집니다.
+func flatten(who: Node2D, flat: bool) -> void:
+	var one := _of(key(who))
+	if one.flat != flat:
+		one.flat = flat
+		_paint(key(who))
 
 
 ## 모두의 눈을 치웁니다.
@@ -95,7 +105,7 @@ func step(dt: float) -> void:
 
 func _of(id: String) -> Dictionary:
 	if not _people.has(id):
-		_people[id] = {"sky": 0.0, "ball": 0.0, "marks": [], "last": {}, "crumb": 0.0, "seen": 0.0, "worn": {}}
+		_people[id] = {"sky": 0.0, "ball": 0.0, "marks": [], "last": {}, "crumb": 0.0, "seen": 0.0, "worn": {}, "flat": false}
 	return _people[id]
 
 
@@ -116,4 +126,4 @@ func _paint(id: String) -> void:
 	for who: Node2D in crowd():
 		if key(who) == id:
 			one.worn[who] = true
-			(who.get("figure") as Figure).snow(one.seen, PackedVector4Array(one.marks))
+			(who.get("figure") as Figure).snow(minf(one.seen, FLAT) if one.flat else one.seen, PackedVector4Array([] if one.flat else one.marks))
