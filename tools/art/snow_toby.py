@@ -5,7 +5,6 @@
 장의 짜임은 다른 세 사람의 throw 와 같습니다(snow_sheets.py): 0~1 젖힘, 2 놓기 바로 앞, 3 손을 떠남, 4~7 다시 섬. 공이 떠나는 자리는 hand.json 에 적습니다.
 넣은 뒤에는 --import, pack_sheets.py, --import 의 차례로 돌립니다.
 """
-import json
 import sys
 from pathlib import Path
 
@@ -15,7 +14,7 @@ from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).parent))
 from loose_sheets import OUT, ROWS
-from snow_sheets import ball
+from snow_sheets import ball, note_hand
 
 CELL, FOOT, WIDE = 256, (128, 200), 26
 # 방향마다 앞 세 장의 병의 한가운데(칸 안의 자리)
@@ -57,7 +56,7 @@ def main():
         page.convert("RGB").save(sys.argv[sys.argv.index("--look") + 1])
         return
     sheet.save(OUT / "priest/throw.png")
-    (OUT / "priest/hand.json").write_text(json.dumps({"throw": hand}))
+    note_hand("priest", {"throw": hand})
     print("priest/throw", sheet.size, hand)
 
 

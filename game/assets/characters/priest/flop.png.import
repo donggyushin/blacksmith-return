@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://h66tm8unt73k"
+path="res://.godot/imported/flop.png-e52762728900120b19bbb2c5d9a9f62c.res"
+
+[deps]
+
+source_file="res://assets/characters/priest/flop.png"
+dest_files=["res://.godot/imported/flop.png-e52762728900120b19bbb2c5d9a9f62c.res"]
+
+[params]
+
