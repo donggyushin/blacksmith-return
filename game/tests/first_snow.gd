@@ -2,7 +2,7 @@ extends "res://tests/town.gd"
 ## 첫눈 언덕(first_snow)을 사람처럼 방향키와 Q 만 눌러 지나갑니다: 북쪽 길의 넷째 날.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=first_snow --both --first_snow [--shots=폴더 --every=0.4 --read=0.5 --covers]
 ##   볼록한 눈을 모두 파 보고, 장면을 모두 지나며, 장면마다 눈이 쌓인 사람과 곡과 내리는 눈이 뜻한 대로인지 봅니다.
-##   --end=lost   눈싸움의 판을 이렇게 끝냅니다(won, lost, draw). 적지 않으면 won. 판은 열리는 것만 보고 바로 끝냅니다(판의 규칙과 난이도는 tests/snowfight.gd)
+##   --end=lost   눈싸움의 판을 이렇게 끝냅니다(won, lost, draw). 적지 않으면 won. 마지막 판은 늘 비깁니다. 판은 열리는 것만 보고 바로 끝냅니다(판의 규칙과 난이도는 tests/snowfight.gd)
 ##   --hold=0.9   장면에서 눈뭉치를 큰 것으로 던집니다(tests/town.gd)
 ##   --straight   볼록한 눈과 살펴볼 것에 들르지 않고 장면만 지나갑니다. 한 장면을 찍어 볼 때 씁니다(--from=woods --until=woods --straight)
 ##   --part=again 장면의 곳곳(MOMENTS)에서 멈춤 화면의 "이 맵 처음부터"를 골라, 막 들어섰을 때와 같은지 봅니다. 장면에 새로 꺼내는 것이 생기면 그 순간을 MOMENTS 에, 볼 것을 _state 에 더합니다
@@ -10,10 +10,10 @@ extends "res://tests/town.gd"
 
 ## 처음부터를 고르는 순간 → 그 앞을 모두 본 것으로 치고 시작할 장면. "" 는 맵의 처음부터 걸어갑니다(늘 그러면 너무 깁니다). 언제가 그때인지는 _now 에 적습니다
 const MOMENTS := {"flake": "", "snowing": "", "sweeping": "wind", "flying": "wind", "toss": "wind", "wiping": "wind", "lying": "wind", "round": "wind", "cheering": "wind", "sitting": "wind",
-	"capped": "woods", "braced": "fold", "second": "fold", "toppled": "fold", "pleading": "more2",
+	"capped": "woods", "braced": "fold", "second": "fold", "toppled": "fold", "pleading": "more2", "found": "more3", "laughing": "more3", "third": "more3",
 	"growing": "tree", "thrown": "tree", "burst": "tree", "falling": "tree", "buried": "tree", "sunlit": "tree"}
 
-const END := "more2"      # 지금 만든 데까지의 마지막 장면이나 판
+const END := "tree"      # 지금 만든 데까지의 마지막 장면이나 판
 
 var _part := "whole"
 var _end := "won"
@@ -83,25 +83,26 @@ func bout() -> bool:
 	await frames(90)
 	shoot("round")
 	await frames(60)
-	world.snowfight._finish(_end)
+	var how := "draw" if id == "three" else _end
+	world.snowfight._finish(how)
 	if not await wait_for("판 %s 이 끝난 것으로 적힘" % id, func() -> bool: return town.did(id), 8.0):
 		return false
-	if town.story().bouts[id] != _end:
+	if town.story().bouts[id] != how:
 		return end("FAIL 판의 결과가 %s 로 적힘" % town.story().bouts[id])
 	await frames(2)
 	if not await settled():
 		return false
-	for line: Variant in world._data.town.ends.get(id, {}).get(_end, []):      # 말 사이에 동작만 있는 줄(사전)도 있습니다
+	for line: Variant in world._data.town.ends.get(id, {}).get(how, []):      # 말 사이에 동작만 있는 줄(사전)도 있습니다
 		if line is Array and not _heard.has(line[1]):
-			return end("FAIL %s 뒤의 말이 나오지 않음: %s" % [_end, line[1]])
+			return end("FAIL %s 뒤의 말이 나오지 않음: %s" % [how, line[1]])
 	return true
 
 
 ## 걸을 수 있을 때마다 보는 것. 어긋난 것을 글로 돌려주고, 맞으면 "" 입니다.
 func _amiss() -> String:
 	var stage := town.stage
-	if not stage._balls.is_empty() or not stage._flows.is_empty() or stage._pack.visible or stage._flake.visible or world.coach._asked != "":
-		return "장면의 것이 남아 있음(공 %d, 몸짓 %s, 짐 %s, 눈송이 %s, 안내 '%s')" % [stage._balls.size(), stage._flows.keys(), stage._pack.visible, stage._flake.visible, world.coach._asked]
+	if not stage._balls.is_empty() or not stage._flows.is_empty() or stage._pack.visible or stage._flake.visible or stage._tip.visible or world.coach._asked != "":
+		return "장면의 것이 남아 있음(공 %d, 몸짓 %s, 짐 %s, 눈송이 %s, 화살표 %s, 안내 '%s')" % [stage._balls.size(), stage._flows.keys(), stage._pack.visible, stage._flake.visible, stage._tip.visible, world.coach._asked]
 	for id: String in stage._heaps:
 		var bare: bool = town.did("wind" if id == "bump" else id)
 		for part: Array in [["mound", not bare], ["find", bare]]:
@@ -181,6 +182,9 @@ func _now() -> bool:
 		"second": return world.snowfight.on() and world.snowfight.bout() == "two" and world.snowfight.clock > 1.0
 		"toppled": return town.folk.priest.motion == "flop" and town.did("two")
 		"pleading": return town.folk.priest.motion == "bless"
+		"found": return stage._tip.visible
+		"laughing": return town.folk.reed.motion == "laugh"
+		"third": return world.snowfight.on() and world.snowfight.bout() == "three" and world.snowfight.clock > 1.0
 		"cheering": return town.folk.priest.motion == "cheer"
 		"sitting": return town.folk.elf.motion == "sit"
 		"growing": return stage._last._size >= 2 and stage.mode == "toss"
@@ -226,7 +230,7 @@ func _state() -> Dictionary:
 	return {
 		"hero": world.hero.position.distance_to(Fight._point(world._data.start)) < 30.0, "staged": world.hero.staged, "coat": world.coat.of(world.hero), "folk": folk,
 		"mates": world.party.mates.size(), "playing": town.playing, "on": town.on(), "round": world.snowfight.on(), "heaps": stage._heaps.keys().map(func(id: String) -> Array: return [id, world.props.has(stage._heaps[id].mound), world.props.has(stage._heaps[id].find)]),
-		"pack": stage._pack.visible, "flake": stage._flake.visible, "balls": stage._balls.size(), "flows": stage._flows.keys(), "mode": stage.mode, "asking": stage.asking, "digging": stage._digging, "bout": stage._bout,
+		"pack": stage._pack.visible, "flake": stage._flake.visible, "tip": stage._tip.visible, "balls": stage._balls.size(), "flows": stage._flows.keys(), "mode": stage.mode, "asking": stage.asking, "digging": stage._digging, "bout": stage._bout,
 		"last": _fallen(false), "tree": stage._tree.state, "long": stage._shade.much, "hour": world.daylight.hour, "glitter": world.breeze.glitter, "lean": world.hero.figure.position.x, "shade": world.hero.self_modulate.a,
 		"coach": world.coach._asked, "snow": world.breeze._snow, "tune": Sound.music_id, "done": town.story().get("done", {}).get(world.place, []).duplicate(), "held": world.hero.held, "sheathed": world.hero.sheathed,
 	}

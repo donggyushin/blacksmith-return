@@ -1,5 +1,5 @@
 """눈싸움의 동작을 묶습니다: 눈을 퍼서 뭉치기(pack), 던지기(throw), 머리만 한 눈뭉치를 두 손으로 내던지기(heave). 주인공, 리드, 에일라의 여덟 방향.
-네 사람이 큰 눈뭉치에 맞아 벌러덩 넘어지기(flop), 토비의 heave(서쪽과 그것을 뒤집은 동쪽), 장면에서만 쓰는 한 방향짜리 몸짓 셋(시치미를 떼는 리드 whistle, 얼굴의 눈을 닦는 토비 snowface, 뺨의 눈을 만져 보는 에일라 cheek)도 여기서 묶습니다.
+네 사람이 큰 눈뭉치에 맞아 벌러덩 넘어지기(flop), 토비의 heave(서쪽과 그것을 뒤집은 동쪽), 장면에서만 쓰는 한 방향짜리 몸짓 넷(시치미를 떼는 리드 whistle, 웃음을 터뜨리는 리드 laugh, 얼굴의 눈을 닦는 토비 snowface, 뺨의 눈을 만져 보는 에일라 cheek)도 여기서 묶습니다.
 
     uv run --no-project --with pillow --with numpy --with scipy python -I tools/art/snow_sheets.py [인물/동작]... [--look <그림>]      날아가는 눈뭉치만은 props/snowball_huge 처럼 적습니다
 
@@ -13,6 +13,7 @@
     heave  0~1 배에 안고 듦, 2~4 머리 위(3~4 는 기다리는 동안 되풀이), 5 손을 떠남(이 장이 시작되는 순간), 6~7 비틀거리다 섬
     flop   0~2 뒤로 넘어감, 3~5 등이 땅에 닿고 다리가 들렸다 내려옴, 6~7 큰대자로 누움(토비는 5~7 이 짐 위에서 버둥거리는 되풀이). 보는 쪽은 눈뭉치가 날아온 쪽이고 그 반대쪽으로 넘어집니다
     whistle 0~1 손을 뒤로 모음, 2~7 하늘을 보며 발끝을 까딱임(되풀이)
+    laugh  0~1 고개를 젖혀 터뜨림, 2~7 배를 잡고 들썩임(되풀이)
     snowface 열세 장. 0~1 얼굴이 눈에 파묻혀 굳음, 2~8 소매로 훔쳐 냄(떨어지는 눈은 게임이 그림), 9~12 팔을 내리고 눈을 감은 채 섬
     cheek  열세 장. 앉은 채로 0~4 눈이 묻은 뺨에 손을 가져감, 5~9 손을 댄 채 웃음, 10~12 손을 내림
     hoist  마지막 한 판에서 자꾸 커지는 눈뭉치(모루는 동쪽, 에일라는 서쪽만). heave 의 몸에 눈뭉치만 더 크게 그린 것이고, 장마다의 지름은 HOIST 에 있습니다
@@ -66,7 +67,7 @@ HIDDEN = {
 }      # 몸에 거의 가려 찾을 수 없는 눈뭉치의 자리(가로, 세로, 반지름)
 NAMES = {"hero": "hero_bare", "reed": "reed", "elf": "elf"}
 FALLEN = {"hero": {"E": "E", "W": "W"}, "reed": {"E": "E"}, "elf": {"E": "E"}, "priest": {"E": "E"}}      # 뽑은 쪽. 주인공은 장갑이 오른손에만 있어 두 쪽을 따로 뽑았고, 나머지는 동쪽을 뒤집습니다
-ONCE = {"reed/whistle": ("SE", range(1, 9)), "priest/snowface": ("S", range(13)), "elf/cheek": ("S", range(13))}      # 한 방향만 뽑은 것: 방향과 쓸 장. 시치미 떼는 휘파람, 얼굴에 붙은 눈을 닦기, 앉아서 뺨의 눈을 만져 보기
+ONCE = {"reed/whistle": ("SE", range(1, 9)), "reed/laugh": ("SW", range(1, 9)), "priest/snowface": ("S", range(13)), "elf/cheek": ("S", range(13))}      # 한 방향만 뽑은 것: 방향과 쓸 장. 시치미 떼는 휘파람, 터뜨리는 웃음, 얼굴에 붙은 눈을 닦기, 앉아서 뺨의 눈을 만져 보기
 AMBLE = {"hero_bare/amble": [*range(11, 18), *range(7, 11)], "reed/amble": [16, 17, 18, *range(3, 16)]}      # 서쪽으로 느긋하게 걷기(숲길). 두 걸음이 한 바퀴이고, 선 모습에서 이어지게 두 발이 모인 장부터입니다. 여덟 줄 가운데 서쪽 줄만 채웁니다
 BALLS = [("snowball", [WIDE["throw"]], 28), ("snowball_big", [WIDE["heave"]], 80), ("snowball_huge", sorted({wide for _, wide in HOIST[1:]}), 144)]      # 날아가며 구르는 여덟 장 [이름, 줄마다의 지름, 칸]
 SIDE = {"S": "E", "SE": "E", "E": "E", "NE": "E", "N": "W", "NW": "W", "W": "W", "SW": "W"}

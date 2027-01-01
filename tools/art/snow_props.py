@@ -2,7 +2,7 @@
 
     uv run --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python tools/art/snow_props.py <재료 폴더(round-2026-12-29-north/snow/kit)> game/assets/props
 
-눈 위에 남는 자국의 그림(assets/map/tracks.png. scripts/world/tracks.gd)도 여기서 그립니다(tracks).
+눈 위에 남는 자국의 그림(assets/map/tracks.png. scripts/world/tracks.gd)과, 높은 눈더미에서 드러난 화살표의 끝(snow_drift_tip.png)도 여기서 그립니다(tracks, tip).
 
 놓는 자리는 first_snow.py 의 LANDMARKS 와 GROWTH 입니다. 아직 그려지지 않은 물건은 적어 둔 크기의 네모로 놓입니다.
 게임의 이름은 재료의 이름 앞에 snow_ 를 붙인 것입니다(KIT 은 그렇지 않은 것). 여러 모습이 있는 것(눈더미, 눈을 쏟은 나무)은 크기와 발의 자리가 같아야 게임에서 그 자리에 갈아 끼울 수 있습니다.
@@ -127,6 +127,45 @@ def tracks():
     return Image.fromarray(page)
 
 
+def tip(to):
+    """높은 눈더미(snow_drift)에서 눈이 한 움큼 떨어져 나가, 파묻혀 있던 이정표의 화살표 끝이 드러난 자리. 눈더미와 같은 크기의 투명한 그림이라 그대로 겹칩니다(first_snow.gd 의 _find)."""
+    drift, post = (np.array(Image.open(to / f"{name}.png").convert("RGBA")).astype(np.float32) for name in ("snow_drift", "signpost_stone"))
+    h, w = drift.shape[:2]
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    dice = np.random.default_rng(11)
+
+    def noise(wide):
+        one = cv2.GaussianBlur(dice.standard_normal((h, w)).astype(np.float32), (0, 0), wide)
+        return one / np.abs(one).max()
+
+    def dye(where, tint, much):
+        out[where, :3] = out[where, :3] * (1 - much) + np.array(tint, np.float32) * much
+
+    dx, dy = (a - b for a, b in zip(NEW["snow_drift"]["foot"], NEW["signpost_stone"]["foot"]))      # 이정표는 눈더미와 같은 자리에 서 있습니다(avalanche.gd 의 POST)
+    stone = np.zeros((h, w, 4), np.float32)
+    stone[dy:dy + post.shape[0], dx:dx + post.shape[1]] = post[:h - dy, :w - dx]
+    u, v = (x - 181) / 27, (y - 173) / 23              # 파인 자리. 화살표의 뾰족한 끝이 오른쪽에 있고, 왼쪽은 눈에 묻혀 들어갑니다
+    into = (1 - (np.abs(u) ** 2.3 + np.abs(v) ** 2.3) ** (1 / 2.3)) * 24 + 5 * noise(3.4) + 2.2 * noise(1.4)      # 가장자리에서 안으로 들어온 만큼(px)
+    heap = 159 + (y - 150) * 0.24 + 7 * noise(2.4)      # 왼쪽에서 돌을 덮고 있는 눈의 끝. 아래쪽이 더 두껍습니다
+    hole = (into > 0) & (drift[..., 3] > 0) & (x > heap - 2)
+    deep = np.clip(into / 7, 0, 1) * np.clip((193 - y) / 22, 0, 1)      # 위쪽이 깊고, 아래로 갈수록 떨어져 쌓인 눈
+    tone = np.clip(np.floor(deep * 5 + 0.35 * noise(1.2)) / 5, 0, 1)[..., None]
+    out = np.zeros((h, w, 4), np.float32)
+    out[hole] = np.concatenate([(drift[..., :3] + np.array([196, 196, 240], np.float32)) / 2 * (1 - tone) + np.array([98, 104, 176], np.float32) * tone, np.full((h, w, 1), 255, np.float32)], 2)[hole]
+    on = hole & (stone[..., 3] > 127) & (x >= heap)
+    out[on, :3] = stone[on, :3] * 0.94
+    dye(hole & ~on & (np.roll(on, (3, 1), (0, 1)) | np.roll(on, (2, 1), (0, 1)) | np.roll(on, 1, 0)), (74, 80, 150), 0.65)      # 돌 밑의 그늘
+    buried = (stone[..., 3] > 127) & (into > 0) & ~on
+    out[buried] = drift[buried]
+    dye(on & np.roll(buried, (1, 2), (0, 1)), (70, 76, 140), 0.5)
+    dye(buried & np.roll(on, -1, 1), (244, 242, 255), 0.8)
+    dye(hole & (into < 2.4) & (v < -0.15) & ~on & ~buried, (82, 88, 162), 1)      # 위쪽 눈의 처마와, 그 위의 밝은 모서리
+    brow = (into > -2) & (into <= 0) & (v < -0.35) & (x > heap)
+    out[brow] = drift[brow]
+    dye(brow, (252, 248, 255), 0.55)
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
+
+
 def main():
     kit, to = [Path(one) for one in sys.argv[1].split(":")], Path(sys.argv[2])
     table = json.loads((to / "props.json").read_text())
@@ -139,6 +178,7 @@ def main():
             table[name]["house"] = True                # 그늘은 땅의 그림에 길게 구워 두었으므로(first_snow.py 의 shadows) 둥근 그림자를 깔지 않습니다
         image.save(to / f"{name}.png", optimize=True)
     (to / "props.json").write_text(json.dumps(table))
+    tip(to).save(to / "snow_drift_tip.png", optimize=True)
     tracks().save(to.parent / "map/tracks.png", optimize=True)
     print("넣음", len(NEW), "아직 네모인 것", [name for name in NEW if find(source(name)) is None])
 

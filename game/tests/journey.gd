@@ -3,7 +3,7 @@ extends "res://tests/ferry.gd"
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --journey [--shots=폴더]
 ## 시작 화면의 "이어하기" → cave_back(더미를 태움) → mountain_back(지도를 펴고 길을 고름) → frontier(싸우며 걸음) → ferry(한 번 밀리고, 두 번 건넌 뒤 막힘)
 ## → frontier_back(슬라임을 잡음) → ferry(끝까지 건너고, 오크들을 보내고, 하룻밤 자고, 아침에 동쪽 끝까지) → 첫 마을의 일곱 맵(할 이야기를 모두 하고, 숯가마에서 싸움)
-## → flower_pass, red_forest(넷이 함께 싸우며 걷고, 하룻밤씩 야영함) → frost_field(다리의 얼음을 녹이고, 해가 뜰 때까지 예배당의 불을 지킴) → first_snow(첫 눈싸움을 하고 북쪽 끝까지. 눈싸움의 판은 이긴 것으로 넘김). 방향키와 Q, W, E, A, M, H, I, 1, Space 만 누릅니다.
+## → flower_pass, red_forest(넷이 함께 싸우며 걷고, 하룻밤씩 야영함) → frost_field(다리의 얼음을 녹이고, 해가 뜰 때까지 예배당의 불을 지킴) → first_snow(눈싸움 세 판을 하고, 드러난 이정표를 지나 북쪽 끝까지. 눈싸움의 판은 바로 끝난 것으로 넘김). 방향키와 Q, W, E, A, M, H, I, 1, Space 만 누릅니다.
 ## 맵마다 따로 하는 시험은 보지 못하는, 맵을 넘어갈 때의 일을 봅니다(_arrive): 짐·무기·체력·본 안내가 그대로인지, 바로 저장됐는지, 로딩 화면에 그 맵의 그림이 나오는지,
 ## 카메라가 주인공에게 있고 튀지 않는지, 그 맵의 곡이 흐르는지, 동행이 곁의 걸을 수 있는 자리에 서 있는지.
 ## 맵마다 한 번씩 도중에 껐다 켜, 시작 화면의 "이어하기"로 이어 갑니다. 끝까지 가면 JOURNEY OK, 어긋나면 JOURNEY FAIL.

@@ -346,7 +346,7 @@ def sow(image, garden):
 
 
 ROUTE = [[SPOTS[name][0], SPOTS[name][1]] for name in ("start", "mouth", "slope_a", "slope_b", "slope_c", "one_w", "one_e", "one_n", "wood_a", "wood_b", "wood_c", "two_e", "two_n")] + [[x, y] for x, y, _ in CLIMB[::2]] + [[SPOTS[name][0], SPOTS[name][1]] for name in ("gate", "three_w", "edge_a", "edge_b", "camp", "west", "notch", "exit")]
-EXITS = [{"at": [660, 380], "near": 90, "to": "", "after": "more2", "unmade": "(다섯째 날의 길은 아직 만드는 중입니다)"}]      # after: 마지막으로 만든 장면. 이야기를 지나쳐 나갈 수 없습니다
+EXITS = [{"at": [660, 380], "near": 90, "to": "", "after": "tree", "unmade": "(다섯째 날의 길은 아직 만드는 중입니다)"}]      # after: 마지막으로 만든 장면. 이야기를 지나쳐 나갈 수 없습니다
 CAMPS = [[1000, 5420], [2560, 4800], [3900, 4700], [4760, 3060], [2980, 3200], [3960, 1960], [2280, 1080]]
 VISTA = {"views": [{"in": [[0, 0, W, 1700]], "low": 1520, "north": {"set": "snow", "at": [5480, 1040], "look": [1050, 430]}}]}
 # 하루의 때(world/daylight.gd): 눈 내리는 흰 아침 → 첫 눈밭에 드는 햇살 → 눈 쌓인 숲의 푸른 그늘 → 벼랑 위의 늦은 오후. 그 뒤는 이야기가 넘깁니다

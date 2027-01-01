@@ -4,7 +4,7 @@ extends Stage
 ## 대사와 사람의 자리와 차례는 tools/art/first_snow_story.py 의 표에 있고, 여기에는 표로 적을 수 없는 것만 둡니다.
 ## 장면의 눈뭉치도 판의 것과 같은 그림, 같은 빠르기로 날고, 맞은 눈은 그대로 몸에 쌓입니다(snowball.gd, snowcoat.gd). 넘어지는 몸짓의 때도 판과 같습니다(actors/snow_kid.gd).
 
-const BOUTS := {"one": "wind", "two": "fold"}      # 눈싸움 판 → 그 바로 앞의 장면. 그 장면이 끝나면 저마다 선 자리에서 바로 시작합니다
+const BOUTS := {"one": "wind", "two": "fold", "three": "more3"}      # 눈싸움 판 → 그 바로 앞의 장면. 그 장면이 끝나면 저마다 선 자리에서 바로 시작합니다
 const NOSE := Vector2(28, -126)        # 오른쪽 아래를 보고 선 토비의 콧등(발에서)
 const TOBY := Vector2(-28, -124)       # 왼쪽을 보고 선 토비의 얼굴
 const REED := Vector2(-14, -130)       # 왼쪽을 보고 선 리드의 얼굴
@@ -19,10 +19,13 @@ const WIPE := [[1, 0.20], [2, 0.17], [3, 0.17], [4, 0.17], [5, 0.17], [6, 0.17],
 const GATHER := 2.2                    # 판이 끝나고 저마다 모여 서기까지
 const CAP := 1.9                       # 가지에서 쏟아진 눈을 뒤집어쓴 리드의 머리와 어깨에 쌓인 눈(하늘의 눈이 가장 많이 쌓인 것의 몇 배). 걷는 동안 조금씩 떨어집니다
 const WALL := [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]      # 두 팔을 벌리고 버티는 장(shield)
+const TIP := preload("res://assets/props/snow_drift_tip.png")      # 높은 눈더미에서 눈이 떨어져 나가 드러난 화살표의 끝. 눈더미와 같은 크기라 그대로 겹칩니다
+const DRIFTWARD := Vector2(-0.7, -0.7)  # 그 앞에 앉은 에일라가 보는 쪽
+const TIP_AT := Vector2(62, -78)       # 그 끝의 자리(눈더미의 발에서)
 ## 여기서 직접 시키는 몸짓. 틀이 쓰기 조금 전에 뒤에서 읽어 둡니다(rehearsal.gd). 나머지는 표에서 저절로 찾습니다.
 const SHEETS := {"hurray": ["hero_bare/stretch"], "sweep": ["hero_bare/pack"], "pelt": ["hero_bare/hurt"], "whistle": ["reed/whistle"],
 	"throw": ["hero_bare/throw", "hero_bare/heave", "reed/dodge_sheathed", "priest/snowface"], "behind": ["priest/heave"], "lesson": ["reed/flop"], "copy": ["elf/pack"], "loose": ["elf/throw"],
-	"cheer": ["priest/cheer"], "cheek": ["elf/cheek"], "flat reed": ["reed/flop"], "flat priest": ["priest/flop"], "ball reed": ["reed/pack"], "wall": ["priest/shield"], "dump": ["hero_bare/amble", "reed/amble"], "last": ["hero_bare/hoist", "elf/hoist", "hero_bare/heave", "elf/heave", "hero_bare/pack", "elf/pack", "elf/flop"]}
+	"cheer": ["priest/cheer"], "cheek": ["elf/cheek"], "flat reed": ["reed/flop"], "flat priest": ["priest/flop"], "ball reed": ["reed/pack"], "wall": ["priest/shield"], "dump": ["hero_bare/amble", "reed/amble"], "scoop": ["elf/pack"], "last": ["hero_bare/hoist", "elf/hoist", "hero_bare/heave", "elf/heave", "hero_bare/pack", "elf/pack", "elf/flop"]}
 
 ## 손으로 하는 놀이가 나오는 동안 그 이름: "toss" 눈뭉치 던지기. 아니면 "" 입니다.
 var mode := ""
@@ -41,6 +44,7 @@ var _flash := {}                       # 맞아서 하얗게 번쩍이는 사람
 var _bout := ""                        # 지금 부른 눈싸움 판
 var _last := LastThrow.new()           # 마지막 한 판의 끝과 무너지는 나무의 눈
 var _shade := LongShade.new()          # 해가 기운 뒤(slant)에만 눕는 긴 그림자
+var _tip := Sprite2D.new()             # 마지막 판의 높은 눈더미에 잠깐 드러나는 화살표의 끝
 
 
 ## 콧등에 내려앉는 눈송이 하나. 여섯 갈래의 결정을 2px 칸으로 그립니다.
@@ -103,6 +107,11 @@ func setup() -> void:
 	_tree.setup(world.snowfight, world.props[world.props.find_custom(func(prop: Prop) -> bool: return prop.kind.begins_with("snow_pine") and prop.position.distance_to(tree) < 2.0)])
 	_last.setup(self)
 	_shade.setup(world)
+	var drift: SnowBank = world.snowfight.all_banks().filter(func(bank: SnowBank) -> bool: return bank.hard())[0]
+	_tip.texture = TIP
+	_tip.centered = false
+	_tip.offset = -SnowBank.KINDS[drift.kind][0]
+	drift.add_child(_tip)
 
 
 ## 맵에 없던 물건을 감춰 둔 채로 만듭니다.
@@ -132,6 +141,7 @@ func enter() -> void:
 		_uncover(id, town.did("wind" if id == "bump" else id))
 	world.coat.clear()
 	_shade.much = 0.0
+	_tip.visible = false
 	if town.did("woods"):
 		_tree.spend()
 	else:
@@ -219,6 +229,14 @@ func act(what: String, run: int) -> bool:
 			Sound.play("snow_pack", -7.0)
 		"wall":
 			_flow("priest", "shield", [0, 1], 0.07, Callable(), WALL, 0.11)
+		"scoop":     # 혼자 눈더미 앞에 앉아 눈을 뜹니다. 카메라가 오기 전이라 소리부터 들립니다
+			town.folk.elf.facing = DRIFTWARD
+			_flow("elf", "pack", [0, 1], 0.16, Callable(), [2, 1], 0.34)
+			Sound.play("snow_pack", -9.0, 0.05)
+		"find":
+			return await _find(run)
+		"hold":      # 뭉쳐 둔 눈뭉치를 도로 쥡니다
+			_flow(what.get_slice(" ", 1), "pack", [4], 0.1, Callable(), [4, 5, 6, 7], 0.12)
 		"last":
 			return await _last.act(what.trim_prefix("last "), run)
 	return true
@@ -521,6 +539,35 @@ func _dump(run: int) -> bool:
 	world.coat.dust("reed", CAP)
 	world.shake(4.0)
 	return await town.wait(1.5, run, true)
+
+
+## 뜬 자리의 눈이 주르르 떨어지고, 돌로 깎은 화살표의 끝이 드러납니다. 에일라의 손이 멈춥니다. 먼 데를 보고 있는 셋의 등을 한 번 보고는, 쥐고 있던 눈으로 그 자리를 도로 덮고 꼭꼭 다독입니다.
+## 아무 말도 표시도 하지 않습니다. 알아본 사람만 압니다.
+func _find(run: int) -> bool:
+	var elf: Traveler = town.folk.elf
+	var at: Vector2 = _tip.get_parent().position + TIP_AT
+	_flow("elf", "pack", [3], 0.1)
+	_tip.visible = true
+	world.splash(at, Vector2(0.4, 1), 18, 0.5, SnowArt.BURST)
+	Sound.play("snow_hit_small", -13.0, 0.0)
+	if not await town.wait(1.7, run, true):
+		return false
+	town.act_out("elf", "")
+	elf.facing = Vector2(0.7, -1).normalized()
+	if not await town.wait(1.1, run, true):
+		return false
+	elf.facing = DRIFTWARD
+	_flow("elf", "pack", [3, 4, 5, 4, 5, 4], 0.15, Callable(), [4, 5, 6, 7], 0.12)
+	for i in 2:
+		if not await town.wait(0.3, run, true):
+			return false
+		_tip.visible = false
+		world.splash(at, Vector2.DOWN, 6, 0.3, SnowArt.BURST)
+		Sound.play("snow_step_%d" % (i + 3), -9.0, 0.05)
+	if not await town.wait(0.7, run, true):
+		return false
+	Sound.play("snow_pack", -7.0)
+	return await town.wait(1.0, run, true)
 
 
 # --- 볼록한 눈 ---

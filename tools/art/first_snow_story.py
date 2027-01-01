@@ -214,6 +214,36 @@ MORE2 = [
     {"face": {who: [1, -0.5] for who in AHEAD}, "wait": 0.7, "firm": True},
 ]
 
+# --- 8. 한 판만 더 (에일라) ------------------------------------------------------------
+LEDGE = {"priest": [5238, 1212, 0, -1], "elf": [5330, 1226, 0, -1], "hero": [5424, 1202, 0, -1], "reed": [5516, 1216, 0, -1]}      # 벼랑 끝에 나란히. 에일라가 떠나면 셋 사이에 빈자리가 남습니다
+FAR = [5400, 930, 0.86]                                # 넷의 등과 그 너머의 초록 평야, 수도
+DRIFT = [5160, 1582, -0.7, -0.7]                       # 높은 눈더미(first_snow.py 의 셋째 판)의 오른쪽 앞. 파묻힌 화살표의 끝이 손 닿는 데에 있습니다
+STILL = [5310, 1290, 1.0]                             # 에일라의 손과 셋의 등이 한 화면에 들어옵니다
+LEFT, RIGHT, AGAIN = duel(5300, 1640)                  # 둘째 판 앞과 같은 구도
+MORE3 = [
+    {"go": {who: [*spot, 300] for who, spot in LEDGE.items()}, "stride": 1.0, "view": [4560, 1300, 0.78, 2.4], "soften": -10, "wait": 1.8, "firm": True},      # 숲을 나섭니다
+    {"view": [4650, 880, 0.78, 2.0], "wait": 2.4, "firm": True},      # 산더미 같은 눈을 인 나무를 올려다봅니다
+    {"view": [*FAR, 3.4], "soften": -16, "wait": 3.8, "firm": True},      # 그 너머로 초록 평야와 수도
+    ["priest", "……수도입니다.", {"face": {who: [0, -1] for who in LEDGE}}, [0, -1]],
+    ["hero", "생각보다, 가깝네요.", {"face": {"priest": [0, -1]}}, [0, -1]],
+    {"soften": -30, "loop": {"wind": ["wind_hush", -9.0]}, "wait": 1.6, "firm": True},      # 아무도 대답하지 않습니다
+    {"face": {"elf": [1, 0]}, "wait": 1.2, "firm": True},      # 에일라가 모루를 봅니다
+    {"go": {"elf": [*DRIFT, 170]}, "view": [5430, 810, 0.86, 3.6], "wait": 2.6, "firm": True},      # 셋은 먼 데만 봅니다. 에일라가 화면 밖으로 걸어 나갑니다
+    {"do": "scoop", "wait": 0.9, "firm": True},        # 눈을 뜨는 소리부터 들립니다
+    {"view": [*STILL, 1.8], "wait": 2.0, "firm": True},
+    {"do": "find"},                                    # 이정표를 먼저 찾고도, 말하지 않습니다
+    ["elf", "한 판만 더 해요.", {"face": {who: [0, -1] for who in ("hero", "priest", "reed")}, "words": {"더": {"face": {who: "elf" for who in ("hero", "priest", "reed")}}}}, "hero"],
+    ["hero", "네?", "", "elf"],
+    {"go": {"elf": [*RIGHT, 210], "hero": LEFT, "reed": [5476, 1598, -1, 0.1, 250], "priest": [5158, 1604, 1, 0.2, 230]}, "stride": 0.85, "view": [*AGAIN, 1.8], "wait": 1.25, "firm": True},
+    {"do": "hold elf", "wait": 0.75, "firm": True},
+    ["elf", "이번 판 이긴 편이, 다 이긴 거예요.", "", [-1, 0.6]],
+    ["hero", "그런 게 어딨어요!", {"do": "startle hero"}, "elf"],
+    ["elf", "여기 있죠.", "", [-1, 0.6]],
+    {"face": {"reed": [-1, 0.5]}, "wait": 0.5, "firm": True},
+    {"motion": {"reed": "laugh"}, "view": [5450, 1540, 1.35, 0.8], "music": ["village_fete", -12.0, 0.0, 0.3], "soften": [0, True], "loop": {"wind": ""}, "wait": 2.3, "firm": True},      # 리드가 웃음을 터뜨립니다
+    {"go": {"hero": [4700, 1700, 1, 0], "priest": [4680, 1850, 1, -0.1, 340]}, "stride": 1.0, "view": [5000, 1600, 0.84, 1.5], "wait": 1.9, "firm": True},
+]
+
 
 def _person(name):
     """한 사람의 하루: 장면이 아니면 줄곧 함께 걷습니다."""
@@ -224,7 +254,7 @@ TOWN = {
     "chapter": NAME, "stage": NAME, "bare": True,
     "mounds": MOUNDS, "bump": BUMP, "tree": TREE, "meet": MEET, "ends": ENDS,
     "folk": [_person("reed"), _person("elf"), _person("priest")],
-    "states": [{"after": "wind", "until": "more1", "music": ["village_fete", -12.0, 0.0]}, {"after": "fold", "until": "more2", "music": ["village_fete", -12.0, 0.0]}, *STATES],      # 눈싸움의 곡은 판의 앞에서 시작해, 판이 끝나고 다시 걸을 때까지 흐릅니다
+    "states": [{"after": "wind", "until": "more1", "music": ["village_fete", -12.0, 0.0]}, {"after": "fold", "until": "more2", "music": ["village_fete", -12.0, 0.0]}, {"after": "more3", "until": "tree", "music": ["village_fete", -12.0, 0.0]}, *STATES],      # 눈싸움의 곡은 판의 앞에서 시작해, 판이 끝나고 다시 걸을 때까지 흐릅니다
     "looks": [{"id": name, "at": row["at"], "do": "눈 파 보기", "up": 74, "reach": 104, "glint": True, "after": "signpost", "until": name, "talk": row["say"]} for name, row in MOUNDS.items()],
     "scenes": [
         {"id": "first", "in": [1240, 4700, 2200, 5480], "start": [1040, 5400], "talk": FIRST},
@@ -234,6 +264,7 @@ TOWN = {
         {"id": "woods", "in": [3880, 2700, 4560, 3260], "after": "more1", "start": [4690, 3020], "talk": WOODS},
         {"id": "fold", "in": [2300, 2360, 3580, 3720], "after": "woods", "start": [3700, 3050], "talk": FOLD},      # 동쪽 벽에 붙어 곧장 비탈을 오르는 사람도 걸리게 넓습니다
         {"id": "more2", "open": True, "after": ["fold", "two"], "start": MEET["two"]["hero"][:2], "talk": MORE2},
+        {"id": "more3", "in": [3600, 1100, 4700, 2420], "after": "more2", "start": [3500, 2320], "sides": {"priest": "left"}, "talk": MORE3},      # 비탈을 다 올라 빈터로 들어서자마자 시작합니다. 둘레로 돌아 북쪽 길로 가지 못하게 빈터의 서쪽 절반을 모두 덮습니다
         LAST,
     ],
 }
