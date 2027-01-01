@@ -321,7 +321,7 @@ TOWN = {
         {"id": "more3", "in": [3600, 1100, 4700, 2420], "after": "more2", "start": [3500, 2320], "sides": {"priest": "left"}, "talk": MORE3},      # 비탈을 다 올라 빈터로 들어서자마자 시작합니다. 둘레로 돌아 북쪽 길로 가지 못하게 빈터의 서쪽 절반을 모두 덮습니다
         LAST, *part.FAREWELL, *camp.EVENING, *part.BEACON, *camp.NIGHT,
     ],
-    "bounds": part.BOUNDS + camp.BOUNDS,
+    "bounds": [{"in": [0, 0, 7000, 5540], "say": [["priest", "그쪽은…… 갑옷들이 있는 데입니다."]]}, *part.BOUNDS, *camp.BOUNDS],      # 처음 것은 들어온 쪽(남쪽 끝). 지은 말(초안)
     "nudges": NUDGES + part.NUDGES + camp.NUDGES,
 }
 if camp.CAMP:

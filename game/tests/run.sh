@@ -30,7 +30,7 @@ hems() {
 }
 godot --headless --path game --import >/dev/null 2>&1
 pids=()
-hems mountain frontier ferry village kiln flower_pass red_forest frost_field & pids+=($!)      # 첫눈 언덕은 아직 심지 않았습니다. 심고 나면 이름을 모두 지웁니다(적지 않으면 모든 땅을 봄)
+hems & pids+=($!)      # 땅을 새로 만들면 저절로 함께 봅니다
 one "첫 마을의 첫날부터 북쪽 길에 들어서기까지 한 판으로" "JOURNEY OK" 200000 -- --journey --part=village --to=flower_pass --covers & pids+=($!)
 one "북쪽 길의 첫날을 한 판으로" "JOURNEY OK" 120000 -- --journey --part=flower_pass --to=red_forest --covers & pids+=($!)
 one "북쪽 길의 둘째 날을 한 판으로" "JOURNEY OK" 150000 -- --journey --part=red_forest --to=frost_field --covers & pids+=($!)
@@ -84,7 +84,7 @@ one "첫눈 언덕: 두 판 모두 비긴 뒤" "FIRST_SNOW OK" 30000 -- --map=fi
 one "첫눈 언덕: 마지막 판이 눈밭 어디에서 끝나든 마주 서고, 갈 곳을 몰라 서 있으면 귀띔이 나오며, 그 말만 믿고 걸어도 다음 장면에 닿는다" "FIRST_SNOW OK" 90000 -- --map=first_snow --both --first_snow --part=corners,stuck & pids+=($!)
 one "첫눈 언덕: 장면과 판의 곳곳에서 이 맵 처음부터" "FIRST_SNOW OK" 60000 -- --map=first_snow --both --first_snow --part=again & pids+=($!)
 one "첫눈 언덕: 토비가 적는 전적이 플레이어가 한 대로다" "FIRST_SNOW OK" 15000 -- --map=first_snow --both --first_snow --part=record & pids+=($!)
-one "첫눈 언덕에 장면을 지나쳐 갈 길과 갇히는 구석이 없고, 문 옆으로 지나치지 않고, 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=first_snow --both --kiln --part=skip,gates,edge,nook,follow --tries=100 & pids+=($!)
+one "첫눈 언덕에 장면을 지나쳐 갈 길과 갇히는 구석이 없고, 문 옆으로 지나치지 않고, 나가지지 않는 끝에서 말하며 막고, 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=first_snow --both --kiln --part=skip,gates,ends,edge,nook,follow --tries=100 & pids+=($!)
 one "거울 못과 떨어지는 잎" "MIRROR OK" 6000 -- --map=red_forest --mirror & pids+=($!)
 one "몸에 쌓이는 눈" "COAT OK" 12000 -- --map=red_forest --coat --both & pids+=($!)
 one "들꽃 고개의 두 싸움과 장면 넷" "UNSHEATHE OK" 40000 -- --map=flower_pass --unsheathe --part=whole & pids+=($!)

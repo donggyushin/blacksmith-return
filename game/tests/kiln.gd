@@ -1115,17 +1115,22 @@ func _part_ends() -> void:
 	world.remarks.reset()
 	await _until(func() -> bool: return not world.passage.dark() and world.town.quiet(), 20.0)      # 맵이 열리며 하던 말이 끝난 뒤부터 봅니다
 	var start := Fight._point(world._data.start)
+	var told := func(ids: Variant) -> void: world.town.story().get_or_add("done", {}).get_or_add(world.place, []).append_array([ids] if ids is String else ids)      # 이 장면들을 본 것으로 합니다
 	var seen := 0
 	for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		for mouth: Vector2 in _mouths(way):
 			if world._data.get("exits", []).any(func(door: Dictionary) -> bool: return mouth.distance_to(Fight._point(door.at)) < float(door.near) + 400.0):
 				continue
 			var from := start if start.distance_to(mouth) < 600.0 else world.settle(mouth - way * 420.0)
+			for rule: Dictionary in town.get("bounds", []):      # 막는 말이 이야기가 나아간 뒤에야 시작되는 끝이면, 거기까지 본 것으로 하고 막는 자리의 바로 앞에서 걷습니다(첫눈 언덕의 동쪽 길은 에일라와 헤어진 뒤). 그 앞에는 걸어 닿지 못하는 것은 tools/art/hems.py 가 봅니다
+				if rule.has("edge") and rule.has("after") and not world.town.holds(rule) and Fight._point(rule.edge).distance_to(mouth) < float(rule.edge[2]) + 500.0:
+					told.call(rule.after)
+					from = world.settle(Fight._point(rule.edge) - way * (float(rule.edge[2]) + 80.0))
 			while true:      # 이야기가 나아간 뒤에야 갈 수 있는 데면, 막던 줄이 풀리는 대목까지 본 것으로 하고 봅니다(서리 싸움터의 서쪽 들판은 예배당의 마당에 닿은 뒤)
 				var early: Array = town.get("bounds", []).filter(func(rule: Dictionary) -> bool: return rule.has("in") and rule.has("until") and world.town.holds(rule) and not _box(rule["in"]).has_point(from))
 				if early.is_empty():
 					break
-				world.town.story().get_or_add("done", {}).get_or_add(world.place, []).append_array([early[0].until] if early[0].until is String else early[0].until)
+				told.call(early[0].until)
 			world.hero.position = from
 			for one: Companion in _walkers():
 				one.place(world.settle(from - way * 90.0), way)

@@ -22,6 +22,7 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			_shots = arg.trim_prefix("--shots=")
+			DirAccess.make_dir_recursive_absolute(_shots)
 		elif arg.begins_with("--hour="):
 			_hour = arg.trim_prefix("--hour=")
 		elif arg.begins_with("--at="):
