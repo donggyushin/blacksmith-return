@@ -1,9 +1,10 @@
 class_name Snowfight
 extends Node
 ## 넷째 날의 눈싸움 한 판: 모루와 토비가 한편, 리드와 에일라가 한편입니다. 맞을수록 눈이 쌓이다가 눈사람이 되고, 한 편의 둘이 함께 눈사람이면 그 편이 집니다.
-## 사람마다의 몸짓과 머리는 actors/snow_kid.gd(공통), snow_hero.gd(모루), snow_mind.gd(나머지 셋), 눈뭉치는 snowball.gd, 둔덕은 snow_bank.gd 이고 값은 rules.gd 의 SNOW, SNOW_FOLK 입니다.
+## 사람마다의 몸짓과 머리는 actors/snow_kid.gd(공통), snow_hero.gd(모루), snow_mind.gd(나머지 셋), 눈뭉치는 snowball.gd, 둔덕은 snow_bank.gd, 눈을 인 나무는 snow_tree.gd 이고 값은 rules.gd 의 SNOW, SNOW_FOLK, SNOW_BOUTS 입니다.
 ##
-## 맵 json: "snowfight": [{"id": "one", "field": [x, y, 너비, 높이], "ours": [[모루], [토비]], "theirs": [[리드], [에일라]], "banks": [[x, y, 그림], ...]}, ...]
+## 맵 json: "snowfight": [{"id": "one", "field": [x, y, 너비, 높이], "ours": [[모루], [토비]], "theirs": [[리드], [에일라]], "banks": [[x, y, 그림], ...], "trees": [[x, y, 그림], ...]}, ...]
+## trees 는 맵의 props 에도 있는 나무이고, 판 안에 선 돌담(STONES)은 저절로 찾습니다.
 ## 장면에서 쓰기: var end: String = await world.snowfight.play("one")      → "won", "lost", "draw"
 ## 해 보기: godot --path game -- --map=<맵> --both --snow=one      끝나면 Q 로 한 판 더 합니다.
 
@@ -14,14 +15,18 @@ const SLOW := [0.28, 0.9]      # 끝나는 순간의 빠르기와, 그렇게 흐
 const SHOW := 2.2         # 끝난 모습을 보이는 시간
 const FLOAT := 0.34       # 카메라가 판의 한가운데에서 모루 쪽으로 따라가는 몫과
 const ROOM := Vector2(70, 60)      # 판이 화면에 다 들어올 때 따라가는 가장 먼 거리
+## 판 안의 돌담: 그림 → 밑자리(그림의 발에서 잰 것). tools/art/snow_props.py 의 block 과 같습니다.
+const STONES := {"snow_fold_a": Rect2(-172, -28, 344, 36), "snow_fold_b": Rect2(-104, -28, 208, 36), "snow_fold_c": Rect2(-40, -288, 80, 294)}
 ## 사람마다 그때 하는 말(대본은 그림 폴더의 round-2026-12-29-north/SCRIPT_day4.md 의 끝). 여럿이면 돌아가며 나옵니다. 끝난 뒤의 말은 판을 부른 장면이 합니다.
 const LINES := {
-	"reed": {"quick": ["빈틈!"], "hit": ["어이쿠, 손이 미끄러졌네.", "바람이야, 바람!"], "hurt": ["이 녀석이!"]},
-	"elf": {"hit": ["죄송해요!", "맞았다!"], "hurt": ["앗, 차가워!"]},
-	"priest": {"hit": ["맞았습니다! 맞았어요!"], "hurt": ["으앗!"], "rescue": ["모루 님! 지금 갑니다!"], "oops": ["죄송합니다!"]},
+	"reed": {"quick": ["빈틈!"], "hit": ["어이쿠, 손이 미끄러졌네.", "바람이야, 바람!"], "hurt": ["이 녀석이!"], "bear": ["뒤에 곰이다!"], "foul": ["반칙!"]},
+	"elf": {"hit": ["죄송해요!", "맞았다!"], "hurt": ["앗, 차가워!"], "foul": ["반칙!"]},
+	"priest": {"hit": ["맞았습니다! 맞았어요!"], "hurt": ["으앗!"], "rescue": ["모루 님! 지금 갑니다!"], "oops": ["죄송합니다!"], "wall": ["저는 벽입니다!"], "bear": ["고, 곰이요?!"], "foul": ["반칙!"]},
 	"hero": {"big": ["받아라!"], "hurt": ["치사해!"], "frozen": ["토비 님!"]},
 }
 const OOPS := 9.0         # 토비가 모루의 등을 맞히고 나서 다시 그러기까지
+const BEAR := [13.0, 24.0]      # 리드가 "뒤에 곰이다!" 하고 속이는 때와,
+const BEAR_AGAIN := [6.0, 10.0]      # 토비가 그 앞에 다른 것에 맞아 돌아보지 못했을 때 다시 속이기까지
 const QUIET := 2.6        # 한 사람이 말한 뒤 다시 말하기까지
 const GRACE := [1.1, 2.4]      # 판이 열리고 상대가 던지기까지. 이야기에서 이어진 판은 저마다 제 자리로 흩어질 틈을 더 줍니다
 const CALM := 8.0         # 던지는 법을 읽을 틈
@@ -31,14 +36,19 @@ var kids: Array[SnowKid] = []
 var hero: SnowHero
 var balls: Array[Snowball] = []
 var banks: Array[SnowBank] = []      # 이 판의 둔덕
+var trees: Array[SnowTree] = []      # 이 판의 눈을 인 나무
+var stones: Array[Rect2] = []        # 이 판의 돌담
+## 편마다 제 편 쪽(x 의 부호). 둘째 판은 우리 편이 오른쪽입니다.
+var home := [-1.0, 1.0]
 var clock := 0.0
 ## 이 판의 셈(시험이 읽음): 공중에서 부딪힌 수, 둔덕에 막힌 수, 걸린 시간.
-var tally := {"clash": 0, "blocked": 0, "sec": 0.0}
+var tally := {"clash": 0, "blocked": 0, "sec": 0.0, "walled": 0, "dumped": 0, "buried": 0}
 ## 모루를 겨눈 눈뭉치가 어떻게 됐는지(시험이 읽음).
 var fates := {"at": 0, "hit": 0, "clash": 0, "bank": 0, "miss": 0, "still": 0}
 var _rows: Array = []
 var _row := {}
 var _yards := {}          # 판의 id → 그 판의 둔덕들. 맵이 열릴 때부터 놓여 있습니다
+var _woods := {}          # 판의 id → 그 판의 나무들
 var _grace := 0.0
 var _area := Rect2()
 var _end := ""
@@ -50,6 +60,10 @@ var _armed := ""          # 판이 끝나면 도로 들 무기
 var _again := false       # 해 보기: 끝나면 한 판 더
 var _slow := 0.0          # 끝나는 순간이 느리게 흐르는 남은 시간
 var _oops := 0.0
+var _bear_in := INF       # 리드가 속이기까지
+var _fouled := false      # 대검에 손을 댄 우스개는 한 번뿐입니다
+## 토비를 다시 부를 수 있을 때까지.
+var wall_wait := 0.0
 
 
 func setup(rows: Array) -> void:
@@ -63,6 +77,13 @@ func setup(rows: Array) -> void:
 			bank.setup(spot[2], Vector2(spot[0], spot[1]))
 			world.people_layer().add_child(bank)
 			_yards[row.id].append(bank)
+		_woods[row.id] = []
+		for spot: Array in row.get("trees", []):
+			for prop: Prop in world.props:
+				if prop.kind == spot[2] and prop.position == Vector2(spot[0], spot[1]):
+					var tree := SnowTree.new()
+					tree.setup(self, prop)
+					_woods[row.id].append(tree)
 
 
 ## 이 맵의 둔덕 모두.
@@ -152,11 +173,16 @@ func open(id: String, here := false) -> void:
 	_end = ""
 	_end_t = 0.0
 	clock = 0.0
-	tally = {"clash": 0, "blocked": 0, "sec": 0.0}
+	tally = {"clash": 0, "blocked": 0, "sec": 0.0, "walled": 0, "dumped": 0, "buried": 0}
 	fates = {"at": 0, "hit": 0, "clash": 0, "bank": 0, "miss": 0, "still": 0}
 	_said.clear()
 	_slow = 0.0
 	_oops = OOPS * 0.5
+	_bear_in = randf_range(BEAR[0], BEAR[1]) if rule("bear") else INF
+	_fouled = false
+	wall_wait = 0.0
+	home[0] = signf(float(_row.ours[0][0]) - float(_row.theirs[0][0]))
+	home[1] = -home[0]
 	var moru := world.hero
 	_armed = moru.held
 	moru.sheathe()
@@ -164,6 +190,14 @@ func open(id: String, here := false) -> void:
 	banks.assign(_yards[id])
 	for bank in banks:
 		bank.mend()
+	trees.assign(_woods[id])
+	for tree in trees:
+		tree.load_up()
+	stones.clear()
+	for prop: Prop in world.props:
+		if STONES.has(prop.kind) and _area.has_point(prop.position):
+			var foot: Rect2 = STONES[prop.kind]
+			stones.append(Rect2(prop.position + Vector2(-foot.end.x if prop.flip else foot.position.x, foot.position.y), foot.size))
 	_grace = GRACE[int(here)]
 	hero = SnowHero.new()
 	for seat: Array in [["hero", 0, _row.ours[0]], ["priest", 0, _row.ours[1]], ["reed", 1, _row.theirs[0]], ["elf", 1, _row.theirs[1]]]:
@@ -196,6 +230,8 @@ func close() -> void:
 		ball.queue_free()
 	balls.clear()
 	banks.clear()
+	trees.clear()
+	stones.clear()
 	_row = {}
 	_marks.queue_redraw()
 
@@ -205,13 +241,16 @@ func stop() -> void:
 	close()
 	for bank in all_banks():
 		bank.mend()
+	for id: String in _woods:
+		for tree: SnowTree in _woods[id]:
+			tree.load_up()
 
 
 # --- 안내 ---
 
 ## 지금 알려 줄 것(ui/coach.gd 의 CARDS). 저마다 한 번씩만 나옵니다.
 func advice() -> String:
-	for card: String in ["snowball", "snow_stuck", "snow_friend", "snow_scoop"]:
+	for card: String in ["snowball", "snow_wall", "snow_stuck", "snow_friend", "snow_scoop"]:
 		if not world.coach.done.has(card) and still_needs(card):
 			return card
 	return ""
@@ -223,6 +262,8 @@ func still_needs(card: String) -> bool:
 	match card:
 		"snowball":
 			return hero.tally.thrown == 0
+		"snow_wall":
+			return wall_ready() and hero.state not in SnowKid.GROUNDED
 		"snow_stuck":
 			return hero.state == "frozen" and hero.t > 0.5
 		"snow_friend":
@@ -234,7 +275,12 @@ func still_needs(card: String) -> bool:
 
 ## 상대가 던지지 않고 서성이기만 하는 동안: 판이 막 열렸을 때와, 처음 하는 사람이 던지는 법을 읽는 동안.
 func calm() -> bool:
-	return clock < _grace or world.coach.now == "snowball" and hero.tally.thrown == 0 and clock < CALM
+	return clock < _grace or world.coach.now in ["snowball", "snow_wall"] and hero.tally.thrown == 0 and clock < CALM
+
+
+## 지금 하는 판의 규칙(rules.gd 의 SNOW_BOUTS).
+func rule(what: String) -> Variant:
+	return Rules.SNOW_BOUTS[bout()][what]
 
 
 # --- 누르기 ---
@@ -254,12 +300,71 @@ func listen(move: Vector2, aim: Vector2) -> void:
 		hero.press()
 	if not Input.is_action_pressed("attack"):
 		hero.let_go()
+	if Input.is_action_just_pressed("skill_2"):
+		world.hud.pressed("skill_2")
+		call_wall()
+	if Input.is_action_just_pressed("skill_1"):
+		foul()
 
 
 ## 플레이어가 누른 걸음을 지금 걸을 수 있는 만큼으로 줄입니다.
 func steer(move: Vector2) -> Vector2:
 	hero.move = move
 	return Vector2.ZERO if over() else hero.steer(move)
+
+
+## 토비가 달려와 짐으로 막아 줄 수 있는지.
+func wall_ready() -> bool:
+	var toby := hero.mate() as SnowMind
+	return not over() and rule("wall") and wall_wait <= 0.0 and toby.state not in SnowKid.GROUNDED and not toby.walling()
+
+
+## 화면의 E 칸이 찬 만큼(0~1).
+func wall_full() -> float:
+	return 1.0 - clampf(wall_wait / float(Rules.SNOW.wall_again), 0.0, 1.0)
+
+
+func call_wall() -> void:
+	if wall_ready():
+		(hero.mate() as SnowMind).come_wall()
+
+
+## 대검에 손을 댔습니다. 셋이 한꺼번에 "반칙!" 하며 던집니다. 한 판에 한 번뿐입니다.
+func foul() -> void:
+	if _fouled or over() or calm() or hero.state in SnowKid.GROUNDED or hero.rolling() or not world.hero.owned.has("great"):
+		return
+	_fouled = true
+	hero.enter("foul")
+	for kid in kids:
+		if kid is SnowMind:
+			(kid as SnowMind).protest()
+
+
+## 리드가 "뒤에 곰이다!" 하고 외치고, 토비가 돌아보는 사이에 큰 것을 던집니다.
+func _trick(dt: float) -> void:
+	_bear_in -= dt
+	if _bear_in > 0.0:
+		return
+	_bear_in = 0.4
+	var reed := _mind("reed")
+	var toby := _mind("priest")
+	var far := Rules.span(reed.who.position - toby.who.position)
+	var busy := balls.any(func(ball: Snowball) -> bool: return ball.target == toby)      # 이미 날아가는 것이 있으면 돌아보기도 앞에 맞습니다
+	if reed.state == "free" and toby.state == "free" and reed.hands > 0 and far > 170.0 and far < 600.0 and not busy and not blocked(reed.who.position, toby.who.position):
+		_bear_in = randf_range(BEAR_AGAIN[0], BEAR_AGAIN[1])
+		reed.cry_bear(toby)
+
+
+## 토비가 속아 돌아봤습니다. 이 판에서는 다시 하지 않습니다.
+func fooled() -> void:
+	_bear_in = INF
+
+
+func _mind(id: String) -> SnowMind:
+	for kid in kids:
+		if kid.id == id:
+			return kid
+	return null
 
 
 # --- 한 장마다 ---
@@ -279,16 +384,30 @@ func step(dt: float) -> void:
 			return
 	else:
 		tally.sec = clock
+		wall_wait = maxf(0.0, wall_wait - dt)
+		_trick(dt)
 	for bank in banks:
 		bank.step(dt)
+	for tree in trees:
+		tree.step(dt)
 	for kid in kids:
 		kid.step(dt)
 		kid.who.position = keep(kid.who.position)
 	_part()
+	_bump()
 	_fly(dt)
 	for kid in kids:
 		kid.pose()
 	_marks.queue_redraw()
+
+
+## 누군가를 가려 비치게 할 나무(fight.gd 의 _see_through). 돌담은 몸의 반만 가리므로 모루가 뒤에 있을 때만 비칩니다.
+func veils() -> Array[Prop]:
+	var out: Array[Prop] = []
+	for tree in trees:
+		if kids.any(func(kid: SnowKid) -> bool: return tree.prop.hides(kid.who.position)):
+			out.append(tree.prop)
+	return out
 
 
 ## 판의 끝과 둔덕 밖에 머물게 합니다.
@@ -302,8 +421,37 @@ func inside(at: Vector2, room: float) -> bool:
 	return Rect2(_area.position + Vector2(EDGE, EDGE + 40.0), _area.size - Vector2(EDGE * 2.0, EDGE * 2.0 + 40.0)).grow(-room).has_point(at)
 
 
+## 둔덕이나 돌담, 나무줄기에 막힌 자리인지.
 func in_bank(at: Vector2, body: float) -> bool:
-	return banks.any(func(bank: SnowBank) -> bool: return bank.push_out(at, body) != at)
+	return banks.any(func(bank: SnowBank) -> bool: return bank.push_out(at, body) != at) \
+		or stones.any(func(stone: Rect2) -> bool: return stone.grow(body).has_point(at)) \
+		or trees.any(func(tree: SnowTree) -> bool: return tree.prop.push_out(at, body) != at)
+
+
+## 곧장 걸어갈 수 있는지. 돌담과 나무줄기만 봅니다(둔덕은 미끄러져 돌아갑니다).
+func clear(from: Vector2, to: Vector2) -> bool:
+	for stone in stones:
+		if _cut(stone.grow(18.0), from, to) != Vector2.INF:
+			return false
+	for tree in trees:
+		if Geometry2D.get_closest_point_to_segment(tree.prop.position, from, to).distance_to(tree.prop.position) < tree.prop.radius + 14.0:
+			return false
+	return true
+
+
+## from 에서 to 로 그은 금이 area 안에 드는 몫 [들어가는 때, 나오는 때](0~1). 들지 않으면 INF.
+static func _cut(area: Rect2, from: Vector2, to: Vector2) -> Vector2:
+	var way := to - from
+	var t := Vector2(0.0, 1.0)
+	for axis in 2:
+		if absf(way[axis]) < 0.001:
+			if from[axis] < area.position[axis] or from[axis] > area.end[axis]:
+				return Vector2.INF
+			continue
+		var a := (area.position[axis] - from[axis]) / way[axis]
+		var b := (area.end[axis] - from[axis]) / way[axis]
+		t = Vector2(maxf(t.x, minf(a, b)), minf(t.y, maxf(a, b)))
+	return t if t.x <= t.y else Vector2.INF
 
 
 ## 그 자리에 다른 사람이 서 있는지.
@@ -311,7 +459,7 @@ func taken(at: Vector2, by: SnowKid) -> bool:
 	return kids.any(func(kid: SnowKid) -> bool: return kid != by and Rules.span(kid.who.position - at) < 52.0)
 
 
-## from 에서 to 로 낮게 던지면 둔덕에 막히는지.
+## from 에서 to 로 낮게 던지면 둔덕이나 돌담, 벽이 된 토비에게 막히는지.
 func blocked(from: Vector2, to: Vector2) -> bool:
 	var far := Rules.span(to - from)
 	var arc := float(Rules.SNOW.arc[0]) + far * float(Rules.SNOW.arc[1])
@@ -321,7 +469,20 @@ func blocked(from: Vector2, to: Vector2) -> bool:
 		var x := clampf(Geometry2D.get_closest_point_to_segment(Rules.ground(bank.position - from), Vector2.ZERO, Rules.ground(to - from)).length() / maxf(far, 1.0), 0.0, 1.0)
 		if bank.stops(from, to, Snowball.height(x, arc)):
 			return true
+	for stone in stones:
+		var cut := _cut(stone, from, to)
+		if cut != Vector2.INF and Snowball.height(cut.y, arc) < float(Rules.SNOW.stone):      # 날아갈수록 낮아지므로, 돌담을 벗어나는 데에서 가장 낮습니다
+			return true
+	for kid in kids:
+		if kid.state == "wall" and Rules.span(kid.who.position - from) > 90.0 and _brushes(kid.who.position, from, to, Rules.SNOW.wall_wide):
+			return true
 	return false
+
+
+## at 이 from 에서 to 로 가는 길에서 near(바닥의 px) 안에 있는지.
+static func _brushes(at: Vector2, from: Vector2, to: Vector2, near: float) -> bool:
+	var spot := Rules.ground(at)
+	return Geometry2D.get_closest_point_to_segment(spot, Rules.ground(from), Rules.ground(to)).distance_to(spot) < near
 
 
 ## 사람끼리 겹치지 않게 밀어냅니다.
@@ -342,6 +503,33 @@ func _part() -> void:
 			else:
 				a.who.position -= push * 0.5
 				b.who.position += push * 0.5
+	if not stones.is_empty() or not trees.is_empty():      # 밀려서 돌담이나 줄기 속으로 들어가지 않게
+		for kid in kids:
+			kid.who.position = world.settle(kid.who.position, true)
+
+
+## 구르거나 몸을 던져 비키다가 줄기에 부딪히면 나무가 떱니다.
+func _bump() -> void:
+	for tree in trees:
+		for kid in kids:
+			if tree.full() and kid.darting() and Rules.span(kid.who.position - tree.prop.position) < tree.trunk() + 34.0:
+				tree.rattle()
+
+
+## 나무의 눈이 쏟아졌습니다. 밑에 있던 사람은 누구든 파묻힙니다.
+func avalanche(tree: SnowTree) -> void:
+	tally.dumped += 1
+	world.shake(5.0)
+	for kid in kids:
+		if not over() and tree.under(kid.who.position, 0.94):
+			tally.buried += int(kid.bury() > 0)
+
+
+## at 에 선 사람을 겨눈 눈뭉치가 burst_at 에서 부서졌습니다. 둘 다 눈을 인 같은 나무의 밑이면 나무가 떱니다.
+func _jar(at: Vector2, burst_at: Vector2) -> void:
+	for tree in trees:
+		if tree.full() and tree.under(at, 0.9) and tree.under(burst_at, 1.1):
+			tree.rattle()
 
 
 ## hand 는 공이 손을 떠나는 자리(맵)입니다.
@@ -350,6 +538,7 @@ func launch(by: SnowKid, at: Vector2, aim: Vector2, big: bool, lob: bool, hand: 
 	world.people_layer().add_child(ball)
 	ball.fling(by, at, aim, big, lob, hand)
 	ball.target = (by as SnowMind).foe if by is SnowMind else (by as SnowHero).mark
+	ball.foul = by is SnowMind and (by as SnowMind).foul
 	balls.append(ball)
 	fates.at += int(ball.target == hero)
 
@@ -363,10 +552,12 @@ func _fly(dt: float) -> void:
 	for ball: Snowball in balls.duplicate():
 		if ball.thrower == null:
 			_drop(ball)
-		elif _hits_bank(ball) or _hits_someone(ball):
+		elif _hits_bank(ball) or _hits_stone(ball) or _hits_wall(ball) or _hits_someone(ball):
 			_drop(ball)
 		elif ball.high <= 0.0 or ball.t > 4.0:
 			fates.miss += int(ball.target == hero)
+			if ball.target:
+				_jar(ball.target.who.position, ball.position)
 			burst(ball.position, 0.0, Rules.screen(ball.velocity()).normalized(), 12 if ball.big else 5, 0.42)
 			if ball.big:
 				Sound.play("snow_hit_small", -14.0, 0.15)
@@ -416,18 +607,55 @@ func _hits_bank(ball: Snowball) -> bool:
 	return false
 
 
+## 돌담과 나무줄기에 맞아 부서집니다.
+func _hits_stone(ball: Snowball) -> bool:
+	for stone in stones:
+		if ball.high < float(Rules.SNOW.stone) and stone.grow(10.0 if ball.big else 4.0).has_point(ball.position):
+			tally.blocked += 1
+			fates.bank += int(ball.target == hero)
+			burst(ball.position, ball.high, -Rules.screen(ball.velocity()).normalized(), 24 if ball.big else 14, 0.7)
+			Sound.play("snow_hit_big" if ball.big else "snow_hit_small", -8.0, 0.12)
+			return true
+	for tree in trees:
+		if tree.catches(ball.position, ball.high):      # 높이 띄운 것이 가지에 걸립니다
+			burst(ball.position, ball.high, Vector2.DOWN, 14, 0.6)
+			Sound.play("snow_hit_small", -8.0, 0.12)
+			tree.rattle()
+			return true
+		if ball.high < 260.0 and _brushes(tree.prop.position, ball.was, ball.position, tree.trunk() + (16.0 if ball.big else 4.0)):
+			fates.bank += int(ball.target == hero)
+			burst(ball.position, ball.high, -Rules.screen(ball.velocity()).normalized(), 16, 0.6)
+			Sound.play("snow_hit_small", -6.0, 0.12)
+			tree.rattle()
+			return true
+	return false
+
+
+## 벽이 된 토비의 짐에 맞습니다.
+func _hits_wall(ball: Snowball) -> bool:
+	for kid in kids:
+		if kid.state == "wall" and kid.team != ball.thrower.team and ball.high < float(Rules.SNOW.wall_tall) and _brushes(kid.who.position, ball.was, ball.position, Rules.SNOW.wall_wide):
+			tally.walled += 1
+			fates.bank += int(ball.target == hero)
+			burst(ball.position, ball.high, -Rules.screen(ball.velocity()).normalized(), 26 if ball.big else 14, 0.8)
+			Sound.play("snow_hit_big" if ball.big else "snow_hit_small", -5.0, 0.1)
+			(kid as SnowMind).thud(ball)
+			return true
+	return false
+
+
 func _hits_someone(ball: Snowball) -> bool:
 	if ball.high > float(Rules.SNOW.tall):
 		return false
 	var reach: float = Rules.SNOW.big_reach if ball.big else Rules.SNOW.reach
 	for kid in kids:
 		var slip := kid == hero and ball.thrower.id == "priest" and _oops <= 0.0 and ball.t > 0.05 and not hero.still()
-		if (kid.team == ball.thrower.team and not slip) or kid.ducking():
+		if (kid.team == ball.thrower.team and not slip and not (ball.foul and kid == hero)) or kid.ducking() or kid.state == "wall":
 			continue
 		var at := Rules.ground(kid.who.position)
 		if Geometry2D.get_closest_point_to_segment(at, Rules.ground(ball.was), Rules.ground(ball.position)).distance_to(at) > reach:
 			continue
-		if slip:      # 토비가 모루의 등을 맞혔습니다. 쌓이지 않습니다
+		if slip and not ball.foul:      # 토비가 모루의 등을 맞혔습니다. 쌓이지 않습니다
 			_oops = OOPS
 			burst(kid.who.position, ball.high + 20.0, Rules.screen(ball.velocity()).normalized(), 18, 0.7)
 			Sound.play("snow_hit_small", -5.0, 0.1)
@@ -446,6 +674,7 @@ func _land(ball: Snowball, kid: SnowKid) -> void:
 	var way := Rules.screen(ball.velocity()).normalized()
 	var mine := ball.thrower == hero or kid == hero
 	burst(kid.who.position, ball.high + 20.0, way, 34 if ball.big else 18, 1.0 if ball.big else 0.7)
+	_jar(kid.who.position, kid.who.position)
 	Sound.play("snow_hit_big" if ball.big else "snow_hit_small", (-3.0 if mine else -9.0) - (0.0 if much > 0 else 5.0), 0.1)
 	if much == 0:
 		return
@@ -493,6 +722,12 @@ func _finish(end: String) -> void:
 		kid.enter("done")
 
 
+## 하던 말이 있어도 꼭 하는 말.
+func shout(kid: SnowKid, what: String) -> void:
+	_said.erase(kid)
+	say(kid, what, 1.0)
+
+
 ## 그때의 말을 chance 의 확률로 합니다.
 func say(kid: SnowKid, what: String, chance: float) -> void:
 	if clock < _said.get(kid, -9.0) or randf() > chance or not LINES[kid.id].has(what):
@@ -524,6 +759,13 @@ func _paint_floor() -> void:
 		while at < length:
 			_marks.draw_rect(Rect2(((row[0] + way * at) / 2.0).round() * 2.0, (way * 26.0).abs() + Vector2(4, 4)), line)
 			at += 44.0
+	for tree in trees:
+		if tree.near() > 0.0:      # 나무에서 눈이 쏟아질 자리
+			var x := tree.near()
+			_marks.draw_set_transform(tree.prop.position, 0.0, Vector2(1.0, Rules.SQUASH))
+			_marks.draw_circle(Vector2.ZERO, tree.reach() * lerpf(0.55, 1.0, minf(x * 2.0, 1.0)), Color(0.12, 0.16, 0.42, 0.16 + 0.30 * x))
+			_marks.draw_arc(Vector2.ZERO, tree.reach(), 0.0, TAU, 56, Color(0.16, 0.24, 0.58, 0.35 + 0.45 * x), 4.0)
+			_marks.draw_set_transform(Vector2.ZERO)
 	for kid in kids:
 		if kid is SnowMind and kid.id == "elf" and kid.state == "wind":      # 에일라가 겨눈 자리
 			var mind := kid as SnowMind

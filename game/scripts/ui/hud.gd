@@ -62,7 +62,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS      # 가방에서 쓴 것이 뒤의 체력과 칸에도 바로 보이게
 	_body = Coach.font(500)
 	_strong = Coach.font(700)
-	for id: String in ["plate_hero", "plate_reed", "plate_elf", "plate_priest", "band_hero", "band_reed", "bar_fill", "bar_lag", "ember", "excuse", "button_big", "button_small", "icon_attack", "icon_roll", "icon_skill_1", "icon_reed", "icon_bag", "icon_map", "icon_gold", "icon_sword", "icon_great", "icon_slash", "icon_hammer", "boss_frame", "boss_fill", "boss_mark"]:
+	for id: String in ["plate_hero", "plate_reed", "plate_elf", "plate_priest", "band_hero", "band_reed", "bar_fill", "bar_lag", "ember", "excuse", "button_big", "button_small", "icon_attack", "icon_roll", "icon_skill_1", "icon_reed", "icon_pack", "icon_bag", "icon_map", "icon_gold", "icon_sword", "icon_great", "icon_slash", "icon_hammer", "boss_frame", "boss_fill", "boss_mark"]:
 		_art[id] = load(ART % id)
 	_cap_box = key_box("key_small", 8, 7, 11)
 	_shade.color = Color(0.03, 0.02, 0.03, 0.0)
@@ -149,7 +149,7 @@ func _process(delta: float) -> void:
 		_boss_lag = 1.0
 		_boss_was = 1.0
 		_boss_hold = 0.0
-	_call_ready = _call_ready + delta if world.tandem.wait <= 0.0 else 0.0
+	_call_ready = _call_ready + delta if _can_call() else 0.0
 	for id: String in _press:
 		_press[id] = maxf(0.0, _press[id] - delta * 6.0)
 	_face.queue_redraw()
@@ -171,7 +171,7 @@ func _paint() -> void:
 	if world.snowfight and world.snowfight.on():      # 눈싸움에서는 체력도 가방도 없습니다
 		_snow.paint(_face, self, world.snowfight, get_process_delta_time())
 		for slot: Dictionary in SLOTS:
-			if slot.id in ["attack", "roll"]:
+			if slot.id in ["attack", "roll"] or slot.id == "skill_2" and world.snowfight.rule("wall"):
 				_slot(slot)
 		_notes()
 		return
@@ -449,17 +449,26 @@ func _heat(at: Vector2, r: float) -> void:
 		_face.draw_texture_rect_region(icon, Rect2(corner + Vector2(0, tall - lit), Vector2(icon.get_width(), lit)), Rect2(0, tall - lit, icon.get_width(), lit))
 
 
+## 지금 동행을 부를 수 있는지. 눈싸움에서는 토비, 싸움에서는 리드입니다.
+func _can_call() -> bool:
+	return world.snowfight.wall_ready() if _snowing() else world.tandem.wait <= 0.0
+
+
+func _snowing() -> bool:
+	return world.snowfight != null and world.snowfight.on()
+
+
 ## 동행을 부르는 칸. 부르고 나면 어두운 부채꼴로 덮였다가 걷히고, 다시 부를 수 있게 되면 한 번 번쩍입니다.
 func _call(at: Vector2, r: float) -> void:
-	var ready := world.tandem.wait <= 0.0
+	var ready := _can_call()
 	if ready:
 		var wave := clampf(_call_ready * 2.2, 0.0, 1.0)
 		for i in 3:
 			_face.draw_circle(at, r + 14.0 + i * 4.0, Color(READY, 0.13 - i * 0.035), true, -1.0, true)
 		if wave < 1.0:
 			_face.draw_circle(at, r + 6.0 + 26.0 * wave, Color(READY, 0.9 * (1.0 - wave)), false, 3.0, true)
-	_middle("icon_reed", at, Color.WHITE if ready else Color(0.55, 0.52, 0.58))
-	_wait(at, r, 1.0 - world.tandem.full())
+	_middle("icon_pack" if _snowing() else "icon_reed", at, Color.WHITE if ready else Color(0.55, 0.52, 0.58))
+	_wait(at, r, 1.0 - (world.snowfight.wall_full() if _snowing() else world.tandem.full()))
 
 
 ## 저장했다고 알리는 불씨. x 는 0(켜짐)에서 1(꺼짐)까지입니다. 확 켜졌다가 천천히 꺼지며 불티 몇 개가 오릅니다.

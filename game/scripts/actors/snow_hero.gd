@@ -4,6 +4,7 @@ extends SnowKid
 ## 던질 상대는 스스로 고릅니다: 방향키로 가리킨 쪽의 가까운 사람, 그리고 지금 멈춰 있는 사람. 달아나면서도 던질 수 있습니다.
 
 const BUFFER := 0.25      # 이만큼 일찍 누른 것도 받아 줍니다
+const DRAWN := 1.3        # 대검을 꺼내 들고 있는 시간(W). 맞으면 바로 집어넣습니다
 
 ## 플레이어가 누르는 걸음의 쪽과 마우스가 가리키는 쪽. snowfight.gd 가 한 장마다 적습니다.
 var move := Vector2.ZERO
@@ -15,6 +16,12 @@ var _quiet := 0.0
 var _lazy := false        # 가만히 서 있다가 저절로 푸는 중인지. 걷기 시작하면 그만둡니다
 var _ripe := false        # 다 뭉쳐졌는지
 var _waddle := 0.0
+
+
+func setup(field_: Snowfight, who_: Node2D, id_: String, team_: int, at: Vector2) -> void:
+	super(field_, who_, id_, team_, at)
+	if hero().owned.has("great"):
+		Figure.warm("hero_great", "idle")      # 장난으로 꺼내 드는 순간에 멈칫하지 않게
 
 
 func hero() -> Hero:
@@ -50,6 +57,27 @@ func ducking() -> bool:
 
 func rolling() -> bool:
 	return hero().state == "roll"
+
+
+func darting() -> bool:
+	return rolling()
+
+
+## 구르고 있으면 다 굴러서 설 자리, 아니면 지금 자리.
+func lands_at() -> Vector2:
+	return who.position + who.facing * float(Rules.ROLL.distance) * maxf(0.0, 1.0 - hero().t / float(Rules.ROLL.time)) if rolling() else who.position
+
+
+## 대검을 꺼내 들었다가(foul) 도로 집어넣습니다.
+func enter(next: String) -> void:
+	if next == "foul":
+		hero().wield("great")
+		hero().pose_fire(1)
+		Sound.play("fire_rush", -8.0)
+	elif state == "foul":
+		hero().pose_fire(0)
+		hero().go_bare()
+	super(next)
 
 
 ## 플레이어가 누른 걸음을 지금 걸을 수 있는 만큼으로 줄입니다.
@@ -116,6 +144,9 @@ func step(dt: float) -> void:
 				enter("free")
 			else:
 				brush(dt)
+		"foul":
+			if t >= DRAWN:
+				enter("free")
 		"frozen":
 			if loosened >= 1.0:
 				thaw()
@@ -160,6 +191,8 @@ func _pick() -> SnowKid:
 			score -= 60.0
 		if kid.still():
 			score -= 110.0
+		if field.trees.any(func(tree: SnowTree) -> bool: return tree.full() and tree.under(kid.who.position, 0.8)):      # 눈을 인 나무 밑에 있는 사람
+			score -= 70.0
 		if score < least:
 			least = score
 			best = kid
@@ -195,6 +228,8 @@ func pose() -> void:
 	super()
 	if state == "hold":
 		_carry()
+	elif state == "foul":
+		_play("idle", int(t * 6.0) % maxi(figure().row_frames("idle", who.facing), 1))
 
 
 ## 눈을 뭉치며 든 모습: 팔을 젖힘 → 배에 안고 키움 → 다 되면 머리 위로 치켜듦. 걸을 때는 뒤뚱거립니다.

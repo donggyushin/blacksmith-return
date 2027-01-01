@@ -15,6 +15,7 @@ var thrower: SnowKid
 var target: SnowKid       # 겨눈 사람(시험이 셉니다)
 var big := false
 var lobbed := false
+var foul := false         # "반칙!" 하며 던진 것. 토비의 것도 모루를 맞힙니다
 var high := 0.0
 ## 던진 자리와 겨눈 자리, 바로 앞 장의 자리와 높이.
 var from := Vector2.ZERO

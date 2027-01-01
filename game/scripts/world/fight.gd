@@ -1080,11 +1080,14 @@ func _see_through(dt: float) -> void:
 	for foe in foes:
 		if foe.awake and foe.alive() and (mist == null or mist.seen(foe.position) > 0.4):      # 안개에 묻힌 적은 물건 뒤에 있어도 비추지 않습니다
 			bodies.append(foe.position)
+	var veils: Array[Prop] = []      # 눈싸움에서는 누가 나무 뒤에 있든 비칩니다
+	if snowfight:
+		veils = snowfight.veils()
 	var crowd := Rect2(bodies[0], Vector2.ZERO)      # 바깥의 맵에는 물건이 수백 개라, 사람들이 모인 자리에서 먼 물건까지 사람마다 묻지 않습니다
 	for body in bodies:
 		crowd = crowd.expand(body)
 	for prop in props:
-		var clear := prop.beside(crowd) and bodies.any(prop.hides)
+		var clear := prop.beside(crowd) and bodies.any(prop.hides) or prop in veils
 		if clear or prop.veiled:
 			prop.fade(clear, dt)
 

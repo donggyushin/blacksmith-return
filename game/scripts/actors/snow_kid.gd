@@ -3,14 +3,18 @@ extends RefCounted
 ## 눈싸움을 하는 한 사람의 공통: 쌓인 눈, 손에 뭉쳐 둔 눈뭉치, 맞고 넘어지고 눈사람이 되는 것과 그 몸짓. 모루는 snow_hero.gd, 스스로 움직이는 셋은 snow_mind.gd 가 이어받습니다.
 ## 몸(who)은 늘 있던 그 사람이고, 여기서는 자리와 몸짓만 정해 줍니다. 값은 rules.gd 의 SNOW 와 SNOW_FOLK 입니다.
 ##
-## state: free 마음대로 움직임, hold 눈을 뭉치며 걷는 중(모루), wind 던지려고 젖히는 중, toss 던진 뒤, scoop 눈을 푸는 중, flinch 움찔함, fall 벌러덩, frozen 눈사람, brush 짝을 털어 주는 중, done 판이 끝남
+## state: free 마음대로 움직임, hold 눈을 뭉치며 걷는 중(모루), wind 던지려고 젖히는 중, toss 던진 뒤, scoop 눈을 푸는 중, flinch 움찔함, fall 벌러덩, heap 나무에서 쏟아진 눈에 허리까지 파묻힘, frozen 눈사람, brush 짝을 털어 주는 중, done 판이 끝남
+##        foul 대검에 손을 댐(모루), rush 막아 주러 달려옴, wall 짐으로 막는 중, gasp 곰을 돌아봄(토비), gape 떠는 나무를 올려다봄, cry "뒤에 곰이다!"(리드)
 ##
 ## 던지는 그림은 pack(0~3 눈을 떠서, 4~7 다짐), throw(0~2 젖힘, 3 이 시작되는 순간에 손을 떠남), heave(0~1 배에 안음, 2~4 머리 위, 5 에 손을 떠남)이고 tools/art/snow_sheets.py 와 snow_toby.py 가 만듭니다.
 ## 공이 손을 떠나는 자리는 assets/characters/<이름>/hand.json 입니다.
 
-const STILL := ["wind", "toss", "scoop", "flinch", "fall", "frozen", "brush"]      # 이 동안에는 제자리에 멈춰 있습니다. 맞힐 때입니다
-const GROUNDED := ["flinch", "fall", "frozen", "done"]                                # 이 동안에는 아무것도 하지 못합니다
+const STILL := ["wind", "toss", "scoop", "flinch", "fall", "heap", "frozen", "brush", "foul", "gasp", "gape", "cry"]      # 이 동안에는 제자리에 멈춰 있습니다. 맞힐 때입니다
+const GROUNDED := ["flinch", "fall", "heap", "frozen", "done"]                        # 이 동안에는 아무것도 하지 못합니다
 const SHEETS := {"hero": "hero_bare"}      # 시트의 이름이 id 와 다른 사람
+const MORE := {"priest": ["shield", "panic"]}      # 그 사람만 쓰는 몸짓
+## 눈더미에 허리까지 파묻혀 버둥거리는 그림: [동작, 되풀이할 장, 1초에 넘기는 장]. 모두 앞을 봅니다. 모루는 두 팔을 휘젓고, 리드는 두 팔을 벌리고, 에일라는 두 손으로 눈을 짚고, 토비는 두 손을 듭니다.
+const BURIED := {"hero": ["stretch", [3, 4, 5, 4], 14.0], "reed": ["stop", [0], 1.0], "elf": ["swing", [0, 4, 8, 12], 9.0], "priest": ["panic", [3, 5, 7, 9], 12.0]}
 const LUMP := preload("res://assets/props/snow_lump_a.png")
 const FASTEST := 900.0    # 움직이는 빠르기를 잴 때의 끝. 자리를 옮겨 세운 것을 달린 것으로 보지 않게 합니다
 
@@ -46,13 +50,13 @@ func setup(field_: Snowfight, who_: Node2D, id_: String, team_: int, at: Vector2
 	hands = Rules.SNOW.hands
 	who.position = at
 	_was = at
-	who.facing = Vector2.RIGHT if team == 0 else Vector2.LEFT
+	who.facing = Vector2(-field.home[team], 0.0)
 	_lump.texture = LUMP
 	_lump.centered = false
 	_lump.offset = Vector2(-_lump.texture.get_width() * 0.5, -_lump.texture.get_height() + 6.0)
 	_lump.visible = false
 	who.add_child(_lump)
-	for motion: String in ["pack", "throw", "heave", "flop", "hurt", "down", "rise"]:
+	for motion: String in ["pack", "throw", "heave", "flop", "hurt", "down", "rise"] + MORE.get(id, []) + ([] if field.trees.is_empty() else [BURIED[id][0]]):
 		Figure.warm(sheet_name(), motion)
 
 
@@ -88,6 +92,11 @@ func ducking() -> bool:
 	return false
 
 
+## 몸을 던지고 있는지(구르기, 몸을 던져 비키기). 이때 나무에 부딪히면 눈이 쏟아집니다.
+func darting() -> bool:
+	return false
+
+
 func mate() -> SnowKid:
 	for kid in field.kids:
 		if kid != self and kid.team == team:
@@ -112,6 +121,12 @@ func step(dt: float) -> void:
 				if field.world.tracks:
 					field.world.tracks.fall(who.position, _blow)
 			if t >= Rules.SNOW.fall:
+				safe = maxf(safe, Rules.SNOW.fall_safe)
+				enter("free")
+		"heap":
+			if t >= Rules.SNOW.heap:
+				field.burst(who.position, 40.0, Vector2.ZERO, 24, 0.75)
+				Sound.play("snow_hit_big", -13.0, 0.1)
 				safe = maxf(safe, Rules.SNOW.fall_safe)
 				enter("free")
 
@@ -142,7 +157,7 @@ static func hand(sheet: String, motion: String, facing: Vector2) -> Vector2:
 func take(ball: Snowball) -> int:
 	if state == "frozen" or safe > 0.0:
 		return 0
-	var lying := state == "fall"
+	var lying := state in ["fall", "heap"]
 	if not lying:
 		_blow = Rules.screen(ball.velocity().normalized())
 	var much: int = Rules.SNOW.big if ball.big else Rules.SNOW.small
@@ -157,6 +172,23 @@ func take(ball: Snowball) -> int:
 	elif not lying:
 		who.facing = -_blow.normalized()      # 던진 쪽을 보며 움찔합니다
 		enter("fall" if ball.big else "flinch")
+	return much
+
+
+## 나무에서 쏟아진 눈에 파묻혔습니다. 쌓인 눈의 양을 돌려줍니다. 구르고 있으면 빠져나갑니다.
+func bury() -> int:
+	if state == "frozen" or safe > 0.0 or ducking():
+		return 0
+	var much: int = Rules.SNOW.tree
+	tally.taken += much
+	snow = mini(snow + much, Rules.SNOW.full)
+	field.world.coat.lay(who, float(much) / Rules.SNOW.full)
+	_drop()
+	_pop = 1.0
+	if snow >= Rules.SNOW.full:
+		freeze()
+	else:
+		enter("heap")
 	return much
 
 
@@ -207,7 +239,7 @@ func _stand_straight() -> void:
 func pose() -> void:
 	_stand_straight()
 	field.world.coat.flatten(who, state == "fall" and t > 0.16 and t < float(Rules.SNOW.fall) - 0.18)
-	_lump.visible = state == "frozen" or (state == "done" and snow >= Rules.SNOW.full)
+	_lump.visible = state in ["frozen", "heap"] or (state == "done" and snow >= Rules.SNOW.full)
 	match state:
 		"wind":
 			_wind_up(clampf(t / _windup(), 0.0, 1.0))
@@ -219,6 +251,8 @@ func pose() -> void:
 			_flinch(clampf(t / Rules.SNOW.flinch, 0.0, 1.0))
 		"fall":
 			_lie()
+		"heap":
+			_struggle(clampf(t / float(Rules.SNOW.heap), 0.0, 1.0))
 		"frozen":
 			_play("idle", 0, Vector2.DOWN)
 			var puff := 1.0 + 0.22 * _pop * sin(_pop * 9.0)
@@ -267,6 +301,17 @@ func _flinch(x: float) -> void:
 	_play("idle", 0)
 	figure().rotation = 0.24 * _out() * (1.0 - x)
 	figure().position.x = 5.0 * _out() * (1.0 - x)
+
+
+## 허리까지 파묻혀 버둥거리다가(들썩일 때마다 조금씩 빠져나옴) 나옵니다. x 는 0~1.
+func _struggle(x: float) -> void:
+	var row: Array = BURIED[id]
+	_play(row[0], row[1][int(t * float(row[2])) % (row[1] as Array).size()], Vector2.DOWN)
+	var heave := absf(sin(x * PI * 3.0))
+	figure().rotation = 0.07 * sin(x * PI * 6.0)
+	figure().position = Vector2(roundf(sin(x * PI * 6.0) * 3.0), roundf(4.0 - 12.0 * heave * lerpf(0.5, 1.0, x)))
+	_lump.position.x = 0.0
+	_lump.scale = Vector2(1.06 + 0.10 * _pop + 0.04 * heave, lerpf(0.66, 0.50, x) - 0.14 * _pop - 0.03 * heave)
 
 
 ## 맞아서 넘어가는 쪽(-1 왼쪽, 1 오른쪽).
