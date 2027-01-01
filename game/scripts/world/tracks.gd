@@ -18,7 +18,7 @@ const WIDE := 7.0           # 두 발 사이의 절반
 const STRIDE := [24.0, 46.0]      # 한 걸음의 길이: 천천히 걸을 때와 뛸 때
 const JUMP := 220.0         # 한 번에 이보다 멀리 옮겨 갔으면 걸은 것이 아니라 장면이 옮겨 놓은 것입니다
 const DASH := 430.0         # 1초에 이보다 빠르면 뛰는 것이 아니라 구르거나 미끄러지는 것입니다
-const CRUMBS := [Color("ffffff"), Color("dfe9fa")]
+const CRUMBS := [Color("ffffff"), Color("a9bfe6"), Color("dfe9fa")]
 
 var world: Fight
 ## 저절로 살피는 사람들(주인공, 동행, 이야기 속의 사람) 말고도 발자국을 남길 사람. 그 맵에만 있는 적 따위를 더합니다.

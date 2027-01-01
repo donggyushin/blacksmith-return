@@ -98,6 +98,8 @@ func step(dt: float) -> void:
 				Sound.play("snow_hit_small", -13.0, 0.05)
 			if not _held and (t >= Rules.SNOW.cock and not big or _ripe):      # 크게 뭉치기 시작했으면 다 뭉쳐질 때까지는 떼어도 기다립니다
 				throw_at(_aim_at(), big)
+				if big:
+					field.say(self, "big", 0.5)
 		"toss":
 			if t >= (Rules.SNOW.big_after if big else Rules.SNOW.after):
 				enter("free")
@@ -122,7 +124,7 @@ func step(dt: float) -> void:
 ## 눈사람이 된 토비의 곁에 섰는지. 가만히 서 있으면 저절로 털어 줍니다.
 func _can_brush() -> bool:
 	var other := mate()
-	return other != null and other.state == "frozen" and Rules.span(other.who.position - who.position) < Rules.SNOW.brush_near + 22.0
+	return other != null and other.state == "frozen" and Rules.span(other.who.position - who.position) < float(Rules.SNOW.brush_near[1])
 
 
 func _start_scoop() -> void:
@@ -185,6 +187,7 @@ func take(ball: Snowball) -> int:
 func pose() -> void:
 	if rolling() or state == "free":      # 걷기와 구르기는 hero.gd 가 그려 두었습니다
 		_stand_straight()
+		field.world.coat.flatten(who, false)
 		_lump.visible = false
 		return
 	if state == "hold":
@@ -219,10 +222,3 @@ func _play(motion: String, frame: int, toward := Vector2.INF) -> void:
 func _flinch(x: float) -> void:
 	_play("hurt", mini(int(x * 2.0), maxi(figure().row_frames("hurt", who.facing) - 1, 0)))
 	figure().position.x = 5.0 * _out() * (1.0 - x)
-
-
-func _lie(x: float) -> void:
-	var count := maxi(figure().row_frames("down", who.facing), 1)
-	var flat := clampf(x / 0.26, 0.0, 0.999) if x < 0.70 else 0.999 - clampf((x - 0.70) / 0.30, 0.0, 0.999)
-	_play("down", int(flat * count))
-	figure().position.y = -40.0 * sin(clampf(x / 0.26, 0.0, 1.0) * PI)

@@ -10,28 +10,27 @@ extends Node
 signal ended(end: String)
 
 const EDGE := 14.0        # 판의 끝에서 이만큼 안쪽까지 걷습니다
-const SLOW := 0.9         # 끝나는 순간을 천천히 보이는 시간
-const SHOW := 2.4         # 끝난 모습을 보이는 시간
-const FLOAT := 0.34       # 카메라가 판의 한가운데에서 모루 쪽으로 따라가는 몫
-## 사람마다 그때 하는 말. 한 사람이 같은 말을 거듭하지 않게 돌아가며 나옵니다.
+const SLOW := [0.28, 0.9]      # 끝나는 순간의 빠르기와, 그렇게 흐르는 시간(실제 초)
+const SHOW := 2.2         # 끝난 모습을 보이는 시간
+const FLOAT := 0.34       # 카메라가 판의 한가운데에서 모루 쪽으로 따라가는 몫과
+const ROOM := Vector2(70, 60)      # 판이 화면에 다 들어올 때 따라가는 가장 먼 거리
+## 사람마다 그때 하는 말(대본은 그림 폴더의 round-2026-12-29-north/SCRIPT_day4.md 의 끝). 여럿이면 돌아가며 나옵니다. 끝난 뒤의 말은 판을 부른 장면이 합니다.
 const LINES := {
-	"reed": {"hit": ["빈틈!", "어이쿠, 손이 미끄러졌네."], "hurt": ["치사하게!", "이 녀석이!"], "dodge": ["바람이야, 바람!", "느려, 느려!"], "won": ["봤지?"]},
-	"elf": {"hit": ["죄송해요!", "맞았다!"], "hurt": ["앗, 차가워!"], "won": ["이겼어요!"]},
-	"priest": {"hit": ["맞았습니다! 맞았어요!"], "hurt": ["으앗!"], "rescue": ["모루 님! 지금 갑니다!"], "won": ["이겼습니다! 저희가요!"]},
-	"hero": {"hit": ["받아라!"], "hurt": ["치사해!"], "frozen": ["토비 님!"], "won": ["이겼다!"]},
+	"reed": {"quick": ["빈틈!"], "hit": ["어이쿠, 손이 미끄러졌네.", "바람이야, 바람!"], "hurt": ["이 녀석이!"]},
+	"elf": {"hit": ["죄송해요!", "맞았다!"], "hurt": ["앗, 차가워!"]},
+	"priest": {"hit": ["맞았습니다! 맞았어요!"], "hurt": ["으앗!"], "rescue": ["모루 님! 지금 갑니다!"], "oops": ["죄송합니다!"]},
+	"hero": {"big": ["받아라!"], "hurt": ["치사해!"], "frozen": ["토비 님!"]},
 }
+const OOPS := 9.0         # 토비가 모루의 등을 맞히고 나서 다시 그러기까지
 const QUIET := 2.6        # 한 사람이 말한 뒤 다시 말하기까지
-## 땅(first_snow)이 올 때까지 쓰는 임시 판. 맵 json 에 snowfight 가 없는 맵에서 `--snow=one` 을 적으면 씁니다.
-const TRIAL := {
-	"flower_pass": [{"id": "one", "field": [2648, 3470, 1740, 960], "ours": [[2900, 3980], [2830, 3780]], "theirs": [[4130, 3800], [4200, 4040]],
-		"banks": [[3150, 3750, "snow_bank_b"], [3080, 4130, "snow_bank_a"], [3890, 3730, "snow_bank_a"], [3960, 4150, "snow_bank_b"]]}],
-}
+const GRACE := [1.1, 2.4]      # 판이 열리고 상대가 던지기까지. 이야기에서 이어진 판은 저마다 제 자리로 흩어질 틈을 더 줍니다
+const CALM := 8.0         # 던지는 법을 읽을 틈
 
 var world: Fight
 var kids: Array[SnowKid] = []
 var hero: SnowHero
 var balls: Array[Snowball] = []
-var banks: Array[SnowBank] = []
+var banks: Array[SnowBank] = []      # 이 판의 둔덕
 var clock := 0.0
 ## 이 판의 셈(시험이 읽음): 공중에서 부딪힌 수, 둔덕에 막힌 수, 걸린 시간.
 var tally := {"clash": 0, "blocked": 0, "sec": 0.0}
@@ -39,6 +38,8 @@ var tally := {"clash": 0, "blocked": 0, "sec": 0.0}
 var fates := {"at": 0, "hit": 0, "clash": 0, "bank": 0, "miss": 0, "still": 0}
 var _rows: Array = []
 var _row := {}
+var _yards := {}          # 판의 id → 그 판의 둔덕들. 맵이 열릴 때부터 놓여 있습니다
+var _grace := 0.0
 var _area := Rect2()
 var _end := ""
 var _end_t := 0.0
@@ -47,12 +48,37 @@ var _turn := {}
 var _marks := Node2D.new()
 var _armed := ""          # 판이 끝나면 도로 들 무기
 var _again := false       # 해 보기: 끝나면 한 판 더
+var _slow := 0.0          # 끝나는 순간이 느리게 흐르는 남은 시간
+var _oops := 0.0
 
 
 func setup(rows: Array) -> void:
 	_rows = rows
 	_marks.draw.connect(_paint_floor)
 	world.floor_layer().add_child(_marks)
+	for row: Dictionary in rows:
+		_yards[row.id] = []
+		for spot: Array in row.get("banks", []):
+			var bank := SnowBank.new()
+			bank.setup(spot[2], Vector2(spot[0], spot[1]))
+			world.people_layer().add_child(bank)
+			_yards[row.id].append(bank)
+
+
+## 이 맵의 둔덕 모두.
+func all_banks() -> Array[SnowBank]:
+	var out: Array[SnowBank] = []
+	for id: String in _yards:
+		out.append_array(_yards[id])
+	return out
+
+
+## 판이 없을 때에도 둔덕을 비켜 걷게 합니다(fight.gd 의 settle).
+func skirt(at: Vector2, body: float) -> Vector2:
+	for id: String in _yards:
+		for bank: SnowBank in _yards[id]:
+			at = bank.push_out(at, body)
+	return at
 
 
 ## 손으로 해 보거나 시험하려고 맵을 열자마자 시작할 판(`--snow=one`). 적지 않았으면 "".
@@ -64,34 +90,60 @@ static func asked() -> String:
 
 
 ## 이 맵의 판들. 해 보기로 연 맵에서는 이야기와 싸움을 걷어 내고 눈싸움만 남깁니다.
-static func rows_of(map: String, data: Dictionary) -> Array:
+static func rows_of(data: Dictionary) -> Array:
 	if asked() != "":
 		for key: String in ["town", "unsheathe", "sack", "remarks", "barricade", "chapel", "guest", "camps"]:
 			data.erase(key)
 		data.fights = []
 		data.exits = []
-	return data.get("snowfight", TRIAL.get(map, []) if asked() != "" else [])
+	return data.get("snowfight", [])
 
 
 func on() -> bool:
 	return not _row.is_empty()
 
 
+## 지금 하는 판의 id.
+func bout() -> String:
+	return _row.get("id", "")
+
+
 func over() -> bool:
 	return _end != ""
+
+
+## 끝난 판의 결과("won", "lost", "draw")와, 끝나고 지난 시간. 화면 칸(ui/snow_board.gd)이 읽습니다.
+func result() -> String:
+	return _end
+
+
+func since_end() -> float:
+	return _end_t
+
+
+## 이 판에서 Q 를 눌러 한 판 더 할 수 있는지(해 보기).
+func asks_again() -> bool:
+	return _again and _end_t > SHOW
+
+
+## 세상이 흐르는 빠르기(fight.gd). 마지막 한 방은 천천히 보입니다.
+func pace() -> float:
+	return SLOW[0] if _slow > 0.0 else 1.0
 
 
 func middle() -> Vector2:
 	return _area.get_center()
 
 
-## id 의 판을 열고, 끝나면 "won", "lost", "draw" 를 돌려줍니다. 뒤에 아무도 쓰지 않아도 되게 사람들은 그 자리에 그대로 둡니다.
+## id 의 판을 열고, 끝나면 "won", "lost", "draw" 를 돌려줍니다.
+## 판 안에 서 있던 사람은 그 자리에서 시작해 제 자리로 달려가고, 밖에 있던 사람은 제 자리에 섭니다. 끝나면 모두 그 자리에 그대로 남고, 눈은 반 넘게 쌓인 사람만 반으로 줄입니다(world.coat).
 func play(id: String) -> String:
-	open(id)
+	open(id, true)
 	return await ended
 
 
-func open(id: String) -> void:
+## here 이면 지금 서 있는 자리에서 시작합니다.
+func open(id: String, here := false) -> void:
 	close()
 	for row: Dictionary in _rows:
 		if row.id == id:
@@ -103,28 +155,26 @@ func open(id: String) -> void:
 	tally = {"clash": 0, "blocked": 0, "sec": 0.0}
 	fates = {"at": 0, "hit": 0, "clash": 0, "bank": 0, "miss": 0, "still": 0}
 	_said.clear()
+	_slow = 0.0
+	_oops = OOPS * 0.5
 	var moru := world.hero
 	_armed = moru.held
-	if moru.sheathed == "":
-		moru.sheathe()
+	moru.sheathe()
 	moru.enter("idle")
+	banks.assign(_yards[id])
+	for bank in banks:
+		bank.mend()
+	_grace = GRACE[int(here)]
 	hero = SnowHero.new()
-	hero.setup(self, moru, "hero", 0, _point(_row.ours[0]))
-	kids.append(hero)
-	for seat: Array in [["priest", 0, _row.ours[1]], ["reed", 1, _row.theirs[0]], ["elf", 1, _row.theirs[1]]]:
-		var mind := SnowMind.new()
-		mind.setup(self, world.party.mate_of(seat[0]), seat[0], seat[1], _point(seat[2]))
-		kids.append(mind)
-	for kid in kids:
+	for seat: Array in [["hero", 0, _row.ours[0]], ["priest", 0, _row.ours[1]], ["reed", 1, _row.theirs[0]], ["elf", 1, _row.theirs[1]]]:
+		var who: Node2D = moru if seat[0] == "hero" else world.party.mate_of(seat[0])
+		var kid: SnowKid = hero if seat[0] == "hero" else SnowMind.new()
+		var place := _point(seat[2])
+		kid.setup(self, who, seat[0], seat[1], keep(who.position) if here and inside(who.position, 0.0) else place)
+		kids.append(kid)
 		if kid is SnowMind:
-			(kid as SnowMind).begin()
-	for row: Array in _row.get("banks", []):
-		var bank := SnowBank.new()
-		bank.setup(row[2] if row.size() > 2 else "snow_bank_b", Vector2(row[0], row[1]))
-		world.people_layer().add_child(bank)
-		banks.append(bank)
+			(kid as SnowMind).begin(place)
 	world.coat.clear()
-	world.hud.title("")
 
 
 ## 해 보기: 판을 열고, 끝나면 몇 번이고 다시 합니다.
@@ -137,13 +187,14 @@ func rehearse(id: String) -> void:
 func close() -> void:
 	for kid in kids:
 		kid.leave()
+	if hero and _armed != "":      # 넣어 두었던 무기를 도로 듭니다
+		world.hero.wield(_armed)
+	_armed = ""
 	kids.clear()
 	hero = null
 	for ball in balls:
 		ball.queue_free()
 	balls.clear()
-	for bank in banks:
-		bank.queue_free()
 	banks.clear()
 	_row = {}
 	_marks.queue_redraw()
@@ -151,9 +202,39 @@ func close() -> void:
 
 ## 맵을 처음부터 다시 할 때.
 func stop() -> void:
-	if on():
-		close()
-		world.hero.wield(_armed)
+	close()
+	for bank in all_banks():
+		bank.mend()
+
+
+# --- 안내 ---
+
+## 지금 알려 줄 것(ui/coach.gd 의 CARDS). 저마다 한 번씩만 나옵니다.
+func advice() -> String:
+	for card: String in ["snowball", "snow_stuck", "snow_friend", "snow_scoop"]:
+		if not world.coach.done.has(card) and still_needs(card):
+			return card
+	return ""
+
+
+func still_needs(card: String) -> bool:
+	if over():
+		return false
+	match card:
+		"snowball":
+			return hero.tally.thrown == 0
+		"snow_stuck":
+			return hero.state == "frozen" and hero.t > 0.5
+		"snow_friend":
+			return hero.mate().state == "frozen" and hero.state not in ["frozen", "brush"]
+		"snow_scoop":
+			return hero.hands == 0 and hero.state == "free"
+	return false
+
+
+## 상대가 던지지 않고 서성이기만 하는 동안: 판이 막 열렸을 때와, 처음 하는 사람이 던지는 법을 읽는 동안.
+func calm() -> bool:
+	return clock < _grace or world.coach.now == "snowball" and hero.tally.thrown == 0 and clock < CALM
 
 
 # --- 누르기 ---
@@ -163,7 +244,7 @@ func listen(move: Vector2, aim: Vector2) -> void:
 	hero.move = move
 	hero.aim = aim
 	if over():
-		if _again and _end_t > SHOW and Input.is_action_just_pressed("attack"):
+		if asks_again() and Input.is_action_just_pressed("attack"):
 			open(_row.id)
 		return
 	if Input.is_action_just_pressed("roll"):
@@ -187,17 +268,15 @@ func step(dt: float) -> void:
 	if not on():
 		return
 	clock += dt
+	_oops -= dt
 	if over():
+		_slow -= dt / pace()
 		_end_t += dt
-		if _end_t - dt <= SHOW and _end_t > SHOW:
-			if _again:
-				world.hud.title("Q 를 누르면 한 판 더", 0.0)
-			else:
-				var end := _end
-				world.hud.title("")
-				close()
-				ended.emit(end)
-				return
+		if _end_t > SHOW and not _again:
+			var end := _end
+			close()
+			ended.emit(end)
+			return
 	else:
 		tally.sec = clock
 	for bank in banks:
@@ -313,7 +392,7 @@ func _clash(a: Snowball, b: Snowball) -> void:
 	tally.clash += 1
 	fates.clash += int(a.target == hero) + int(b.target == hero)
 	burst(at, high, Vector2.ZERO, 30, 0.95)
-	world.puff(at + Vector2(0, -high), 0.8, SnowArt.SHADE)
+	world.puff(at + Vector2(0, -high), 0.8, SnowArt.LOW)
 	Sound.play("snow_hit_small", -4.0, 0.05)
 	Sound.play("snow_hit_big", -13.0, 0.05)
 	if a.thrower == hero or b.thrower == hero:
@@ -332,7 +411,7 @@ func _hits_bank(ball: Snowball) -> bool:
 			burst(ball.position, maxf(ball.high, 20.0), -Rules.screen(ball.velocity()).normalized(), 34 if fell else 16, 0.9 if fell else 0.6)
 			Sound.play("snow_hit_big" if fell or ball.big else "snow_hit_small", -8.0, 0.12)
 			if fell:
-				world.puff(bank.position + Vector2(0, -30), 1.0, SnowArt.BASE)
+				world.puff(bank.position + Vector2(0, -30), 1.0, SnowArt.LOW)
 			return true
 	return false
 
@@ -342,11 +421,18 @@ func _hits_someone(ball: Snowball) -> bool:
 		return false
 	var reach: float = Rules.SNOW.big_reach if ball.big else Rules.SNOW.reach
 	for kid in kids:
-		if kid.team == ball.thrower.team or kid.ducking():
+		var slip := kid == hero and ball.thrower.id == "priest" and _oops <= 0.0 and ball.t > 0.05 and not hero.still()
+		if (kid.team == ball.thrower.team and not slip) or kid.ducking():
 			continue
 		var at := Rules.ground(kid.who.position)
 		if Geometry2D.get_closest_point_to_segment(at, Rules.ground(ball.was), Rules.ground(ball.position)).distance_to(at) > reach:
 			continue
+		if slip:      # 토비가 모루의 등을 맞혔습니다. 쌓이지 않습니다
+			_oops = OOPS
+			burst(kid.who.position, ball.high + 20.0, Rules.screen(ball.velocity()).normalized(), 18, 0.7)
+			Sound.play("snow_hit_small", -5.0, 0.1)
+			say(ball.thrower, "oops", 1.0)
+			return true
 		_land(ball, kid)
 		return true
 	return false
@@ -359,7 +445,7 @@ func _land(ball: Snowball, kid: SnowKid) -> void:
 	var much := 0 if over() else kid.take(ball)
 	var way := Rules.screen(ball.velocity()).normalized()
 	var mine := ball.thrower == hero or kid == hero
-	burst(kid.who.position, ball.high, way, 34 if ball.big else 18, 1.0 if ball.big else 0.7)
+	burst(kid.who.position, ball.high + 20.0, way, 34 if ball.big else 18, 1.0 if ball.big else 0.7)
 	Sound.play("snow_hit_big" if ball.big else "snow_hit_small", (-3.0 if mine else -9.0) - (0.0 if much > 0 else 5.0), 0.1)
 	if much == 0:
 		return
@@ -371,10 +457,10 @@ func _land(ball: Snowball, kid: SnowKid) -> void:
 		world.freeze(0.075 if ball.big else 0.035)
 		world.shake(6.5 if ball.big else 2.6)
 	if ball.big:
-		world.puff(kid.who.position + Vector2(0, -60), 0.9, SnowArt.BASE)
+		world.puff(kid.who.position + Vector2(0, -60), 0.9, SnowArt.LOW)
 	if over():
 		return
-	say(ball.thrower, "hit", 0.34 if kid == hero else 0.2, kid)
+	say(ball.thrower, "hit", 0.34 if kid == hero else 0.2)
 	say(kid, "hurt", 0.25)
 
 
@@ -399,18 +485,16 @@ func froze(kid: SnowKid) -> void:
 func _finish(end: String) -> void:
 	_end = end
 	_end_t = 0.0
+	_slow = SLOW[1]
 	world.freeze(0.16)
 	world.shake(9.0)
 	for kid in kids:
 		kid.won = (kid.team == 0) == (end == "won") and end != "draw"
 		kid.enter("done")
-		if kid.won:
-			say(kid, "won", 1.0)
-	world.hud.title({"won": "이겼습니다!", "lost": "졌습니다", "draw": "비겼습니다"}[end], 0.0)
 
 
 ## 그때의 말을 chance 의 확률로 합니다.
-func say(kid: SnowKid, what: String, chance: float, _to: SnowKid = null) -> void:
+func say(kid: SnowKid, what: String, chance: float) -> void:
 	if clock < _said.get(kid, -9.0) or randf() > chance or not LINES[kid.id].has(what):
 		return
 	var lines: Array = LINES[kid.id][what]
@@ -422,9 +506,10 @@ func say(kid: SnowKid, what: String, chance: float, _to: SnowKid = null) -> void
 
 # --- 보기 ---
 
-## 카메라가 볼 자리. 판이 거의 한 화면이라, 한가운데에 두고 모루 쪽으로 조금만 따라갑니다.
+## 카메라가 볼 자리. 넷이 늘 함께 보이게 한가운데에 두고, 모루 쪽으로 조금만 따라갑니다(물러나는 것은 fight.gd 의 _look_around).
 func view(look: Vector2) -> Vector2:
-	return middle().lerp(look, FLOAT) if on() else look
+	var room := ((_area.size - world.shown().size) * 0.5).max(Vector2.ZERO) + ROOM
+	return middle() + ((look - middle()) * FLOAT).clamp(-room, room)
 
 
 func _paint_floor() -> void:

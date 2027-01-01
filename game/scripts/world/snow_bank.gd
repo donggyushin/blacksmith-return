@@ -1,7 +1,8 @@
 class_name SnowBank
 extends Node2D
-## 눈싸움의 눈 둔덕 하나. 낮게 날아온 눈뭉치를 막다가, 몇 대 맞으면 깎이고 부서집니다. 새 판을 시작할 때마다 다시 섭니다(snowfight.gd).
-## 그림은 assets/props/<이름>.png(성한 것), <이름>_1(깎인 것), <이름>_2(부서져 낮게 남은 눈)이고, 없으면 임시 그림입니다. 세 장은 너비와 밑변이 같습니다.
+## 눈싸움의 눈 둔덕 하나. 맵이 열릴 때부터 놓여 길을 막고, 눈싸움에서는 낮게 날아온 눈뭉치를 막다가 몇 대 맞으면 깎이고 부서집니다.
+## 판이 열릴 때마다 성한 모습으로 서고, 끝나면 부서진 채로 남습니다(snowfight.gd).
+## 그림은 assets/props/<이름>.png(성한 것), <이름>_1(깎인 것), <이름>_2(부서져 낮게 남은 눈)이고, 세 장은 너비와 밑변이 같습니다.
 
 const PROP := "res://assets/props/%s.png"
 ## 그림마다 [발의 자리, 막는 자리의 가로 반지름]. 발의 자리는 props.json 과 같습니다.
@@ -24,6 +25,13 @@ func setup(kind_: String, at: Vector2) -> void:
 	half = KINDS[kind][1]
 	_sprite.centered = false
 	add_child(_sprite)
+	_look()
+
+
+## 성한 모습으로 다시 세웁니다.
+func mend() -> void:
+	hp = HP
+	_shake = 0.0
 	_look()
 
 
@@ -76,13 +84,8 @@ func step(dt: float) -> void:
 
 func _look() -> void:
 	var name_ := kind if hp > HP * 0.5 else kind + "_1" if standing() else kind + "_2"
-	if ResourceLoader.exists(PROP % name_):
-		_sprite.texture = load(PROP % name_)
-		_sprite.offset = -KINDS[kind][0]
-	else:
-		_sprite.texture = SnowArt.bank(Vector2i(int(half * 2.2), 104))
-		_sprite.offset = Vector2(-_sprite.texture.get_width() * 0.5, -_sprite.texture.get_height() + 14.0)
-		_sprite.scale = Vector2(1.0, 0.6 + 0.4 * hp / HP) if standing() else Vector2(1.08, 0.22)
+	_sprite.texture = load(PROP % name_)
+	_sprite.offset = -KINDS[kind][0]
 	queue_redraw()
 
 

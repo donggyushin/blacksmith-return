@@ -198,7 +198,7 @@ func _ready() -> void:
 			_roam = float(arg.trim_prefix("--away="))
 	place = map
 	_data = JSON.parse_string(FileAccess.get_file_as_string(MAP % map))
-	var bouts := Snowfight.rows_of(map, _data)
+	var bouts := Snowfight.rows_of(_data)
 	passage.world = self
 	passage.tale = Save.opened.get("goods", Passage.brought).get("tale", {}).duplicate(true)      # 장면들이 setup 에서 읽을 수 있게 먼저 채웁니다
 	map_size = _point(_data.size)
@@ -768,7 +768,7 @@ func join(kind: String, at: Vector2, look := {}) -> Bandit:
 
 func _process(delta: float) -> void:
 	var real := minf(delta, 1.0 / 30.0)
-	var dt := real * coach.pace() * tandem.pace()
+	var dt := real * coach.pace() * tandem.pace() * (snowfight.pace() if snowfight else 1.0)
 	clock += dt
 	var move := Controls.move()
 	var aim := Vector2.ZERO
@@ -819,10 +819,11 @@ func _process(delta: float) -> void:
 		if Input.is_action_just_pressed("hint"):
 			ferry.hint()
 			herd.hint()
-		if not over and Input.is_action_just_pressed("swap"):
+		var idle := snowfight == null or not snowfight.on()      # 눈싸움 동안에는 무기도 가방도 만지지 않습니다
+		if not over and idle and Input.is_action_just_pressed("swap"):
 			hero.press("swap")
 		for i in 2:
-			if not over and packed and Input.is_action_just_pressed("slot_%d" % (i + 1)):
+			if not over and idle and packed and Input.is_action_just_pressed("slot_%d" % (i + 1)):
 				hero.use_quick(i)
 		# 싸우다 잘못 누르지 않게, 끝난 화면에서만 듣습니다. 도중에는 멈춤 화면에서 고릅니다.
 		if ending.beat == "title" and ending.last and Input.is_action_just_pressed("restart"):
@@ -1192,7 +1193,7 @@ func _look_around(dt: float) -> void:
 			if Rect2(row[0], row[1], row[2], row[3]).has_point(hero.position):
 				want = Vector3(row[4], row[5], row[6])
 				break
-	if hearth and hearth.busy():      # 화로와 들어오는 갑옷이 함께 보이게 물러납니다
+	if hearth and hearth.busy() or snowfight and snowfight.on():      # 화로와 들어오는 갑옷이, 눈싸움에서는 넷이 모두 함께 보이게 물러납니다
 		want.z = FARTHEST / _roam
 	_gaze = _gaze.lerp(want, 1.0 - exp(-GAZE * dt))
 
@@ -1625,6 +1626,8 @@ func _fill(cells: Rect2i) -> void:
 	for prop in props:
 		if not prop.broken and prop.radius > 0.0 and area.grow(prop.radius + 14.0).has_point(prop.position):
 			_block(prop.position, prop.radius + 14.0, func(at: Vector2) -> bool: return prop.push_out(at, 14.0).distance_to(at) > 1.0)
+	for bank: SnowBank in snowfight.all_banks() if snowfight else []:
+		_block(bank.position, bank.half + 14.0, func(at: Vector2) -> bool: return bank.push_out(at, 14.0).distance_to(at) > 1.0)
 	for stand in _stands:
 		_block(stand, 44.0, func(at: Vector2) -> bool:
 			var off := Rules.ground(at - stand)
@@ -1794,6 +1797,8 @@ func spotted(foe: Bandit) -> void:
 func settle(at: Vector2, close := false) -> Vector2:
 	for prop: Prop in _near(at):
 		at = prop.push_out(at, 14.0)
+	if snowfight:
+		at = snowfight.skirt(at, 14.0)
 	for stand in _stands:
 		var off := Rules.ground(at - stand)
 		if off.length() < 44.0:
