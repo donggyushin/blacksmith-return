@@ -218,11 +218,15 @@ class Look:
         return out
 
 
-# 가장자리에 심는 것(맵마다): 막는 것 (이름, 몫, 사이). 사이는 같은 것이 이만큼(px) 안에 또 나오지 않게 하는 거리입니다
+# 가장자리에 심는 것(땅마다): wall 막는 것 (이름, 몫, 사이), low 그 발치에 곁들이는 풀과 꽃. 사이는 같은 것이 이만큼(px) 안에 또 나오지 않게 하는 거리입니다.
+# 그 땅에 이미 있는 것에서 고릅니다(기획자에게 보일 때 team-leader 와 정함): 풀밭은 떨기나무와 돌, 숲은 그루터기와 쓰러진 나무
 MEADOW = [("bush_a", 5, 260), ("bush_b", 5, 260), ("rock_a", 3, 420), ("rock_b", 3, 520), ("rock_c", 1, 1100), ("log_moss", 1.4, 1300)]
+BLOOMS = ["fern_a", "fern_b", "flower_white_a", "flower_yellow_a", "flower_lavender_a", "flower_pink_b", "rock_d"]
 PLANTS = {
-    "frontier": {"sheet": "meadow", "wall": MEADOW, "low": ["fern_a", "fern_b", "flower_white_a", "flower_yellow_a", "flower_lavender_a", "flower_pink_b", "rock_d"]},
-    "flower_pass": {"sheet": "meadow", "wall": MEADOW, "low": ["fern_a", "fern_b", "flower_white_a", "flower_yellow_a", "flower_lavender_a", "flower_pink_b", "rock_d"]},
+    "mountain": {"sheet": "pines", "wall": [("bush1", 3, 300), ("bush2", 3, 300), ("bush3", 3, 300), ("bush4", 3, 300), ("rock1", 1, 600), ("rock3", 1, 600), ("stump1", 1, 900)], "low": ["bush2", "bush4"]},
+    "frontier": {"sheet": "meadow", "wall": MEADOW, "low": BLOOMS},
+    "ferry": {"sheet": "meadow", "wall": MEADOW, "low": BLOOMS},
+    "flower_pass": {"sheet": "meadow", "wall": MEADOW, "low": BLOOMS},
 }
 
 
@@ -461,6 +465,7 @@ class Plot(Look):
 
 
 def plant(names, folder=None):
+    assert not {rule["sheet"] for rule in PLANTS.values()} & set(MAPS), "묶음의 이름이 땅의 이름과 같으면 자리의 표와 묶음의 표가 서로 덮어씁니다"
     for name in names:
         rule = PLANTS[name]
         plot = Plot(name)
@@ -475,7 +480,7 @@ def plant(names, folder=None):
 
 def bind(sheet):
     """그 묶음을 쓰는 맵들의 것을 한 장에 모읍니다(game/assets/hems/<묶음>.png 와 .json). 땅에 닿는 그림자를 함께 그려 둡니다."""
-    names = sorted({one[0] for rule in PLANTS.values() if rule["sheet"] == sheet for one in rule["wall"]} | {one for rule in PLANTS.values() if rule["sheet"] == sheet for one in rule["low"]}, key=lambda n: -art(n)[0].shape[0])
+    names = sorted({one[0] for rule in PLANTS.values() if rule["sheet"] == sheet for one in rule["wall"]} | {one for rule in PLANTS.values() if rule["sheet"] == sheet for one in rule["low"]}, key=lambda n: (-art(n)[0].shape[0], n))      # 이름까지 견주어야 돌릴 때마다 같은 차례로 놓입니다
     WIDE, GUTTER = 1024, 2
     x = y = row = 0
     table, tiles = {}, []
