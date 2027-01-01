@@ -4,11 +4,13 @@
 
     uv run -q --no-project --with pillow --with numpy --with opencv-python-headless python tools/art/hems.py count [맵 ...] [--draw <폴더>]
     uv run -q --no-project --with pillow --with numpy --with opencv-python-headless python tools/art/hems.py plant <맵 ...>
+    uv run -q --no-project --with pillow --with numpy --with opencv-python-headless python tools/art/hems.py check [맵 ...]
 
 count 는 맵마다 세 가지를 셉니다. --draw 를 더하면 온 맵의 그림에 그 자리를 칠해 둡니다(빨강 ㄱ, 노랑 ㄴ, 하늘색 ㄷ, 흰 줄은 걸을 자리의 끝).
     ㄱ  길이 맵의 끝까지 이어지는데, 나가지지도 않고 막는 말도 없는 데(왔던 길)
     ㄴ  트인 땅이 그대로 이어지는데 보이지 않는 벽에 막히는 데. 사람 하나가 지나갈 만한 틈(GAP)이 걸을 자리의 밖으로 FAR 넘게 이어지면 셉니다
     ㄷ  거꾸로, 막는 것으로 보이는 수풀인데 지나가지는 데
+check 는 셋 가운데 하나라도 남아 있으면 어디인지 적고 실패로 끝납니다. game/tests/run.sh 가 돌립니다. 맵을 적지 않으면 모두 봅니다(seen 에 지도가 있는 새 땅도 저절로).
 막는 까닭으로 치는 것: 절벽, 물, 하늘, 밀밭, 맵의 끝, 나무와 바위와 집과 수풀의 그림. 꽃과 고사리와 키 큰 풀처럼 헤치고 갈 것 같은 것(journey_ground.py 의 SOFT)은 까닭이 아닙니다.
 
 plant 는 ㄴ 이 없어질 때까지 가장자리에 덤불과 바위와 통나무를 심어 game/assets/hems/<땅>.json(자리의 표)과 묶음의 그림을 씁니다. 무엇을 심을지는 PLANTS 에 땅마다 적습니다.
@@ -20,6 +22,7 @@ plant 는 ㄴ 이 없어질 때까지 가장자리에 덤불과 바위와 통나
 """
 import json
 import sys
+from itertools import pairwise
 from pathlib import Path
 
 import cv2
@@ -35,7 +38,8 @@ K = 4                     # 한 칸의 px. 걸을 자리의 그림과 같습니�
 GAP = (45, 30)            # 사람 하나가 지나갈 만한 틈의 반(가로, 세로 px)
 FAR = 50                  # 그 틈의 한가운데가 걸을 자리에서 이만큼 나가도록 막는 것이 없으면 보이지 않는 벽입니다
 BODY = 14                 # 물건에 부딪히는 몸의 반지름(fight.gd 의 settle)
-MAPS = ["mountain", "frontier", "ferry", "village", "kiln", "flower_pass", "red_forest", "frost_field", "first_snow"]
+MAPS = ["mountain", "frontier", "ferry", "village", "kiln", "flower_pass", "red_forest", "frost_field", "first_snow"]      # 플레이하는 차례
+MAPS += sorted(one.stem for one in SEEN.glob("*.png") if one.stem not in MAPS)
 TABLE = json.loads((GAME / "props/props.json").read_text())
 _arts = {}
 
@@ -87,21 +91,30 @@ class Look:
                 spread(self.bar, a[:, ::-1] if flip else a, x - (a.shape[1] - fx if flip else fx), y - fy)
         self.host()
         self.hem()
-        many, label = cv2.connectedComponents((self.walk & (solid == 0)).astype(np.uint8), connectivity=4)
+        _, label = cv2.connectedComponents((self.walk & (solid == 0)).astype(np.uint8), connectivity=4)
         size = np.bincount(label.ravel())
         size[0] = 0
         self.reach = np.isin(label, np.flatnonzero(size * K * K > 300 * 300))
         self.out = cv2.distanceTransform((~self.reach).astype(np.uint8), cv2.DIST_L2, 5) * K      # 걸을 자리에서 떨어진 거리
 
+    def suits(self):
+        """들판에 줄지어 선 갑옷(host.gd) 한 벌씩 (발의 y, 그림, 왼쪽, 위)."""
+        if "host" in self.data:
+            sheet, table = np.array(Image.open(GAME / "host/suits.png").convert("RGBA")), json.loads((GAME / "host/suits.json").read_text())
+            for _, rank in self.data["host"]:
+                for kind, x, y, way, *_ in rank:
+                    l, t, w, h, fx, fy = table[["shield", "spear", "bow"][kind]][way]["body"]
+                    yield y, sheet[t:t + h, l:l + w], x - fx, y - fy
+
     def host(self):
-        """들판에 줄지어 선 갑옷(host.gd)."""
-        if "host" not in self.data:
-            return
-        sheet, table = np.array(Image.open(GAME / "host/suits.png").convert("RGBA")), json.loads((GAME / "host/suits.json").read_text())
-        for _, rank in self.data["host"]:
-            for kind, x, y, way, *_ in rank:
-                l, t, w, h, fx, fy = table[["shield", "spear", "bow"][kind]][way]["body"]
-                spread(self.bar, sheet[t:t + h, l:l + w], x - fx, y - fy)
+        """줄지어 선 갑옷은 막습니다. 옆으로 나란히 선 한 줄은 군데군데 이가 빠져 있어도 통째로 막힌 줄로 보입니다."""
+        for _, a, x0, y0 in self.suits():
+            spread(self.bar, a, x0, y0)
+        for _, rank in self.data.get("host", []):
+            row = sorted(one[1:3] for one in rank)
+            for (ax, ay), (bx, by) in pairwise(row):
+                if bx - ax < 300:
+                    self.bar[(min(ay, by) - 44) // K:max(ay, by) // K + 1, ax // K:bx // K + 1] = True
 
     def hem(self):
         """심어 둔 가장자리(plant)."""
@@ -232,12 +245,7 @@ class Look:
             a, (fx, fy) = art(name)
             flip = bool(rest and rest[0])
             rows.append((y, a[:, ::-1] if flip else a, x - (a.shape[1] - fx if flip else fx), y - fy))
-        if "host" in self.data:
-            sheet, table = np.array(Image.open(GAME / "host/suits.png").convert("RGBA")), json.loads((GAME / "host/suits.json").read_text())
-            for _, rank in self.data["host"]:
-                for kind, x, y, way, *_ in rank:
-                    l, t, w, h, fx, fy = table[["shield", "spear", "bow"][kind]][way]["body"]
-                    rows.append((y, sheet[t:t + h, l:l + w], x - fx, y - fy))
+        rows += self.suits()
         for _, a, x0, y0 in sorted(rows, key=lambda row: row[0]):
             stamp(a, x0, y0)
         return out
@@ -277,10 +285,13 @@ PLANTS = {
                    "low": ["leafpile_a", "leafpile_b", "leafpile_c", "fern_gold_a", "fern_gold_b", "fern_a", "fern_b", "rock_d"],
                    "only": {"bush_red_a": (0, 5150), "bush_red_b": (0, 5250), "bush_a": (5080, 5600), "bush_b": (5080, 5600), "leafpile_a": (0, 5150), "leafpile_b": (0, 5250), "fern_gold_a": (0, 5250), "fern_gold_b": (0, 5250), "fern_a": (5080, 5600), "fern_b": (5080, 5600)},
                    "spare": [[3600, 2720, 5440, 3320]]},      # 거울 못. 물가에 세운 것은 물에 비치지 않습니다
+    # 군대가 통째로 얼어붙은 들판이라, 여기서는 사람이 두고 간 것(뾰족한 말뚝, 북, 통)도 섞습니다
+    "frost_field": {"sheet": "frost", "wall": [("rock_frost_a", 2, 800), ("rock_frost_b", 4, 380), ("rock_frost_c", 1.5, 260), ("rubble_a", 1, 1500), ("rubble_b", 1.6, 900), ("rubble_c", 2, 480), ("stakes", 1.6, 1300), ("rime_c", 1.6, 700), ("drum", 1, 1900), ("barrels", 0.8, 1900)],
+                    "low": ["grass_frost_a", "grass_frost_b", "grass_frost_c", "grass_frost_d", "flower_ice_a", "flower_ice_b"]},
 }
 
 
-KIN = {"rock": 210, "snow_rock": 210, "stump": 360}      # 한 갈래로 보이는 것끼리의 사이(px)
+KIN = {"rock": 210, "snow_rock": 210, "stump": 360, "rubble": 260}      # 한 갈래로 보이는 것끼리의 사이(px)
 TIGHT = (30, 20)          # 심을 때는 이 틈(반)도 남기지 않습니다. 셀 때의 GAP 보다 촘촘해야 한눈에 막힌 줄로 보입니다
 
 
@@ -328,11 +339,14 @@ class Plot(Look):
         self.long = np.zeros((H, W), np.uint8)                        # 그 가운데 긴 것
         self.back = np.full((H, W), np.inf, np.float32)                # 그 칸을 덮는 게임 물건 가운데 가장 북쪽에 선 것의 발
         self.fore = np.full((H, W), -np.inf, np.float32)               # 가장 남쪽에 선 것의 발
+        rows = []
         for name, x, y, *rest in self.data["props"]:
             a, (fx, fy) = art(name)
             flip = bool(rest and rest[0])
-            x0, y0 = int(x - (a.shape[1] - fx if flip else fx)) // K, int(y - fy) // K
-            small = cv2.resize(((a[:, ::-1] if flip else a)[..., 3] > 127).astype(np.uint8), (max(a.shape[1] // K, 1), max(a.shape[0] // K, 1)), interpolation=cv2.INTER_AREA) > 0
+            rows.append((y, a[:, ::-1] if flip else a, x - (a.shape[1] - fx if flip else fx), y - fy))
+        for y, a, x0, y0 in rows + list(self.suits()):
+            x0, y0 = int(x0) // K, int(y0) // K
+            small = cv2.resize((a[..., 3] > 127).astype(np.uint8), (max(a.shape[1] // K, 1), max(a.shape[0] // K, 1)), interpolation=cv2.INTER_AREA) > 0
             l, t, r, b = max(x0, 0), max(y0, 0), min(x0 + small.shape[1], W), min(y0 + small.shape[0], H)
             if l < r and t < b:
                 on = small[t - y0:b - y0, l - x0:r - x0]
@@ -361,7 +375,7 @@ class Plot(Look):
                         cv2.ellipse(out, (x, y), (70 // K, 46 // K), 0, 0, 360, 1, -1)
                 stops = [v[:2] for v in one if isinstance(v, list) and len(v) >= 2 and all(isinstance(k, (int, float)) for k in v[:2])]
                 if len(stops) == len(one):                                      # 걸어가는 길
-                    for a, b in zip(stops, stops[1:]):
+                    for a, b in pairwise(stops):
                         cv2.line(way, (int(a[0]) // K, int(a[1]) // K), (int(b[0]) // K, int(b[1]) // K), 1, 96 // K)
                 else:
                     stops = []
@@ -370,7 +384,7 @@ class Plot(Look):
                         dig(value)
         for data in self.kin.values():
             for key, value in data.items():
-                if key not in ("props", "host", "vista", "breeze", "size", "zones", "smoke", "gaze", "remarks", "mist", "fog", "snow", "glows", "homes", "turf", "mirror", "chapel"):
+                if key not in ("props", "host", "vista", "breeze", "size", "zones", "smoke", "gaze", "remarks", "mist", "fog", "snow", "glows", "homes", "turf", "mirror", "chapel", "hours", "camps"):
                     dig(value)
         out |= self.doors(0)
         for name, x, y, *rest in self.data["props"]:                            # 집 앞에는 덤불만 두고, 창과 문은 가리지 않습니다
@@ -575,7 +589,7 @@ def bind(sheet):
     table, tiles = {}, []
     for name in names:
         a, (fx, fy) = art(name)
-        wide = max(TABLE[name]["radius"] * 1.5, a.shape[1] * 0.26)               # prop.gd 의 둥근 그림자와 같은 크기
+        wide = min(max(TABLE[name]["radius"] * 1.5, a.shape[1] * 0.26), a.shape[1] * 0.56)      # prop.gd 의 둥근 그림자와 같은 크기. 무너진 돌무더기처럼 몸집보다 넓게 막는 것은 그림만큼만
         left, right = max(0, int(np.ceil(wide * 0.85 + 2)) - fx), max(0, int(np.ceil(fx + wide * 1.15 + 2)) - a.shape[1])
         down = max(0, int(np.ceil(fy + wide * 0.4 + 2)) - a.shape[0])
         w, h = a.shape[1] + left + right, a.shape[0] + down
@@ -614,6 +628,7 @@ def count(names, folder=None):
             Path(folder).mkdir(parents=True, exist_ok=True)
             Image.fromarray(look.drawn(walls)).save(Path(folder) / f"{name}.png")
     print(f"{'모두':12} ㄱ {total[0]:2}  ㄴ {total[1]:3} (모두 {total[3]}px)  ㄷ {total[2]:2}")
+    return sum(total[:3])
 
 
 if __name__ == "__main__":
@@ -622,6 +637,10 @@ if __name__ == "__main__":
     names = [a for a in args[1:] if not a.startswith("--") and a != folder]
     if args[:1] == ["count"]:
         count(names or MAPS, folder)
+    elif args[:1] == ["check"]:
+        if left := count(names or MAPS):
+            sys.exit(f"막힌 데와 걸을 수 있는 데가 똑같아 보이는 자리가 {left}곳 남았습니다. 어디인지는 count --draw 로 봅니다")
+        print("HEMS OK")
     elif args[:1] == ["plant"]:
         plant(names or list(PLANTS))
     else:

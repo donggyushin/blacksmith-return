@@ -1121,6 +1121,11 @@ func _part_ends() -> void:
 			if world._data.get("exits", []).any(func(door: Dictionary) -> bool: return mouth.distance_to(Fight._point(door.at)) < float(door.near) + 400.0):
 				continue
 			var from := start if start.distance_to(mouth) < 600.0 else world.settle(mouth - way * 420.0)
+			while true:      # 이야기가 나아간 뒤에야 갈 수 있는 데면, 막던 줄이 풀리는 대목까지 본 것으로 하고 봅니다(서리 싸움터의 서쪽 들판은 예배당의 마당에 닿은 뒤)
+				var early: Array = town.get("bounds", []).filter(func(rule: Dictionary) -> bool: return rule.has("in") and rule.has("until") and world.town.holds(rule) and not _box(rule["in"]).has_point(from))
+				if early.is_empty():
+					break
+				world.town.story().get_or_add("done", {}).get_or_add(world.place, []).append_array([early[0].until] if early[0].until is String else early[0].until)
 			world.hero.position = from
 			for one: Companion in _walkers():
 				one.place(world.settle(from - way * 90.0), way)

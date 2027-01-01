@@ -168,7 +168,8 @@ TOWN = {
         {"id": "night", "open": True, "after": "supper", "start": [4960, 1600], "talk": NIGHT},
         {"id": "morning", "open": True, "after": "night", "start": [4965, 1610], "talk": MORNING},
     ],
-    "bounds": [{"in": [4560, 1080, 5540, 1800], "after": "arrive", "until": "morning", "say": [["reed", "밥 먹고 자야지, 어딜 가."]]}],      # 지음
+    "bounds": [{"in": [4560, 1080, 5540, 1800], "after": "arrive", "until": "morning", "say": [["reed", "밥 먹고 자야지, 어딜 가."]]},      # 지음
+               {"in": [0, 0, 6700, 5290], "say": [["priest", "돌아가는 겁니까? 저, 저는 찬성입니다만……."]]}],      # 초안. 들어온 쪽(남쪽 끝)으로 되돌아가려 할 때
     "nudges": [
         {"wait": 26, "after": "arrive", "until": MET, "say": [["priest", "조금만 더 끓이면 돼요. 다들 뭐 하는지 보고 오세요!"]]},      # 지음
         {"wait": 18, "after": MET, "until": "supper", "say": [["priest", "식기 전에 얼른 앉으세요!"]]},
