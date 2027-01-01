@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://b5xl7whi2ib8y"
+path="res://.godot/imported/parasol.png-f34affa1decf33df28b58b097347e6e7.res"
+
+[deps]
+
+source_file="res://assets/characters/elf/parasol.png"
+dest_files=["res://.godot/imported/parasol.png-f34affa1decf33df28b58b097347e6e7.res"]
+
+[params]
+

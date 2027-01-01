@@ -235,5 +235,14 @@ TOWN = {
         {"dark": [1, 0], "music": "", "bare": True, "after": "arrive", "until": "morning"},      # 이어 하면 그 장면이 모두를 제자리에 놓을 때까지 어둡게 둡니다
         {"hour": ["morning", 0], "camp": {"gear": [], "fire": [0, 0], "smoke": True}, "after": "morning"},
     ],
+    # 걷다가 갈 곳을 몰라 헤맬 때. 곧장 걸으면 듣지 않습니다. 네모(in) 안의 어디에서 들어도 맞는 쪽이라, 땅을 옮기면 함께 봅니다(시험 --kiln --part=hints). 못가는 구경하며 머물 만한 데라 늦게 말합니다. 모두 지음
+    "nudges": [
+        {"wait": 20, "after": "pond", "until": "fair", "in": [2860, 2420, 5400, 3750], "say": [["elf", "웃음소리가 끊긴 데는 못의 오른쪽이에요."]]},
+        {"wait": 12, "after": "pond", "until": "fair", "in": [5450, 2000, 6150, 3750], "say": [["reed", "위쪽 숲이 제일 조용해. 그러니까 저기야."]]},
+        {"wait": 12, "after": "fair", "until": "arrive", "in": [3060, 850, 6150, 1940], "say": [["reed", "해 넘어가겠다. 왼쪽 길로 가서 쉴 데를 찾자."]]},
+        {"wait": 12, "after": "fair", "until": "arrive", "in": [3060, 850, 6150, 1940], "say": [["priest", "감자도 돌아왔으니 저녁을 해야지요! 왼쪽으로 갑시다!"]]},
+        {"wait": 12, "after": "morning", "in": [1500, 1150, 6000, 2000], "say": [["elf", "찬 바람이 왼쪽 길에서 와요. 그쪽으로 가요."]]},
+        {"wait": 12, "after": "morning", "in": [900, 0, 1500, 1750], "say": [["reed", "이제 위로 쭉 올라가기만 하면 돼."]]},
+    ],
 }
 DATA = {"town": TOWN, "evening": EVENING_RULES}

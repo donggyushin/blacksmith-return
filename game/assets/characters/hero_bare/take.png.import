@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://badxm3dwrh7w4"
+path="res://.godot/imported/take.png-8fd92f96b527fae4063114a25ab87dc6.res"
+
+[deps]
+
+source_file="res://assets/characters/hero_bare/take.png"
+dest_files=["res://.godot/imported/take.png-8fd92f96b527fae4063114a25ab87dc6.res"]
+
+[params]
+

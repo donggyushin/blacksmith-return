@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://dq1xy2u4qomyj"
+path="res://.godot/imported/ears.png-7137b66f47fce11864c0867473cecd8d.res"
+
+[deps]
+
+source_file="res://assets/characters/priest/ears.png"
+dest_files=["res://.godot/imported/ears.png-7137b66f47fce11864c0867473cecd8d.res"]
+
+[params]
+

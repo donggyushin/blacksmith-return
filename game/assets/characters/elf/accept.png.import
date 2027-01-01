@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://di3887qwfjv87"
+path="res://.godot/imported/accept.png-96b9652771fb7a8ab020c4e28195e227.res"
+
+[deps]
+
+source_file="res://assets/characters/elf/accept.png"
+dest_files=["res://.godot/imported/accept.png-96b9652771fb7a8ab020c4e28195e227.res"]
+
+[params]
+

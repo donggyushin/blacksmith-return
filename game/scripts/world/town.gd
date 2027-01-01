@@ -37,6 +37,7 @@ extends CanvasLayer
 ## bounds 의 한 줄: in [x0, y0, x1, y1] 밖으로 나가지 못하거나, edge [x, y, 반지름] 안으로 들어가지 못함. say [[누가, 말]](없으면 말없이 막기만 함)
 ##   맵의 끝에서는 적지 않아도 멈춥니다(Fight.SHORE, 20px 안쪽). 거기서 말도 하게 하려면 그보다 안쪽(24)으로 적습니다
 ## nudges 의 한 줄: wait 초 동안 이야기가 나아가지 않으면 say 를 말풍선으로 합니다. in [x0, y0, x1, y1] 을 적으면 주인공이 그 안에 있을 때만 합니다. 때와 자리가 맞는 것끼리 돌아가며 나옵니다
+##   다음 싸움터까지 걷는 동안에도 합니다(won 에 이긴 싸움의 수를 적음). 걸으며 나누는 말(remarks)이 흐르는 동안에는 기다립니다
 ##
 ## 대사의 한 줄: [누가, 말, 말하기 전에 일어나는 일, 볼 쪽]. 뒤의 둘은 없어도 됩니다. 볼 쪽은 사람의 id 나 [x, y] 이고, 적지 않으면 앞서 말한 사람을 봅니다.
 ## 일은 글이면 stage.act 가 하고, 사전이면 여기서 합니다(happen). 말 없이 일만 있는 줄은 사전 하나로 적습니다.
@@ -592,6 +593,7 @@ func step(dt: float) -> void:
 	_noises()
 	stage.step(dt)
 	if not on():
+		_mind_road(dt)
 		return
 	rehearsal.step()
 	_lead_hero(dt)
@@ -1403,8 +1405,16 @@ func _mind_bounds(dt: float) -> void:
 			chat(rule.say)
 
 
+## 다음 싸움이 남아 있는 길에서는 이야기가 쉬지만, 거기서도 갈 곳을 몰라 헤맬 수 있습니다. 싸우거나 장면을 보고 나면 처음부터 다시 셉니다.
+func _mind_road(dt: float) -> void:
+	if world.fighting or world.over or world.cinema.busy or world.passage.busy or not world.hero.alive() or (world.snowfight and world.snowfight.on()):
+		_still = 0.0
+	else:
+		_mind_nudges(dt)
+
+
 func _mind_nudges(dt: float) -> void:
-	if _chatting:
+	if _chatting or world.remarks.talking():
 		return
 	_still += dt
 	var due: Array = _rules.get("nudges", []).filter(func(rule: Dictionary) -> bool: return _still > rule.wait and holds(rule) and (not rule.has("in") or _due(rule)))

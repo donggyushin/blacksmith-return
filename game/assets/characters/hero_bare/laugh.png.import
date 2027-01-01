@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://dpeimqwad54yj"
+path="res://.godot/imported/laugh.png-7b7fb6d3c96be962a4327fe71fcf9395.res"
+
+[deps]
+
+source_file="res://assets/characters/hero_bare/laugh.png"
+dest_files=["res://.godot/imported/laugh.png-7b7fb6d3c96be962a4327fe71fcf9395.res"]
+
+[params]
+

@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://dyo7dxv74lsl0"
+path="res://.godot/imported/bed.png-2b92ba53e6771957aff279f4d33a522d.res"
+
+[deps]
+
+source_file="res://assets/characters/hero_bare/bed.png"
+dest_files=["res://.godot/imported/bed.png-2b92ba53e6771957aff279f4d33a522d.res"]
+
+[params]
+

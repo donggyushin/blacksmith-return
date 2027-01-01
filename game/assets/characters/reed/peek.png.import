@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://vhj18gfgvd7b"
+path="res://.godot/imported/peek.png-f8d139ae3778a76adf82615080b3cdfa.res"
+
+[deps]
+
+source_file="res://assets/characters/reed/peek.png"
+dest_files=["res://.godot/imported/peek.png-f8d139ae3778a76adf82615080b3cdfa.res"]
+
+[params]
+

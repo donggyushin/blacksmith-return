@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://c0dj0r05dcojn"
+path="res://.godot/imported/give.png-786003fea2692339c62c0708b3188119.res"
+
+[deps]
+
+source_file="res://assets/characters/elf/give.png"
+dest_files=["res://.godot/imported/give.png-786003fea2692339c62c0708b3188119.res"]
+
+[params]
+

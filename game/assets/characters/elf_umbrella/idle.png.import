@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://dfr77a6fke6ts"
+path="res://.godot/imported/idle.png-8faa1271f1d08da5c8deb03ecfe8e7c1.res"
+
+[deps]
+
+source_file="res://assets/characters/elf_umbrella/idle.png"
+dest_files=["res://.godot/imported/idle.png-8faa1271f1d08da5c8deb03ecfe8e7c1.res"]
+
+[params]
+

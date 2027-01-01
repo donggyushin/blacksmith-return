@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://xgydj16loh44"
+path="res://.godot/imported/gift.png-8105a20d9ca7cfb598d24f2ab90ba143.res"
+
+[deps]
+
+source_file="res://assets/characters/priest/gift.png"
+dest_files=["res://.godot/imported/gift.png-8105a20d9ca7cfb598d24f2ab90ba143.res"]
+
+[params]
+
