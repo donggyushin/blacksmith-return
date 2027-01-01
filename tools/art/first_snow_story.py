@@ -99,9 +99,12 @@ WIND = [
 ]
 
 # --- 4. 한 판만 더 (모루) -------------------------------------------------------------
-MEET = {"hero": [4556, 4396, 1, 0.2], "priest": [4434, 4466, 1, -0.1], "elf": [4690, 4470, -1, -0.2], "reed": [4802, 4392, -1, 0.1]}
+MEET = {      # 판이 끝난 뒤에 모여 서는 자리
+    "one": {"hero": [4556, 4396, 1, 0.2], "priest": [4434, 4466, 1, -0.1], "elf": [4690, 4470, -1, -0.2], "reed": [4802, 4392, -1, 0.1]},
+    "two": {"hero": [2546, 2692, 1, 0.3], "priest": [2448, 2748, 1, -0.1], "elf": [2644, 2756, -1, -0.3], "reed": [2734, 2700, -1, 0.1]},
+}
 ROUND = [4620, 4332, 1.22]
-ENDS = {
+ENDS = {"one": {
     "won": [
         ["priest", "이, 이겼습니다! 제가 이긴 편이라니!", {"do": "cheer"}, [0, 1]],
         ["reed", "봐준 거야.", "", "priest"],
@@ -117,21 +120,98 @@ ENDS = {
         ["reed", "비긴 쪽이 설거지다.", "", "hero"],
         ["hero", "비긴 쪽이 어느 쪽인데!", "", "reed"],
     ],
-}
+}, "two": {
+    "won": [
+        {"do": "wall", "wait": 0.5, "firm": True},     # 판이 끝난 줄도 모르고 아직 막고 있습니다
+        ["reed", "토비한테 지다니.", "", "priest"],
+        ["elf", "짐한테 진 거예요.", "", "reed"],
+    ],
+    "lost": [
+        {"do": "flat priest", "wait": 0.9, "firm": True},      # 짐 위에 벌렁 누워 버둥거립니다
+        ["priest", "짐은 멀쩡한데, 제가 안 멀쩡합니다…….", "", [1, 0]],
+        {"do": "up"},
+    ],
+    "draw": [                                          # 지음
+        ["hero", "비기면 누가 다 이긴 거야?", "", "reed"],
+        ["reed", "……그건 안 정했는데.", "", "hero"],
+    ],
+}}
 MORE = [
-    {"do": "gather", "view": [*ROUND, 1.8]},
-    {"do": "verdict"},                                 # 이겼는지 졌는지에 따라 다른 말(ENDS)
+    {"do": "gather one", "view": [*ROUND, 1.8]},
+    {"do": "verdict one"},                             # 이겼는지 졌는지에 따라 다른 말(ENDS)
     {"do": "shoulder", "soften": -14, "wait": 0.5, "firm": True},
     {"blend": ["elf"], "motion": {"elf": "sit"}, "face": {"elf": [0, 1]}, "view": [4646, 4346, 1.5, 1.4], "wait": 0.9, "firm": True},
     {"do": "cheek"},                                   # 뺨에 묻은 눈을 만져 봅니다
     ["elf", "눈은 아주 많이 봤는데, 맞아 본 건 처음이에요.", "", [0, 1]],
     ["hero", "아프셨어요?", {"do": "lower"}, "elf"],
     ["elf", "아뇨. 하나도 안 추워요.", "", "hero"],
-    {"blend": ["hero"], "motion": {"hero": "sit"}, "face": {"hero": [0.4, 1]}, "do": "flat", "view": [*ROUND, 1.4], "wait": 1.5, "firm": True},      # 모루도 앉고, 리드는 아예 눕습니다
+    {"blend": ["hero"], "motion": {"hero": "sit"}, "face": {"hero": [0.4, 1]}, "do": "flat reed", "view": [*ROUND, 1.4], "wait": 1.5, "firm": True},      # 모루도 앉고, 리드는 아예 눕습니다
     ["priest", "그럼, 이제 이정표를 찾으러 갈까요?", "", [1, 0]],
     {"soften": -30, "loop": {"wind": ["wind_hush", -9.0]}, "wait": 2.4, "firm": True},      # 아무도 일어나지 않습니다
     ["hero", "……한 판만 더 하고요!", {"loop": {"wind": ""}, "soften": 0, "motion": {"hero": ""}, "do": "startle hero"}, "priest"],
     {"motion": {"elf": ""}, "blend": ["elf"], "do": "up", "music": "map", "wait": 0.5},
+]
+
+# --- 5. 하나쯤 남겨 둬야 ---------------------------------------------------------------
+TREE = [4262, 2850]                                    # 뒤따라오던 리드의 머리에 눈을 쏟는 나무. 그늘이 땅의 그림에 구워져 있어, 옮기면 땅을 다시 그립니다(first_snow.py)
+PAIR = [4092, 2930, 1.36]
+WOODS = [
+    {"go": {"hero": [4048, 3004, -1, 0.1], "elf": [4140, 2966, -1, 0.1, 102], "reed": [4486, 2926, -1, 0, 102], "priest": [4588, 2990, -1, 0, 102]}, "stride": 0.34, "view": [*PAIR, 4.4], "soften": -8},      # 나란히 걸으며 말합니다
+    ["hero", "에일라 님은 수도에 뭐 하러 가세요?"],
+    ["elf", "음……. 그건 다음에 만나면 얘기해 드릴게요."],
+    ["hero", "지금 하시면 안 돼요?", {"still": True}, "elf"],
+    {"wait": 0.5, "firm": True},
+    ["elf", "하나쯤 남겨 둬야, 다음이 있잖아요.", {"soften": -14}, "hero"],      # 갈림길에서 모루가 그대로 돌려주는 말
+    {"soften": -30, "loop": {"wind": ["wind_hush", -9.0]}, "wait": 1.5, "firm": True},
+    {"go": {"reed": [4266, 2918, -1, 0, 100], "priest": [4396, 2982, -1, 0, 104]}, "view": [4214, 2836, 0.98, 2.2], "face": {"hero": [-1, 0.1], "elf": [-1, 0.1]}, "wait": 1.4, "firm": True},      # 앞의 둘은 다시 앞을 보고, 뒤의 둘이 나무 밑으로 걸어 들어옵니다
+    {"do": "dump"},                                    # 푹
+    ["reed", "……나무도 던지네.", {"view": [4226, 2868, 1.2, 0.7], "soften": 0, "loop": {"wind": ""}}, [-0.3, 1]],      # 지음
+    ["priest", "잔뜩 이고 있습니다. 밑을 지날 땐 조심하십시오!", {"words": {"밑을": {"view": [4420, 2790, 0.86, 1.6]}}}, "reed"],      # 지음. 둘레의 나무들도 눈을 잔뜩 이고 있습니다
+]
+
+# --- 6. 둘째 판 ---------------------------------------------------------------------
+
+
+def duel(x, y):
+    """모루(왼쪽)와 눈뭉치를 든 사람(오른쪽)이 마주 선 구도. 둘째 판 앞과 마지막 판 앞에서 같은 말을 주고받으므로, 자리와 크기를 똑같이 맞춥니다."""
+    return [x - 66, y, 1, 0.1], [x + 66, y, -1, 0.1], [x, y - 74, 1.5]
+
+
+MORU, ACROSS, FACING = duel(2768, 3104)                # 허물어진 돌담의 앞
+FOLD = [
+    {"go": {"hero": MORU, "reed": [*ACROSS, 250], "elf": [2944, 3062, -1, 0.1, 250], "priest": [3050, 3128, -1, 0, 250]}, "stride": 0.8, "view": [3040, 2950, 0.86, 1.9], "soften": -8, "wait": 1.7, "firm": True},
+    {"view": [2270, 2990, 0.76, 2.6], "wait": 3.0, "firm": True},      # 허물어진 돌담과, 눈을 잔뜩 인 나무들
+    {"view": [*FACING, 1.7], "do": "ball reed", "wait": 1.3, "firm": True},      # 리드가 벌써 눈을 뭉칩니다
+    ["reed", "이번 판 이긴 편이 다 이긴 거다.", "", "hero"],
+    ["hero", "그런 게 어딨어!", {"do": "startle hero"}, "reed"],
+    ["reed", "여기 있지.", "", "hero"],
+    {"go": {"reed": [2742, 3178, -1, 0.3, 340], "elf": [2810, 3212, -1, 0.2, 340]}, "music": ["village_fete", -12.0, 0.0, 0.3], "soften": [0, True], "wait": 0.34, "firm": True},      # 모루를 뚫고 지나가지 않게 앞으로 돌아 나갑니다
+    {"go": {"reed": [2380, 3060, 1, 0, 340], "elf": [2330, 3250, 1, 0, 340], "priest": [*ACROSS, 210]}, "face": {"hero": "reed"}, "wait": 1.1, "firm": True},
+    ["priest", "모루 님. 저는 못 던지지만, 맞는 건 자신 있습니다!", {"face": {"hero": "priest"}}, "hero"],
+    ["hero", "네?", "", "priest"],
+    ["priest", "이 짐은 눈뭉치 백 개도 막습니다! 부르시면 달려가겠습니다!", {"do": "wall"}, [1, 0]],      # 짐을 상대 쪽으로 돌려 대고 버팁니다
+    {"view": [2520, 3050, 0.86, 1.1], "motion": {"priest": ""}, "face": {"priest": "hero", "hero": [-1, 0]}, "wait": 0.6, "firm": True},
+]
+
+# --- 7. 한 판만 더 (토비) -------------------------------------------------------------
+CLUMP = [2592, 2620, 1.22]                             # 허물어진 우리 위쪽의 너른 눈밭
+AHEAD = {"reed": [2890, 2548, 1, -0.3], "elf": [2812, 2514, 1, -0.3], "hero": [2736, 2582, 1, -0.3]}      # 위로 올라가는 비탈 쪽
+SIDES = [2806, 2580, 1.18]                             # 왼쪽에 남은 토비와, 가운데에서 등을 보이고 걷는 셋. 오른쪽은 토비의 초상화가 섭니다
+MORE2 = [
+    {"do": "decline"},                                 # 해가 기울어 그림자가 길게 눕습니다
+    {"do": "gather two", "view": [*CLUMP, 1.8]},
+    {"do": "verdict two"},
+    {"motion": {"priest": ""}, "soften": -14, "wait": 0.5, "firm": True},
+    ["reed", "자, 이제 진짜 이정표 찾자. 해 떨어지겠다.", "", [1, -0.5]],
+    ["hero", "……응.", "", [1, -0.4]],
+    {"go": {who: [*spot, 150] for who, spot in AHEAD.items()}, "stride": 0.5, "face": {"priest": [1, -0.5]}, "soften": -30, "loop": {"wind": ["wind_hush", -9.0]}, "view": [*SIDES, 2.4], "wait": 2.2, "firm": True},      # 토비만 걷지 않습니다
+    ["priest", "저…….", {"face": {who: [1, -0.6] for who in AHEAD}}, [1, -0.4]],
+    {"do": "turn", "wait": 1.0, "firm": True},         # 셋이 한꺼번에 돌아봅니다
+    ["priest", "한 판만, 더 하면 안 되겠습니까?", {"motion": {"priest": "bless"}, "view": [2768, 2604, 1.3, 1.1]}, [1, -0.3]],
+    ["reed", "네가 그 말을 할 줄은 몰랐다.", {"view": [2790, 2580, 1.34, 1.0]}, "priest"],
+    ["priest", "딱 한 판만입니다!", {"motion": {"priest": ""}, "do": "startle priest", "view": [2806, 2584, 1.15, 0.8], "loop": {"wind": ""}, "music": "map", "soften": 0}, [1, -0.3]],
+    {"go": {"priest": [2634, 2646, 1, -0.4, 300]}, "view": [2850, 2568, 1.02, 1.8], "wait": 0.85, "firm": True},      # 냉큼 따라붙습니다
+    {"face": {who: [1, -0.5] for who in AHEAD}, "wait": 0.7, "firm": True},
 ]
 
 
@@ -142,15 +222,18 @@ def _person(name):
 
 TOWN = {
     "chapter": NAME, "stage": NAME, "bare": True,
-    "mounds": MOUNDS, "bump": BUMP, "meet": MEET, "ends": ENDS,
+    "mounds": MOUNDS, "bump": BUMP, "tree": TREE, "meet": MEET, "ends": ENDS,
     "folk": [_person("reed"), _person("elf"), _person("priest")],
-    "states": [{"after": "wind", "until": "more1", "music": ["village_fete", -12.0, 0.0]}, *STATES],      # 눈싸움의 곡은 "이건 가르침입니다!" 에서 시작해 판이 끝나고 다시 걸을 때까지 흐릅니다
+    "states": [{"after": "wind", "until": "more1", "music": ["village_fete", -12.0, 0.0]}, {"after": "fold", "until": "more2", "music": ["village_fete", -12.0, 0.0]}, *STATES],      # 눈싸움의 곡은 판의 앞에서 시작해, 판이 끝나고 다시 걸을 때까지 흐릅니다
     "looks": [{"id": name, "at": row["at"], "do": "눈 파 보기", "up": 74, "reach": 104, "glint": True, "after": "signpost", "until": name, "talk": row["say"]} for name, row in MOUNDS.items()],
     "scenes": [
         {"id": "first", "in": [1240, 4700, 2200, 5480], "start": [1040, 5400], "talk": FIRST},
         {"id": "signpost", "in": [2300, 4200, 3400, 5340], "start": [2110, 4990], "talk": SIGNPOST},
         {"id": "wind", "in": [4200, 3650, 5560, 5160], "start": [3960, 4440], "sides": {"elf": "left"}, "talk": WIND},      # 오른쪽에는 리드가 넘어져 있습니다
-        {"id": "more1", "open": True, "after": "one", "start": MEET["hero"][:2], "talk": MORE},
+        {"id": "more1", "open": True, "after": "one", "start": MEET["one"]["hero"][:2], "talk": MORE},
+        {"id": "woods", "in": [3880, 2700, 4560, 3260], "after": "more1", "start": [4690, 3020], "talk": WOODS},
+        {"id": "fold", "in": [2300, 2360, 3580, 3720], "after": "woods", "start": [3700, 3050], "talk": FOLD},      # 동쪽 벽에 붙어 곧장 비탈을 오르는 사람도 걸리게 넓습니다
+        {"id": "more2", "open": True, "after": ["fold", "two"], "start": MEET["two"]["hero"][:2], "talk": MORE2},
         LAST,
     ],
 }

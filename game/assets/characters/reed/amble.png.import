@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://usxll72qtea3"
+path="res://.godot/imported/amble.png-8f860a171ad6972044f33e83ee77e8ce.res"
+
+[deps]
+
+source_file="res://assets/characters/reed/amble.png"
+dest_files=["res://.godot/imported/amble.png-8f860a171ad6972044f33e83ee77e8ce.res"]
+
+[params]
+

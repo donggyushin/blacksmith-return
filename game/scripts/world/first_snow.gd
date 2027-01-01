@@ -4,7 +4,7 @@ extends Stage
 ## 대사와 사람의 자리와 차례는 tools/art/first_snow_story.py 의 표에 있고, 여기에는 표로 적을 수 없는 것만 둡니다.
 ## 장면의 눈뭉치도 판의 것과 같은 그림, 같은 빠르기로 날고, 맞은 눈은 그대로 몸에 쌓입니다(snowball.gd, snowcoat.gd). 넘어지는 몸짓의 때도 판과 같습니다(actors/snow_kid.gd).
 
-const BOUTS := {"one": "wind"}         # 눈싸움 판 → 그 바로 앞의 장면. 그 장면이 끝나면 저마다 선 자리에서 바로 시작합니다
+const BOUTS := {"one": "wind", "two": "fold"}      # 눈싸움 판 → 그 바로 앞의 장면. 그 장면이 끝나면 저마다 선 자리에서 바로 시작합니다
 const NOSE := Vector2(28, -126)        # 오른쪽 아래를 보고 선 토비의 콧등(발에서)
 const TOBY := Vector2(-28, -124)       # 왼쪽을 보고 선 토비의 얼굴
 const REED := Vector2(-14, -130)       # 왼쪽을 보고 선 리드의 얼굴
@@ -17,10 +17,12 @@ const PILE := Vector2(190, -66)        # 모루가 던져 보인 눈뭉치가 �
 const HURRAY := [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]      # 두 팔을 번쩍 드는 몸짓(stretch)
 const WIPE := [[1, 0.20], [2, 0.17], [3, 0.17], [4, 0.17], [5, 0.17], [6, 0.17], [7, 0.30], [8, 0.30], [9, 0.15], [10, 0.12], [11, 0.12], [12, 0.25]]      # 얼굴의 눈을 닦는 [장, 초](snowface)
 const GATHER := 2.2                    # 판이 끝나고 저마다 모여 서기까지
+const CAP := 1.9                       # 가지에서 쏟아진 눈을 뒤집어쓴 리드의 머리와 어깨에 쌓인 눈(하늘의 눈이 가장 많이 쌓인 것의 몇 배). 걷는 동안 조금씩 떨어집니다
+const WALL := [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]      # 두 팔을 벌리고 버티는 장(shield)
 ## 여기서 직접 시키는 몸짓. 틀이 쓰기 조금 전에 뒤에서 읽어 둡니다(rehearsal.gd). 나머지는 표에서 저절로 찾습니다.
 const SHEETS := {"hurray": ["hero_bare/stretch"], "sweep": ["hero_bare/pack"], "pelt": ["hero_bare/hurt"], "whistle": ["reed/whistle"],
 	"throw": ["hero_bare/throw", "hero_bare/heave", "reed/dodge_sheathed", "priest/snowface"], "behind": ["priest/heave"], "lesson": ["reed/flop"], "copy": ["elf/pack"], "loose": ["elf/throw"],
-	"cheer": ["priest/cheer"], "cheek": ["elf/cheek"], "flat": ["reed/flop"], "last": ["hero_bare/hoist", "elf/hoist", "hero_bare/heave", "elf/heave", "hero_bare/pack", "elf/pack", "elf/flop"]}
+	"cheer": ["priest/cheer"], "cheek": ["elf/cheek"], "flat reed": ["reed/flop"], "flat priest": ["priest/flop"], "ball reed": ["reed/pack"], "wall": ["priest/shield"], "dump": ["hero_bare/amble", "reed/amble"], "last": ["hero_bare/hoist", "elf/hoist", "hero_bare/heave", "elf/heave", "hero_bare/pack", "elf/pack", "elf/flop"]}
 
 ## 손으로 하는 놀이가 나오는 동안 그 이름: "toss" 눈뭉치 던지기. 아니면 "" 입니다.
 var mode := ""
@@ -31,12 +33,14 @@ var _rules := {}
 var _heaps := {}                       # 볼록한 눈의 id → {"mound": 눈더미, "find": 그 밑에 있던 것}
 var _digging := ""                     # 지금 파고 있는 것
 var _pack: Prop                        # 벗어 놓은 토비의 짐
+var _tree := SnowTree.new()            # 숲길에서 리드의 머리에 눈을 쏟는 나무
 var _flake := Flake.new()
 var _balls: Array[Dictionary] = []     # 날고 있는 것들 {"ball", "then": 닿으면 할 일, "floor": 눈밭에 떨어지는 것인지}
 var _flows := {}                       # 저절로 이어지는 몸짓들(_flow)
 var _flash := {}                       # 맞아서 하얗게 번쩍이는 사람 → 남은 정도
 var _bout := ""                        # 지금 부른 눈싸움 판
 var _last := LastThrow.new()           # 마지막 한 판의 끝과 무너지는 나무의 눈
+var _shade := LongShade.new()          # 해가 기운 뒤(slant)에만 눕는 긴 그림자
 
 
 ## 콧등에 내려앉는 눈송이 하나. 여섯 갈래의 결정을 2px 칸으로 그립니다.
@@ -93,7 +97,12 @@ func setup() -> void:
 		var mound := world.props.find_custom(func(prop: Prop) -> bool: return prop.kind.begins_with("snow_mound") and prop.position.distance_to(at) < 2.0)
 		_heaps[id] = {"mound": world.props[mound] if mound >= 0 else null, "find": _hidden(row.find, at) if row.has("find") else null}
 	_heaps.bump = {"mound": _hidden("snow_mound_a", Fight._point(_rules.bump)), "find": _hidden("snow_rock_c", Fight._point(_rules.bump))}
+	var tree := Fight._point(_rules.tree)
+	for one: Node2D in town.folk.values() + [world.hero]:
+		one.figure.ambles = true
+	_tree.setup(world.snowfight, world.props[world.props.find_custom(func(prop: Prop) -> bool: return prop.kind.begins_with("snow_pine") and prop.position.distance_to(tree) < 2.0)])
 	_last.setup(self)
+	_shade.setup(world)
 
 
 ## 맵에 없던 물건을 감춰 둔 채로 만듭니다.
@@ -122,6 +131,11 @@ func enter() -> void:
 	for id: String in _heaps:
 		_uncover(id, town.did("wind" if id == "bump" else id))
 	world.coat.clear()
+	_shade.much = 0.0
+	if town.did("woods"):
+		_tree.spend()
+	else:
+		_tree.load_up()
 	_last.enter(town.did("tree"))
 	world.breeze.let_snow(-1.0 if town.did("first") else 0.0, 0.0)      # 첫 눈송이가 내려앉을 때까지는 내리지 않습니다
 
@@ -172,13 +186,14 @@ func act(what: String, run: int) -> bool:
 		"loose":
 			return await _loose(run)
 		"up":
-			if town.folk.reed.motion == "flop":
-				_rise("reed")
-			return await town.until(func() -> bool: return town.folk.reed.motion != "flop", 2.0, run)
+			var lying: Array = town.folk.keys().filter(func(id: String) -> bool: return town.folk[id].motion == "flop")
+			lying.map(_rise)
+			return await town.until(func() -> bool: return lying.all(func(id: String) -> bool: return town.folk[id].motion != "flop"), 2.0, run)
 		"gather":
-			return await _gather(run)
+			return await _gather(_rules.meet[what.get_slice(" ", 1)], run)
 		"verdict":
-			return await town.tell(_rules.ends[town.story().get("bouts", {}).get("one", "won")], run)
+			var bout := what.get_slice(" ", 1)
+			return await town.tell(_rules.ends[bout][town.story().get("bouts", {}).get(bout, "won")], run)
 		"cheer":
 			_put_pack_down()
 			town.act_out("priest", "cheer")
@@ -190,8 +205,20 @@ func act(what: String, run: int) -> bool:
 		"lower":
 			var many: int = town.folk.elf.figure.columns("cheek")
 			_flow("elf", "cheek", range(many - 1, -1, -1), 0.07, town.act_out.bind("elf", "sit"))
-		"flat":
-			_knock_down("reed", Vector2.LEFT, 14.0)
+		"flat":      # 제풀에 벌렁 눕습니다. 보던 쪽으로 발을 뻗습니다
+			var who := what.get_slice(" ", 1)
+			_knock_down(who, Vector2(signf(town.folk[who].facing.x), 0.0), 14.0)
+		"decline":
+			world.daylight.advance("slant", 7.0)
+		"turn":
+			_turn_back()
+		"dump":
+			return await _dump(run)
+		"ball":      # 눈을 떠서 뭉쳐 쥡니다
+			town.act_out(what.get_slice(" ", 1), "pack")
+			Sound.play("snow_pack", -7.0)
+		"wall":
+			_flow("priest", "shield", [0, 1], 0.07, Callable(), WALL, 0.11)
 		"last":
 			return await _last.act(what.trim_prefix("last "), run)
 	return true
@@ -228,7 +255,9 @@ func step(dt: float) -> void:
 			_balls.erase(one)
 			one.ball.queue_free()
 			one.then.call()
+	_tree.step(dt)
 	_last.step(dt)
+	_shade.much = world.daylight.part() if world.daylight.hour == "slant" else maxf(0.0, _shade.much - dt / 5.0)
 	_run_flows(dt)
 	_mind_bouts()
 
@@ -288,6 +317,14 @@ func _knock_down(id: String, from: Vector2, far := 78.0) -> void:
 func _rise(id: String) -> void:
 	world.coat.flatten(town.folk[id], false)
 	_flow(id, "flop", [5, 4, 2, 1, 0], 0.11, town.act_out.bind(id, ""))
+
+
+## 걸어가던 셋이 한꺼번에 멈춰 토비를 돌아봅니다.
+func _turn_back() -> void:
+	for id: String in ["hero", "elf", "reed"]:
+		var at := town.who(id).position
+		town.send(id, at, town.folk.priest.position - at)
+	Sound.play("snow_step_2", -6.0)
 
 
 # --- 눈뭉치 ---
@@ -469,6 +506,23 @@ func _loose(run: int) -> bool:
 	return await town.until(func() -> bool: return _landed() and not reed.airborne(), 2.0, run) and await town.wait(0.4, run, true)
 
 
+## 나무 밑을 지나던 리드의 머리 위로 가지의 눈이 푹 쏟아집니다. 바스락 소리에 올려다보다가 그대로 뒤집어쓰고, 눈을 인 채 가만히 앞을 봅니다.
+func _dump(run: int) -> bool:
+	var reed: Traveler = town.folk.reed
+	if not await town.until(reed.idle, 4.0, run):
+		return false
+	_tree.shed()
+	if not await town.wait(0.12, run, true):
+		return false
+	reed.facing = Vector2(-0.5, -1).normalized()
+	if not await town.until(func() -> bool: return _tree.state == "bare", 2.0, run):
+		return false
+	reed.facing = Vector2(-0.5, 1).normalized()
+	world.coat.dust("reed", CAP)
+	world.shake(4.0)
+	return await town.wait(1.5, run, true)
+
+
 # --- 볼록한 눈 ---
 
 ## 눈더미를 걷어 낸 모습(bare)이나 덮인 모습으로 놓습니다.
@@ -555,10 +609,10 @@ func _play(id: String) -> void:
 	town.mark(id)
 
 
-## 판이 끝난 자리에서 저마다 모여 섭니다. 멀리 있던 사람은 뛰어와, 모두 거의 함께 닿습니다.
-func _gather(run: int) -> bool:
-	for id: String in _rules.meet:
-		var to: Array = _rules.meet[id]
+## 판이 끝난 자리에서 저마다 meet 에 적힌 자리에 모여 섭니다. 멀리 있던 사람은 뛰어와, 모두 거의 함께 닿습니다.
+func _gather(meet: Dictionary, run: int) -> bool:
+	for id: String in meet:
+		var to: Array = meet[id]
 		var speed := clampf(town.who(id).position.distance_to(Fight._point(to)) / GATHER, 170.0, 430.0)
 		town.send(id, Fight._point(to), Vector2(to[2], to[3]), speed)
 		if id == "hero":
