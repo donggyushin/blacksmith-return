@@ -8,7 +8,8 @@ extends "res://tests/town.gd"
 ##   --hold=0.9   장면에서 눈뭉치를 큰 것으로 던집니다(tests/town.gd)
 ##   --straight   볼록한 눈과 살펴볼 것에 들르지 않고 장면만 지나갑니다. 한 장면을 찍어 볼 때 씁니다(--from=woods --until=woods --straight)
 ##   --part=corners 마지막 판을 눈밭의 구석구석에서 끝내 보고, 모루와 에일라가 어디에 있었든 마주 선 자리까지 걸어간 뒤에 말을 시작하는지 봅니다
-##   --part=stuck 장면이 끝난 자리마다 갈 곳을 모르는 사람처럼 가만히 서서 귀띔(town 의 nudges)을 듣고, 그 말에 적힌 쪽만 믿고 걸어 다음 장면에 닿는지 봅니다. 번갈아 나오는 말을 모두 한 번씩 믿어 봅니다
+##   --part=stuck 장면이 끝난 자리마다 갈 곳을 모르는 사람처럼 가만히 서서 귀띔(town 의 nudges)을 듣고, 그 말에 적힌 쪽만 믿고 걸어 다음 장면에 닿는지 봅니다. 번갈아 나오는 말을 모두 한 번씩 믿어 봅니다(--after=edge 를 더하면 그 장면 뒤부터만)
+##   --part=record 야영지에서 토비가 적는 전적이 플레이어가 한 대로인지, 두 판의 끝 아홉 가지를 모두 물어봅니다
 ##                쉼표로 이어 적으면 차례로 봅니다(--part=corners,stuck)
 ##   --part=again 장면의 곳곳(MOMENTS)에서 멈춤 화면의 "이 맵 처음부터"를 골라, 막 들어섰을 때와 같은지 봅니다. 장면에 새로 꺼내는 것이 생기면 그 순간을 MOMENTS 에, 볼 것을 _state 에 더합니다
 ## 모두 맞으면 FIRST_SNOW OK, 어긋나면 FIRST_SNOW FAIL.
@@ -16,16 +17,18 @@ extends "res://tests/town.gd"
 ## 처음부터를 고르는 순간 → 그 앞을 모두 본 것으로 치고 시작할 장면. "" 는 맵의 처음부터 걸어갑니다(늘 그러면 너무 깁니다). 언제가 그때인지는 _now 에 적습니다
 const MOMENTS := {"flake": "", "snowing": "", "sweeping": "wind", "flying": "wind", "toss": "wind", "wiping": "wind", "lying": "wind", "round": "wind", "cheering": "wind", "sitting": "wind",
 	"capped": "woods", "braced": "fold", "second": "fold", "toppled": "fold", "pleading": "more2", "found": "more3", "laughing": "more3", "third": "more3",
-	"growing": "tree", "thrown": "tree", "burst": "tree", "falling": "tree", "buried": "tree", "sunlit": "tree"}
+	"growing": "tree", "thrown": "tree", "burst": "tree", "falling": "tree", "buried": "tree", "sunlit": "tree",
+	"cooking": "camp", "half": "bowls", "covering": "bowls", "crowned": "bowls", "shouting": "bowls", "snoring": "rumble", "peeking": "rumble", "picking": "leave", "squall": "leave"}
 
 const END := "leave"      # 지금 만든 데까지의 마지막 장면이나 판
 
 ## 끝나면 다음 장면까지 걸어가야 하는 장면과, 그 다음 장면. "" 는 북쪽 끝의 문입니다
 const LEGS := {"first": "signpost", "signpost": "wind", "more1": "woods", "woods": "fold", "more2": "more3", "fork": "edge", "edge": "camp", "leave": ""}
 ## 그 장면 뒤에 지나온 데나 곁길로 되돌아간 사람이 설 만한 자리
-const STRAYS := {"more1": [Vector2(2560, 4800), Vector2(1500, 5200), Vector2(5990, 3150)], "woods": [Vector2(5990, 3150)], "more2": [Vector2(700, 3200), Vector2(4200, 2900), Vector2(3660, 2600)], "tree": [Vector2(4200, 2900), Vector2(2980, 3200), Vector2(3800, 2300)]}
+const STRAYS := {"more1": [Vector2(2560, 4800), Vector2(1500, 5200), Vector2(5990, 3150)], "woods": [Vector2(5990, 3150)], "more2": [Vector2(700, 3200), Vector2(4200, 2900), Vector2(3660, 2600)], "tree": [Vector2(4200, 2900), Vector2(2980, 3200), Vector2(3800, 2300)],
+	"edge": [Vector2(4700, 1650), Vector2(4200, 2900), Vector2(3800, 2300)], "leave": [Vector2(3300, 1150), Vector2(4700, 1650), Vector2(3800, 2300)]}
 ## 장면의 끝에 카메라가 비추는 길목의 양 끝. 둘이 한 화면에 들어와 있어야 갈 길이 보입니다
-const GATES := {"more1": [Vector2(4480, 3866), Vector2(5240, 4000)], "more2": [Vector2(3300, 2440), Vector2(3880, 2020)]}
+const GATES := {"more1": [Vector2(4480, 3866), Vector2(5240, 4000)], "more2": [Vector2(3300, 2440), Vector2(3880, 2020)], "leave": [Vector2(545, 380), Vector2(775, 380)]}
 ## 귀띔에 적힌 쪽
 const WAYS := {"오른쪽": Vector2.RIGHT, "왼쪽": Vector2.LEFT, "위": Vector2.UP, "올라가": Vector2.UP}
 
@@ -61,7 +64,7 @@ func run() -> void:
 	if _part != "whole":
 		var told := PackedStringArray()
 		for part in _part.split(","):
-			var done: String = await {"again": _again, "corners": _corners, "stuck": _stuck}[part].call()
+			var done: String = await {"again": _again, "corners": _corners, "stuck": _stuck, "record": _record}[part].call()
 			if done == "":      # 어긋난 것은 이미 적었습니다
 				return
 			told.append(done)
@@ -116,8 +119,14 @@ func _between(_many: int) -> bool:
 	return true if bad == "" else end("FAIL " + bad)
 
 
+## --straight 이면 사람에게만 말을 겁니다(야영지의 두 사람). 그러지 않으면 이야기가 나아가지 않습니다.
 func errand() -> String:
-	return "" if _straight else super()
+	if not _straight:
+		return super()
+	for row: Dictionary in town._now.values():
+		if not row.is_empty() and town.news(row) and town._speaks(row):
+			return row.id
+	return ""
 
 
 ## 볼록한 눈은 다 팔 때까지 기다립니다. 말은 걸으며 듣는 말풍선입니다.
@@ -198,7 +207,21 @@ func _amiss() -> String:
 		return "해가 기운 뒤인데 때가 %s" % world.daylight.hour
 	if (stage._shade.much > 0.0) != (world.daylight.hour == "slant") and not world.daylight.turning():
 		return "때가 %s 인데 긴 그림자가 %.2f" % [world.daylight.hour, stage._shade.much]
-	return _fallen(town.did("tree"))
+	var left := _camped(stage._camp)
+	return left if left != "" else _fallen(town.did("tree"))
+
+
+## 셋의 야영지가 그때의 모습이 아닌 데. 그릇과 눈뭉치는 장면 안에서만 보이고, 떠난 뒤에는 그을린 돌만 남습니다.
+func _camped(camp: SnowCamp) -> String:
+	var out := camp._things.keys().filter(func(id: String) -> bool: return camp._things[id].visible)
+	if not out.is_empty() or camp._ball.visible or not camp._bits.is_empty() or camp._roar > 0.0 or town.who("reed").figure.lift != Color.WHITE:
+		return "저녁의 것이 남아 있음(%s, 손의 눈뭉치 %s, 눈가루 %d)" % [out, camp._ball.visible, camp._bits.size()]
+	var gear := ["ring"] if town.did("leave") else ["ring", "pot", "pack"] if town.did("camp") else []
+	if town.camp.gear() != gear or (town.camp.size > 0.0) != (gear.size() > 1):
+		return "야영지의 짐이 %s, 불이 %.2f" % [town.camp.gear(), town.camp.size]
+	if town.did("leave") and world.hero.bag.count("last_snowball") != 1:
+		return "떠나는데 가방의 마지막 눈뭉치가 %d 개" % world.hero.bag.count("last_snowball")
+	return ""
 
 
 ## 큰 나무의 눈이 무너지기 앞(false)이나 뒤(true)의 모습인지.
@@ -209,8 +232,9 @@ func _fallen(done: bool) -> String:
 		return "마지막 한 판의 것이 남아 있음"
 	if snow._load.visible == done or snow._pile.visible != done or world.props.has(snow._post) != done or snow._post.visible != done:
 		return "나무의 눈이 %s의 모습이 아님" % ("무너진 뒤" if done else "무너지기 앞")
-	if done and world.daylight.hour != "honey":
-		return "햇살이 든 뒤인데 때가 %s" % world.daylight.hour
+	var hour := "morning" if town.did("leave") else "blush" if town.did("camp") else "honey"
+	if done and world.daylight.hour != hour:
+		return "때가 %s 여야 하는데 %s" % [hour, world.daylight.hour]
 	return ""
 
 
@@ -255,13 +279,43 @@ func _corners() -> String:
 	return "눈밭의 열두 곳 어디에서 끝나도 마주 선 뒤에 말을 시작함(첫 말까지 길어야 %.1f초)" % slowest
 
 
+# --- 토비가 적는 전적 ---
+
+func _record() -> String:
+	const COUNT := ["", "일", "이", "삼"]
+	await frames(30)
+	var told := {}
+	for one: String in ["won", "lost", "draw"]:
+		for two: String in ["won", "lost", "draw"]:
+			world.restart()
+			await frames(20)
+			town._skip_to("ask_priest")
+			town.story().bouts = {"one": one, "two": two, "three": "draw"}
+			town._fresh = true
+			await frames(30)
+			_heard.clear()
+			if not await talk("priest") or not await settled():
+				return ""
+			var ends := [one, two, "draw"]
+			var score := " ".join([["won", "승"], ["lost", "패"], ["draw", "무"]].filter(func(kind: Array) -> bool: return ends.has(kind[0])).map(func(kind: Array) -> String: return COUNT[ends.count(kind[0])] + kind[1]))
+			if not _heard.any(func(text: String) -> bool: return text.contains(" %s. " % score)):
+				end("FAIL %s 인데 토비가 적은 것은 %s" % [score, _heard])
+				return ""
+			told[score] = true
+	return "토비가 적는 전적 %d 가지가 모두 한 대로임" % told.size()
+
+
 # --- 갈 곳을 모르고 선 사람 ---
 
 ## 눈이 길을 다 덮어, 장면이 끝난 자리에서는 갈 곳이 보이지 않습니다. 번갈아 나오는 두 말을 한 번씩 믿어 보고, 엉뚱한 데(STRAYS)로 되돌아간 사람도 해 봅니다.
 func _stuck() -> String:
 	await frames(30)
 	var told := {}      # 믿고 걸어 본 말
-	for id: String in LEGS:
+	var legs := LEGS.keys()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--after="):
+			legs = legs.slice(legs.find(arg.trim_prefix("--after=")))
+	for id: String in legs:
 		var spots: Array = [Vector2.INF, Vector2.INF] + STRAYS.get(id, [])      # INF 는 장면이 끝난 자리
 		for turn in spots.size():
 			await _stop_after(id, spots[turn])
@@ -284,7 +338,7 @@ func _stuck() -> String:
 			await frames(12)
 			print("FIRST_SNOW %s 뒤%s: %s" % [id, "" if spots[turn] == Vector2.INF else " %s 에서" % spots[turn], " → ".join(road)])
 	var left := _hints.filter(func(text: String) -> bool: return not told.has(text))
-	if not left.is_empty():
+	if not left.is_empty() and legs.size() == LEGS.size():
 		end("FAIL 아무 데서도 듣지 못한 귀띔: %s" % [left])
 		return ""
 	return "가만히 서 있으면 어디서나 갈 곳을 일러 주고, 말 %d 가지를 어느 것이나 믿고 걸으면 다음 장면에 닿음" % told.size()
@@ -510,6 +564,15 @@ func _now() -> bool:
 		"falling": return stage._last.avalanche._t > 0.5
 		"buried": return not stage._last.avalanche._heads.is_empty() and stage._last.avalanche.popped()
 		"sunlit": return stage._last._swept > 0.0
+		"cooking": return world.hero.staged == "chop"
+		"half": return stage._camp._things.bowl1.visible
+		"covering": return town.folk.reed.figure.shown[0] == "cover"
+		"crowned": return town.playing == "bowls" and stage._camp._things.ears.visible
+		"shouting": return town.playing == "bowls" and town.folk.priest.motion == "loud"
+		"snoring": return stage._camp._roar > 0.0 and not stage._camp._bits.is_empty()
+		"peeking": return town.folk.reed.figure.shown[0] == "peek" and town.folk.reed.figure.shown[2] > 5
+		"picking": return town.playing == "leave" and stage._camp._ball.visible
+		"squall": return town.playing == "leave" and world.breeze._snow > 0.5
 	return false
 
 
@@ -521,7 +584,7 @@ func _push_on() -> void:
 		await tap(KEY_Q)
 	elif town.stage.mode == "toss" and _cut == "growing":
 		hold(KEY_Q, true)      # 떼지 않고 누르고 있습니다
-	elif town.stage.asking and _cut != "toss":
+	elif town.stage.mode == "bowls" or (town.stage.asking and _cut != "toss"):
 		await _work()
 	elif not world.over and not world.cinema.busy and town.on() and town.playing == "":
 		var scene := ahead()
@@ -548,6 +611,6 @@ func _state() -> Dictionary:
 		"hero": world.hero.position.distance_to(Fight._point(world._data.start)) < 30.0, "staged": world.hero.staged, "coat": world.coat.of(world.hero), "folk": folk,
 		"mates": world.party.mates.size(), "playing": town.playing, "on": town.on(), "round": world.snowfight.on(), "heaps": stage._heaps.keys().map(func(id: String) -> Array: return [id, world.props.has(stage._heaps[id].mound), world.props.has(stage._heaps[id].find)]),
 		"pack": stage._pack.visible, "flake": stage._flake.visible, "tip": stage._tip.visible, "balls": stage._balls.size(), "flows": stage._flows.keys(), "mode": stage.mode, "asking": stage.asking, "digging": stage._digging, "bout": stage._bout,
-		"last": _fallen(false), "tree": stage._tree.state, "long": stage._shade.much, "hour": world.daylight.hour, "glitter": world.breeze.glitter, "lean": world.hero.figure.position.x, "shade": world.hero.self_modulate.a,
+		"last": _fallen(false), "camp": _camped(stage._camp), "ball": world.hero.bag.count("last_snowball"), "tree": stage._tree.state, "long": stage._shade.much, "hour": world.daylight.hour, "glitter": world.breeze.glitter, "lean": world.hero.figure.position.x, "shade": world.hero.self_modulate.a,
 		"coach": world.coach._asked, "snow": world.breeze._snow, "tune": Sound.music_id, "done": town.story().get("done", {}).get(world.place, []).duplicate(), "held": world.hero.held, "sheathed": world.hero.sheathed,
 	}

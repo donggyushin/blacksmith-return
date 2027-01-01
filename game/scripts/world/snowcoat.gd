@@ -22,6 +22,8 @@ const BIG := 18.0
 const FLAT := 0.2         # 누운 몸에 그리는 가장 많은 눈. 누우면 온몸이 위를 보아, 그대로 그리면 하얀 덩어리가 됩니다
 
 var world: Fight
+## 눈이 들이치지 않는 지붕 밑(야영지의 바위). 그 안에서는 쌓이지 않고, 쌓여 있던 것도 떨어집니다.
+var shelter := Rect2()
 var _people := {}         # 사람 → {"sky", "ball", "marks": [Vector4], "last": 앞의 자리, "crumb", "seen": 지금 그려진 것, "flat": 누워 있는지}
 
 
@@ -92,7 +94,7 @@ func step(dt: float) -> void:
 		var moving := gone > 30.0 * dt
 		if who.get("state") == "roll":
 			one.sky = move_toward(one.sky, 0.0, SKY / TUMBLE * dt)
-		elif moving:
+		elif moving or shelter.has_point(who.position):
 			one.sky = move_toward(one.sky, 0.0, SKY / SHED * dt)
 		else:
 			one.sky = move_toward(one.sky, SKY, SKY / LAND * fall * dt)

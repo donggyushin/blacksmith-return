@@ -3,7 +3,7 @@ extends Node
 ## 시작 화면(기록 없음) → 시작하기 → 깨진 파일들 → 맵마다 저장하고 껐다 켠 것처럼 시작 화면으로 나갔다가 "이어하기"를 눌러, 나가기 전과 같은지 봅니다.
 ## 장면 도중에 나가면 그 장면부터 다시 나오는지, 다 본 장면은 다시 나오지 않는지, 이긴 싸움을 또 하지 않는지도 봅니다. 끝으로 두 "처음부터"를 눌러 봅니다.
 ## 다 맞으면 SAVE OK, 어긋나면 SAVE FAIL.
-## 서로 기대지 않는 열세 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=village(첫 마을), --part=kiln(마을 뒷산의 숯가마), --part=forge(그날 밤의 대장간), --part=pass(들꽃 고개의 두 싸움), --part=eve(들꽃 고개의 첫 저녁), --part=sack(붉은 안개 숲의 감자 자루), --part=woods(그 숲의 둘째 저녁), --part=vigil(서리 싸움터에서 불을 지키는 밤), --part=snow(첫눈 언덕의 눈싸움), --part=maps(모든 맵).
+## 서로 기대지 않는 열네 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=village(첫 마을), --part=kiln(마을 뒷산의 숯가마), --part=forge(그날 밤의 대장간), --part=pass(들꽃 고개의 두 싸움), --part=eve(들꽃 고개의 첫 저녁), --part=sack(붉은 안개 숲의 감자 자루), --part=woods(그 숲의 둘째 저녁), --part=vigil(서리 싸움터에서 불을 지키는 밤), --part=snow(첫눈 언덕의 눈싸움), --part=three(그 언덕에서 셋이 맞는 저녁과 아침), --part=maps(모든 맵).
 ## 조각만 연 판:  ... -- --map=mountain --save  (이기고 맵을 넘어가도 아무것도 저장하지 않는지)
 ## 적은 한 번에 쓰러뜨리고 주인공은 옮겨 놓습니다. 싸움과 잠입과 장면 자체는 다른 시험이 봅니다.
 
@@ -22,7 +22,7 @@ func _ready() -> void:
 	if lent:
 		return
 	Engine.time_scale = 2.0      # 긴 장면을 기다리는 시간을 줄입니다. 한 프레임이 1/30초로, 게임이 한 번에 나아가는 가장 큰 걸음입니다
-	var parts := ["first", "back", "night", "village", "kiln", "forge", "pass", "eve", "sack", "woods", "vigil", "snow", "maps"]
+	var parts := ["first", "back", "night", "village", "kiln", "forge", "pass", "eve", "sack", "woods", "vigil", "snow", "three", "maps"]
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			_shots = arg.trim_prefix("--shots=")
@@ -67,6 +67,8 @@ func _ready() -> void:
 			await _vigil()
 		if "snow" in parts:
 			await _snow()
+		if "three" in parts:
+			await _three()
 		if "first" in parts:
 			await _again()
 	print("SAVE OK" if _failed == 0 else "SAVE FAIL %d" % _failed)
@@ -931,6 +933,75 @@ func _snow() -> void:
 	world.menu.restart.emit()
 	await _frames(5)
 	_check("멈춤 화면의 처음부터는 눈이 오기 전의 어귀이고, 해도 도로 높다 %.2f" % world.breeze.snowfall, world.daylight.hour == "white" and stage.call()._tree.state == "full" and not world.town.did("first") and not world.town.did("one") and world.breeze.snowfall < 0.02 and walking.call() and world.hero.position.distance_to(Fight._point(world._data.start)) < 5.0)
+
+
+## 첫눈 언덕에서 셋이 맞는 저녁과 아침. 그릇부터 떠나는 아침까지 끊기지 않고 이어지므로, 도중에 끄면 그 장면의 처음부터 그릇과 불과 짐이 제자리에 있어야 하고, 마지막 눈뭉치는 그릇 위에 얹은 뒤에 꺼도 가방에 돌아와 있어야 합니다. 이야기를 지나는 것 자체는 tests/first_snow.gd 가 봅니다.
+func _three() -> void:
+	world.hero.owned.assign(["sword", "great"])
+	world.hero.wield("great")
+	await _go("first_snow")
+	var walking := func() -> bool: return world.party.mates.all(func(mate: Fellow) -> bool: return mate.visible and mate.following) and ["reed", "elf", "priest"].all(func(id: String) -> bool: return not world.town.folk[id].visible)
+	var things := func() -> Array:
+		var out: Array = world.town.stage._camp._things.keys().filter(func(id: String) -> bool: return world.town.stage._camp._things[id].visible)
+		out.sort()
+		return out
+	var looks := func() -> Array: return [world.town.playing, world.daylight.hour, Sound.music_id, world.town.camp.gear(), roundi(world.town.camp.size * 10.0), things.call(), world.hero.bag.count("last_snowball")]
+	world.town.story().bouts = {"one": "won", "two": "draw", "three": "draw"}
+	if world.hero.bag.count("last_snowball") == 0:      # 에일라가 맡긴 것입니다
+		world.hero.bag.add("last_snowball")
+	for id: String in ["first", "signpost", "wind", "one", "more1", "woods", "fold", "two", "more2", "more3", "three", "tree", "fork", "edge"]:
+		world.town.mark(id)
+	world.hero.position = Vector2(4600, 1900)      # 큰 나무에서 걸어옵니다. 하루의 때는 지나온 데까지 저장됩니다
+	await _frames(20)
+	world.hero.position = _inside("camp")
+	await _cut(func() -> bool: return world.hero.figure.shown[0] == "chop")
+	_check("감자를 썰기 시작할 때 껐으면 아직 걷고 있고 아무것도 꺼내지 않았다 %s" % [looks.call()], not world.town.did("camp") and walking.call() and looks.call().slice(3) == [[], 0, [], 1])
+	world.hero.position = _inside("camp")
+	await _settled_town("camp")
+	await _same("불 앞에 둘이 앉은 뒤")
+	var eve := ["", "blush", "gentle_brew", ["ring", "pot", "pack"], 6, [], 1]
+	_check("이어 해도 불과 냄비와 짐이 그대로이고, 리드와 토비가 앉아 있다 %s" % [looks.call()], looks.call() == eve and world.town.folk.reed.motion == "sit" and world.town.folk.priest.motion == "note" and Sound._loops.has("pot"))
+	_meet_with("reed", Vector2(80, 50))
+	await _cut(func() -> bool: return world.dialog.showing() == "바람이었다니까.")
+	_check("리드와 이야기하다 껐으면 그 이야기는 아직 하지 않은 것이다 %s" % [looks.call()], not world.town.did("ask_reed") and looks.call() == eve)
+	_meet_with("reed", Vector2(80, 50))
+	await _settled_town("ask_reed")
+	await _same("리드와 이야기한 뒤")
+	_check("토비와의 이야기만 남았다", world.town.did("ask_reed") and not world.town.did("ask_priest"))
+	_meet_with("priest", Vector2(-84, 30))
+	await _until(func() -> bool: return world.dialog.showing().begins_with("오늘의 전적입니다."), 60.0)
+	_check("토비는 플레이어가 한 대로 적고 있다 '%s'" % world.dialog.showing(), world.dialog.showing().contains("일승 이무"))
+	# 넷째 그릇을 놓기 전, 엎어 둔 그릇에 눈뭉치를 얹은 뒤, 나중에 셋이 먹을 때
+	var table := ["bowls", "dusk", "gentle_brew", ["ring", "pot", "pack"], 7, ["stack0", "stack1", "stack2", "stack3"], 1]
+	await _cut(func() -> bool: return things.call().has("bowl1"))
+	await _until(func() -> bool: return world.town.playing == "bowls" and world.town.stage.mode == "bowls" and not world.ending.covered())
+	_check("그릇을 놓는 도중에 껐으면 넷을 처음부터 다시 놓는다 %s" % [looks.call()], world.town.did("ask_priest") and looks.call() == table and world.hero.held == "")
+	await _cut(func() -> bool: return world.dialog.showing() == "치, 치울까요?")
+	await _until(func() -> bool: return world.town.playing == "bowls" and world.town.stage.mode == "bowls" and not world.ending.covered())
+	_check("곡이 멎은 채로 꺼도 다시 켜면 곡이 흐르고, 그릇은 도로 쌓여 있다 %s" % [looks.call()], looks.call() == table and Sound._music.playing)
+	for line: String in ["……이러면 넷입니다.", "그때까지 안 씻을 겁니까?!"]:
+		await _cut(func() -> bool: return world.dialog.showing() == line)
+		await _until(func() -> bool: return world.town.playing == "bowls" and world.town.stage.mode == "bowls" and not world.ending.covered())
+		_check("'%s' 에서 껐으면 얹었던 눈뭉치는 도로 가방에 있다 %s" % [line, looks.call()], looks.call() == table)
+	await _cut(func() -> bool: return world.dialog.showing().begins_with("나 코 안 골아."))
+	await _bright("rumble")
+	_check("산이 고는 밤에 껐으면 그 밤의 처음부터이고, 눈뭉치는 그릇 위에 있다 %s" % [looks.call()], looks.call() == ["rumble", "starry", "", ["ring", "night"], 4, ["ears"], 0] and world.hero.figure.shown[0] == "bed")
+	await _cut(func() -> bool: return world.dialog.showing() == "가자. 저 위는 눈보라다.")
+	await _bright("leave")
+	_check("눈뭉치를 챙긴 뒤에 껐으면 그 아침의 처음부터이고, 눈뭉치는 도로 그릇 위에 있다 %s" % [looks.call()], looks.call() == ["leave", "morning", "midvinter", ["ring"], 0, ["ears"], 0])
+	await _settled_town("leave")
+	await _same("셋이 다시 걷기 시작한 뒤")
+	_check("야영지에는 그을린 돌만 남았고, 눈뭉치는 가방에 하나 있고, 북쪽 길이 열려 있다 %s" % [looks.call()], looks.call() == ["", "morning", "midvinter", ["ring"], 0, [], 1] and walking.call() and world._data.exits.all(world.town.holds))
+	world.menu.restart.emit()
+	await _frames(5)
+	_check("멈춤 화면의 처음부터는 눈이 오기 전의 어귀이고, 야영지는 비어 있다 %s" % [looks.call()], not world.town.did("first") and not world.town.did("camp") and looks.call().slice(3, 6) == [[], 0, []] and world.daylight.hour == "white" and walking.call())
+	# 곡이 멎고 눈가루가 떨어지는 한가운데에서 "처음부터"
+	for id: String in ["first", "signpost", "wind", "one", "more1", "woods", "fold", "two", "more2", "more3", "three", "tree", "fork", "edge", "camp", "ask_reed", "ask_priest", "bowls", "beacon"]:
+		world.town.mark(id)
+	await _until(func() -> bool: return world.town.stage._camp._bits.size() > 3, 60.0)
+	world.menu.restart.emit()
+	await _frames(5)
+	_check("눈가루가 흘러내리는 밤에 처음부터를 골라도 아무것도 남지 않는다 %s" % [looks.call()], looks.call().slice(3, 6) == [[], 0, []] and world.town.stage._camp._bits.is_empty() and world.town.stage._camp._roar <= 0.0 and world.daylight.hour == "white" and walking.call())
 
 
 func _laid() -> Array:

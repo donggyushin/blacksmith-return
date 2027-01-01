@@ -346,7 +346,7 @@ def sow(image, garden):
 
 
 ROUTE = [[SPOTS[name][0], SPOTS[name][1]] for name in ("start", "mouth", "slope_a", "slope_b", "slope_c", "one_w", "one_e", "one_n", "wood_a", "wood_b", "wood_c", "two_e", "two_n")] + [[x, y] for x, y, _ in CLIMB[::2]] + [[SPOTS[name][0], SPOTS[name][1]] for name in ("gate", "three_w", "edge_a", "edge_b", "camp", "west", "notch", "exit")]
-EXITS = [{"at": [x, 380], "near": 90, "to": "", "after": "tree", "unmade": "(다섯째 날의 길은 아직 만드는 중입니다)"} for x in (660, 545, 775)]      # after: 마지막으로 만든 장면. 이야기를 지나쳐 나갈 수 없습니다. 길의 너비를 셋이 나누어 막습니다(하나이면 길가로 올라간 사람이 문 옆을 지나, 아무 일도 없는 맵의 끝에 섬)
+EXITS = [{"at": [x, 380], "near": 90, "to": "", "after": "leave", "unmade": "(다섯째 날의 길은 아직 만드는 중입니다)"} for x in (660, 545, 775)]      # after: 마지막으로 만든 장면. 이야기를 지나쳐 나갈 수 없습니다. 길의 너비를 셋이 나누어 막습니다(하나이면 길가로 올라간 사람이 문 옆을 지나, 아무 일도 없는 맵의 끝에 섬)
 CAMPS = [[1000, 5420], [2560, 4800], [3900, 4700], [4760, 3060], [2980, 3200], [3960, 1960], [2280, 1080]]
 VISTA = {"views": [{"in": [[0, 0, W, 1700]], "low": 1520, "north": {"set": "snow", "at": [5480, 1040], "look": [1050, 430]}}]}
 # 하루의 때(world/daylight.gd): 눈 내리는 흰 아침 → 첫 눈밭에 드는 햇살 → 눈 쌓인 숲의 푸른 그늘 → 벼랑 위의 늦은 오후. 그 뒤는 이야기가 넘깁니다
@@ -386,7 +386,7 @@ LOOKS[-1]["after"] = "one"      # 첫 판을 마친 뒤의 길입니다. "다들
 for name, row in first_snow_story.MOUNDS.items():
     assert any(kind.startswith("snow_mound") and [x, y] == row["at"] for kind, x, y, _ in LANDMARKS), f"{name} 의 자리에 눈더미가 없습니다"
 TOWN = {**first_snow_story.TOWN, "looks": first_snow_story.TOWN["looks"] + LOOKS}
-BREEZE = [{"kind": "snow", "in": [0, 0, W, H], "much": {"white": 0.80, "clear": 0.08, "pines": 0.34, "slant": 0.10, "veil": 0.45, "honey": 0.05}}]
+BREEZE = [{"kind": "snow", "in": [-200, -200, W + 400, H + 400], "much": {"white": 0.80, "clear": 0.08, "pines": 0.34, "slant": 0.10, "veil": 0.45, "honey": 0.05, "blush": 0.18, "dusk": 0.26, "morning": 0.06}}]      # 맵보다 넓게 덮습니다. 꼭 맞추면 밤에 맵 바깥의 반딧불이가 눈밭으로 날아듭니다
 DATA = {"hours": HOURS, "vista": VISTA, "gaze": GAZE, "breeze": BREEZE, "tracks": "first_snow_deep.png", "breath": True, "exits": EXITS, "music": ["midvinter", -12.0, 8.0], "start": [1000, 5480], "face": [0, -1], "great": True, "party": ["reed", "elf", "priest"], "fights": [], "items": [], "camps": CAMPS, "route": ROUTE, "snowfight": SNOWFIGHT, "town": TOWN}
 
 

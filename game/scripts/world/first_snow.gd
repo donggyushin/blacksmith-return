@@ -26,7 +26,8 @@ const TIP_AT := Vector2(62, -78)       # 그 끝의 자리(눈더미의 발에�
 ## 열쇠는 일의 글 전체입니다("last" 가 아니라 "last face"). 판의 끝말(ends)에만 있는 일은 틀이 보지 못하므로, 그것을 부르는 "verdict one" 에 적습니다.
 const SHEETS := {"hurray": ["hero_bare/stretch"], "sweep": ["hero_bare/pack"], "pelt": ["hero_bare/hurt"], "whistle": ["reed/whistle"],
 	"throw": ["hero_bare/throw", "hero_bare/heave", "reed/dodge_sheathed", "priest/snowface"], "behind": ["priest/heave"], "lesson": ["reed/flop"], "copy": ["elf/pack"], "loose": ["elf/throw"],
-	"gather one": ["reed/walk", "priest/walk"], "verdict one": ["priest/cheer"], "cheek": ["elf/cheek"], "flat reed": ["reed/flop"], "ball reed": ["reed/pack"], "wall": ["priest/shield"], "scoop": ["elf/pack"], "last face": ["hero_bare/hoist", "elf/hoist", "hero_bare/heave", "elf/heave", "hero_bare/pack", "elf/pack", "elf/flop", "res://assets/props/giant_green.png"]}
+	"gather one": ["reed/walk", "priest/walk"], "verdict one": ["priest/cheer"], "cheek": ["elf/cheek"], "flat reed": ["reed/flop"], "ball reed": ["reed/pack"], "wall": ["priest/shield"], "scoop": ["elf/pack"], "last face": ["hero_bare/hoist", "elf/hoist", "hero_bare/heave", "elf/heave", "hero_bare/pack", "elf/pack", "elf/flop", "res://assets/props/giant_green.png"],
+	"camp bowls": ["hero_bare/set_l", "hero_bare/set_r"], "camp cover": ["reed/cover"], "camp uneasy": ["priest/ears"], "camp sleep": ["reed/peek", "priest/peek"], "camp pick": ["hero_bare/set_r", "hero_bare/keep"]}
 
 ## 손으로 하는 놀이가 나오는 동안 그 이름: "toss" 눈뭉치 던지기. 아니면 "" 입니다.
 var mode := ""

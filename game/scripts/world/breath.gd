@@ -12,6 +12,9 @@ const GAP := 0.07
 const MOUTH := 0.78       # 발에서 입까지가 키의 얼마인지. 네 사람 모두 머리가 큰 4등신입니다
 const SEATED := {"reed": 0.50, "elf": 0.42, "priest": 0.55}      # 앉은 그림에서의 그 높이. 적지 않은 사람(모루)은 0.48 입니다
 const PRONE := 0.12       # 엎드린 그림에서의 그 높이
+## 키로 셈할 수 없는 자세(무릎 꿇기, 눕기)의 입의 자리. 발에서 잰 값이고, 뒤의 것은 여섯째 장부터의 자리입니다(누웠다가 일어나 앉는 그림)
+const LIPS := {"knelt": [Vector2(0, -60)], "set_l": [Vector2(-6, -46)], "set_r": [Vector2(8, -50)], "chop": [Vector2(2, -57)], "bed": [Vector2(-42, -21)],
+	"cover": [Vector2(-36, -64), Vector2(-24, -73)], "ears": [Vector2(0, -86), Vector2(0, -70)], "reed/peek": [Vector2(48, -25), Vector2(-8, -62)], "priest/peek": [Vector2(-34, -31), Vector2(0, -60)]}
 const FROST := Color(0.95, 0.98, 1.0)
 
 var _world: Fight
@@ -63,6 +66,10 @@ func step(dt: float, seen: Rect2) -> void:
 func _exhale(one: Node2D, tall: float) -> void:
 	var way: Vector2 = one.facing.normalized() if one.facing != Vector2.ZERO else Vector2.DOWN
 	var from := one.position + Vector2(way.x * 15.0, -_mouth(one, tall) + maxf(way.y, 0.0) * 4.0)
+	var motion: String = one.figure.shown[0]
+	var lips: Array = LIPS.get(motion, LIPS.get(one.figure.who + "/" + motion, []))
+	if not lips.is_empty():
+		from = one.position + lips[0 if one.figure.shown[2] < 5 else -1]
 	for k in PUFFS:
 		_puffs.append({"at": from, "way": Vector2(way.x * 24.0, -9.0 + way.y * 5.0) * randf_range(0.75, 1.2), "age": -GAP * k, "big": randf_range(3.0, 5.0), "much": 0.34 if way.y < -0.35 else 0.62})
 
