@@ -638,7 +638,7 @@ func _carry_on(dt: float) -> void:
 		_land(row)
 	var over := float(row.raise) + float(row.land) * times + float(row.hold)
 	if t >= over and not _closing:
-		var next := _follow_up() if fights() and not (world.romp.gusty() and world.romp.bear().sweeps(position, 26.0, false)) else -1
+		var next := _follow_up() if fights() and not world.romp.hushed() and not (world.romp.gusty() and world.romp.bear().sweeps(position, 26.0, false)) else -1
 		if next >= 0:
 			_chain(next)
 			return

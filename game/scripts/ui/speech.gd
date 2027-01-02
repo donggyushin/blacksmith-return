@@ -56,6 +56,13 @@ func clear() -> void:
 	_said.clear()
 
 
+## 떠 있는 text 를 먼저 거둡니다. 그 말의 뒤에 가려지면 안 되는 볼거리가 나올 때 씁니다.
+func cut(text: String) -> void:
+	for line: Dictionary in _said:
+		if line.text == text and line.t >= 0.0:
+			line.t = maxf(line.t, line.stay - FADE)
+
+
 ## 지금 보이는 말들.
 func showing() -> Array:
 	return _said.filter(func(line: Dictionary) -> bool: return line.t >= 0.0).map(func(line: Dictionary) -> String: return line.text)

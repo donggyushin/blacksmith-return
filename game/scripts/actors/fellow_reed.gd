@@ -111,7 +111,7 @@ func _plan(dt: float) -> Array:
 	if _side_in <= 0.0:
 		_side_in = 0.3
 		_side = _landing(_mark)
-	if _again <= 0.0 and _gap(_mark) < rules.reach and world.free_line(position, _mark.position + _side):
+	if _again <= 0.0 and _gap(_mark) < rules.reach and not world.romp.hushed() and world.free_line(position, _mark.position + _side):
 		facing = (_mark.position - position).normalized()
 		_short = 0 if randf() < rules.wary else 1
 		_chain(0)

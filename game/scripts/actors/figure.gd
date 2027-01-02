@@ -95,6 +95,8 @@ var squeeze := 1.0
 var size := 1.0
 ## 칸 안에서 발이 놓인 자리. 키가 큰 인물은 더 아래입니다.
 var foot := FOOT
+## 발이 놓인 자리에서 그림의 맨 아래까지(칸 안의 px). 쌓인 눈이 발치를 여기서부터 잽니다.
+var sole := 4.0
 ## 시트를 몇 배로 키워 그릴지. 낮은 해상도로 그린 인물은 2 입니다.
 var zoom := 1.0
 ## 그림을 몇 배로 밝게 그릴지. 눈밭의 밤에 우리 편 사람만 밝힙니다(world/daylight.gd 의 LIFT).
@@ -411,7 +413,7 @@ func wade(up: float, sunk := 0.0) -> void:
 ## 얼어 올라오는 높이를 재려고, 지금 그린 시트의 칸의 크기와 칸 안에서 발이 놓인 높이를 셰이더에 알립니다.
 func _measure() -> void:
 	var side := _sprite.region_rect.size.y if _sprite.region_enabled else 256.0
-	(_sprite.material as ShaderMaterial).set_shader_parameter("ground", Vector3(side, foot.y + (side - CELL) * 0.5 + 4.0, 176.0 / zoom))
+	(_sprite.material as ShaderMaterial).set_shader_parameter("ground", Vector3(side, foot.y + (side - CELL) * 0.5 + sole, 176.0 / zoom))
 
 
 ## 앞쪽(화면 위)의 불빛을 받는 정도. 윤곽 위쪽이 주황으로 밝아집니다.
