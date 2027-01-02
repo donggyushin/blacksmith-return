@@ -472,6 +472,12 @@ func ghost() -> Sprite2D:
 	return out
 
 
+## 몸에 입힌 것(밤에 밝힌 만큼, 쌓인 눈, 윤곽의 볕)을 other 와 똑같이 맞춥니다. 겹쳐 넘기며 남겨 두는 옛 모습이 한 장 만에 어두워지거나 눈이 벗겨지지 않습니다(stage.gd 의 fade_out).
+func copy(other: Figure) -> void:
+	lift = other.lift
+	_sprite.material = other._sprite.material.duplicate()
+
+
 func show_frame(motion: String, frame: int, facing: Vector2) -> void:
 	_facing = facing
 	var texture := sheet(_whose(motion), motion)

@@ -84,6 +84,7 @@ func fade_out(one: Node2D, sec := DISSOLVE) -> void:
 	ghost.add_child(figure)
 	world.people_layer().add_child(ghost)
 	figure.setup(one.figure.who, true)
+	figure.copy(one.figure)
 	figure.show_frame(one.figure.shown[0], one.figure.shown[2], one.facing)
 	_ghosts.append(ghost)
 	var out := ghost.create_tween()

@@ -14,7 +14,7 @@ extends Node2D
 ##   lamps 수 초       얼음 위의 불빛이 그 수가 될 때까지, 그 초에 걸쳐 하나씩 켜집니다. 켜질 때마다 여린 음이 하나씩 울립니다(NOTES). 기다리지 않습니다
 ##   tuck rub rise     리드가 담요를 끌어 올리고 / 토비가 눈을 비비고(그림이 달라 조금 올려 앉힘) / 둘이 일어나 짐을 멥니다
 ##   pluck letter      토비가 꽃 한 송이를 따서 편지 사이에 끼우고 / 품에 안습니다
-##   leave             꿀단지와 담요를 곰에게 두고 갑니다
+##   leave             꿀단지와 담요를 곰에게 두고, 모루는 돌 틈의 대검을 뽑아 듭니다
 ##   shoulder answer   토비가 짐을 고쳐 멥니다 / 모루의 인사에 곰이 길게 숨을 내쉽니다
 ##   hike              셋이 느긋하게 걷습니다. 모루는 대검을 멘 채 걷는 그림을 씁니다(figure.gd 의 easy)
 ##   sunrise           호수 너머로 해가 뜨고, 첫 햇살이 눈밭을 쓸고 지나갑니다(first_light.gd)
@@ -45,7 +45,7 @@ const FADES := [260.0, 1500.0]         # 새벽에는 곰에게서 멀어질수�
 const NOSE := Vector2(-284, -36)       # 누운 곰의 코. 내쉴 때마다 하얀 입김이 오릅니다
 const FAR_FIRE := [-22.0, -26.0]       # 멀리서 들리는 불과 냄비
 const SPAN := 1240.0         # 하늘 한 장의 반 너비. 가장 멀리 물러난 카메라보다 넓습니다
-const TALL := 900.0          # 그 높이
+const TALL := 1040.0         # 그 높이. 밤이 열릴 때 16:10 화면은 눈밭의 끝에서 1016 위까지 봅니다
 const PEAKS := {"art": "frost_far.webp", "from": 190.0, "foot": 150.0, "down": 22.0}      # 눈밭 너머의 산: 그림, 그림에서 하늘의 왼쪽 끝에 오는 칸, 산의 발치가 있는 줄, 그 줄을 눈밭의 끝보다 이만큼 아래에 묻음
 const SNOW := Color(0.84, 0.85, 0.94)
 const TUCK := 9.0            # 리드가 담요를 끌어 올리는 만큼
@@ -288,6 +288,7 @@ func act(what: String, run: int) -> bool:
 			stage.fade_in(town.who("priest"))
 		"leave":
 			_jar.visible = true
+			stage.sword(false)      # 돌 틈에 꽂혀 밤을 난 대검을 뽑아 듭니다. 어두운 동안이라 뽑는 모습은 보이지 않습니다
 		"shoulder":
 			town.folk.priest.leap(town.folk.priest.position, Callable(), 12.0, 0.24)
 			Sound.play("cloth_wipe", -6.0)

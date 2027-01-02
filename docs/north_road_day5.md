@@ -10,7 +10,7 @@
 
 - 해 보기: `godot --path game -- --map=blizzard_pass --both`. 도중부터: `--from=breath`(첫 날숨), `--from=sneeze`(재채기), `--from=open`(바위 없는 비탈), `--from=warm`(언덕에 닿음), `--from=ask_firs`(나무), `--from=ask_flint`(화덕), `--from=supper`(저녁), `--from=night`(밤), `--from=dawn`(새벽), `--from=glimmer`(고갯마루), `--from=wake`(깨우기), `--from=lake`(호수)를 더합니다. 곰이 나오는 장면은 `--from=whale` 부터입니다.
 - 넷째 날의 아침부터 이어서: `godot --path game -- --map=first_snow --both --from=leave`(떠나는 아침에서 북쪽으로 나가면 눈보라의 고개).
-- 어귀부터 호수까지 한 판으로(곰과의 싸움은 시험이 저절로 이김): `./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=blizzard_pass --both --town --read=0.5 --every=1.0 --covers --shots=<폴더>`(게임 안의 시간으로 574초). 새벽부터 끝까지는 `--from=dawn` 을 더합니다(146초). 장면 하나만은 `--from=warm --until=warm --stop`, 칼을 든 채로는 `--arm=sword` 를 더합니다.
+- 어귀부터 호수까지 한 판으로(곰과의 싸움은 시험이 저절로 이김): `./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=blizzard_pass --both --town --read=0.5 --every=1.0 --covers --shots=<폴더>`(게임 안의 시간으로 575초). 새벽부터 끝까지는 `--from=dawn` 을 더합니다(146초). 장면 하나만은 `--from=warm --until=warm --stop`, 칼을 든 채로는 `--arm=sword` 를 더합니다.
 - 눈보라를 말까지 이어서 건너기(언덕 밑의 `warm` 까지): `./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=blizzard_pass --both --gale --part=story --shots=<폴더> --every=0.35`. 나온 말과 그때의 바람을 한 줄씩 적습니다. `--covers` 를 더하면 초상화가 사람을 가리는 말도 찾습니다.
 - 건너기만 재기: `-- --map=blizzard_pass --both --gale --part=cross`. 사람의 버릇을 골라 더합니다: `--late=0.5`(그만큼 늦게 알아차림), `--skip`(시간이 남으면 바위를 지나쳐 달림), `--rush`(숨을 보지 않고 달리기만), `--alone`(토비를 부르지 않음), `--melt`(눈이 반쯤 쌓이면 W). `--tries=5` 는 여러 번입니다. 모두 `--part=story` 에도 쓸 수 있습니다.
 - 바람의 모습만 보기: `-- --map=blizzard_pass --both --gale --part=look --at="6078,4339;5400,4300" --shots=<폴더>`. 그 자리에 서서 한 숨을 찍습니다.
@@ -156,6 +156,7 @@
 ### 새벽과 얼어붙은 호수 (표와 코드는 저녁과 같은 두 파일, 빛은 `lake.gd` 와 `first_light.gd`)
 
 - **새벽에 걸어 다니는 동안**: 누운 곰과 자는 둘과 꽃, 두고 온 꿀단지는 밟고 지나가지 못합니다(표의 `CAMP["walls"]`, 코드의 `_block`). 보이지 않는 물건의 막는 넓이만 켜고 끕니다. 부서진 것(`broken`)으로 꺼 두면 맵을 다시 시작할 때 `Fight._mend` 가 되살리며 그림까지 드러냅니다(한 번 그랬음).
+- **대검**: 새벽에 모루는 맨손이고, `wake` 의 뒤쪽 어두운 동안에 대검을 듭니다(표의 `"bare": False`). 같은 때에 `camp leave` 가 돌 틈에 꽂힌 대검을 거둡니다(`stage.sword(false)`).
 - **둘의 담요**: 모루가 빠져나온 뒤에는 둘만 덮은 담요(`lean_blanket_two`)로 바뀝니다. 셋의 담요에서 모루의 자리를 덜어 낸 그림이고 `tools/art/pass_people.py lean_blanket` 이 만듭니다.
 - **밤새 핀 꽃**: 모루가 고갯마루에 있는 동안 언덕 둘레의 봉오리가 모두 벌어집니다(`camp bloom`). 꽃을 보는 토비의 얼굴은 눈을 비비는 그림에서 눈동자만 꽃 쪽으로 옮긴 `priest/glance`(0 놀람, 1 웃음)입니다.
 - **뒤의 구역이 읽을 것**: `wake` 가 끝나면 `Passage.tale["blizzard_pass"]` 에 `bear`(`keeps` 곰에게 두고 온 담요와 꿀단지, `promise` 봄에 깨우러 온다는 약속)와 `letter`(편지 사이의 꽃 `ice_bloom`)를 적습니다.

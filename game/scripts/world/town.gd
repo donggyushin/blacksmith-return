@@ -995,6 +995,7 @@ func play(scene: Dictionary) -> void:
 		if not _off.has(id):      # 떠나는 사람은 그대로 걸어갑니다
 			folk[id].halt()
 			folk[id].following = false
+	world.coat.step(0.0)      # 대신 선 사람에게도 쌓인 눈을 바로 입힙니다. 다음 걸음까지 두면 한두 장 동안 눈이 벗겨집니다
 	while not scene.is_empty():
 		playing = scene.id
 		rehearsal.again()
@@ -1094,6 +1095,7 @@ func _let_go() -> void:
 			folk[id].visible = _off.has(id)
 		elif folk[id].visible and (_now[id].has("follow") or _sent.has(id) or _cast.has(id) or _turned.has(id)):
 			_come_home(id)
+	world.coat.step(0.0)
 	_sent.clear()
 	_cast.clear()
 	_turned.clear()
