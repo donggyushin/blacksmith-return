@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://bymuujbl6dxa3"
+path="res://.godot/imported/dig.png-b5d77ea02c5a8fb5fdfdda93ba252ddd.res"
+
+[deps]
+
+source_file="res://assets/characters/bear/dig.png"
+dest_files=["res://.godot/imported/dig.png-b5d77ea02c5a8fb5fdfdda93ba252ddd.res"]
+
+[params]
+

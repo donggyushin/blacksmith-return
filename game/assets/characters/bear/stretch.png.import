@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://b0kh0rc3hvnuh"
+path="res://.godot/imported/stretch.png-b1e6435212430572d06047ac7bb4a87d.res"
+
+[deps]
+
+source_file="res://assets/characters/bear/stretch.png"
+dest_files=["res://.godot/imported/stretch.png-b1e6435212430572d06047ac7bb4a87d.res"]
+
+[params]
+

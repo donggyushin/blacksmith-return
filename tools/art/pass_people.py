@@ -15,7 +15,7 @@ from PIL import Image
 
 ART = Path.home() / "Documents/blacksmith-return-art/round-2026-12-29-north/people/pose"
 GAME = Path(__file__).resolve().parents[2] / "game/assets"
-CELL = 256
+CELL, FOOT = 256, (128, 200)
 ROWS = ["S", "SE", "E", "NE", "N", "NW", "W", "SW"]
 
 SHEETS = {      # 인물/동작: {보는 쪽: 장들}
@@ -34,6 +34,10 @@ SHEETS = {      # 인물/동작: {보는 쪽: 장들}
     "priest/lean": {"S": ["priest_lean_0", "priest_lean_1"]},
     "priest/pick": {"S": ["priest_pick_0", "priest_pick_1"]},
 }
+# 거센 바람에 맞선 세 사람. 한 장(576x384)에 함께 그려져 있습니다: 칸 192, 윗줄은 바람을 등진 앞모습, 아랫줄은 바람을 안고 나아가는 뒷모습, 왼쪽부터 모루와 리드와 토비
+BRACE = ("brace_sheet.png", ["hero_bare", "reed", "priest"])
+BRACE_FOOT = [[(97, 178), (96, 180), (97, 180)], [(94, 166), (96, 172), (95, 166)]]      # 줄마다 사람마다 두 발의 한가운데
+BRACE_ROWS = {"S": 0, "SE": 0, "SW": 0, "N": 1, "NE": 1, "NW": 1}      # 보는 쪽마다 쓸 줄. 바람을 안고 왼쪽으로 가는 NW 는 뒤집습니다
 MARKS = ["mark_cup_0", "mark_cup_1", "mark_cup_2", "mark_eye_0", "mark_eye_1", "mark_eye_2", "mark_eye_3"]      # 둥근 확대 그림(closeup.gd). 곰의 눈은 곰의 폴더에서 eye_0~3 으로 나옵니다
 PROPS = {      # 물건: [땅에 닿는 점이 아래 끝에서 올라온 만큼, 납작한 것인지]
     "jar_down_0": (5, False), "jar_down_1": (5, False), "jar_down_2": (5, False), "blanket_down": (22, True),
@@ -65,9 +69,29 @@ def pack(name: str, ways: dict[str, list[str]]) -> bool:
     return True
 
 
+def brace() -> bool:
+    path = ART.parents[1] / "pass/kit" / BRACE[0]
+    if not path.is_file():
+        return False
+    whole = read(path)
+    for x, who in enumerate(BRACE[1]):
+        sheet = np.zeros((CELL * len(ROWS), CELL, 4), np.uint8)
+        for way, y in BRACE_ROWS.items():
+            foot = BRACE_FOOT[y][x]
+            cell = np.zeros((CELL, CELL, 4), np.uint8)
+            left, top = FOOT[0] - foot[0], FOOT[1] - foot[1]
+            cell[top:top + 192, left:left + 192] = whole[y * 192:(y + 1) * 192, x * 192:(x + 1) * 192]
+            sheet[ROWS.index(way) * CELL:(ROWS.index(way) + 1) * CELL] = cell[:, ::-1] if way == "NW" else cell
+        Image.fromarray(sheet).save(GAME / "characters" / f"{who}/brace.png", optimize=True)
+        print(f"{who}/brace {CELL}x{CELL * len(ROWS)}")
+    return True
+
+
 def main() -> None:
     given = sys.argv[1:]
     missing = [name for name, ways in SHEETS.items() if (not given or name in given) and not pack(name, ways)]
+    if not given and not brace():
+        missing.append("brace")
     for mark in [] if given else MARKS:
         path = ART / f"{mark}.png" if "eye" not in mark else ART.parents[1] / "bear/pose" / f"{mark.removeprefix('mark_')}.png"
         if path.is_file():

@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://wd7d6mpr4ok6"
+path="res://.godot/imported/sit.png-23f76bf9b4e29b68c6cdaee467e5d1f0.res"
+
+[deps]
+
+source_file="res://assets/characters/bear/sit.png"
+dest_files=["res://.godot/imported/sit.png-23f76bf9b4e29b68c6cdaee467e5d1f0.res"]
+
+[params]
+

@@ -20,6 +20,7 @@ var town: Town
 var world: Fight
 var _moves: Array[Tween] = []      # 기다리지 않고 저절로 이어지는 움직임들(later)
 var _ghosts: Array[Node2D] = []    # 흐려지는 중인 옛 모습들(fade_out)
+var _flows := {}                   # 저절로 이어지는 몸짓들(_flow)
 
 
 ## 맵이 열릴 때 한 번. 물건과 빛을 만들어 둡니다.
@@ -58,7 +59,7 @@ func step(_dt: float) -> void:
 
 # --- 함께 쓰는 손 ---
 
-## 기다리지 않고 저절로 이어질 움직임을 만듭니다. enter() 에서 halt() 를 불러 그칩니다. 그러지 않으면 맵을 처음부터 다시 연 뒤에 앞의 움직임이 끼어듭니다.
+## 기다리지 않고 저절로 이어질 움직임을 만듭니다. enter() 에서 halt() 를 불러 그칩니다(_flow 의 몸짓도). 그러지 않으면 맵을 처음부터 다시 연 뒤에 앞의 움직임이 끼어듭니다.
 func later(one: Node = self) -> Tween:
 	_moves = _moves.filter(func(move: Tween) -> bool: return move.is_valid())
 	_moves.append(one.create_tween())
@@ -69,6 +70,7 @@ func halt() -> void:
 	for move in _moves:
 		move.kill()
 	_moves.clear()
+	_flows.clear()
 
 
 ## 지금 모습을 그 자리에 남겨 sec 초에 걸쳐 흐려지게 합니다. 자리나 옷이 바뀌는 순간이 툭 끊기지 않습니다. 어두운 동안에 바꾸는 것은 보이지 않으므로 그냥 바꿉니다.
@@ -115,3 +117,40 @@ func play_frames(id: String, what: String, frames: Array, sec: float, run: int) 
 		if not await town.wait(sec, run, true):
 			return false
 	return true
+
+
+## id 에게 what 의 장들을 하나에 sec 초씩 보입니다. 기다리지 않고 저절로 흐르고, 다 보이면 then 을 부릅니다. rest 를 적으면 그 뒤로 그 장들을 beat 초씩 되풀이하고, 아니면 마지막 장에 멈춰 있습니다.
+## 그 사이에 표가 그 사람에게 다른 동작을 시키거나 걸려 보내면 거기서 그칩니다. 쓰는 맵은 step() 에서 _run_flows(dt) 를 부릅니다.
+func _flow(id: String, what: String, frames: Array, sec: float, then := Callable(), rest := [], beat := 0.2) -> void:
+	_flows[id] = {"what": what, "frames": frames, "sec": sec, "then": then, "rest": rest, "beat": beat, "t": 0.0}
+	hold_frame(id, what, frames[0])
+
+
+func _run_flows(dt: float) -> void:
+	for id: String in _flows.keys():
+		var flow: Dictionary = _flows[id]
+		if (world.hero.staged if id == "hero" else town.folk[id].motion) != flow.what:
+			_flows.erase(id)
+			continue
+		flow.t += dt
+		var at := int(flow.t / flow.sec)
+		if at < flow.frames.size():
+			hold_frame(id, flow.what, flow.frames[at])
+			continue
+		if flow.rest.is_empty():
+			_flows.erase(id)
+		else:
+			hold_frame(id, flow.what, flow.rest[int((flow.t - flow.sec * flow.frames.size()) / flow.beat) % flow.rest.size()])
+		var then: Callable = flow.then
+		flow.then = Callable()
+		if then.is_valid():
+			then.call()
+
+
+## 장면에서만 쓰는 물건을 감춰 둔 채로 만듭니다. 맵 json 의 물건과 달리 길을 막지 않습니다.
+func _hidden(kind: String, at: Vector2) -> Prop:
+	var prop := Prop.new()
+	prop.setup(kind, at, false)
+	prop.visible = false
+	world.people_layer().add_child(prop)
+	return prop

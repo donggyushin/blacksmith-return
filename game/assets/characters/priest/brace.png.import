@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://b61osfv2thuga"
+path="res://.godot/imported/brace.png-ba65c434b0305e9e768a8671f2a2ed68.res"
+
+[deps]
+
+source_file="res://assets/characters/priest/brace.png"
+dest_files=["res://.godot/imported/brace.png-ba65c434b0305e9e768a8671f2a2ed68.res"]
+
+[params]
+

@@ -43,7 +43,6 @@ var _pack: Prop                        # 벗어 놓은 토비의 짐
 var _tree := SnowTree.new()            # 숲길에서 리드의 머리에 눈을 쏟는 나무
 var _flake := Flake.new()
 var _balls: Array[Dictionary] = []     # 날고 있는 것들 {"ball", "then": 닿으면 할 일, "floor": 눈밭에 떨어지는 것인지}
-var _flows := {}                       # 저절로 이어지는 몸짓들(_flow)
 var _flash := {}                       # 맞아서 하얗게 번쩍이는 사람 → 남은 정도
 var _bout := ""                        # 지금 부른 눈싸움 판
 var _last := LastThrow.new()           # 마지막 한 판의 끝과 무너지는 나무의 눈
@@ -123,18 +122,8 @@ func setup() -> void:
 	drift.add_child(_tip)
 
 
-## 맵에 없던 물건을 감춰 둔 채로 만듭니다.
-func _hidden(kind: String, at: Vector2) -> Prop:
-	var prop := Prop.new()
-	prop.setup(kind, at, false)
-	prop.visible = false
-	world.people_layer().add_child(prop)
-	return prop
-
-
 func enter() -> void:
 	halt()
-	_flows.clear()
 	for one in _balls:
 		one.ball.queue_free()
 	_balls.clear()
@@ -300,34 +289,6 @@ func step(dt: float) -> void:
 
 
 # --- 몸짓 ---
-
-## id 에게 what 의 장들을 하나에 sec 초씩 보입니다. 기다리지 않고 저절로 흐르고, 다 보이면 then 을 부릅니다. rest 를 적으면 그 뒤로 그 장들을 되풀이하고, 아니면 마지막 장에 멈춰 있습니다.
-## 그 사이에 표가 그 사람에게 다른 동작을 시키거나 걸려 보내면 거기서 그칩니다.
-func _flow(id: String, what: String, frames: Array, sec: float, then := Callable(), rest := [], beat := 0.2) -> void:
-	_flows[id] = {"what": what, "frames": frames, "sec": sec, "then": then, "rest": rest, "beat": beat, "t": 0.0}
-	hold_frame(id, what, frames[0])
-
-
-func _run_flows(dt: float) -> void:
-	for id: String in _flows.keys():
-		var flow: Dictionary = _flows[id]
-		if (world.hero.staged if id == "hero" else town.folk[id].motion) != flow.what:
-			_flows.erase(id)
-			continue
-		flow.t += dt
-		var at := int(flow.t / flow.sec)
-		if at < flow.frames.size():
-			hold_frame(id, flow.what, flow.frames[at])
-			continue
-		if flow.rest.is_empty():
-			_flows.erase(id)
-		else:
-			hold_frame(id, flow.what, flow.rest[int((flow.t - flow.sec * flow.frames.size()) / flow.beat) % flow.rest.size()])
-		var then: Callable = flow.then
-		flow.then = Callable()
-		if then.is_valid():
-			then.call()
-
 
 ## 깜짝 놀라거나 신이 나서 제자리에서 폴짝 뜁니다.
 func _hop(id: String) -> void:
