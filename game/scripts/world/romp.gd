@@ -537,7 +537,7 @@ func paint(floor_: Node2D) -> void:
 			from += 52.0
 		if not found[1].is_empty():
 			_ring(floor_, found[1])
-	elif it.lured and not it.hits.is_empty() and it.state in ["warn", "strike"]:
+	elif (it.lured or it.again) and not it.hits.is_empty() and it.state in ["warn", "strike"]:
 		_ring(floor_, it.hits)
 
 

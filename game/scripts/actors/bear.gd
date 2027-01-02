@@ -2,9 +2,9 @@ class_name Bear
 extends Beast
 ## 다섯째 날의 곰(Rules.BEAR, BEAR_MOVES). 봄이 온 줄 알고 깬, 집채만 한 곰입니다. 싸워 이기는 것이 아니라 지치게 해서 재웁니다: hp 는 남은 기운이고, 화면에는 거꾸로 차오르는 졸음으로 보입니다(hud.gd).
 ## 꿀단지를 든 토비만 쫓고, 토비가 주저앉아 있는 동안에만 가까운 사람을 봅니다. 토비를 불러 이 곰을 바위로 모는 일은 world/romp.gd 가 합니다.
-## 장난은 넷입니다: charge 엉덩이를 씰룩이다가 한 줄로 달려들기(바위나 나무를 들이받으면 머리를 흔듦), slam 두 앞발로 땅을 철썩 치기(눈의 고리가 퍼짐), swipe 앞발로 두 번 휘젓기(사이가 그때마다 다름),
+## 장난은 넷입니다: charge 엉덩이를 씰룩이다가 한 줄로 달려들기(바위나 나무를 들이받으면 머리를 흔듦. 졸음이 셋에 하나 찬 뒤로는, 헛디디면 미끄러지며 돌아앉아 모루에게 한 번 더 옴), slam 두 앞발로 땅을 철썩 치기(눈의 고리가 퍼짐), swipe 앞발로 두 번 휘젓기(사이가 그때마다 다름),
 ## yawn 하품(졸음이 셋에 하나 찬 뒤부터. 들이쉬며 모두를 입 쪽으로 끌어당기고, 부채꼴로 눈보라를 내쉰 뒤 잠깐 눈을 비빔. 바람은 world/gale.gd).
-## 상태: idle 걸으며 고름, heed 불려 가는 토비를 눈으로 좇음, warn 벼름, strike 침(charge 는 달리는 동안), rest 친 뒤의 틈, reel 들이받고 머리를 흔듦, dead 선 채로 꾸벅 잠듦.
+## 상태: idle 걸으며 고름, heed 불려 가는 토비를 눈으로 좇음, warn 벼름, strike 침(charge 는 달리는 동안), spin 헛디뎌 미끄러지며 돌아앉음, rest 친 뒤의 틈, reel 들이받고 머리를 흔듦, dead 선 채로 꾸벅 잠듦.
 ## 베이지 않습니다. 맞은 자리에는 눈가루가 날리고, 불은 뜨거워하지 않고 신이 납니다(merry).
 ## 앞의 장면(맵 json 의 싸움의 after)을 기다리는 동안에는 보이지도 막지도 않고(away), 잠든 뒤에는 모습만 남습니다. 장면의 곰과 자리를 바꾸는 약속은 docs/north_road_day5_fight.md 에 있습니다.
 ## 그림은 assets/characters/bear/<자세>.png(tools/art/bear_sheets.py)입니다. 판정과 예고는 모두 시간으로 정하고 장 수는 시트에서 세므로, 그림은 시트만 바꾸면 됩니다. 아직 없는 자세는 서 있는 그림으로 때웁니다.
@@ -19,6 +19,8 @@ const SWAY := [0.05, 4.2]        # 머리를 흔드는 동안 온몸이 기우�
 const SNORE := 3.6       # 잠든 숨 한 번
 const SWAT := 0.15       # 앞발의 바람 소리(bear_swat)가 가장 커지기까지. 젓기보다 이만큼 먼저 틉니다
 const NUDGE := [0.4, 520.0]      # 달려와 멈춘 자리에 들어와 있던 사람을 밀어내는 시간과 빠르기
+const SLIDE := 170.0      # 들이받을 것이 없으면 이만큼 앞에서부터 미끄러져 섭니다
+const SPIN_ON := 0.5      # 한 번 더 올 때는 다 서지 않고 이 몫의 빠르기로 미끄러지며 돌아앉습니다
 const SWELL := [0.05, 0.08]      # 들이쉰 숨에 몸이 부푸는 만큼: 옆으로, 위로
 const BREATH := [Color("ffffff"), Color("e6f0ff"), Color("cfdcf6")]      # 입에서 나오는 김과 눈
 const WIDE := 190.0      # 그림의 너비의 절반. 이 안에서 뒤에 가려진 사람이 있으면 비쳐 보입니다
@@ -26,6 +28,8 @@ const WIDE := 190.0      # 그림의 너비의 절반. 이 안에서 뒤에 가�
 var move := ""           # 지금 하는(또는 방금 한) 장난
 ## 불려 온 토비를 따라 주인공 쪽으로 달려드는 중인지(romp.gd). 이때만 바위 쪽으로도 달립니다.
 var lured := false
+## 헛디딘 뒤에 돌아앉아 한 번 더 달려드는 중인지. 이때는 앞을 가리지 않고 모루에게 오므로, 바위를 사이에 두면 제 발로 들이받습니다.
+var again := false
 ## 불을 보고 신이 나 있는 남은 시간.
 var merry := 0.0
 ## 달려들 거리와 그 끝에서 들이받을 것(Romp 의 줄. {} 이면 없음).
@@ -36,6 +40,7 @@ var _held := false       # 앞의 장면이 끝나기를 기다리는 중인지
 var _far := 0.0
 var _wish := 0.0         # 막는 것이 없으면 갈 거리
 var _ran := 0.0
+var _drift := Vector2.ZERO      # 돌아앉는 동안 미끄러지는 빠르기
 var _bitten := {}        # 이번에 이미 맞은 사람들
 var _nudge := 0.0        # 달려와 멈춘 뒤, 몸 안에 든 사람을 밀어내는 남은 시간
 var _blows := 0          # 앞발을 저은 횟수
@@ -245,11 +250,20 @@ func _now() -> Dictionary:
 func _warn() -> float:
 	if move == "yawn":
 		return float(_now().warn) + (float(_now().first) if _yawns == 1 else 0.0)
+	if again:
+		return _now().again.warn
 	return Rules.ROMP.warn if lured else float(_now().warn) * (float(rules.hurry) if merry > 0.0 else 1.0)
 
 
 func _lock() -> float:
+	if again:
+		return _now().again.lock
 	return Rules.ROMP.lock if lured else _now().lock
+
+
+## 졸음이 셋에 하나 찼는지(둘째 토막).
+func sleepy() -> bool:
+	return hp < float(rules.hp) * float(rules.sleepy)
 
 
 func ripe() -> float:
@@ -313,7 +327,7 @@ func _wave() -> Dictionary:
 
 func _live(dt: float) -> void:
 	merry = maxf(0.0, merry - dt)
-	if hp < float(rules.hp) * float(rules.sleepy):
+	if sleepy():
 		_yawn_in -= dt
 	_spread(dt)
 	_make_room(dt)
@@ -334,8 +348,10 @@ func _live(dt: float) -> void:
 				_exhale(dt)
 			elif t >= float(_now().strike):
 				enter("rest")
+		"spin":
+			_spin(dt)
 		"rest":
-			if t >= _now().rest or (t > 0.3 and world.romp.calling()):
+			if t >= (float(_now().again.rest) if again else float(_now().rest)) or (t > 0.3 and world.romp.calling()):
 				_idle()
 		"reel":
 			if gap <= 0.0:
@@ -352,6 +368,7 @@ func _live(dt: float) -> void:
 
 func _idle() -> void:
 	lured = false
+	again = false
 	hits = {}
 	_pause = randf_range(rules.rest[0], rules.rest[1]) * (float(rules.hurry) if merry > 0.0 else 1.0)
 	enter("idle")
@@ -405,7 +422,7 @@ func _think(dt: float) -> void:
 func _sleepy() -> bool:
 	if only != "":
 		return only == "yawn"
-	return hp < float(rules.hp) * float(rules.sleepy) and _yawn_in <= 0.0 and world.romp.can_hide()
+	return sleepy() and _yawn_in <= 0.0 and world.romp.can_hide()
 
 
 ## 지금 시작할 장난. 아직 알맞은 것이 없으면 "" 이고, 그동안 쫓아갑니다.
@@ -464,6 +481,7 @@ func _begin(id: String) -> void:
 
 ## 꿀 냄새를 맡고 불려 가는 토비를 봅니다.
 func _notice() -> void:
+	again = false
 	enter("heed")
 	Sound.play("bear_sniff", -3.0, 0.06)
 
@@ -493,7 +511,7 @@ func _wind_up(dt: float) -> void:
 	var warn := _warn()
 	if t < warn - _lock():
 		if world.party.up(prey):
-			_turn_to(prey.position - position, (float(_now().turn) if move == "yawn" else float(rules.turn) * (2.4 if lured else 1.5)) * dt)
+			_turn_to(prey.position - position, (float(_now().turn) if move == "yawn" else float(rules.turn) * (2.4 if lured or again else 1.5)) * dt)
 	elif not locked:
 		locked = true
 		if lured:
@@ -548,7 +566,7 @@ func _pace() -> float:
 func _run(dt: float) -> void:
 	var now := _now()
 	var way := _way()
-	var go := minf(_pace() * (1.0 if not hits.is_empty() else clampf((_far - _ran) / 170.0, 0.2, 1.0)) * dt, _far - _ran)
+	var go := minf(_pace() * (1.0 if not hits.is_empty() else clampf((_far - _ran) / SLIDE, SPIN_ON if _returns() else 0.2, 1.0)) * dt, _far - _ran)
 	_ran += go
 	position += way * go
 	_tire(go * float(rules.run))
@@ -568,8 +586,13 @@ func _run(dt: float) -> void:
 	lured = false
 	if block.is_empty():      # 들이받을 것이 없으면 엉덩방아를 찧으며 미끄러져 섭니다
 		Sound.play("snow_slide", -14.0, 0.06)
-		enter("rest")
+		if _returns():
+			_drift = way * _pace() * SPIN_ON
+			enter("spin")
+		else:
+			enter("rest")
 		return
+	again = false
 	_ring = -1.0
 	_tire(rules.bump, true)
 	if alive():
@@ -589,6 +612,33 @@ func _make_room(dt: float) -> void:
 		var need := float(who.get("radius")) + girth(off)
 		if off.length() < need:
 			who.position = world.settle(who.position + off.normalized() * minf(need - off.length(), float(NUDGE[1]) * dt))
+
+
+## 이번에 헛디디면 한 번 더 올지.
+func _returns() -> bool:
+	return sleepy() and not again and world.hero.alive()
+
+
+## 헛디딘 곰이 엉덩이로 미끄러지며 모루 쪽으로 돌아앉습니다. 그동안에는 위험하지 않고, 다 돌면 곧바로 한 번 더 벼릅니다.
+func _spin(dt: float) -> void:
+	if world.romp.calling():
+		_notice()
+		return
+	var now: Dictionary = _now().again
+	position += _drift * (1.0 - clampf(t / float(now.spin), 0.0, 1.0)) * dt
+	_turn_to(world.hero.position - position, PI / float(now.spin) * dt)
+	_dirt -= dt
+	if _dirt <= 0.0:
+		_dirt = 0.05
+		world.splash(position - facing * 80.0, -facing, 4, 0.6, SnowArt.BURST)
+	if t < float(now.spin):
+		return
+	if not world.hero.alive():
+		enter("rest")
+		return
+	prey = world.hero
+	again = true
+	_begin("charge")
 
 
 ## 두 앞발로 땅을 칩니다. 바로 곁에 있던 사람은 떠밀려 나가고, 눈의 고리가 둘레로 퍼집니다.
@@ -809,7 +859,10 @@ func _pose(moved: float) -> void:
 		"strike":
 			match move:
 				"charge":
-					_trot(moved, RUN_LAP, 26.0)
+					if hits.is_empty() and _far - _ran < SLIDE * 0.75:
+						_frame("skid")
+					else:
+						_trot(moved, RUN_LAP, 26.0)
 				"slam":
 					_frame("slam", 1)
 				"swipe":
@@ -819,6 +872,9 @@ func _pose(moved: float) -> void:
 					var full := 1.0 - smoothstep(0.0, float(_now().breath), t)
 					figure.scale = Vector2(1.0 + float(SWELL[0]) * full, 0.97 + (float(SWELL[1]) + 0.03) * full)
 					figure.position.x = sin(t * 47.0) * 1.6
+		"spin":      # 엉덩이로 빙글 돕니다
+			_frame("skid")
+			figure.position.y = -10.0 * sin(clampf(t / float(_now().again.spin), 0.0, 1.0) * PI)
 		"rest":
 			match move:
 				"charge":

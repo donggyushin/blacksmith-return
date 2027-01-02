@@ -766,7 +766,8 @@ const BEAR := {
 }
 const BEAR_MOVES := {
 	# 달려들기: 엉덩이를 씰룩이다가 한 줄로 달립니다. 불려 온 것이면 겨눈 자리에서 lure 만큼 더 가고, 그 안에 바위나 나무가 있으면 들이받습니다. 스스로 달려들 때는 over 만큼만 더 갑니다
-	"charge": {"warn": 1.15, "lock": 0.45, "speed": 720.0, "over": 120.0, "lure": 300.0, "far": 1500.0, "wide": 230.0, "rest": 1.0, "damage": 30, "push": 260.0},
+	"charge": {"warn": 1.15, "lock": 0.45, "speed": 720.0, "over": 120.0, "lure": 300.0, "far": 1500.0, "wide": 230.0, "rest": 1.0, "damage": 30, "push": 260.0,
+		"again": {"spin": 0.4, "warn": 0.75, "lock": 0.4, "rest": 1.5}},      # 둘째 토막부터: 헛디디면 미끄러지며 spin 초 동안 모루 쪽으로 돌아앉아, 곧바로 한 번 더 옵니다
 	# 철썩: 두 앞발로 땅을 칩니다. 둘레(reach)에 있던 사람이 떠오르고, 눈의 고리가 spread 초 동안 wave 까지 퍼집니다. 고리는 굴러서 넘습니다
 	"slam": {"warn": 0.95, "lock": 0.2, "strike": 0.12, "spread": 0.55, "rest": 0.85, "reach": 235.0, "damage": 24, "push": 150.0, "wave": 430.0, "thick": 46.0, "ring": 14},
 	# 앞발 젓기: 두 번 휘젓습니다. 둘의 사이(again)가 그때마다 다릅니다

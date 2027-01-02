@@ -127,7 +127,7 @@ one "불 지키기의 대장(내려찍기, 쓸기, 깃발, 입김)을 모두 읽
 one "벽 바깥으로 밀려난 갑옷이 모서리에 걸리지 않고 돌아온다" "VIGIL OK" 60000 --fixed-fps 120 -- --map=frost_field --both --fight=1 --vigil --part=stray & pids+=($!)
 one "토비의 짐을 부르기: 여덟 방향 어디로든 달려와 막아 서고, 리드도 그 뒤로 모인다" "BEAR OK" 30000 -- --map=den --party=reed,priest --spot=1300,1150 --bear & pids+=($!)
 one "곰을 바위로 몰기: 부르면 토비가 오고, 들이받으면 어지러워하고, 바위가 무너지고, 선 채로 잠들고, 장면과 자리를 주고받고, 쓰러지면 처음부터 다시 한다" "BEAR OK" 30000 -- --map=blizzard_pass --romp --bear --part=ram,sleep,wait,again & pids+=($!)
-one "곰의 하품: 들숨에 끌려가고 날숨에 날려 가며, 바위와 토비의 짐 뒤, 곰의 옆구리 너머에서는 맞지 않는다" "BEAR OK" 30000 -- --map=blizzard_pass --romp --bear --part=yawn & pids+=($!)
+one "곰의 하품: 들숨에 끌려가고 날숨에 날려 가며, 바위와 토비의 짐 뒤, 곰의 옆구리 너머에서는 맞지 않는다. 졸리기 시작한 곰은 헛디디면 돌아앉아 한 번 더 온다" "BEAR OK" 30000 -- --map=blizzard_pass --romp --bear --part=yawn,twice & pids+=($!)
 one "곰을 재우는 봇: 다 읽고 피하면 한 대도 맞지 않는다" "BEAR OK" 90000 -- --map=blizzard_pass --romp --bear --part=duel --tries=3 --slip=0 & pids+=($!)
 one "눈싸움의 규칙(진짜 키로)" "SNOWFIGHT OK" 9000 -- --map=first_snow --both --snow=one --snowfight --part=rules & pids+=($!)
 one "눈싸움의 첫 판을 하는 봇" "SNOWFIGHT OK" 60000 -- --map=first_snow --both --snow=one --snowfight --part=measure --tries=4 --slip=0 & pids+=($!)
