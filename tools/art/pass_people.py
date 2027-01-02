@@ -4,7 +4,7 @@
 
 원본은 그림 폴더의 round-2026-12-29-north/people/pose/ 에 codex 가 그린 것이고, 주문서는 그 위의 BRIEF_PEOPLE.md 입니다. 한 장이 게임의 한 칸(256)이고 발의 자리도 같아, 옮겨 담기만 합니다.
 앞모습뿐인 몸짓은 한 줄, 옆모습이 있는 것은 여덟 줄이고 그린 방향만 채웁니다. 옆모습을 한쪽만 그린 것은 반대쪽을 뒤집어 채웁니다(모루는 장갑이 오른손에만 있어 뒤집지 않음).
-마지막 그림에서 동쪽으로 느긋하게 걷는 걸음(hike)은 새로 그린 것이 아니라 게임에 있는 시트를 이어 만듭니다.
+마지막 그림에서 동쪽으로 느긋하게 걷는 걸음(hike), 곁의 꽃을 보는 토비(glance), 눈뭉치를 두 손으로 쥔 모루(hold)는 새로 그린 것이 아니라 게임에 있는 시트로 만듭니다.
 아직 그려지지 않은 것은 건너뜁니다. 넣은 뒤에는 --import 를 두 번 돌리고 그 사이에 tools/art/pack_sheets.py 를 돌립니다.
 """
 import json
@@ -58,6 +58,12 @@ TROUSERS = [
 EYES = [(120, 125), (132, 136)]                        # 두 눈의 왼쪽 끝과 오른쪽 끝
 EYE_ROWS = range(104, 110)                             # 첫 줄은 속눈썹입니다
 MOUTH = (125, 131, 116)                                # 입의 왼쪽 끝과 오른쪽 끝, 줄
+# 눈뭉치를 두 손으로 감싸 쥐고 무릎 꿇은 모루(hero_bare/hold): 두 손을 무릎 위에 모은 그림(hero_bare/kneel 의 끝 장)에서, 손의 뒤와 허리띠의 앞에 눈뭉치(props/snowball)를 끼웁니다
+LAP = (128, 170)                                       # 눈뭉치의 한가운데
+HANDS = {                                              # 눈뭉치를 가리는 손의 점. 줄: (장갑 낀 손의 왼쪽 끝과 오른쪽 끝, 맨손의 왼쪽 끝과 오른쪽 끝)
+    172: (1, 0, 138, 148), 173: (1, 0, 136, 148), 174: (114, 121, 134, 147), 175: (114, 121, 133, 147), 176: (113, 122, 131, 146), 177: (112, 124, 130, 146), 178: (111, 125, 129, 145), 179: (111, 127, 129, 145),
+    180: (111, 128, 129, 145), 181: (111, 128, 129, 144), 182: (112, 128, 129, 143), 183: (113, 128, 129, 142), 184: (114, 128, 129, 141), 185: (115, 128, 129, 140),
+}
 GREAT = 448                                            # 대검을 든 시트의 칸. 256칸의 (x, y) 는 여기서 (x + 96, y + 96) 입니다
 HIP, WAIST, KNEE = -7, 116, 152                        # 윗몸을 옮길 만큼, 다리로 쓸 첫 줄, 팔이 바지를 가리는 마지막 줄
 HEAD = 42                                              # 걷는 그림에서 머리가 가장 높은 장의 머리끝. 윗몸이 걸음을 따라 이만큼에서부터 내려앉습니다
@@ -187,6 +193,21 @@ def glance() -> None:
     print("priest/glance 2장")
 
 
+def hold() -> None:
+    people = GAME / "characters/hero_bare"
+    kneel = Image.open(people / "kneel.png").convert("RGBA")
+    plain = np.array(kneel.crop((kneel.width - CELL, 0, kneel.width, CELL)))
+    ball = np.array(Image.open(GAME / "props/snowball.png").convert("RGBA").crop((0, 0, 28, 28)))
+    out = plain.copy()
+    at = out[LAP[1] - 14:LAP[1] + 14, LAP[0] - 14:LAP[0] + 14]
+    at[ball[..., 3] > 0] = ball[ball[..., 3] > 0]
+    for y, (left, right, left_2, right_2) in HANDS.items():
+        for a, b in ((left, right), (left_2, right_2)):
+            out[y, a:b + 1] = plain[y, a:b + 1]
+    Image.fromarray(out).save(people / "hold.png", optimize=True)
+    print("hero_bare/hold 1장")
+
+
 def main() -> None:
     given = sys.argv[1:]
     missing = [name for name, ways in SHEETS.items() if (not given or name in given) and not pack(name, ways)]
@@ -194,6 +215,8 @@ def main() -> None:
         hike()
     if not given or "glance" in given:
         glance()
+    if not given or "hold" in given:
+        hold()
     if not given and not brace():
         missing.append("brace")
     for mark in [] if given else MARKS:
