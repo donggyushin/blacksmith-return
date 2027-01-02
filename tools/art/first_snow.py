@@ -12,7 +12,6 @@
 import sys
 from pathlib import Path
 
-import cv2
 import numpy as np
 from scipy import ndimage
 
@@ -263,38 +262,9 @@ TUFTS = ["grass_frost_a", "grass_frost_b", "grass_frost_c", "grass_frost_d"]
 
 
 def shadows(image, garden):
-    """나무와 바위와 울타리의 그림자가 눈밭에 길게 눕습니다. 물건의 그림을 눕혀 만들고, 겹친 데가 더 어두워지지 않게 한 장에 모아 한 번만 칠합니다.
+    """나무와 바위와 울타리의 그림자가 눈밭에 길게 눕습니다(snow_cover.py 의 shadows).
     가장자리에 심은 것의 그림자도 이 함수로 만듭니다(hems.py 의 shade). 여기를 고치거나 땅을 다시 그렸으면 hems.py bind first_snow 를 돌립니다."""
-    gloom = np.zeros((H, W), np.float32)
-    for name, x, y, flip in garden.rows:
-        a, foot, _ = journey_ground.flipped(name, flip)
-        tall = int(foot[1])
-        if tall < 44 or "bloom" in name or "grass" in name:
-            continue
-        solid = cv2.blur((a[:tall + 1, :, 3] > 127).astype(np.float32), (3, 7))
-        w, h = int(a.shape[1] + tall * CAST[0]) + 8, int(tall * CAST[1]) + 12
-        lay = cv2.warpAffine(solid, np.float32([[1, -CAST[0], tall * CAST[0]], [0, -CAST[1], tall * CAST[1] + 4]]), (w, h), flags=cv2.INTER_LINEAR)
-        x0, y0 = x - int(foot[0]), y - 8
-        l, t, r, b = max(x0, 0), max(y0, 0), min(x0 + w, W), min(y0 + h, H)
-        if l >= r or t >= b:
-            continue
-        gy, gx = np.mgrid[t:b, l:r].astype(np.float32)
-        n = journey_ground.noise
-        part = lay[t - y0:b - y0, l - x0:r - x0] + 0.16 * n(gx, gy * 1.6, 17, 141) + 0.07 * n(gx, gy * 1.6, 5, 142)      # 잎 사이로 새는 볕의 얼룩
-        dark = smooth(part, 0.34, 0.58) * (1 - 0.35 * (gy - y0) / h)
-        gloom[t:b, l:r] = np.maximum(gloom[t:b, l:r], dark)
-        wide = max(journey_ground.piece(name)[2] * 1.15, a.shape[1] * 0.20)      # 밑동 둘레의 짙은 그늘
-        l, t, r, b = max(int(x - wide), 0), max(int(y - wide * 0.36), 0), min(int(x + wide * 1.3) + 1, W), min(int(y + wide * 0.36) + 1, H)
-        if l < r and t < b:
-            gy, gx = np.mgrid[t:b, l:r].astype(np.float32)
-            d = np.hypot((gx - x - wide * 0.15) / (wide * 1.15), (gy - y) / (wide * 0.36))
-            gloom[t:b, l:r] = np.maximum(gloom[t:b, l:r], 1.35 * smooth(1 - d, 0, 0.30))
-    few, label, stats, _ = cv2.connectedComponentsWithStats((gloom > 0.25).astype(np.uint8))
-    gloom[np.isin(label, 1 + np.where(stats[1:, cv2.CC_STAT_AREA] < 420)[0])] = 0      # 잎 끝에서 떨어져 나온 작은 얼룩은 눈밭의 때처럼 보입니다
-    gloom *= garden.solid
-    for y in range(0, H, 400):
-        part = gloom[y:y + 400, :, None]
-        image[y:y + 400] = (image[y:y + 400] * (1 - part * (1 - DIM))).astype(np.uint8)
+    snow_cover.shadows(image, garden, CAST, DIM)
 
 
 HARE = [[(1330, 3560), (1215, 3455), (1130, 3395), (1010, 3330), (905, 3262), (842, 3222)], [(790, 3226), (700, 3272), (590, 3300), (505, 3372), (452, 3460), (330, 3520)]]      # 숲에서 나와 샘에서 물을 마시고 돌아간 토끼의 길

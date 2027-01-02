@@ -46,7 +46,7 @@ GAP = (45, 30)            # 사람 하나가 지나갈 만한 틈의 반(가로,
 FAR = 50                  # 그 틈의 한가운데가 걸을 자리에서 이만큼 나가도록 막는 것이 없으면 보이지 않는 벽입니다
 BODY = 14                 # 물건에 부딪히는 몸의 반지름(fight.gd 의 settle)
 DARK = 60                 # 굴에서 길의 끝 너머가 이보다 어두우면(0~255) 어둠에 잠긴 것으로 봅니다. 지금 굴들은 잠기는 끝이 40 아래, 이어져 보이는 끝이 77 위입니다
-MAPS = ["mountain", "frontier", "ferry", "village", "kiln", "flower_pass", "red_forest", "frost_field", "first_snow"]      # 플레이하는 차례
+MAPS = ["mountain", "frontier", "ferry", "village", "kiln", "flower_pass", "red_forest", "frost_field", "first_snow", "blizzard_pass"]      # 플레이하는 차례
 MAPS += sorted(one.stem for one in SEEN.glob("*.png") if one.stem not in MAPS)
 CAVES = sorted(one.stem for one in (GAME / "map").glob("*.json") if json.loads(one.read_text()).get("lit"))
 TABLE = json.loads((GAME / "props/props.json").read_text())
@@ -303,6 +303,7 @@ class Look:
 MEADOW = [("bush_a", 5, 260), ("bush_b", 5, 260), ("rock_a", 3, 420), ("rock_b", 3, 520), ("rock_c", 1, 1100), ("log_moss", 1.4, 1300)]
 BLOOMS = ["fern_a", "fern_b", "flower_white_a", "flower_yellow_a", "flower_lavender_a", "flower_pink_b", "rock_d"]
 SNOW_EDGE = [[640, 0, 1900, 900], [1900, 600, 2600, 880], [2600, 600, 3900, 1200], [3900, 900, 5900, 1130], [5900, 1060, 7000, 1640]]      # 첫눈 언덕의 북쪽 벼랑을 따라
+PASS_EDGE = [[400, 700, 5000, 1130], [4900, 800, 5600, 1260], [5500, 900, 6300, 1430]]      # 눈보라의 고개의 북쪽 벼랑을 따라
 PLANTS = {
     "mountain": {"sheet": "pines", "wall": [("bush1", 3, 300), ("bush2", 3, 300), ("bush3", 3, 300), ("bush4", 3, 300), ("rock1", 1, 600), ("rock3", 1, 600), ("stump1", 1, 900)], "low": ["bush2", "bush4"]},
     "frontier": {"sheet": "meadow", "wall": MEADOW, "low": BLOOMS},
@@ -323,6 +324,9 @@ PLANTS = {
     # 볼록한 둔덕(snow_mound_*)은 파 볼 수 있다는 표시이고 눈더미(snow_bank_*)는 눈싸움의 것이라 심지 않습니다. 북쪽은 너머의 푸른 들과 수도를 내려다보는 벼랑입니다
     "first_snow": {"sheet": "snow", "wall": [("snow_bush_a", 5, 300), ("snow_bush_b", 5, 240), ("snow_bush_c", 2, 160), ("snow_rock_a", 1.6, 900), ("snow_rock_b", 3, 480), ("snow_rock_c", 1.6, 220), ("snow_pine_c", 1, 700)],
                    "low": ["snow_bloom_a", "snow_bloom_b", "snow_bloom_c", "snow_bloom_d", "snow_bush_c", "snow_rock_c"], "spare": SNOW_EDGE, "small": SNOW_EDGE, "shades": "first_snow"},
+    # 바람이 센 고개라 누운 소나무와 휘어 자란 작은 나무, 바위뿐입니다. 곧게 자란 어린 나무는 언덕 둘레의 전나무 다섯이 전부여야 합니다. 북쪽은 얼어붙은 호수를 내려다보는 벼랑입니다
+    "blizzard_pass": {"sheet": "pass", "wall": [("creep_a", 3, 420), ("creep_b", 5, 260), ("creep_c", 2, 160), ("snow_rock_a", 1.8, 800), ("snow_rock_b", 3, 420), ("snow_rock_c", 1.6, 220), ("bent_c", 1.2, 620)],
+                      "low": ["hay_b", "hay_d", "creep_c", "snow_rock_c"], "spare": PASS_EDGE, "small": PASS_EDGE, "shades": "blizzard_pass"},
 }
 
 
@@ -578,7 +582,7 @@ class Plot(Look):
             tx, ty = int(xs[k]), int(ys[k])
             rng, kinds = self.dice(0, tx, ty), self.here(wall, tx, ty)
             if self.spare[ty, tx]:
-                kinds = [one for one in kinds if "bush" in one[0]]
+                kinds = [one for one in kinds if "bush" in one[0] or "creep" in one[0]]
             far_off = [self.crowd(name, gap, tx, ty) for name, _, gap in kinds]
             weights = np.array([share * off ** 3 * (1 if off > 0.35 else 1e-4) + 1e-7 for (_, share, _), off in zip(kinds, far_off)])
             done = False

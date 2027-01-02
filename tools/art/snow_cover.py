@@ -12,6 +12,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import journey_ground
 from journey_ground import noise, smooth
 
 # 볕을 받는 정도 → 빛깔
@@ -70,6 +71,8 @@ def white(land, x, v, spots, shade):
     value = PLAIN + 0.55 * read(land.relief, x, v) + drifts(x, v)
     value = value + 0.048 * noise(x * 0.42 + 0.05 * v, v, 210, 101) + 0.036 * noise(x * 0.34 + 0.07 * v, v, 86, 102)      # 너울
     value = value + 0.030 * noise(x * 0.24 + 0.05 * v, v, 30, 106) + 0.024 * noise(x * 0.30 + 0.09 * v, v, 12, 107) + 0.014 * noise(x, v, 2.2, 109)      # 바람결
+    if hasattr(land.m, "combed"):                                  # 그 맵만의 눈결(blizzard_pass.py)
+        value = value + land.m.combed(x, v)
     value = np.clip(value, 0.24, 0.94)
     dim = np.clip(shade, 0, 1)
     value = value * (1 - 0.62 * dim) + 0.10 * dim
@@ -147,3 +150,38 @@ def cover(land, image, rows, spots, shade):
     beside = np.where((np.nan_to_num(left, nan=-1e9) >= np.nan_to_num(right, nan=-1e9))[..., None], np.roll(image, 14, 1), np.roll(image, -14, 1))
     image = np.where(lean[..., None], beside, image)
     return np.minimum(image, BEST)
+
+
+def shadows(image, garden, cast, dim):
+    """나무와 바위와 울타리의 그림자가 눈밭에 길게 눕습니다. 물건의 그림을 눕혀 만들고, 겹친 데가 더 어두워지지 않게 한 장에 모아 한 번만 칠합니다.
+    cast 는 키 1 만큼의 그늘이 땅에서 오른쪽과 아래로 뻗는 만큼, dim 은 그늘진 눈의 빛깔(곱함)입니다."""
+    H, W = image.shape[:2]
+    gloom = np.zeros((H, W), np.float32)
+    for name, x, y, flip in garden.rows:
+        a, foot, _ = journey_ground.flipped(name, flip)
+        tall = int(foot[1])
+        if tall < 44 or "bloom" in name or "grass" in name:
+            continue
+        solid = cv2.blur((a[:tall + 1, :, 3] > 127).astype(np.float32), (3, 7))
+        w, h = int(a.shape[1] + tall * cast[0]) + 8, int(tall * cast[1]) + 12
+        lay = cv2.warpAffine(solid, np.float32([[1, -cast[0], tall * cast[0]], [0, -cast[1], tall * cast[1] + 4]]), (w, h), flags=cv2.INTER_LINEAR)
+        x0, y0 = x - int(foot[0]), y - 8
+        l, t, r, b = max(x0, 0), max(y0, 0), min(x0 + w, W), min(y0 + h, H)
+        if l >= r or t >= b:
+            continue
+        gy, gx = np.mgrid[t:b, l:r].astype(np.float32)
+        part = lay[t - y0:b - y0, l - x0:r - x0] + 0.16 * noise(gx, gy * 1.6, 17, 141) + 0.07 * noise(gx, gy * 1.6, 5, 142)      # 잎 사이로 새는 볕의 얼룩
+        dark = smooth(part, 0.34, 0.58) * (1 - 0.35 * (gy - y0) / h)
+        gloom[t:b, l:r] = np.maximum(gloom[t:b, l:r], dark)
+        wide = max(journey_ground.piece(name)[2] * 1.15, a.shape[1] * 0.20)      # 밑동 둘레의 짙은 그늘
+        l, t, r, b = max(int(x - wide), 0), max(int(y - wide * 0.36), 0), min(int(x + wide * 1.3) + 1, W), min(int(y + wide * 0.36) + 1, H)
+        if l < r and t < b:
+            gy, gx = np.mgrid[t:b, l:r].astype(np.float32)
+            d = np.hypot((gx - x - wide * 0.15) / (wide * 1.15), (gy - y) / (wide * 0.36))
+            gloom[t:b, l:r] = np.maximum(gloom[t:b, l:r], 1.35 * smooth(1 - d, 0, 0.30))
+    few, label, stats, _ = cv2.connectedComponentsWithStats((gloom > 0.25).astype(np.uint8))
+    gloom[np.isin(label, 1 + np.where(stats[1:, cv2.CC_STAT_AREA] < 420)[0])] = 0      # 잎 끝에서 떨어져 나온 작은 얼룩은 눈밭의 때처럼 보입니다
+    gloom *= garden.solid
+    for y in range(0, H, 400):
+        part = gloom[y:y + 400, :, None]
+        image[y:y + 400] = (image[y:y + 400] * (1 - part * (1 - dim))).astype(np.uint8)
