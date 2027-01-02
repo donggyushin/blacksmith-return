@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://c1ef3d0yeh5ox"
+path="res://.godot/imported/lie.png-73587f198328668ae19a69770de05634.res"
+
+[deps]
+
+source_file="res://assets/characters/bear/lie.png"
+dest_files=["res://.godot/imported/lie.png-73587f198328668ae19a69770de05634.res"]
+
+[params]
+

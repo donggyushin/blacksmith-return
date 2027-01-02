@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://cp5ax2bbplxg"
+path="res://.godot/imported/run.png-ef825926c5d30577832a300425f5d931.res"
+
+[deps]
+
+source_file="res://assets/characters/bear/run.png"
+dest_files=["res://.godot/imported/run.png-ef825926c5d30577832a300425f5d931.res"]
+
+[params]
+

@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://dmrowkg0iyfq6"
+path="res://.godot/imported/hill.png-cf008cd32f37a6bc17479da04703de7a.res"
+
+[deps]
+
+source_file="res://assets/characters/bear/hill.png"
+dest_files=["res://.godot/imported/hill.png-cf008cd32f37a6bc17479da04703de7a.res"]
+
+[params]
+

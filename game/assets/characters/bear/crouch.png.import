@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://cdc5jjbt5hd1i"
+path="res://.godot/imported/crouch.png-ca3a197fb6cd9a324701bcf117825f86.res"
+
+[deps]
+
+source_file="res://assets/characters/bear/crouch.png"
+dest_files=["res://.godot/imported/crouch.png-ca3a197fb6cd9a324701bcf117825f86.res"]
+
+[params]
+

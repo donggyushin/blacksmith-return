@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://ck0xqvu50bhtm"
+path="res://.godot/imported/daze.png-442615d56ab791ce5606d77a9931da62.res"
+
+[deps]
+
+source_file="res://assets/characters/bear/daze.png"
+dest_files=["res://.godot/imported/daze.png-442615d56ab791ce5606d77a9931da62.res"]
+
+[params]
+
