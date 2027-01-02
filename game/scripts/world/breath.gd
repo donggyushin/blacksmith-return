@@ -14,7 +14,7 @@ const MOUTH := 0.78       # 발에서 입까지가 키의 얼마인지. 네 사�
 const SEATED := {"reed": 0.50, "elf": 0.42, "priest": 0.55}      # 앉은 그림에서의 그 높이. 적지 않은 사람(모루)은 0.48 입니다
 const PRONE := 0.12       # 엎드린 그림에서의 그 높이
 const LOW := {"letters": 0.50, "umbrella": 0.50, "hush": 0.52, "flint": 0.55, "palm": 0.48}      # 키의 표(Traveler.TOP)에 없는, 앉은 그림에서의 그 높이
-const HELD := ["pack", "rise", "sorry", "spring", "stretch", "throw", "heave", "hoist", "flop", "bonk", "laugh", "whistle", "snowface", "brace", "gust", "yawn"]      # 머리가 장마다 크게 움직이거나 얼굴이 덮인 몸짓. 김을 둘 자리가 없어 그동안은 숨을 참았다가 바로 뒤에 쉽니다
+const HELD := ["pack", "rise", "kneel", "sorry", "spring", "stretch", "throw", "heave", "hoist", "flop", "bonk", "laugh", "whistle", "snowface", "brace", "gust", "yawn"]      # 머리가 장마다 크게 움직이거나 얼굴이 덮인 몸짓. 김을 둘 자리가 없어 그동안은 숨을 참았다가 바로 뒤에 쉽니다
 const DRAWN := {"hero_bare/take": Vector2.RIGHT, "hero_bare/keep": Vector2.RIGHT, "elf/accept": Vector2.RIGHT, "elf/give": Vector2.LEFT, "elf/let": Vector2.LEFT, "priest/gift": Vector2.LEFT, "priest/lay": Vector2.LEFT}      # 한 방향만 그린 몸짓 가운데 앞이 아니라 옆을 보고 있는 것
 const NOSE := 20.0        # 옆을 볼 때 발에서 김까지, 앞을 볼 때 입에서 그 밑의 김까지, 뒤를 볼 때 머리의 가운데에서 그 곁의 김까지
 const CHIN := 14.0
@@ -22,8 +22,8 @@ const EAR := 24.0
 const STOOP := Vector2(9, 6)      # 달리는 그림에서는 몸을 숙여, 얼굴이 이만큼 앞으로 나가고 내려와 있습니다. 앞으로 달려올 때는 뒤처지는 김이 얼굴로 올라오므로 WAKE 만큼 더 내려서 피웁니다
 const WAKE := 10.0
 const FLEET := 600.0      # 1초에 이보다 빨리 옮겨 갔으면 걸은 것이 아니라 다른 자리에 놓인 것입니다
-## 키로 셈할 수 없는 자세(무릎 꿇기, 눕기)에서 김이 피어나는 자리와 흘러가는 쪽 [발에서 잰 x, y, 1초에 가는 x, y]. 뒤의 것은 여섯째 장부터의 것입니다(누웠다가 일어나 앉는 그림)
-const LIPS := {"knelt": [Vector4(0, -47, 0, 5)], "set_l": [Vector4(-7, -33, 0, 5)], "set_r": [Vector4(9, -37, 0, 5)], "chop": [Vector4(2, -44, 0, 5)], "bed": [Vector4(-32, -44, 8, -16)],
+## 키로 셈할 수 없는 자세(무릎 꿇기, 눕기)에서 김이 피어나는 자리와 흘러가는 쪽 [발에서 잰 x, y, 1초에 가는 x, y]. 뒤의 것은 여섯째 장부터의 것입니다(누웠다가 일어나 앉거나, 손을 뻗었다가 허리를 펴는 그림)
+const LIPS := {"knelt": [Vector4(0, -47, 0, 5)], "set_l": [Vector4(-7, -33, 0, 5), Vector4(0, -47, 0, 5)], "set_r": [Vector4(9, -37, 0, 5), Vector4(0, -47, 0, 5)], "chop": [Vector4(2, -44, 0, 5)], "bed": [Vector4(-32, -44, 8, -16)],
 	"cover": [Vector4(-44, -62, -22, -4), Vector4(-28, -70, -22, -4)], "ears": [Vector4(0, -73, 0, 5), Vector4(0, -47, 0, 5)],
 	"hero_bare/cup": [Vector4(-7, -64, 0, 5)], "reed/cup": [Vector4(-7, -76, 0, 5)], "hero_bare/stroke": [Vector4(10, -84, 14, -6)], "hero_bare/lean": [Vector4(-14, -64, 0, 5)], "reed/lean": [Vector4(5, -77, 0, 5)], "priest/lean": [Vector4(-12, -70, 0, 5)],
 	"reed/peek": [Vector4(31, -50, -8, -16), Vector4(-30, -64, -20, -9)], "priest/peek": [Vector4(-17, -53, 6, -16), Vector4(25, -62, 20, -9)]}

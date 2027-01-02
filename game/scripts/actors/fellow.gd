@@ -910,5 +910,4 @@ func _draw() -> void:
 			draw_set_transform(_lying - position + along * part, 0.0, Vector2(1.0, 0.46))
 			draw_circle(Vector2.ZERO, 26.0, Color(0.03, 0.02, 0.05, 0.20))
 		return
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.42))
-	draw_circle(Vector2.ZERO, 28.0 * clampf(1.0 - air / 200.0, 0.5, 1.0), Color(0.03, 0.02, 0.05, 0.38))
+	figure.shade(self, 28.0 * clampf(1.0 - air / 200.0, 0.5, 1.0), 0.42, 0.38)

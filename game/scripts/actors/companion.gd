@@ -841,8 +841,7 @@ func _show() -> void:
 
 
 func _draw() -> void:
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.42))
-	draw_circle(Vector2.ZERO, 28.0, Color(0.03, 0.02, 0.05, 0.38))
+	figure.shade(self, 28.0, 0.42, 0.38)
 
 
 ## 말풍선이 말하는 사람이 서 있는지 물을 때 씁니다(Actor 와 같은 이름).
