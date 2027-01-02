@@ -84,7 +84,8 @@ var _loops := {}             # 갈래의 이름 → 되풀이하는 재생기
 
 ## 이어지는 소리(불타는 소리)를 되풀이합니다. 파일이 끝나면 처음부터 다시 틉니다.
 ## 갈래(lane)마다 하나씩 흐릅니다. 모닥불과 풀벌레처럼 함께 들려야 하는 소리에만 갈래의 이름을 따로 적습니다.
-func loop(id: String, volume_db := 0.0, lane := "") -> void:
+## from 은 play 와 같습니다. halts 를 켜면 멈춤 화면에서 함께 멎습니다(움직이는 동안만 나는 소리).
+func loop(id: String, volume_db := 0.0, lane := "", from := 0.0, halts := false) -> void:
 	stop_loop(0.0, lane)
 	var player := AudioStreamPlayer.new()
 	player.bus = "Effects"
@@ -92,8 +93,10 @@ func loop(id: String, volume_db := 0.0, lane := "") -> void:
 	stream.loop = true
 	player.stream = stream
 	player.volume_db = volume_db
+	if halts:
+		player.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(player)
-	player.play()
+	player.play(from)
 	_loops[lane] = player
 
 
