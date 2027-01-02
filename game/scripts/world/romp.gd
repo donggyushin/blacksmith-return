@@ -294,8 +294,8 @@ func ran(led: bool, block: Dictionary) -> void:
 	world.freeze(0.11)
 	for i in 5:      # 얹혀 있던 눈이 쏟아집니다
 		world.splash(block.at + Vector2(randf_range(-0.6, 0.6) * minf(block.radius, 90.0), -top * randf_range(0.7, 1.0)), Vector2.DOWN, 9, 0.55, SnowArt.BURST)
-	Sound.play("chief_land", 0.0)
-	Sound.play("snow_hit_big", -3.0, 0.06)
+	Sound.play("bear_bonk", 3.0, 0.04)
+	Sound.play("snow_hit_big", -6.0, 0.06)
 	if block.tree:
 		block.lean = Vector2(signf(way.x) if absf(way.x) > 0.1 else (1.0 if randf() < 0.5 else -1.0), 0.001)
 		Sound.play("tree_fall", -5.0, 0.0, 1.4 - TIMBER)

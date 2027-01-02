@@ -100,15 +100,16 @@
 
 ## 6. 소리
 
-곰의 목소리(`bear_huff`, `bear_sniff`, `bear_groan`, `bear_yawn`)와 잠든 숨(`mountain_snore`)은 이야기와 함께 씁니다. 나머지는 있던 소리를 빌려 쓴 것이라, 새로 만든다면 이런 것이 필요합니다.
+모두 있던 원본을 느리게 낮추고 겹쳐 만든 것이고, 사람이 아직 듣지 않았습니다. 그림 폴더의 `round-2026-12-29-north/bear/sound/pick.py <게임의 sfx 폴더> [소리 …]` 로 다시 만듭니다(이어 듣기는 그 폴더의 `all.wav`).
 
-| 쓰임 | 지금 빌려 쓰는 것 | 새로 만들 소리 |
-| --- | --- | --- |
-| 바위에 머리를 박음 | `chief_land` + `stone_crack` | 둔하고 무거운 "쿵". 아프기보다 우스운 소리 |
-| 두 앞발로 눈을 침 | `snow_hit_big` + `chief_land` | 눈이 푹 꺼지는 큰 "철썩" |
-| 앞발을 저음 | `chief_sweep` | 쇠가 아니라 털뭉치가 지나가는 바람 |
-| 달리는 발 | `brute_step` | 폭신한 발이 눈을 밟는 소리 |
-| 털을 두드림 | `snow_hit_small`, `snow_hit_big` | 두꺼운 이불을 두드리는 "툭" |
+| 쓰임 | 소리 |
+| --- | --- |
+| 벼름, 꿀단지를 봄, 들이받은 뒤, 잠듦 | `bear_huff`, `bear_sniff`, `bear_groan`, `bear_yawn`(이야기와 함께 씀) |
+| 바위에 머리를 박음 | `bear_bonk` 에 `stone_crack` 이나 `tree_fall` 을 겹침 |
+| 두 앞발로 눈을 침 | `bear_smack` |
+| 앞발을 저음, 달려 나감 | `bear_swat`. 가장 큰 순간이 0.15초 뒤라, 젓기보다 그만큼 먼저 틉니다(`bear.gd` 의 `SWAT`) |
+| 달리고 걷는 발 | `bear_pad` |
+| 털을 두드림 | `bear_pat`. 이어 치는 마지막 한 번과 어지러운 틈에는 `bear_pat_big` |
 
 ## 7. 남은 것
 

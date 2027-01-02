@@ -16,6 +16,7 @@ const RUN_LAP := 400.0
 const WIGGLE := [5.0, 15.0]      # 달려들기 앞에 엉덩이를 씰룩이는 폭과 빠르기
 const SWAY := [0.05, 4.2]        # 머리를 흔드는 동안 온몸이 기우뚱거리는 각도와 빠르기
 const SNORE := 3.6       # 잠든 숨 한 번
+const SWAT := 0.15       # 앞발의 바람 소리(bear_swat)가 가장 커지기까지. 젓기보다 이만큼 먼저 틉니다
 const WIDE := 190.0      # 그림의 너비의 절반. 이 안에서 뒤에 가려진 사람이 있으면 비쳐 보입니다
 
 var move := ""           # 지금 하는(또는 방금 한) 장난
@@ -35,6 +36,7 @@ var _bitten := {}        # 이번에 이미 맞은 사람들
 var _blows := 0          # 앞발을 저은 횟수
 var _gone := 0.0         # 마지막으로 저은 뒤의 시간
 var _between := 0.0      # 둘째로 젓기까지의 사이
+var _whiffed := false    # 다음에 저을 앞발의 바람 소리를 이미 틀었는지
 var _ring := -1.0        # 철썩 친 자리에서 퍼지는 고리의 반지름. 없으면 음수
 var _ring_at := Vector2.ZERO
 var _rung := {}          # 그 고리에 맞은 사람들
@@ -119,7 +121,7 @@ func spatter(way: Vector2, count: int, power: float) -> void:
 
 
 func thud(heavy: bool) -> String:
-	return "snow_hit_big" if heavy or gap > 0.0 else "snow_hit_small"
+	return "bear_pat_big" if heavy or gap > 0.0 else "bear_pat"
 
 
 ## 불은 봄볕 같아서, 데지 않고 더 신이 납니다. 빨라지는 대신 졸음도 빨리 찹니다.
@@ -365,6 +367,7 @@ func _fits(id: String, near: Node2D) -> bool:
 func _begin(id: String) -> void:
 	move = id
 	_blows = 0
+	_whiffed = false
 	_bitten.clear()
 	if only == "" and not lured and _shown < rules.first.size() and rules.first[_shown] == id:
 		_shown += 1
@@ -419,6 +422,8 @@ func _wind_up(dt: float) -> void:
 		if _dirt <= 0.0:
 			_dirt = 0.13
 			world.splash(position - facing * 90.0, -facing, 3, 0.35, SnowArt.BURST)
+	if move == "swipe" and warn - t <= SWAT:
+		_whiff()
 	if t < warn:
 		return
 	enter("strike")
@@ -426,7 +431,7 @@ func _wind_up(dt: float) -> void:
 		"charge":
 			_ran = 0.0
 			_dirt = 0.0
-			Sound.play("flail_sweep", -3.0)
+			Sound.play("bear_swat", -1.0, 0.1)
 		"slam":
 			_smack()
 		"swipe":
@@ -497,8 +502,7 @@ func _smack() -> void:
 	for i in 14:
 		var out := Rules.screen(Vector2.from_angle(TAU * i / 14.0))
 		world.splash(position + out * float(now.reach) * 0.7, out, 4, 0.8, SnowArt.BURST)
-	Sound.play("snow_hit_big", 2.0, 0.05)
-	Sound.play("chief_land", -4.0)
+	Sound.play("bear_smack", 0.0, 0.05)
 
 
 func _spread_pace() -> float:
@@ -531,7 +535,7 @@ func _paw() -> void:
 		var out := Rules.screen(Vector2.from_angle(Rules.ground(facing).angle() + deg_to_rad(float(now.arc)) * (i / 6.0 - 0.5)))
 		world.splash(position + out * 190.0, out, 2, 0.6, SnowArt.BURST)
 	world.shake(5.0)
-	Sound.play("chief_sweep", -1.0, 0.08)
+	_whiffed = false
 	if _blows == 2:
 		locked = false
 
@@ -541,10 +545,18 @@ func _swing(dt: float) -> void:
 	if _blows < 2:
 		if _between - _gone > float(_now().lock) and world.party.up(prey):
 			_turn_to(prey.position - position, float(rules.turn) * 1.2 * dt)
+		if _between - _gone <= SWAT:
+			_whiff()
 		if _gone >= _between:
 			_paw()
 	elif _gone >= float(_now().strike):
 		enter("rest")
+
+
+func _whiff() -> void:
+	if not _whiffed:
+		_whiffed = true
+		Sound.play("bear_swat", 1.0, 0.08)
 
 
 ## 선 채로 꾸벅꾸벅 좁니다. 모습이 보이는 동안에는 사람이 그 몸을 뚫고 지나가지 않습니다.
@@ -668,7 +680,7 @@ func _trot(moved: float, lap: float, high: float) -> void:
 	var was := _lap
 	_lap = fposmod(_lap + moved / lap, 1.0)
 	if _lap < was:
-		Sound.play("brute_step", -7.0 if high > 20.0 else -14.0, 0.08)
+		Sound.play("bear_pad", -3.0 if high > 20.0 else -12.0, 0.1)
 	_frame("run", int(_lap * 2.0))
 	figure.position.y = -high * sin(_lap * PI)
 
