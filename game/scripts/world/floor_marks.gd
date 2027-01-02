@@ -9,6 +9,7 @@ func _draw() -> void:
 	for spot: Dictionary in world.puddles():
 		_draw_puddle(spot)
 	world.party.webs.paint(self)
+	world.romp.paint(self)
 	if world.hearth:
 		world.hearth.paint(self)
 	if world.guest and world.guest.ready_to_trip > 0.0:
@@ -190,6 +191,9 @@ func _draw_marks(foe: Bandit) -> void:
 		if mark.shape == "ring":
 			_draw_ring(mark, ripe, foe.locked)
 			continue
+		if mark.shape == "wave":
+			_draw_wave(mark)
+			continue
 		var hot: bool = mark.get("hot", false)
 		var whole := _shape(mark, 1.0)
 		if mark.get("cold", false):      # 대장의 입김: 다치지는 않고 얼어붙는 자리라 푸르게 그립니다
@@ -236,6 +240,21 @@ func _draw_ring(mark: Dictionary, ripe: float, locked: bool) -> void:
 		var edge := Color(1.0, 0.8, 0.6, 0.95) if locked else Color(1.0, 0.45, 0.3, 0.6)
 		draw_polyline(outer, edge, 3.0 if locked else 2.0)
 		draw_polyline(inner, edge, 3.0 if locked else 2.0)
+
+
+## 퍼져 나가는 고리(곰이 땅을 친 자리). 안쪽은 이미 지나간 자리입니다.
+func _draw_wave(mark: Dictionary) -> void:
+	var inner := PackedVector2Array()
+	var outer := PackedVector2Array()
+	for i in 49:
+		var way := Rules.screen(Vector2.from_angle(TAU * i / 48.0))
+		inner.append(mark.from + way * maxf(mark.inner, 4.0))
+		outer.append(mark.from + way * float(mark.outer))
+	for i in 48:
+		draw_colored_polygon([inner[i], inner[i + 1], outer[i + 1], outer[i]], Color(0.95, 0.14, 0.09, 0.42))
+	draw_polyline(outer, Color(0.20, 0.02, 0.03, 0.70), 7.0)
+	draw_polyline(outer, Color(1.0, 0.8, 0.6, 0.95), 3.0)
+	draw_polyline(inner, Color(1.0, 0.45, 0.3, 0.6), 2.0)
 
 
 ## 예고의 테두리. part 는 가까운 쪽부터 채운 정도(0~1)입니다.

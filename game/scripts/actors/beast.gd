@@ -117,6 +117,9 @@ func reaches(at: Vector2, body: float) -> bool:
 static func covers(mark: Dictionary, at: Vector2, body: float) -> bool:
 	if mark.shape == "lane":
 		return Rules.in_lane(mark.from, mark.facing, at, body, mark.near, mark.far, mark.wide)
+	if mark.shape == "wave":      # 퍼져 나가는 고리. 안쪽은 이미 지나간 자리입니다
+		var d := Rules.span(at - mark.from)
+		return d + body >= float(mark.inner) and d - body <= float(mark.outer)
 	return Rules.in_arc(mark.from, mark.facing, at, body, mark.reach, mark.arc)
 
 

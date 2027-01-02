@@ -24,6 +24,7 @@ const CARDS := {
 	"snowball": ["눈싸움", ["눈뭉치를 던지시려면", {"action": "attack"}, "를 누르세요"], "누르고 계시면 크게 뭉칩니다. 크게 맞은 사람은 벌러덩 넘어집니다"],
 	"snow_wall": ["함께하기", ["토비를 부르시려면", {"action": "skill_2"}, "를 누르세요"], "토비가 달려와 커다란 짐으로 눈뭉치를 막아 줍니다"],
 	"brace": ["함께하기", ["토비를 부르시려면", {"action": "skill_2"}, "를 누르세요"], "토비가 달려와 커다란 짐으로 눈보라를 막아 줍니다"],
+	"lure": ["함께하기", ["토비를 부르시려면", {"action": "skill_2"}, "를 누르세요"], "곰은 토비의 꿀단지를 쫓아 달려듭니다. 바위를 등지고 불러 보세요"],
 	"snow_scoop": ["눈뭉치", ["눈뭉치가 떨어지면", {"action": "attack"}, "를 눌러 다시 뭉치세요"], "뭉치는 동안은 맞기 쉽습니다. 눈 둔덕 뒤에 숨어서 뭉치세요"],
 	"snow_friend": ["눈사람", ["토비를 구하시려면 곁에 잠깐 멈춰 서 계세요"], "둘이 함께 눈사람이 되면 집니다"],
 	"snow_stuck": ["눈사람", ["눈을 터시려면", {"action": "attack"}, "를 여러 번 누르세요"], "토비가 무사하면 달려와서 털어 줍니다"],
@@ -38,10 +39,11 @@ const WAIT := 2.5         # 처음에 이만큼 움직이지 않으면 걷는 �
 const STAY := 7.0
 const LONG := 12.0        # 두 줄짜리 안내가 떠 있는 시간
 const FIRST := 1.2        # 동행을 부르는 안내는 싸움이 시작되고 이만큼 뒤에 나옵니다
+const LURE := 6.0         # 곰이 토비를 쫓아다니는 것을 먼저 본 뒤에, 토비를 부르는 법을 알려 줍니다
 const READ := 2.5         # 이만큼 떠 있었으면 읽은 것으로 봅니다
 const SLOW := 0.12        # 회피를 알려 줄 때의 시간의 빠르기. 적의 칼이 오는 동안 읽을 수 있게 합니다
 const SLOW_FOR := 4.0
-const HOT := ["roll", "mate", "opening", "raise", "web", "chill", "snow_scoop", "snow_friend", "snow_stuck"]      # 싸우는 동안에 나오는 안내. 이때만 시간이 느려집니다
+const HOT := ["roll", "mate", "opening", "raise", "web", "chill", "lure", "snow_scoop", "snow_friend", "snow_stuck"]      # 싸우는 동안에 나오는 안내. 이때만 시간이 느려집니다
 const GOLD := Color("e8c27a")
 const INK := Color("f7efdf")
 const FONT := "res://assets/fonts/Hahmlet-Variable.ttf"
@@ -161,6 +163,8 @@ func _need() -> String:
 		var beast := world.tandem.prey() as Beast
 		if not done.has("opening") and beast != null and beast.tough():      # 베어도 잘 들어가지 않는 괴물 앞에서만 나옵니다
 			return "opening"
+	if not done.has("lure") and _fought > LURE and world.romp.ready():
+		return "lure"
 	if world.fighting:
 		return ""
 	if not done.has("walk") and _still > WAIT:

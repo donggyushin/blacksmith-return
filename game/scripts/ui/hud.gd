@@ -62,7 +62,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS      # 가방에서 쓴 것이 뒤의 체력과 칸에도 바로 보이게
 	_body = Coach.font(500)
 	_strong = Coach.font(700)
-	for id: String in ["plate_hero", "plate_reed", "plate_elf", "plate_priest", "band_hero", "band_reed", "bar_fill", "bar_lag", "ember", "excuse", "button_big", "button_small", "icon_attack", "icon_roll", "icon_skill_1", "icon_reed", "icon_pack", "icon_bag", "icon_map", "icon_gold", "icon_sword", "icon_great", "icon_slash", "icon_hammer", "boss_frame", "boss_fill", "boss_mark"]:
+	for id: String in ["plate_hero", "plate_reed", "plate_elf", "plate_priest", "band_hero", "band_reed", "bar_fill", "bar_lag", "ember", "excuse", "button_big", "button_small", "icon_attack", "icon_roll", "icon_skill_1", "icon_reed", "icon_pack", "icon_honey", "icon_bag", "icon_map", "icon_gold", "icon_sword", "icon_great", "icon_slash", "icon_hammer", "boss_frame", "boss_fill", "boss_mark"]:
 		_art[id] = load(ART % id)
 	_cap_box = key_box("key_small", 8, 7, 11)
 	_shade.color = Color(0.03, 0.02, 0.03, 0.0)
@@ -312,6 +312,9 @@ func _boss() -> void:
 	var chief := world.big_foe()
 	if chief == null or _boss_in <= 0.0:
 		return
+	if chief is Bear:
+		_drowse(chief)
+		return
 	var wide: float = _art.boss_fill.get_width()
 	var tall: float = _art.boss_fill.get_height()
 	var at := Vector2(roundf((_face.size.x - wide) * 0.5), 48.0 - roundf(10.0 * (1.0 - _boss_in)))
@@ -334,6 +337,27 @@ func _boss() -> void:
 		_lick(at + Vector2(roundf(wide * part), 0), roundf(wide * (_boss_lag - part)))
 	var mark: Texture2D = _art.boss_mark
 	_face.draw_texture(mark, at + Vector2(roundf(wide * float(chief.rules.half)) - mark.get_width() * 0.5, (tall - mark.get_height()) * 0.5), Color(1, 1, 1, _boss_in))
+
+
+## 곰의 막대는 거꾸로 찹니다. 비어 있다가, 지치게 한 만큼 졸음이 푸르스름하게 차오르고, 다 차면 잠듭니다. 막 찬 만큼은 잠깐 밝습니다.
+func _drowse(bear: Bear) -> void:
+	var wide: float = _art.boss_fill.get_width()
+	var tall: float = _art.boss_fill.get_height()
+	var at := Vector2(roundf((_face.size.x - wide) * 0.5), 48.0 - roundf(10.0 * (1.0 - _boss_in)))
+	var called := Names.banner(bear.kind)
+	var name_wide := _strong.get_string_size(called, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	var name_at := Vector2(roundf(_face.size.x * 0.5 - name_wide * 0.5), at.y - 11.0)
+	_face.draw_string_outline(_strong, name_at, called, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(0.05, 0.03, 0.04, 0.85 * _boss_in))
+	_face.draw_string(_strong, name_at, called, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(INK, _boss_in))
+	_face.draw_rect(Rect2(at, Vector2(wide, tall)), Color(Color("1c121c"), 0.92 * _boss_in))
+	var sleepy := 1.0 - clampf(bear.hp / float(bear.rules.hp), 0.0, 1.0)
+	var fill := Vector2(roundf(wide * sleepy), tall)
+	_face.draw_rect(Rect2(at, fill), Color(Color("7d78d8"), _boss_in))
+	_face.draw_rect(Rect2(at, Vector2(fill.x, 2)), Color(Color("c9c4ff"), 0.9 * _boss_in))
+	_face.draw_rect(Rect2(at + Vector2(0, tall - 2.0), Vector2(fill.x, 2)), Color(Color("4f4a9c"), _boss_in))
+	var fresh := roundf(wide * (1.0 - _boss_lag))
+	_face.draw_rect(Rect2(at + Vector2(fresh, 0), Vector2(maxf(0.0, fill.x - fresh), tall)), Color(Color("e9e6ff"), 0.85 * _boss_in))
+	_face.draw_texture(_art.boss_frame, at - BOSS_HOLE, Color(1, 1, 1, _boss_in))
 
 
 ## 불을 지키는 싸움에서 화면 위쪽의 화로: 불꽃 하나와 가는 막대, 그 밑에 지금 불을 쬐고 있는 갑옷마다 점 하나(world/hearth.gd).
@@ -449,13 +473,17 @@ func _heat(at: Vector2, r: float) -> void:
 		_face.draw_texture_rect_region(icon, Rect2(corner + Vector2(0, tall - lit), Vector2(icon.get_width(), lit)), Rect2(0, tall - lit, icon.get_width(), lit))
 
 
-## 지금 동행을 부를 수 있는지. 눈싸움과 눈보라에서는 토비, 싸움에서는 리드입니다.
+## 지금 동행을 부를 수 있는지. 눈싸움과 눈보라와 곰 앞에서는 토비, 다른 싸움에서는 리드입니다.
 func _can_call() -> bool:
+	if world.romp.on():
+		return world.romp.ready()
 	return world.snowfight.wall_ready() if _snowing() else _call_full() >= 1.0
 
 
 ## 다시 부를 수 있을 때까지 찬 정도 0~1.
 func _call_full() -> float:
+	if world.romp.on():
+		return world.romp.full()
 	return world.snowfight.wall_full() if _snowing() else (world.party.pack_full() if world.party.calls_pack else world.tandem.full())
 
 
@@ -472,7 +500,7 @@ func _call(at: Vector2, r: float) -> void:
 			_face.draw_circle(at, r + 14.0 + i * 4.0, Color(READY, 0.13 - i * 0.035), true, -1.0, true)
 		if wave < 1.0:
 			_face.draw_circle(at, r + 6.0 + 26.0 * wave, Color(READY, 0.9 * (1.0 - wave)), false, 3.0, true)
-	_middle("icon_pack" if _snowing() or world.party.calls_pack else "icon_reed", at, Color.WHITE if ready else Color(0.55, 0.52, 0.58))
+	_middle("icon_honey" if world.romp.on() else ("icon_pack" if _snowing() or world.party.calls_pack else "icon_reed"), at, Color.WHITE if ready else Color(0.55, 0.52, 0.58))
 	_wait(at, r, 1.0 - _call_full())
 
 
