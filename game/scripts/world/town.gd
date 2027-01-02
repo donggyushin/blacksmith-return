@@ -29,7 +29,7 @@ extends CanvasLayer
 ##   glint [x, y] 새로 할 이야기가 있는 동안 반짝이는 자리(그 사람 곁의 물건), do 말을 걸 수 있을 때 머리 위에 뜨는 말("빵 사기")
 ##   같은 id 를 여러 줄 적으면 지금의 때에 맞는 마지막 줄이 그 사람의 모습입니다. 맞는 줄이 없으면 보이지 않습니다. 줄이 바뀌면 보는 앞에서 걸어갑니다.
 ## looks 의 한 줄: id, at, do 머리 위에 뜨는 말("우물 살펴보기"), up 그 말이 뜨는 높이, reach, glint true 면 반짝임, talk, again
-## scenes 의 한 줄: id, talk, 그리고 시작하는 때 하나: open(때가 되면 바로) / in [x0, y0, x1, y1](그 안에 들어서면) / away [x, y, 거리](그 자리에서 이만큼 멀어지면) / with(그 사람이나 살펴볼 것에 말을 걸면) / item(가방에서 그 물건을 골라 쓰면. 그동안 가방의 그 칸이 반짝입니다) / cue(stage 가 cue(이름)을 부르면)
+## scenes 의 한 줄: id, talk, 그리고 시작하는 때 하나: open(때가 되면 바로) / in [x0, y0, x1, y1](그 안에 들어서면) / away [x, y, 거리](그 자리에서 이만큼 멀어지면) / with(그 사람이나 살펴볼 것에 말을 걸면) / item(가방에서 그 물건을 골라 쓰면. 그동안 가방의 그 칸이 반짝입니다) / cue(stage 가 cue(이름)을 부르면. 어느 자리에 가야 나오는 것이면 spot [x, y] 도 적어 시험이 그리로 걸어가게 함)
 ##   start [x, y] `--from=<id>` 로 여기부터 해 볼 때 주인공이 설 자리(맵의 처음이 아닌 데서 시작하는 장면에만 적음)
 ##   how "bubble" 이면 걸어 다니는 동안 말풍선으로 흐르고, 적지 않으면 조작을 멈추고 대화 창으로 나눕니다. to 는 끝난 뒤 넘어갈 맵(빈 글이면 어두워진 채 unmade 에 적은 한 줄로 끝남)
 ##   back 끝나기 전에 그만둔 장면(drop)을 다시 시작하면 talk 대신 나오는 대사(다시 온 손님에게는 인사하지 않음)
@@ -38,7 +38,7 @@ extends CanvasLayer
 ##   sides folk 의 것과 같습니다
 ##   profile true 면 앉은 사람(sit)이 북쪽의 사람을 돌아볼 때 등을 보이지 않고 옆얼굴만 돌립니다(둘러앉은 자리)
 ##   patient true 면 말풍선으로 하던 말이 다 끝난 뒤에 시작합니다. 적지 않으면 하던 말을 그치고 시작합니다(그 말은 장면이 끝난 뒤에 마저 합니다)
-## bounds 의 한 줄: in [x0, y0, x1, y1] 밖으로 나가지 못하거나, edge [x, y, 반지름] 안으로 들어가지 못함. say [[누가, 말]](없으면 말없이 막기만 함)
+## bounds 의 한 줄: in [x0, y0, x1, y1] 이나 ring [x, y, 바닥의 반지름] 밖으로 나가지 못하거나, edge [x, y, 반지름] 안으로 들어가지 못함. say [[누가, 말]](없으면 말없이 막기만 함)
 ##   맵의 끝에서는 적지 않아도 멈춥니다(Fight.SHORE, 20px 안쪽). 거기서 말도 하게 하려면 그보다 안쪽(24)으로 적습니다
 ## nudges 의 한 줄: wait 초 동안 이야기가 나아가지 않으면 say 를 말풍선으로 합니다. in [x0, y0, x1, y1] 을 적으면 주인공이 그 안에 있을 때만 합니다. 때와 자리가 맞는 것끼리 돌아가며 나옵니다
 ##   다음 싸움터까지 걷는 동안에도 합니다(won 에 이긴 싸움의 수를 적음). 걸으며 나누는 말(remarks)이 흐르는 동안에는 기다립니다
@@ -311,7 +311,7 @@ func _pick_up() -> void:
 	for id: String in folk:
 		_stand(id, false)
 	var states: Array = _rules.get("states", []).filter(holds)
-	if not states.any(func(state: Dictionary) -> bool: return state.has("music")):      # 멈춤 화면에서 맵의 처음으로 돌아왔으면 곡도 처음의 것입니다
+	if not world.fighting and not states.any(func(state: Dictionary) -> bool: return state.has("music")):      # 멈춤 화면에서 맵의 처음으로 돌아왔으면 곡도 처음의 것입니다. 쓰러진 자리에서 바로 다시 시작한 싸움의 곡은 그대로 둡니다
 		world.play_map_music()
 	for state: Dictionary in states:
 		happen(state, _run)
@@ -1440,20 +1440,24 @@ func _tick() -> float:
 
 # --- 넘지 못하는 자리와 귀띔 ---
 
+## at 에서 그 줄(bounds)을 넘지 않는 가장 가까운 자리. 넘지 않았으면 at 그대로입니다. 시험도 이것으로 셈하고, 땅의 가장자리를 세는 tools/art/hems.py 에는 같은 셈이 따로 있습니다.
+static func kept(rule: Dictionary, at: Vector2) -> Vector2:
+	if rule.has("in"):
+		return at.clamp(Vector2(rule["in"][0], rule["in"][1]), Vector2(rule["in"][2], rule["in"][3]))
+	if rule.has("ring"):
+		var middle := Vector2(rule.ring[0], rule.ring[1])
+		return middle + Rules.screen(Rules.ground(at - middle).limit_length(rule.ring[2]))
+	var off := at - Vector2(rule.edge[0], rule.edge[1])
+	return at - off + (off.normalized() if off != Vector2.ZERO else Vector2.LEFT) * float(rule.edge[2]) if off.length() < rule.edge[2] else at
+
+
 func _mind_bounds(dt: float) -> void:
 	_asked = maxf(0.0, _asked - dt)
 	for rule: Dictionary in _rules.get("bounds", []):
 		if not holds(rule):
 			continue
-		var at := world.hero.position
-		var to := at
-		if rule.has("in"):
-			to = at.clamp(Vector2(rule["in"][0], rule["in"][1]), Vector2(rule["in"][2], rule["in"][3]))
-		else:
-			var off := at - Vector2(rule.edge[0], rule.edge[1])
-			if off.length() < rule.edge[2]:
-				to = at - off + (off.normalized() if off != Vector2.ZERO else Vector2.LEFT) * float(rule.edge[2])
-		if to.distance_to(at) < 0.5:
+		var to := kept(rule, world.hero.position)
+		if to.distance_to(world.hero.position) < 0.5:
 			continue
 		world.hero.position = world.settle(to)
 		if _asked <= 0.0 and quiet() and not world.remarks.talking() and rule.has("say"):      # 다른 말이 흐르는 동안에는 끊지 않고 막기만 합니다

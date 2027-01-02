@@ -211,6 +211,9 @@ class Look:
             if "edge" in rule:
                 x, y, r = (int(v) // K for v in rule["edge"])
                 cv2.circle(land, (x, y), r, 0, -1)
+            elif "ring" in rule:                                                                     # town.gd 의 kept 와 같습니다: 바닥에서 잰 둥근 둘레의 안
+                x, y, r = (int(v) // K for v in rule["ring"])
+                land &= cv2.ellipse(np.zeros_like(land), (x, y), (r, int(r * 0.77)), 0, 0, 360, 1, -1)
             else:
                 x0, y0, x1, y1 = (max(int(v) // K, 0) for v in rule["in"])
                 inside = land[y0:y1, x0:x1].copy()

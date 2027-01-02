@@ -18,6 +18,7 @@ from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).parent))
 import blizzard_pass_bear
+import blizzard_pass_fight
 import blizzard_pass_story
 import blizzard_props
 import frost_field
@@ -156,6 +157,7 @@ LANDMARKS = [
     ("gate_rock_b", 2880, 1985, True), ("gate_rock_a", 3385, 2330, True),
     ("pass_drift", 3000, 2075, False), ("pass_drift", 3222, 2222, True), ("snow_rock_a", 3585, 2038, False), ("snow_rock_a", 3668, 1906, True), ("snow_rock_b", 3482, 2446, False), ("cairn_snow_b", 3520, 1730, False), ("cairn_snow_a", 3060, 1640, True), ("bent_b", 2100, 1640, False), ("ledge_b", 2420, 1720, False), ("cairn_snow_a", 5230, 1330, False), ("bent_a", 4560, 1600, False), ("ledge_a", 3980, 1710, False),
 ]
+SHIFTS = {("ice_bud_b", 1620, 2662): (1446, 2606)}      # 모루가 대검을 꽂는 자리의 꽃봉오리 하나를 비켜 놓습니다
 CLEARS = ["pass_drift"]                                # 이야기가 나중에 치우는 것
 BLOCKS = [[(x - 30, y) for x, y in SIDE] + [(W + 40, 5640), (W + 40, 3700), (6610, 3700)]]      # 오른쪽 산은 벼랑이 화면에 보이지 않는 쪽을 향해 있어, 걸을 자리가 산 위로 넘어가지 않게 따로 막습니다
 LEAN = ("bent_", "hay_", "creep_")                     # 바람에 누운 것은 모두 오른쪽으로 기웁니다. 흩뿌릴 때 뒤집지 않습니다
@@ -314,9 +316,9 @@ def lee(x, y, back, aside=0):
 HIDES = [(lee(x, y, blizzard_props.FELLED[name]["radius"] + 70), lee(x, y, 0, blizzard_props.FELLED[name]["radius"] + 80)) for name, x, y, _ in ROCKS]
 ROUTE = at(WAY[:WAY.index("gate") + 1]) + [spot for pair in HIDES for spot in pair] + at(["open", "eye", "mouth"]) + [[x, y] for x, y, _ in CLIMB[::2]] + at(["pass", "top", "top_e", "down", "exit"])
 EXITS = [{"at": [x, y], "near": 90, "to": "", "unmade": "(얼어붙은 호수로 가는 길은 아직 만드는 중입니다)"} for x, y in ((5900, 1360), (5900, 1470), (5900, 1580), (5900, 1690))]
-CAMPS = [[3300, 5620], [5090, 5290], [6320, 4900], [1950, 3000], [3560, 1400]]
+CAMPS = [[3300, 5620], [5090, 5290], [6320, 4900], [3560, 1400]]      # 언덕 밑에는 두지 않습니다. 거기서는 이야기가 끝난 자리에서 이어 하고(town.gd), 쓰러지면 싸움터의 앞(BEAR 의 retry)에서 다시 합니다
 HOURS = [["white", 0, []]]
-BREEZE = [{"kind": "snow", "in": [-200, -200, W + 400, H + 400], "much": {"white": 0.55}}]
+BREEZE = [{"kind": "snow", "in": [-200, -200, W + 400, H + 400], "much": {"white": 0.55, "pale": 0.26}}]
 GAZE = [[2900, 1060, 2000, 420, 0, -260, 0.9]]         # 고갯마루: 얼어붙은 호수
 VISTA = {"views": [{"in": [[0, 0, W, 1900]], "low": 1690, "north": {"set": "snow", "at": [3560, 1000], "look": [1050, 430]}}]}      # 호수의 먼 풍경이 그려질 때까지 첫눈 언덕의 것을 빌려 둡니다
 CALM = (560, 720)                                      # 언덕에서 이 안쪽(바닥의 px)에는 바람이 없고, 여기부터는 다 붑니다. 눈이 녹은 자리(WARM)를 밟는 순간 바람이 그칩니다
@@ -327,7 +329,7 @@ HOOKS = [[5100, 3872, *ROCKS[2][1:3]], [4145, 3456, *ROCKS[3][1:3]], *[[x + 6, y
 CLIMB_FAR = [(CALM[0] + CALM[1]) // 2, round(float(np.hypot(ROCKS[3][1] - HILL[0], (ROCKS[3][2] - HILL[1]) / 0.77))) - 130]      # 오르막: 바람이 그치는 데부터 넷째 바위를 막 떠난 데까지
 assert list(blizzard_pass_bear.HOME) == list(HOME), "곰의 장면(blizzard_pass_bear.py)이 언덕의 자리를 다르게 알고 있습니다"
 TOWN = blizzard_pass_story.TOWN | {"stage": NAME, "bear": blizzard_pass_bear.PLACES, "hooks": HOOKS}
-DATA = {"props": [["cairn_snow_b", x, y, k == 1] for k, (x, y) in enumerate(CAIRNS)], "hours": HOURS, "vista": VISTA, "gaze": GAZE, "breeze": BREEZE, "tracks": f"{NAME}_deep.png", "breath": True, "exits": EXITS, "music": ["midvinter", -12.0, 8.0], "start": [3290, 5740], "face": [0, -1], "great": True, "party": ["reed", "priest"], "fights": [], "items": [], "camps": CAMPS, "route": ROUTE, "bear": BEAR, "gale": {"from": list(HILL), "over": f"{NAME}_gale.png", "climb": CLIMB_FAR}, "town": TOWN}
+DATA = {"props": [["cairn_snow_b", x, y, k == 1] for k, (x, y) in enumerate(CAIRNS)] + blizzard_pass_story.STONES, "hours": HOURS, "vista": VISTA, "gaze": GAZE, "breeze": BREEZE, "tracks": f"{NAME}_deep.png", "breath": True, "exits": EXITS, "music": ["midvinter", -12.0, 8.0], "start": [3290, 5740], "face": [0, -1], "great": True, "party": ["reed", "priest"], "fights": [row | {"apart": True} for row in blizzard_pass_fight.fights(BEAR)], "items": [], "camps": CAMPS, "route": ROUTE, "bear": BEAR, "gale": {"from": list(HILL), "over": f"{NAME}_gale.png", "climb": CLIMB_FAR}, "town": TOWN}
 
 
 def deep(out):

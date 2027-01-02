@@ -7,6 +7,7 @@ extends Node
 ##   --until=scale   그 장면이나 이야기가 끝나면 멈춤. 게임의 --from=smithy(그 앞부터 시작함. town.gd 의 _skip_to)와 함께 쓰면 한 대목만 봅니다.
 ##   --cross   나가는 문을 지나 다음 맵이 열리는 데까지만 봅니다. 앞 맵을 도중부터 열었어도(--from) 넘어온 맵은 처음부터이고 저절로 환해져야 합니다. 창을 띄우면 로딩 화면도 게임과 똑같이 지납니다.
 ##   --hold=0.9   장면에서 눈뭉치를 던질 때(첫눈 언덕) 누르고 있는 시간(초). 길면 큰 것을 던집니다.
+##   --arm=sword   그 무기를 들고 시작합니다.
 ##   --trace=<파일>   장면이나 말풍선이 나오는 동안 매 장의 모습(사람마다 동작과 장과 자리, 카메라, 어둠, 대사)을 한 줄씩 적습니다. 연출의 코드를 옮기거나 다듬은 뒤 앞뒤를 견줄 때 씁니다(same_play.sh).
 
 const STEP := 12.0      # 가려는 자리에 이만큼 가까우면 다 온 것으로 봅니다
@@ -29,6 +30,7 @@ var _beat := ""
 var _read := 0.5
 var _stop := false
 var _until := ""
+var _arm := ""
 var _cross := false
 var _next := 0.0
 var _down: Array[Key] = []
@@ -60,6 +62,8 @@ func _ready() -> void:
 			_hold = float(arg.trim_prefix("--hold="))
 		elif arg.begins_with("--until="):
 			_until = arg.trim_prefix("--until=")
+		elif arg.begins_with("--arm="):
+			_arm = arg.trim_prefix("--arm=")
 		elif arg.begins_with("--trace=") and _trace == null:
 			_trace = FileAccess.open(arg.trim_prefix("--trace="), FileAccess.WRITE)
 		elif arg == "--stop":
@@ -71,6 +75,8 @@ func _ready() -> void:
 	world._bot = null      # 사람과 똑같이 키 입력으로 움직입니다
 	town = world.town
 	await frames(1)
+	if _arm != "" and _maps.is_empty():
+		world.hero.wield(_arm)
 	_maps.append(world.place)
 	var bag := world.hero.bag
 	if _maps.size() == 1 and (bag.gold != 50 or bag.count("map") != 1 or bag.count("order") != 1):
@@ -218,22 +224,21 @@ func errand() -> String:
 
 
 func _open_to(spot: Vector2) -> bool:
-	return town._rules.get("bounds", []).filter(town.holds).all(func(rule: Dictionary) -> bool:
-		if rule.has("in"):
-			return Rect2(rule["in"][0], rule["in"][1], rule["in"][2] - rule["in"][0], rule["in"][3] - rule["in"][1]).has_point(spot)
-		return spot.distance_to(Vector2(rule.edge[0], rule.edge[1])) > rule.edge[2])
+	return town._rules.get("bounds", []).filter(town.holds).all(func(rule: Dictionary) -> bool: return Town.kept(rule, spot).distance_to(spot) < 0.5)
 
 
-## 들어서거나 멀어지면 시작되는 장면 가운데 아직 보지 않은 첫 장면. 없으면 {} 입니다.
+## 들어서거나 멀어지면 시작되는 장면 가운데 아직 보지 않은 첫 장면. 없으면 {} 입니다. spot 은 cue 로 시작하지만 그 자리에 가야 나오는 것입니다.
 func ahead() -> Dictionary:
 	for scene: Dictionary in world._data.get("town", {}).get("scenes", []):
-		if (scene.has("in") or scene.has("away")) and not town.did(scene.id) and town.holds(scene) and town._whole != scene.id:
+		if (scene.has("in") or scene.has("away") or scene.has("spot")) and not town.did(scene.id) and town.holds(scene) and town._whole != scene.id:
 			return scene
 	return {}
 
 
 ## 그 장면이 시작되는 자리. 멀어지면 시작되는 것은 주인공에게서 가장 가까운 바깥입니다.
 func _into(scene: Dictionary) -> Vector2:
+	if scene.has("spot"):
+		return Fight._point(scene.spot)
 	if scene.has("in"):
 		var area: Array = scene["in"]
 		return world.settle(Vector2(area[0] + area[2], area[1] + area[3]) * 0.5)
@@ -502,7 +507,7 @@ func want(lines: Array) -> String:
 ## 나가는 문으로 갑니다. "만드는 중"이라는 한 줄이 나와도 끝까지 온 것입니다.
 func leave() -> bool:
 	if gone():
-		return true
+		return await _closed()
 	var doors: Array = world._data.get("exits", []).filter(town.holds)
 	if doors.is_empty() and not world._data.get("exits", []).is_empty():
 		return end("FAIL 할 것이 더 없는데 나가는 문이 열리지 않음(%s)" % where())
@@ -517,6 +522,20 @@ func leave() -> bool:
 	return true
 
 
+## 장면이 이 맵을 끝냈을 때: 다음 맵으로 넘어가면 그만이고, 만드는 중이라는 한 줄로 끝나면 거기까지가 다입니다.
+func _closed() -> bool:
+	if not is_instance_valid(world):
+		return true
+	var here := world
+	while is_instance_valid(here) and here.is_inside_tree():
+		if not here.passage._lines.is_empty():
+			await frames(60)
+			shoot("unmade")
+			return end("OK 지나온 맵 %s, %.0f초" % [_maps, _clock])
+		await frames(1)
+	return true
+
+
 # --- 손 ---
 
 ## 방향키로 to(자리를 돌려주는 함수)까지 갑니다. there 를 적으면 그것이 맞을 때 멈춥니다. 길이 아주 멀면 sec 보다 더 기다립니다.
@@ -526,6 +545,8 @@ func go(to: Callable, there := Callable(), sec := 40.0) -> bool:
 	for i in range(1, road.size()):
 		far += road[i - 1].distance_to(road[i])
 	sec = maxf(sec, 1.5 * far / Rules.HERO.speed)
+	if world.gale.breathing():      # 눈보라 속에서는 날숨마다 밀려납니다
+		sec += 60.0
 	var again := 1.0
 	while sec > 0.0:
 		if (there.is_valid() and there.call()) or (not there.is_valid() and world.hero.position.distance_to(to.call()) < STEP):
@@ -545,6 +566,8 @@ func go(to: Callable, there := Callable(), sec := 40.0) -> bool:
 			road = _road(to.call())
 		while road.size() > 1 and world.hero.position.distance_to(road[0]) < STEP:
 			road.pop_front()
+		if world.gale.breathing() and world.hero.can_release() and world.coat.of(world.hero) > 0.5:      # 몸에 쌓인 눈을 불로 녹입니다
+			await tap(KEY_W)
 		steer(road[0])
 		sec -= get_process_delta_time()
 		await frames(1)

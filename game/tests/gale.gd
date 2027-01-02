@@ -3,12 +3,12 @@ extends Node
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=blizzard_pass --both --gale --part=look --at=6078,4339 --shots=<폴더>      그 자리에 서서 한 숨을 봅니다(--every=0.2 마다 한 장)
 ##   … --gale --part=cross                  첫 바위의 앞에서 언덕 밑까지 건넙니다. 바위마다 날숨을 피하고, 바위가 없는 비탈에서는 낌새에 토비를 부릅니다
 ##        --late=0.4 그만큼 늦게 알아차림   --skip 시간이 남으면 바위를 지나쳐 달림   --rush 숨을 보지 않고 달리기만 함   --alone 토비를 부르지 않음   --melt 눈이 반쯤 쌓이면 W
-##   … --gale --part=story                  말까지 그대로 두고, 길목의 앞에서 시작해 언덕 밑에서 끝날 때까지 이어 합니다. 대화 창의 말은 --read=0.6 초 뒤에 넘깁니다. 위의 --late, --skip 들을 함께 쓸 수 있습니다
+##   … --gale --part=story                  말까지 그대로 두고, 길목의 앞에서 시작해 언덕 밑의 이야기(warm)를 마치고 조작이 돌아올 때까지 이어 합니다. 대화 창의 말은 --read=0.6 초 뒤에 넘깁니다. 위의 --late, --skip 들을 함께 쓸 수 있습니다
 ##        --tries=5 여러 번 해 보고 걸린 시간과 맞은 날숨을 잼   --shots=<폴더> --every=0.5 사진(--rolls 는 눈사람이 되어 구르는 동안만)   --tell 맞을 때마다 자리를 적음
 
 const START := Vector2(6290, 5330)      # 두 돌기둥 사이
 const AFORE := Vector2(5980, 5440)      # 그 앞의 길
-const TOLD := ["wall", "breath", "sneeze", "open"]      # 건너는 동안 나와야 하는 장면들. 토비를 불렀으면 slip 도 나옵니다
+const TOLD := ["wall", "breath", "sneeze", "open", "warm"]      # 건너는 동안 나와야 하는 장면들. 토비를 불렀으면 slip 도 나옵니다
 
 var world: Fight
 var _shots := ""
@@ -86,10 +86,12 @@ func _process(dt: float) -> void:
 	if _every > 0.0 and _clock >= _next:
 		_next = _clock + _every
 		_snap("story_%05d_%s_%s" % [int(_clock * 100.0), town.playing if town.playing != "" else "walk", world.gale.beat])
-	if not world.passage._lines.is_empty():
+	if town.did("warm") and town.playing == "" and not world.over:
 		var missed := (TOLD + (["slip"] if _calls > 0 else [])).filter(func(id: String) -> bool: return not town.did(id))
 		print("GALE 장면마다 %s, 눈사람 %d번, 토비를 부른 것 %d번" % [_spent.keys().map(func(id: String) -> String: return "%s %.1f초" % [id, _spent[id]]), town.stage.tumbles - _falls, _calls])
-		_end("OK 언덕 밑까지 %.1f초. 마지막 글 '%s'" % [_clock, world.passage._lines[0].text] if missed.is_empty() else "FAIL 나오지 않은 장면 %s" % [missed], int(not missed.is_empty()))
+		if world.coat.of(world.hero) > 0.5:
+			missed.append("따뜻한 땅에서 몸의 눈이 녹는 것")
+		_end("OK 언덕 밑까지 %.1f초" % _clock if missed.is_empty() else "FAIL 나오지 않은 것 %s" % [missed], int(not missed.is_empty()))
 		_clock = -1.0
 	elif _clock > 240.0:
 		_end("FAIL 240초가 지나도 끝나지 않음. 자리 %s, 장면 '%s', %s" % [world.hero.position.round(), town.playing, world.gale.beat], 1)
@@ -138,7 +140,7 @@ func _begin(told := false) -> void:
 	world.hero.position = AFORE if told else START
 	if not told:      # 건너는 것만 봅니다
 		world.town.skip(["slip_more"])
-		world.town._rules.scenes = world.town._rules.scenes.filter(func(row: Dictionary) -> bool: return row.id != "soon")
+		world.town._rules.scenes = world.town._rules.scenes.filter(func(row: Dictionary) -> bool: return row.id != "warm")
 	world.hero.douse()
 	world.hero.warm(1.0)
 	world.party.gather()

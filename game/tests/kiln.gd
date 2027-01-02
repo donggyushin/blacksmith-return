@@ -1009,10 +1009,9 @@ func _way_past(from: Vector2, shut: Callable, goals: Dictionary, bounds: Array) 
 			for step in 2:
 				to = world.settle(to + Vector2.from_angle(TAU * i / 8.0) * 6.0)
 			for rule: Dictionary in bounds:
-				if rule.has("in") and not _box(rule["in"]).has_point(to):
-					to = world.settle(to.clamp(_box(rule["in"]).position, _box(rule["in"]).end))
-				elif rule.has("edge") and to.distance_to(Fight._point(rule.edge)) < rule.edge[2]:
-					to = edge[k]
+				var at := Town.kept(rule, to)
+				if at.distance_to(to) >= 0.5:
+					to = edge[k] if rule.has("edge") else world.settle(at)
 			if shut.call(to) or not Rect2(Vector2.ZERO, world.map_size).has_point(to):
 				continue
 			var key := int(to.y / MARGIN) * wide + int(to.x / MARGIN)
