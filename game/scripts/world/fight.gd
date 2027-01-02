@@ -445,7 +445,7 @@ func _ready() -> void:
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--sack", "--forest", "--rim", "--fog", "--mirror", "--pace", "--hitch", "--covers", "--moods", "--frost", "--vigil", "--coat", "--snowfight", "--first_snow", "--hems"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--sack", "--forest", "--rim", "--fog", "--mirror", "--pace", "--hitch", "--covers", "--moods", "--frost", "--vigil", "--coat", "--snowfight", "--first_snow", "--hems", "--bear"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -818,6 +818,8 @@ func _process(delta: float) -> void:
 				town.press()
 			elif Input.is_action_just_pressed("skill_1"):
 				town.stage.key("skill_1")
+			elif Input.is_action_just_pressed("skill_2"):
+				town.stage.key("skill_2")
 			elif not over and not hero.burden and Input.is_action_just_pressed("roll"):
 				hero.press("roll")
 		elif over:
@@ -833,7 +835,8 @@ func _process(delta: float) -> void:
 		elif Input.is_action_just_pressed("skill_1"):
 			hero.press("skill_1")
 		elif Input.is_action_just_pressed("skill_2"):
-			tandem.press()
+			if not (town.on() and town.stage.key("skill_2")):      # 눈보라의 비탈처럼, 싸우지 않는 데서도 누구를 부를 수 있습니다
+				tandem.press()
 		elif Input.is_action_just_pressed("attack"):
 			_swinging = true
 			hero.press("attack")

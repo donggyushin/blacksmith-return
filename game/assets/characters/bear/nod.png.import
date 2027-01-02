@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://bj2siy2meu6m1"
+path="res://.godot/imported/nod.png-ceaf91e8b437f02e113df65d990b1871.res"
+
+[deps]
+
+source_file="res://assets/characters/bear/nod.png"
+dest_files=["res://.godot/imported/nod.png-ceaf91e8b437f02e113df65d990b1871.res"]
+
+[params]
+

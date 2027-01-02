@@ -66,7 +66,7 @@ func setup(kind_: String, at: Vector2, flip_: bool, bright := 1.0) -> void:
 	_sprite.flip_h = flip
 	_sprite.offset = -_foot
 	_sprite.modulate = Color(bright, bright, bright * 1.03)
-	_wide = maxf(radius * 1.5, _image.get_width() * 0.26)
+	_wide = row.get("shadow", maxf(radius * 1.5, _image.get_width() * 0.26))      # 밑동이 막는 자리보다 그리 넓지 않은 큰 바위는 props.json 에 그림자의 너비를 적습니다
 	add_child(_sprite)
 	if row.get("lit", false):
 		_lit = Sprite2D.new()

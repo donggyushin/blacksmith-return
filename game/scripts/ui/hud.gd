@@ -180,7 +180,7 @@ func _paint() -> void:
 	if world.hearth and _fire_in > 0.0:
 		_hearth()
 	for slot: Dictionary in SLOTS:
-		if (slot.id == "skill_2" and not world.tandem.on()) or (slot.id == "skill_1" and (not world.hero.has_fire() or world.ferry.on())) or (slot.id == "swap" and world.hero.other() == "") or (slot.id == "map" and world.hero.bag.count("map") == 0):
+		if (slot.id == "skill_2" and not (world.tandem.on() or world.party.calls_pack)) or (slot.id == "skill_1" and (not world.hero.has_fire() or world.ferry.on())) or (slot.id == "swap" and world.hero.other() == "") or (slot.id == "map" and world.hero.bag.count("map") == 0):
 			continue
 		if slot.id == "attack" and (world.ferry.camp.on() or world.town.rests()):      # 무기를 내려놓고 쉬는 밤입니다. 말을 거는 키는 그 사람의 머리 위에 적습니다
 			continue
@@ -449,9 +449,14 @@ func _heat(at: Vector2, r: float) -> void:
 		_face.draw_texture_rect_region(icon, Rect2(corner + Vector2(0, tall - lit), Vector2(icon.get_width(), lit)), Rect2(0, tall - lit, icon.get_width(), lit))
 
 
-## 지금 동행을 부를 수 있는지. 눈싸움에서는 토비, 싸움에서는 리드입니다.
+## 지금 동행을 부를 수 있는지. 눈싸움과 눈보라에서는 토비, 싸움에서는 리드입니다.
 func _can_call() -> bool:
-	return world.snowfight.wall_ready() if _snowing() else world.tandem.wait <= 0.0
+	return world.snowfight.wall_ready() if _snowing() else _call_full() >= 1.0
+
+
+## 다시 부를 수 있을 때까지 찬 정도 0~1.
+func _call_full() -> float:
+	return world.snowfight.wall_full() if _snowing() else (world.party.pack_full() if world.party.calls_pack else world.tandem.full())
 
 
 func _snowing() -> bool:
@@ -467,8 +472,8 @@ func _call(at: Vector2, r: float) -> void:
 			_face.draw_circle(at, r + 14.0 + i * 4.0, Color(READY, 0.13 - i * 0.035), true, -1.0, true)
 		if wave < 1.0:
 			_face.draw_circle(at, r + 6.0 + 26.0 * wave, Color(READY, 0.9 * (1.0 - wave)), false, 3.0, true)
-	_middle("icon_pack" if _snowing() else "icon_reed", at, Color.WHITE if ready else Color(0.55, 0.52, 0.58))
-	_wait(at, r, 1.0 - (world.snowfight.wall_full() if _snowing() else world.tandem.full()))
+	_middle("icon_pack" if _snowing() or world.party.calls_pack else "icon_reed", at, Color.WHITE if ready else Color(0.55, 0.52, 0.58))
+	_wait(at, r, 1.0 - _call_full())
 
 
 ## 저장했다고 알리는 불씨. x 는 0(켜짐)에서 1(꺼짐)까지입니다. 확 켜졌다가 천천히 꺼지며 불티 몇 개가 오릅니다.
