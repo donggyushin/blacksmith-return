@@ -11,18 +11,21 @@ extends "res://tests/allies.gd"
 ## 6. yawn: 졸음이 셋에 하나 차면 하품한다. 들이쉬는 동안 끌려가고, 트인 데 서 있으면 한 번 맞고 날려 간다. 바위의 뒤, 토비의 짐 뒤, 곰의 옆구리 너머에서는 맞지 않는다. 곰에 붙어 있다가 불러도 짐의 뒤로 들어가고, 그늘의 끝에 걸쳐도 새어 나가지 않는다. 다 내쉬면 작은 틈이 난다
 ## 7. twice: 졸음이 셋에 하나 찬 뒤로는, 달려들다 헛디디면 미끄러지며 돌아앉아 모루에게 한 번 더 온다. 그 사이에 토비를 부르면 꿀단지를 보고, 바위를 사이에 두면 제 발로 들이받는다. 세 번은 오지 않는다
 ## 8. fit: 졸음이 셋에 둘 차면 잠투정한다. 걷어차인 눈덩이는 보인 자리에 보인 때에 떨어지고, 구르는 곰은 처음에 보인 길을 그대로 굴러 보인 자리에 멈춘다. 그 뒤에는 늘 꾸벅 존다. 주인공이 두 번 토닥일 때까지는 모르고(동료의 것은 세지 않음), 세 번째에 깬다
-## 9. duel: 봇이 곰을 재운다. --slip=0 이면 한 대도 맞지 않는다. --tries=10 --arm=sword(great) --alone(토비를 한 번도 부르지 않는 사람)
+## 9. warm: 바닥에 남은 불을 보면 그 앞에 앉아 앞발을 쬔다. 그동안은 틈이고, 꿀단지가 먼저이며, 금방 또 쬐지는 않는다. 바위 너머의 불과 곧 꺼질 불은 거들떠보지 않는다
+## 10. duel: 봇이 곰을 재운다. --slip=0 이면 한 대도 맞지 않는다. --tries=10 --arm=sword(great) --alone(토비를 한 번도 부르지 않는 사람) --cold(불을 한 번도 쓰지 않는 사람)
 ##   --part=brace    그것만 봅니다.
 ##   --part=gust --shots=폴더    하품 한 번을 여러 방향과 자리에서 촘촘히 찍습니다(--every=0.3).
 ##   --part=card --shots=폴더    처음 하품할 때의 안내와, 다 내쉰 뒤의 말을 찍습니다.
 ##   --part=drill --tries=40 [--alone] [--rocks] [--trace=번호]    셋을 아무 데나 세워 놓고 하품을 거듭 시켜, 누가 몇 번 맞는지 셉니다. --rocks 는 모루를 바위의 뒤에 세워, 셋이 바위 하나를 나눠 쓰게 합니다.
-##   --part=fuss --fit=flail --shots=폴더    잠투정 한 번(--fit=roll 은 구르기)과 그 뒤의 꾸벅을 처음부터 끝까지 촘촘히 찍습니다(--every=0.15).
+##   --part=fuss --fit=flail --shots=폴더    잠투정 한 번(--fit=roll 은 구르기, --fit=warm 은 불 쬐기)과 그 뒤의 꾸벅을 처음부터 끝까지 촘촘히 찍습니다(--every=0.15).
+##   --part=film --shots=폴더    장난마다 여덟 방향(위에서부터 S SE E NE N NW W SW)을 그림 한 장에 차례대로 늘어놓습니다. 시트를 바꾼 뒤 그림의 방향이 바닥의 예고와 맞는지 봅니다(--fit=charge,swipe 는 그것만, --every=0.1).
 ##   --part=open --shots=폴더    처음 해 보는 사람이 보는 화면을 찍습니다(안내를 켜 둔 채 서 있다가, 안내가 나오면 바위 앞으로 걸어가 E 를 누름).
 ##   --set=hp:3200,hide:0.35    파일을 고치지 않고 BEAR 의 값을 바꿔 잽니다. --why 는 모루가 맞은 순간마다 까닭을 한 줄 적습니다.
 
 var _rocks := false      # drill 에서 모루를 바위의 뒤에 세웁니다
 var _trace := -1         # drill 의 그 번만, 리드의 움직임을 0.2초마다 적습니다
 var _why := false        # 맞은 순간마다 까닭을 적습니다
+var _cold := false       # duel 의 봇이 W 를 누르지 않습니다
 var _past := []          # 모루가 조금 전까지 하던 것(곰에게서의 거리)
 var _noted := 0.0
 var _from := 0.0         # 이 판이 시작된 때
@@ -43,16 +46,20 @@ var _naps := 0           # 본 졸기. 모든 판을 더합니다
 var _patted := 0         # 그동안 토닥인 횟수
 var _wakes := 0          # 깨운 횟수
 var _pats_was := 0
+var _basks := 0          # 불을 쬔 횟수. 모든 판을 더합니다
+var _sitting := false
 var _hurt := {}          # 맞은 순간에 곰이 하던 장난 → 횟수. 모든 판을 더합니다
 var _last_at := Vector2.ZERO
 
 
 func _ready() -> void:
-	_parts.assign(["ram", "sleep", "wait", "again", "yawn", "twice", "fit", "duel"] if Romp.asked() else ["brace"])
+	_parts.assign(["ram", "sleep", "wait", "again", "yawn", "twice", "fit", "warm", "duel"] if Romp.asked() else ["brace"])
 	_read_args()
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--alone":
 			_alone = true
+		elif arg == "--cold":
+			_cold = true
 		elif arg == "--rocks":
 			_rocks = true
 		elif arg == "--why":
@@ -84,7 +91,7 @@ func think(dt: float) -> Vector2:
 		if less > 0.0:
 			var from := "run" if it.state == "strike" and it.move in ["charge", "roll"] else ("bump" if it.state == "reel" and it.t < 0.05 else "pat")
 			_bag[from] = float(_bag.get(from, 0.0)) + less
-			if from == "pat" and it.move in ["yawn", "flail", "nod"]:
+			if from == "pat" and (it.move in ["yawn", "flail", "nod"] or it.state == "warm"):
 				_bag[it.move] = float(_bag.get(it.move, 0.0)) + less
 			if from == "bump":
 				_rams += 1
@@ -99,6 +106,9 @@ func think(dt: float) -> Vector2:
 			_patted += it._pats - _pats_was
 			_wakes += 1 if it._pats > int(it.rules.deaf) else 0
 		_pats_was = it._pats
+		var sits := it.state == "warm" and it._basked >= 0.0
+		_basks += 1 if sits and not _sitting else 0
+		_sitting = sits
 	var before := _hits
 	var out: Vector2 = super(dt)
 	if _hits > before and it != null:
@@ -290,7 +300,7 @@ func _fight(dt: float) -> Vector2:
 		return Vector2.ZERO if _in_danger(hero.position + way * 20.0, 14.0) else way
 	var to := it.position - hero.position
 	var reach := (104.0 if hero.held == "sword" else 170.0) + it.radius - 14.0
-	if hero.can_release() and Rules.span(to) < Rules.HEAT.reach + it.radius:
+	if not _cold and hero.can_release() and Rules.span(to) < Rules.HEAT.reach + it.radius:
 		hero.press("skill_1")
 	if Rules.span(to) < reach:
 		if _tap <= 0.0 and not _coming(hero.position):
@@ -1155,6 +1165,18 @@ func _check_turns() -> void:
 
 ## 잠투정 하나를 시작할 때부터 꾸벅 졸다 깰 때까지 촘촘히 찍습니다. --fit=roll 은 구르기만입니다.
 func _part_fuss() -> void:
+	if _fit == "warm":
+		for off: Vector2 in [Vector2(-60, 300), Vector2(330, 40), Vector2(-80, -270)]:
+			var it := await _make_fire(Vector2(2250, 3000), off)
+			var next := world.clock
+			var n := 0
+			while world.clock - next < 1.0 and (n < 4 or it.state == "warm" or it.merry > float(it.rules.merry) - 1.6):      # 다 쬐고 신이 나서 걷는 것까지
+				if world.clock >= next:
+					next += _every
+					await _shoot("warm_%d_%02d" % [int(off.x), n])
+					n += 1
+				await _frames(1)
+		return
 	for row: Array in [["flail", Vector2(2250, 3080), Vector2(-60, 330)], ["roll", Vector2(1650, 2900), Vector2(300, 260)], ["roll", Vector2(2500, 3300), Vector2(-420, 20)], ["roll", Vector2(1500, 3350), Vector2(-60, 330)]]:
 		if _fit not in ["", row[0]]:
 			continue
@@ -1179,7 +1201,160 @@ func _part_fuss() -> void:
 			await _frames(1)
 
 
-# --- 9. 재우기 ---
+const FILMS := {"walk": 1.0, "charge": 2.4, "slam": 2.0, "swipe": 2.9, "yawn": 6.2, "flail": 4.6, "roll": 2.2, "reel": 1.7, "nod": 2.2, "warm": 2.2}      # 장난과 찍을 시간(초)
+const FRAME := Vector2i(440, 400)      # 오려 낼 곰의 둘레
+
+## 장난을 하나씩 여덟 방향으로 시켜, 곰의 둘레만 오려 한 장에 늘어놓습니다. 줄은 방향, 칸은 시간입니다.
+## 모루는 곰이 보는 쪽에, 둘은 등 뒤에 멀리 붙들어 두어 그림을 가리지도 방향을 흐트러뜨리지도 않습니다.
+func _part_film() -> void:
+	for act in (_fit if _fit != "" else ",".join(FILMS.keys())).split(","):
+		var cells := ceili(float(FILMS[act]) / _every)
+		var sheet := Image.create_empty(cells * FRAME.x / 2, 8 * FRAME.y / 2, false, Image.FORMAT_RGB8)
+		for i in 8:
+			var way := Rules.screen(Vector2.from_angle(PI / 2.0 - TAU * i / 8.0))
+			var it := await _face_bear("great")
+			it._shown = 3
+			it.only = "warm"      # 시킨 것 말고는 하지 않습니다
+			it.position = Vector2(2150, 2960)
+			it.facing = way.normalized()
+			it.prey = world.hero
+			_pin(it, way)
+			match act:
+				"walk":
+					pass
+				"reel":
+					it.open_up(it.rules.daze, true, Vector2.ZERO)
+				"nod":
+					it._nap()
+				"warm":
+					world.flames.add(it.position + way * (Bear.PAWS - 20.0), 0.0, 6.0)
+				_:
+					it._begin(act)
+			var from := world.clock
+			var n := 0
+			while n < cells:
+				_pin(it, way)
+				if world.clock - from >= n * _every:
+					_cut_cell(it, sheet, Vector2i(n * FRAME.x / 2, i * FRAME.y / 2))
+					n += 1
+				await get_tree().physics_frame
+			world.ending.look = Vector2.ZERO
+		sheet.save_png(_shots.path_join("film_%s.png" % act))
+		print("   %s: %d칸" % [act, cells])
+
+
+## 찍는 동안 사람들을 제자리에, 카메라를 곰에게 붙들어 둡니다. 달려드는 줄이 굳으면 모루는 비켜섭니다.
+func _pin(it: Bear, way: Vector2) -> void:
+	world.hero.position = world.settle(it.position + (-way * 620.0 if it.state == "strike" and it.move in ["charge", "roll"] else way * 420.0))
+	_mate("reed").position = world.settle(it.position - way * 700.0)
+	_mate("priest").position = world.settle(it.position + way * 560.0 if it.state == "idle" else it.position - way * 760.0)
+	world.ending.look = it.position + Vector2(0, -90)
+	world.cut_to(world.ending.look)
+
+
+func _cut_cell(it: Bear, sheet: Image, at: Vector2i) -> void:
+	RenderingServer.force_draw(false)
+	var all := get_viewport().get_texture().get_image()
+	all.convert(Image.FORMAT_RGB8)
+	var middle := Vector2i(it.get_global_transform_with_canvas().origin) - Vector2i(0, 90)
+	var cell := Image.create_empty(FRAME.x, FRAME.y, false, Image.FORMAT_RGB8)
+	var box := Rect2i(middle - FRAME / 2, FRAME).intersection(Rect2i(Vector2i.ZERO, all.get_size()))
+	cell.blit_rect(all, box, box.position - (middle - FRAME / 2))
+	cell.resize(FRAME.x / 2, FRAME.y / 2, Image.INTERPOLATE_BILINEAR)
+	sheet.blit_rect(cell, Rect2i(Vector2i.ZERO, FRAME / 2), at)
+
+
+# --- 9. 불 쬐기 ---
+
+## 곰을 세우고, 거기서 off 만큼 떨어진 데에 불을 하나 놓습니다. 다른 장난은 하지 않습니다.
+func _make_fire(at: Vector2, off: Vector2, life := 3.6) -> Bear:
+	var it := await _face_bear("great")
+	it._shown = 3
+	it.only = "warm"
+	it.position = at
+	it.facing = Vector2.DOWN
+	world.hero.position = world.settle(at + Vector2(-60, 620))
+	_mate("reed").position = world.settle(at + Vector2(-620, 200))
+	_mate("priest").position = world.settle(at + Vector2(-700, 300))
+	world.flames.add(at + off, 0.0, life)
+	return it
+
+
+func _part_warm() -> void:
+	var hero := world.hero
+	var spot := Vector2(2250, 3000)
+	var it: Bear
+	for row: Array in [["앞의 불", Vector2(-60, 300)], ["옆의 불", Vector2(340, 20)], ["뒤의 불", Vector2(-90, -260)], ["발밑의 불", Vector2(30, 40)]]:
+		it = await _make_fire(spot, row[1], 1.5)
+		var fire: Vector2 = spot + row[1]
+		var from := world.clock
+		await _until(func() -> bool: return it._basked >= 0.0, 3.0)
+		var off := Rules.ground(fire - it.position)
+		_check("%s: %.1f초 만에 그 앞에 앉아 불을 본다 (불에서 %d, 어긋난 각도 %.2f)" % [row[0], world.clock - from, off.length(), absf(off.angle_to(Rules.ground(it.facing)))], it.state == "warm" and absf(off.length() - Bear.PAWS) < 20.0 and absf(off.angle_to(Rules.ground(it.facing))) < 0.5)
+		_check("%s: 그동안은 위험하지 않은 틈이다 (%.1f)" % [row[0], it.soak(10.0)], not it.warning() and it.marks().is_empty() and it.soak(10.0) > 10.0)
+		await _frames(20)
+		await _shoot("warm")
+		await _until(func() -> bool: return it.state != "warm", 4.0)
+		_check("%s: 다 쬘 때까지 불이 꺼지지 않는다 (남은 불 %d)" % [row[0], world.flames.count()], world.flames.count() == 1)
+		_check("%s: 다 쬐면 신이 난다 (%.1f초 뒤, 신남 %.1f)" % [row[0], world.clock - from, it.merry], it.state == "idle" and it.gap <= 0.0 and it.merry > float(it.rules.merry) - 0.2)
+	# 신이 난 것은 머리 옆의 음표로 보입니다
+	await _frames(3)
+	var sings := it._cheer != null and it._cheer.visible
+	it.merry = 0.05
+	await _frames(40)
+	_check("신이 난 동안에만 음표가 뜬다 (%s → %s)" % [sings, it._cheer.visible], sings and not it._cheer.visible)
+	# 금방 또 쬐지 않습니다
+	world.flames.add(it.position + Vector2(0, 260), 0.0, 3.6)
+	var again := 0
+	for i in 150:
+		await _frames(1)
+		again += 1 if it.state == "warm" else 0
+	_check("방금 쬐었으면 곁에 불이 있어도 또 쬐지 않는다 (%d)" % again, again == 0)
+	# 꿀단지가 먼저입니다
+	it = await _make_fire(spot, Vector2(-60, 300))
+	await _until(func() -> bool: return it._basked >= 0.0, 3.0)
+	await _frames(20)
+	world.romp.wait = 0.0
+	world.romp.press()
+	await _until(func() -> bool: return it.state != "warm", 1.0)
+	_check("쬐다가도 토비를 부르면 꿀단지를 본다 (%s, 틈 %.1f)" % [it.state, it.gap], it.state == "heed" and it.gap <= 0.0)
+	# 거들떠보지 않는 불
+	var rock: Dictionary = world.romp.blocks[1]
+	it = await _make_fire(rock.at + Vector2(0, -230), Vector2(0, 420))
+	await _frames(40)
+	_check("바위 너머의 불은 보지 않는다 (%s)" % it.state, it.state != "warm" and world.flames.count() == 1)
+	it = await _make_fire(spot, Vector2(-60, 300), 1.0)
+	await _frames(40)
+	_check("곧 꺼질 불은 보지 않는다 (%s)" % it.state, it.state != "warm" and world.flames.count() == 1)
+	it = await _make_fire(spot, Vector2(-60, 480))
+	await _frames(30)
+	_check("멀리 있는 불은 보지 않는다 (%s)" % it.state, it.state != "warm" and world.flames.count() == 1)
+	# 대검으로
+	it = await _face_bear("great")
+	it._shown = 3
+	it._pause = 9.0
+	it.position = spot
+	it.facing = Vector2.DOWN
+	hero.position = world.settle(spot + Vector2(0, 190))
+	hero.facing = Vector2.UP
+	hero.safe = 99.0
+	hero.heat = 1.0
+	await _frames(2)
+	hero.press("skill_1")
+	await _until(func() -> bool: return hero.ablaze > 0.0, 2.0)
+	await _until(func() -> bool:
+		hero.facing = Vector2.UP
+		hero.press("attack")
+		return it.state == "warm", 5.0)
+	_check("불타는 대검으로 벤 자리의 불도 쬐러 온다 (%s)" % it.state, it.state == "warm")
+	hero._want = ""
+	await _until(func() -> bool: return it._basked >= 0.0, 2.0)
+	for i in 3:
+		await _frames(18)
+		await _shoot("warm_blade_%d" % i)
+
+
+# --- 10. 재우기 ---
 
 func _part_duel() -> void:
 	for arm in _arms:
@@ -1196,6 +1371,7 @@ func _part_duel() -> void:
 		_naps = 0
 		_patted = 0
 		_wakes = 0
+		_basks = 0
 		var sums := {}
 		var downs := {"reed": 0, "priest": 0}
 		for i in _tries:
@@ -1222,16 +1398,16 @@ func _part_duel() -> void:
 			_mind = Callable()
 			await _frames(2)
 		var during := {}
-		for what: String in ["yawn", "flail", "nod"]:
+		for what: String in ["yawn", "flail", "nod", "warm"]:
 			during[what] = float(sums.get(what, 0.0))
 			sums.erase(what)
 		var whole: float = sums.values().reduce(func(a: float, b: float) -> float: return a + b, 0.0)
-		print("%s  slip %.2f%s" % [arm, _slip, "  부르지 않음" if _alone else ""])
+		print("%s  slip %.2f%s%s" % [arm, _slip, "  부르지 않음" if _alone else "", "  불을 쓰지 않음" if _cold else ""])
 		wins.sort()
 		print("  이긴 판 %d/%d: %s초(가운데 %s)" % [_tries - lost, _tries, "없음" if wins.is_empty() else "%.0f~%.0f" % [wins[0], wins[-1]], "-" if wins.is_empty() else "%.0f" % wins[wins.size() / 2]])
 		print("  진 판 %d/%d  걸린 시간 %s  맞은 횟수 %s  들이받음 %s  주저앉음 토비 %d 리드 %d  졌을 때 남은 기운 %s" % [lost, _tries, times, hits, rams, downs.priest, downs.reed, left])
-		print("  졸음이 온 데: 달린 것 %d%%, 들이받은 것 %d%%, 두드린 것 %d%%(그 가운데 하품하는 동안과 눈을 비비는 동안 %d%%, 누워 버둥거리는 동안 %d%%, 조는 동안 %d%%)" % [roundi(100.0 * float(sums.get("run", 0.0)) / whole), roundi(100.0 * float(sums.get("bump", 0.0)) / whole), roundi(100.0 * float(sums.get("pat", 0.0)) / whole), roundi(100.0 * during.yawn / whole), roundi(100.0 * during.flail / whole), roundi(100.0 * during.nod / whole)])
-		print("  맞을 때 곰이 하던 것 %s  존 것 %d번에 토닥임 %d번, 깨운 것 %d번" % [_hurt, _naps, _patted, _wakes])
+		print("  졸음이 온 데: 달린 것 %d%%, 들이받은 것 %d%%, 두드린 것 %d%%(그 가운데 하품하는 동안과 눈을 비비는 동안 %d%%, 누워 버둥거리는 동안 %d%%, 조는 동안 %d%%, 불을 쬐는 동안 %d%%)" % [roundi(100.0 * float(sums.get("run", 0.0)) / whole), roundi(100.0 * float(sums.get("bump", 0.0)) / whole), roundi(100.0 * float(sums.get("pat", 0.0)) / whole), roundi(100.0 * during.yawn / whole), roundi(100.0 * during.flail / whole), roundi(100.0 * during.nod / whole), roundi(100.0 * during.warm / whole)])
+		print("  맞을 때 곰이 하던 것 %s  존 것 %d번에 토닥임 %d번, 깨운 것 %d번  불 쬔 것 %d번" % [_hurt, _naps, _patted, _wakes, _basks])
 		print("  하품 %s, 거기에 맞은 것 %d번" % [yawns, _blown])
 		print("  들이받은 데: %s" % ", ".join(range(world.romp.blocks.size()).map(func(i: int) -> String: return "%s %s %d" % ["나무" if world.romp.blocks[i].tree else "바위", Vector2i(world.romp.blocks[i].at), _where.get(i, 0)])))
 		if _slip == 0.0 and not _alone:      # 토비를 부르지 않으면 숨을 데 없이 하품을 맞을 때가 있습니다

@@ -33,6 +33,8 @@ const SAY := {
 }
 ## 꾸벅 졸 때의 말. 대본에 없어 지은 것입니다.
 const HUSH := {"nod": ["reed", "곧 존다! 두 번만 토닥여!"], "woke": ["hero", "앗, 깼다!"]}
+## 곰이 처음 불을 쬐러 갈 때의 말. 이것도 지은 것입니다.
+const COZY := ["priest", "불을 쬐십니다! 저 말고 불이요!"]
 const VEER := [0.5, 0.85]       # 트인 데에서 제풀에 꺾을 때, 온 길에서 벌어지는 각도(라디안)
 const SPLAY := [0.45, 1.9]      # 튕길 때 온 길에서 벌어지는 각도의 범위. 너무 좁으면 온 길을 그대로 되짚고, 너무 넓으면 튕긴 것으로 보이지 않습니다
 
@@ -265,6 +267,12 @@ func hushed() -> bool:
 		return false
 	var it := bear()
 	return it != null and it.state == "nod"
+
+
+## from 에 선 곰이 쬐러 갈 만한 불. 바닥에 남아 타고 있고, 사이에 바위나 벼랑이 없는 것입니다. 없으면 Vector2.INF 입니다.
+func campfire(from: Vector2) -> Vector2:
+	var at := world.flames.lasting(from, float(Rules.BEAR_MOVES.warm.scent), 1.2)
+	return at if at != Vector2.INF and between(from, at, 20.0).is_empty() and world.open_line(from, at) else Vector2.INF
 
 
 ## 곰이 불려 가는 토비를 보고 있어야 하는지.
@@ -589,6 +597,13 @@ func nodded() -> void:
 ## 조는 곰을 모루가 토닥였습니다.
 func patted() -> void:
 	_told.pat = true
+
+
+## 곰이 불 앞에 앉았습니다(Bear).
+func basked() -> void:
+	if not _told.has("warm"):
+		_told.warm = true
+		_speak(COZY, 0.1)
 
 
 ## 너무 토닥여 깨웠습니다.

@@ -72,6 +72,24 @@ func nearest(at: Vector2) -> Vector2:
 	return best
 
 
+## at 에서 within 안에 있고 앞으로 sec 초는 더 탈 불 가운데 가장 가까운 것의 자리. 없으면 Vector2.INF.
+func lasting(at: Vector2, within: float, sec: float) -> Vector2:
+	var best := Vector2.INF
+	for spot in _spots:
+		var far := Rules.span(at - spot.at)
+		if spot.wait <= 0.0 and float(spot.life) - float(spot.t) > sec and far < within:
+			within = far
+			best = spot.at
+	return best
+
+
+## at 의 불을 앞으로 sec 초 동안은 꺼지지 않게 합니다. 누가 그 앞에 앉아 쬐는 동안 꺼지면 빈 눈밭을 쬐는 것으로 보입니다.
+func stoke(at: Vector2, sec: float) -> void:
+	for spot in _spots:
+		if spot.at == at:
+			spot.life = maxf(spot.life, float(spot.t) + sec)
+
+
 ## 타고 있는 불이 box(화면의 네모)에 옮겨 붙을 만큼 가까우면 그 불의 자리, 아니면 Vector2.INF. 한 줄의 불의 간격(every)보다 가까우면 옮겨 붙습니다.
 func touching(box: Rect2) -> Vector2:
 	for spot in _spots:
