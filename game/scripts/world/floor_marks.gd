@@ -186,8 +186,9 @@ func _draw_fan(foe: Bandit, ripe: float) -> void:
 ## 우두머리와 몬스터의 예고. 모양과 크기는 판정과 같은 값(Bandit.marks)이고, 안쪽이 다 차는 순간에 내려칩니다.
 ## 방향을 굳히면 테두리가 밝아집니다. 불이 뻗어 갈 자리(hot)는 주황 테두리로만 알립니다.
 func _draw_marks(foe: Bandit) -> void:
-	var ripe := foe.ripe()
+	var all := foe.ripe()
 	for mark: Dictionary in foe.marks():
+		var ripe := float(mark.get("ripe", all))      # 저마다 다른 때에 닿는 것(걷어차인 눈덩이)은 차오르는 정도를 따로 적습니다
 		if mark.shape == "ring":
 			_draw_ring(mark, ripe, foe.locked)
 			continue
@@ -196,6 +197,9 @@ func _draw_marks(foe: Bandit) -> void:
 			continue
 		if mark.has("spared"):
 			_draw_breath(mark, ripe, foe.locked)
+			continue
+		if mark.has("later"):
+			_draw_path(mark, ripe)
 			continue
 		var hot: bool = mark.get("hot", false)
 		var whole := _shape(mark, 1.0)
@@ -219,6 +223,28 @@ func _draw_marks(foe: Bandit) -> void:
 		if loud:
 			draw_polyline(whole, Color(0.20, 0.02, 0.03, 0.70), 7.0)
 		draw_polyline(whole, Color(1.0, 0.8, 0.6, 0.95) if foe.locked else Color(1.0, 0.45, 0.3, 0.6), 3.0 if foe.locked else 2.0)
+
+
+## 곰이 데굴데굴 굴러갈 길의 한 토막. 굴러가는 쪽으로 화살표가 흐르고, 아직 차례가 아닌 토막(later)은 옅습니다.
+func _draw_path(mark: Dictionary, ripe: float) -> void:
+	var whole := _shape(mark, 1.0)
+	var pale := 0.5 if mark.later else 1.0
+	draw_colored_polygon(whole, Color(0.92, 0.10, 0.08, 0.36 * pale))
+	if not mark.later:
+		draw_colored_polygon(_shape(mark, maxf(ripe, 0.05)), Color(1.0, 0.16, 0.08, 0.30))
+	var along := Rules.ground(mark.facing).normalized()
+	var side := Vector2(-along.y, along.x) * float(mark.wide) * 0.5
+	for hand: float in [-1.0, 1.0]:
+		var from: Vector2 = mark.from + Rules.screen(along * float(mark.near) + side * hand)
+		var to: Vector2 = mark.from + Rules.screen(along * float(mark.far) + side * hand)
+		draw_line(from, to, Color(0.20, 0.02, 0.03, 0.70 * pale), 7.0)
+		draw_line(from, to, Color(1.0, 0.8, 0.6, 0.95 * pale), 3.0)
+	var at := float(mark.near) + 90.0 + fmod(world.clock * 260.0, 150.0)
+	while at < float(mark.far) - 40.0:
+		var tip: Vector2 = mark.from + Rules.screen(along * at)
+		for layer: Array in [[Color(0.20, 0.02, 0.03, 0.55 * pale), 13.0], [Color(1.0, 0.82, 0.66, 0.9 * pale), 6.0]]:
+			draw_polyline(PackedVector2Array([tip + Rules.screen(-along * 42.0 + side * 0.34), tip, tip + Rules.screen(-along * 42.0 - side * 0.34)]), layer[0], layer[1])
+		at += 150.0
 
 
 ## 안쪽이 빈 고리(철퇴를 크게 휘돌리는 자리). 안쪽은 안전하므로 칠하지 않고, 안쪽 테두리를 밝게 그려 들어갈 자리를 알립니다.

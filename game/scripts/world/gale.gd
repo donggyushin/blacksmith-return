@@ -384,8 +384,9 @@ func _carry(who: Node2D, dt: float) -> void:
 	if not wind.is_empty():
 		var along := went.dot(wind.way)
 		var much: float = wind.push * dt + along * (wind.help if along > 0.0 else -wind.drag)
-		if not _gust.is_empty() and _propped(who.position):      # 부르는 바람에서는 짐을 박은 토비와 그 뒤에 붙은 사람이 함께 버팁니다. 들숨에도 거의 끌려가지 않습니다
+		if not _gust.is_empty() and _propped(who.position):      # 부르는 바람에서는 짐을 박은 토비와 그 뒤에 붙은 사람이 함께 버팁니다. 들숨에도 거의 끌려가지 않고, 밀릴 때는 토비와 같은 쪽으로 밀려 그늘 밖으로 새어 나가지 않습니다
 			much *= float(Rules.BRACE.slip)
+			wind.way = _wind(world.party.braced()).get("way", wind.way)
 		elif wind.out or not _gust.is_empty():
 			var safe := shelter(who.position)
 			if not _gust.is_empty():      # 부르는 바람에서는 들숨도 그늘에 닿지 않고, 숨에 맞지 않는 자리(SPARED)에서는 조금도 밀리지 않습니다. 숨은 사람이 바위의 옆으로 미끄러져 나오지 않게 합니다
