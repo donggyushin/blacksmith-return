@@ -38,7 +38,7 @@ SHEETS = {      # 인물/동작: {보는 쪽: 장들}
     "priest/lean": {"S": ["priest_lean_0", "priest_lean_1"]},
     "priest/pick": {"S": ["priest_pick_0", "priest_pick_1"]},
 }
-SHIFT = {"hero_bare/stroke": (17, 4)}      # 칸 안에서 옮기는 점. 그냥 앉은 모습(sit)과 엉덩이의 자리가 맞게 합니다
+SHIFT = {"hero_bare/stroke": (17, 4)}      # 칸 안에서 옮기는 점. 그냥 앉은 모습(sit)과 엉덩이의 자리가 맞게 합니다. 바꾸면 입김의 자리(breath.gd 의 LIPS)도 함께 옮깁니다
 # 거센 바람에 맞선 세 사람. 한 장(576x384)에 함께 그려져 있습니다: 칸 192, 윗줄은 바람을 등진 앞모습, 아랫줄은 바람을 안고 나아가는 뒷모습, 왼쪽부터 모루와 리드와 토비
 BRACE = ("brace_sheet.png", ["hero_bare", "reed", "priest"])
 BRACE_FOOT = [[(97, 178), (96, 180), (97, 180)], [(94, 166), (96, 172), (95, 166)]]      # 줄마다 사람마다 두 발의 한가운데

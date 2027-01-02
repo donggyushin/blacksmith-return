@@ -21,11 +21,12 @@ const CHIN := 14.0
 const EAR := 24.0
 const STOOP := Vector2(9, 6)      # 달리는 그림에서는 몸을 숙여, 얼굴이 이만큼 앞으로 나가고 내려와 있습니다. 앞으로 달려올 때는 뒤처지는 김이 얼굴로 올라오므로 WAKE 만큼 더 내려서 피웁니다
 const WAKE := 10.0
+const HUG := Vector2(14, 12)      # 단지를 안은 토비(jar)의 얼굴이 몸에서 비켜난 만큼: 옆을 보며 끌어안을 때(둘째 장) 보는 쪽으로, 앞을 볼 때 오른쪽으로
 const FLEET := 600.0      # 1초에 이보다 빨리 옮겨 갔으면 걸은 것이 아니라 다른 자리에 놓인 것입니다
 ## 키로 셈할 수 없는 자세(무릎 꿇기, 눕기)에서 김이 피어나는 자리와 흘러가는 쪽 [발에서 잰 x, y, 1초에 가는 x, y]. 뒤의 것은 여섯째 장부터의 것입니다(누웠다가 일어나 앉거나, 손을 뻗었다가 허리를 펴는 그림)
 const LIPS := {"knelt": [Vector4(0, -47, 0, 5)], "set_l": [Vector4(-7, -33, 0, 5), Vector4(0, -47, 0, 5)], "set_r": [Vector4(9, -37, 0, 5), Vector4(0, -47, 0, 5)], "chop": [Vector4(2, -44, 0, 5)], "bed": [Vector4(-32, -44, 8, -16)],
 	"cover": [Vector4(-44, -62, -22, -4), Vector4(-28, -70, -22, -4)], "ears": [Vector4(0, -73, 0, 5), Vector4(0, -47, 0, 5)],
-	"hero_bare/cup": [Vector4(-7, -64, 0, 5)], "reed/cup": [Vector4(-7, -76, 0, 5)], "hero_bare/stroke": [Vector4(10, -84, 14, -6)], "hero_bare/hold": [Vector4(-15, -52, -9, 1)], "hero_bare/lean": [Vector4(-14, -64, 0, 5)], "reed/lean": [Vector4(5, -77, 0, 5)], "priest/lean": [Vector4(-12, -70, 0, 5)],
+	"hero_bare/cup": [Vector4(-7, -64, 0, 5)], "reed/cup": [Vector4(-7, -76, 0, 5)], "hero_bare/stroke": [Vector4(27, -80, 14, -6)], "hero_bare/hold": [Vector4(-15, -52, -9, 1)], "hero_bare/lean": [Vector4(-14, -64, 0, 5)], "reed/lean": [Vector4(5, -77, 0, 5)], "priest/lean": [Vector4(-12, -70, 0, 5)],
 	"reed/peek": [Vector4(31, -50, -8, -16), Vector4(-30, -64, -20, -9)], "priest/peek": [Vector4(-17, -53, 6, -16), Vector4(25, -62, 20, -9)]}
 const FROST := Color(0.95, 0.98, 1.0)
 
@@ -96,8 +97,10 @@ func _exhale(one: Node2D, tall: float, pace: Vector2) -> void:
 		var way: Vector2 = DRAWN.get(one.figure.who + "/" + one.figure.shown[0], one.figure._facing)      # 그 방향의 그림이 없으면 facing 과 상관없이 앞을 본 그림이 나옵니다
 		way = way.normalized() if way != Vector2.ZERO else Vector2.DOWN
 		puff = _standing(way, _mouth(one, tall), tall)
-		if one.figure.shown[0] == "run" and way.y > -0.35:
+		if one.figure.shown[0] in ["run", "jar_run"] and way.y > -0.35:
 			puff.from += Vector2(way.x * STOOP.x, STOOP.y + maxf(way.y, 0.0) * WAKE)
+		elif one.figure.shown[0] == "jar":
+			puff.from.x += way.x * HUG.x * one.figure.shown[2] + maxf(way.y, 0.0) * HUG.y
 	for k in PUFFS:
 		_puffs.append({"by": one, "pose": one.figure.shown.slice(0, 2), "at": one.position + puff.from + pace * GAP * k, "way": puff.way * _dice.randf_range(0.75, 1.2) + pace, "age": -GAP * k, "big": _dice.randf_range(3.0, 5.0), "much": puff.much})
 
