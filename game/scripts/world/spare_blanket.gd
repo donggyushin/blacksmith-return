@@ -4,7 +4,7 @@ extends Node2D
 ## 흰 안개의 위, 눈발의 밑에 그려(gale_view.gd 의 carry) 눈보라 속에서도 갈 곳이 늘 빨갛게 보입니다. 언덕에 닿아 바람 밖으로 나온 뒤로는 곰의 장면(bear_scene.gd)이 이어서 그립니다.
 
 const PICTURE := "res://assets/props/blanket_%s.png"
-const CLOTHS := BearScene.CLOTHS      # 모습마다 [장의 수, 그림에서 걸리는 점, 한 장의 초]
+const CLOTHS := {"hung": [6, Vector2(12, 16), 0.09], "limp": [2, Vector2(45, 10), 0.9], "fly": [8, Vector2(95, 75), 0.07]}      # 모습마다 [장의 수, 그림에서 걸리는 점, 한 장의 초]
 const WIDE := 190.0                   # 펄럭이는 그림 한 장의 너비. 들숨에는 뒤집어 반대쪽으로 날립니다
 const TUG := 0.28                     # 들숨에 팽팽해졌다가 낚아채이기까지
 const ARC := 150.0                    # 날아가는 동안 떠오르는 높이와, 옆으로 일렁이는 폭
@@ -18,10 +18,13 @@ var _t := -1.0
 var _sec := 1.0
 var _age := 0.0
 var _cloth := Sprite2D.new()
+var _arts := {}                       # 그리는 동안 붙잡아 둡니다. 놓치면 흰 네모로 나옵니다
 
 
 func _ready() -> void:
 	_cloth.centered = false
+	for how: String in CLOTHS:
+		_arts[how] = load(PICTURE % how)
 	add_child(_cloth)
 	visible = false
 
@@ -74,7 +77,7 @@ func step(dt: float, power: float) -> void:
 
 func _show(how: String, spot: Vector2, back: bool) -> void:
 	var row: Array = CLOTHS[how]
-	_cloth.texture = load(PICTURE % how)
+	_cloth.texture = _arts[how]
 	_cloth.hframes = row[0]
 	_cloth.frame = int(_age / (float(row[2]) * (0.7 if how == "hung" else 1.0))) % int(row[0])
 	_cloth.flip_h = back and how != "limp"
