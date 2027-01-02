@@ -63,7 +63,7 @@ func _ready() -> void:
 	get_tree().quit(mini(_bad, 100))
 
 
-## 걸을 자리에서 FAR 안쪽이 아니라서 그리지 않은 칸들을 더해 온 수(journey_ground.py 의 Garden 의 near 와 같은 셈).
+## 걸을 자리에서 FAR 안쪽이 아니라서 그리지 않은 칸들을 더해 온 수(journey_ground.py 의 Garden 의 near 와 같은 셈). 그보다 먼데도 따로 더 그린 데(그 파일의 SEEN)는 그림을 보고 압니다.
 ## 절벽 너머는 본디 비워 두고 골짜기의 풍경을 보이는 곳이라, 둘레(EDGE 칸 안)에 땅이 그려져 있지 않으면 세지 않습니다.
 func _undrawn(walk: Image, picture: Image) -> PackedInt32Array:
 	_cells = Vector2i(world.map_size) / CELL
@@ -73,11 +73,11 @@ func _undrawn(walk: Image, picture: Image) -> PackedInt32Array:
 	for image: Image in [walk, picture]:
 		if image.is_compressed():
 			image.decompress()
-		image.resize(_cells.x, _cells.y, Image.INTERPOLATE_NEAREST)
+	walk.resize(_cells.x, _cells.y, Image.INTERPOLATE_NEAREST)
 	for y in _cells.y:
 		for x in _cells.x:
 			land.append(1 if walk.get_pixel(x, y).r > 0.5 else 0)
-			solid.append(1 if picture.get_pixel(x, y).a > 0.5 else 0)
+			solid.append(1 if picture.get_pixelv(Vector2i(x, y) * CELL + Vector2i.ONE * CELL / 2).a > 0.5 else 0)
 	var sums := _add_up(land)
 	var drawn := _add_up(solid)
 	var far := Vector2i(FAR) / CELL
@@ -85,8 +85,18 @@ func _undrawn(walk: Image, picture: Image) -> PackedInt32Array:
 		for x in _cells.x:
 			var at := Vector2i(x, y)
 			var out := _count(sums, at - far, at + Vector2i.ONE + far) == 0
-			bare.append(1 if out and _count(drawn, at - EDGE, at + Vector2i.ONE + EDGE) > 0 else 0)
+			bare.append(1 if out and _count(drawn, at - EDGE, at + Vector2i.ONE + EDGE) > 0 and _plain(picture, at) else 0)
 	return _add_up(bare)
+
+
+## 그 칸이 빛깔 한 가지로 고른지. 그리지 않은 칸만 그렇습니다.
+func _plain(picture: Image, cell: Vector2i) -> bool:
+	var first := picture.get_pixelv(cell * CELL + Vector2i(2, 2))
+	for k in range(1, 16):
+		var one := picture.get_pixelv(cell * CELL + Vector2i(2 + k % 4 * 4, 2 + k / 4 * 4))
+		if maxf(maxf(absf(one.r - first.r), absf(one.g - first.g)), absf(one.b - first.b)) > 2.5 / 255.0:
+			return false
+	return true
 
 
 ## 왼쪽 위부터 더해 온 수. 한 줄과 한 칸이 더 있습니다.
