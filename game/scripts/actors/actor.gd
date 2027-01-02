@@ -71,5 +71,4 @@ func stride(distance: float, per_frame: float, count: int) -> int:
 
 func _draw() -> void:
 	var size := clampf(1.0 - air / 260.0, 0.45, 1.0)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.42))
-	draw_circle(Vector2.ZERO, 30.0 * size, Color(0.03, 0.02, 0.05, 0.38 * size))
+	figure.shade(self, 30.0 * size, 0.42, 0.38 * size)

@@ -376,8 +376,7 @@ func _draw() -> void:
 	if aboard:
 		return
 	var size := clampf(1.0 - _air / 200.0, 0.4, 1.0)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.36))
-	draw_circle(Vector2.ZERO, clampf(wide * 0.36, 26.0, 72.0) * size, Color(0.03, 0.02, 0.05, 0.36 * size))
+	figure.shade(self, clampf(wide * 0.36, 26.0, 72.0) * size, 0.36, 0.36 * size)
 	if net > 0.0:
 		draw_set_transform(Vector2.ZERO)
 		for i in 28:

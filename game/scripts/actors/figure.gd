@@ -10,6 +10,9 @@ const DIR := "res://assets/characters/%s/%s.png"
 const TILE := 16      # 담은 시트의 한 타일(packer.gd, sheet.gdshaderinc 와 같은 값)
 const CELL := 256
 const FOOT := Vector2(128, 200)
+## 벌러덩 누운 그림의 그림자: 발에서 몸의 가운데까지와, 그 절반의 너비와 높이
+const LAID_AT := Vector2(50, -6)
+const LAID := Vector2(78, 15)
 ## 칸이 256 이 아닌 시트. 256 칸을 사방으로 똑같이 넓히거나 자른 것이라 발의 자리는 그만큼 옮겨집니다(tools/art/hero_great_sheets.py, chief_flail_sheets.py, monster_sheets.py, armour_sheets.py, snow_sheets.py).
 ## 한 동작만 멀리 뻗으면 "<이름>/<동작>" 으로 그 시트만 넓힙니다.
 const CELLS := {"hero_great": 448, "chief_flail": 192, "slime": 160, "slime_small": 160, "goblin_knife": 192, "goblin_sling": 208, "orc_boss": 352, "orc_boss_bare": 352, "orc_axe": 352, "orc_club": 320, "hornet": 192, "spider": 192, "armour_shield": 272, "armour_spear/thrust": 336, "armour_chief/chop": 272, "hero_bare/heave": 288, "reed/heave": 288, "elf/heave": 288, "priest/heave": 288, "hero_bare/hoist": 400, "elf/hoist": 400, "hero_bare/flop": 320, "reed/flop": 320, "elf/flop": 320, "priest/flop": 320, "bear/hill": 320, "bear/lie": 320, "bear/side": 320, "bear/cloth": 320, "bear/drape_low": 320}
@@ -480,6 +483,8 @@ func copy(other: Figure) -> void:
 
 func show_frame(motion: String, frame: int, facing: Vector2) -> void:
 	_facing = facing
+	if "flop" in [motion, shown[0]] and get_parent() is CanvasItem:      # 누운 몸을 따라 그림자도 옮깁니다(shade)
+		(get_parent() as CanvasItem).queue_redraw()
 	var texture := sheet(_whose(motion), motion)
 	_temp = texture == null
 	if _temp:
@@ -510,6 +515,15 @@ func show_frame(motion: String, frame: int, facing: Vector2) -> void:
 		if _frost > 0.0 or _snow > 0.0:
 			_measure()
 	queue_redraw()
+
+
+## 발밑의 그림자를 on 에 그립니다. r 은 반지름, flat 은 납작한 정도, dark 는 진하기입니다.
+## 벌러덩 넘어진 그림(flop)은 발에서 한쪽으로 길게 뻗어 눕습니다. 그림자를 발밑에 그대로 두면 몸과 따로 떨어져 보이므로, 등이 닿는 장(3)까지 몸의 밑으로 옮기며 길게 폅니다.
+func shade(on: CanvasItem, r: float, flat: float, dark: float) -> void:
+	var down := minf(shown[2] / 3.0, 1.0) if shown[0] == "flop" else 0.0
+	var wide := lerpf(r, LAID.x, down)
+	on.draw_set_transform(Vector2(LAID_AT.x if shown[1] >= 4 else -LAID_AT.x, LAID_AT.y) * down, 0.0, Vector2(1.0, lerpf(flat, LAID.y / LAID.x, down)))      # 북쪽부터의 네 줄은 머리가 오른쪽입니다
+	on.draw_circle(Vector2.ZERO, wide, Color(0.03, 0.02, 0.05, dark))
 
 
 ## [줄 번호, 뒤집는지]
