@@ -29,6 +29,7 @@ const CLING := 460.0             # 주인공이 트인 데 있을 때, 동료가
 const ROOM := 50.0               # 바위 뒤에서 서로 떨어져 설 거리와, 설 만한 자리들(바위의 바로 뒤에서 [뒤로, 옆으로])
 const SLOTS: Array[Vector2] = [Vector2(0, 0), Vector2(6, 58), Vector2(6, -58), Vector2(60, 30), Vector2(60, -30), Vector2(112, 0), Vector2(104, 52), Vector2(104, -52)]
 const NEARBY := 760.0            # 이보다 먼 바위(바닥의 px)는 그 사람을 가리지 못합니다
+const STAY := 0.5                # 머무는 때(stay)는 여기(초)에서 멈춰 있습니다. 바람이 다 붙은 뒤입니다
 const LOOK := [280.0, 90.0]      # 눈보라 속에서 카메라가 갈 쪽(바람이 오는 쪽)으로 비켜서는 거리와, 숨에 따라 밀리고 끌리는 거리(화면의 px)
 
 var world: Fight
@@ -40,6 +41,8 @@ var power := 0.0
 var warning := 0.0
 ## 바람이 나오는(들숨에는 빨려 드는) 자리.
 var source := Vector2.INF
+## 이 때(out, rest, in, hold)에 들어서면 저절로 넘어가지 않고 머뭅니다. 이야기가 첫 숨들을 말에 맞출 때 적고, let_go 로 풉니다.
+var stay := ""
 ## 이 자리에서 눈사람이 되어 굴러 내려온 횟수. 그만큼 눈이 천천히 붙습니다(Rules.GALE.mercy).
 var tumbled := 0
 var _sec := 0.0            # 그 때에 들어선 지
@@ -54,6 +57,7 @@ var _over: Image
 var _rocks: Array[Prop] = []
 var _counted := -1
 var _view: GaleView
+var _sound: GaleSound
 
 
 ## 맵의 물건이 다 놓인 뒤에 한 번(fight.gd). 바람이 부는 맵에서만 그리는 것을 만듭니다.
@@ -69,6 +73,10 @@ func setup() -> void:
 		_view = GaleView.new()
 		add_child(_view)
 		_view.setup(self)
+	if not _map.is_empty():
+		_sound = GaleSound.new()
+		add_child(_sound)
+		_sound.setup(self)
 
 
 ## 흰 안개의 위, 눈발의 밑에 그릴 것을 얹습니다. 눈보라 속에서도 희어지지 않습니다.
@@ -98,6 +106,7 @@ func reset() -> void:
 	power = 0.0
 	_lungs = 0.5
 	tumbled = 0
+	stay = ""
 	_last.clear()
 	_pile.clear()
 
@@ -116,6 +125,13 @@ func left(now: String) -> float:
 func begin(now: String) -> void:
 	_on = true
 	_turn(now)
+
+
+## 머물던 때를 풉니다. 많아야 sec 초 뒤에 다음 때로 넘어갑니다.
+func let_go(sec := 9.0) -> void:
+	stay = ""
+	if _on:
+		_sec = maxf(_sec, float(Rules.GALE[beat]) - sec)
 
 
 ## 한 번 내쉽니다. from 에서 way 쪽으로 퍼지는 spread 도의 부채꼴에 sec 초 동안 붑니다. 이야기의 눈보라가 켜져 있으면 그동안은 그것이 쉽니다.
@@ -255,6 +271,8 @@ func step(dt: float) -> void:
 			_snow_on(who, dt)
 	if _view:
 		_view.step(dt)
+	if _sound:
+		_sound.step(dt)
 
 
 func _turn(now: String) -> void:
@@ -272,6 +290,8 @@ func _breathe(dt: float) -> void:
 	if not _gust.is_empty():      # 부르던 바람이 그칠 때까지 쉽니다
 		return
 	_sec += dt
+	if beat == stay:
+		_sec = minf(_sec, STAY)
 	var long: float = Rules.GALE[beat]
 	if _sec >= long:
 		_turn(BEATS[(BEATS.find(beat) + 1) % BEATS.size()])

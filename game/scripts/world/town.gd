@@ -31,9 +31,10 @@ extends CanvasLayer
 ## looks 의 한 줄: id, at, do 머리 위에 뜨는 말("우물 살펴보기"), up 그 말이 뜨는 높이, reach, glint true 면 반짝임, talk, again
 ## scenes 의 한 줄: id, talk, 그리고 시작하는 때 하나: open(때가 되면 바로) / in [x0, y0, x1, y1](그 안에 들어서면) / away [x, y, 거리](그 자리에서 이만큼 멀어지면) / with(그 사람이나 살펴볼 것에 말을 걸면) / item(가방에서 그 물건을 골라 쓰면. 그동안 가방의 그 칸이 반짝입니다) / cue(stage 가 cue(이름)을 부르면)
 ##   start [x, y] `--from=<id>` 로 여기부터 해 볼 때 주인공이 설 자리(맵의 처음이 아닌 데서 시작하는 장면에만 적음)
-##   how "bubble" 이면 걸어 다니는 동안 말풍선으로 흐르고, 적지 않으면 조작을 멈추고 대화 창으로 나눕니다. to 는 끝난 뒤 넘어갈 맵
+##   how "bubble" 이면 걸어 다니는 동안 말풍선으로 흐르고, 적지 않으면 조작을 멈추고 대화 창으로 나눕니다. to 는 끝난 뒤 넘어갈 맵(빈 글이면 어두워진 채 unmade 에 적은 한 줄로 끝남)
 ##   back 끝나기 전에 그만둔 장면(drop)을 다시 시작하면 talk 대신 나오는 대사(다시 온 손님에게는 인사하지 않음)
 ##   whole true 면 말풍선의 말을 끝까지 다 해야 끝난 것입니다. 적지 않으면 말을 시작할 때 끝난 것으로 칩니다
+##   brief true 면 말풍선의 말이 다른 말에 끊겼을 때 나중에 마저 하지 않습니다(그 순간에만 맞는 말)
 ##   sides folk 의 것과 같습니다
 ##   profile true 면 앉은 사람(sit)이 북쪽의 사람을 돌아볼 때 등을 보이지 않고 옆얼굴만 돌립니다(둘러앉은 자리)
 ##   patient true 면 말풍선으로 하던 말이 다 끝난 뒤에 시작합니다. 적지 않으면 하던 말을 그치고 시작합니다(그 말은 장면이 끝난 뒤에 마저 합니다)
@@ -320,7 +321,7 @@ func _pick_up() -> void:
 	rehearsal.again()
 	for scene: Dictionary in _rules.get("scenes", []):      # 그 장면을 다 보고 다음 맵으로 넘어가는 도중에 껐습니다. 이어서 넘어갑니다
 		if scene.has("to") and did(scene.id):
-			world.passage._go(scene.to)
+			world.passage._go(scene.to, scene.get("unmade", Passage.UNMADE))
 
 
 ## `-- --map=village_day --from=mill` 은 그 장면이나 이야기의 바로 앞부터 해 보는 인자입니다. 그 앞에 끝나 있어야 할 것과, 표에서 그보다 앞에 있고 저절로 나오는 장면을 끝난 것으로 적습니다.
@@ -936,7 +937,10 @@ func _murmur(scene: Dictionary) -> void:
 		_whole = scene.id
 	else:
 		mark(scene.id)
-	_say_all(scene.talk)
+	if scene.get("brief", false):
+		chat(scene.talk)
+	else:
+		_say_all(scene.talk)
 
 
 func _say_all(lines: Array) -> void:
@@ -1015,7 +1019,7 @@ func play(scene: Dictionary) -> void:
 			break
 		mark(scene.id)
 		if scene.has("to"):
-			world.passage._go(scene.to)
+			world.passage._go(scene.to, scene.get("unmade", Passage.UNMADE))
 			return
 		scene = _following()
 	_let_go()
