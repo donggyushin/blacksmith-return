@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://c4xtcnpil80da"
+path="res://.godot/imported/walk.png-990df137b9b5997e54186f4c3ff777e6.res"
+
+[deps]
+
+source_file="res://assets/characters/bear/walk.png"
+dest_files=["res://.godot/imported/walk.png-990df137b9b5997e54186f4c3ff777e6.res"]
+
+[params]
+
