@@ -3,7 +3,7 @@ extends Node
 ## 시작 화면(기록 없음) → 시작하기 → 깨진 파일들 → 맵마다 저장하고 껐다 켠 것처럼 시작 화면으로 나갔다가 "이어하기"를 눌러, 나가기 전과 같은지 봅니다.
 ## 장면 도중에 나가면 그 장면부터 다시 나오는지, 다 본 장면은 다시 나오지 않는지, 이긴 싸움을 또 하지 않는지도 봅니다. 끝으로 두 "처음부터"를 눌러 봅니다.
 ## 다 맞으면 SAVE OK, 어긋나면 SAVE FAIL.
-## 서로 기대지 않는 열네 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=village(첫 마을), --part=kiln(마을 뒷산의 숯가마), --part=forge(그날 밤의 대장간), --part=pass(들꽃 고개의 두 싸움), --part=eve(들꽃 고개의 첫 저녁), --part=sack(붉은 안개 숲의 감자 자루), --part=woods(그 숲의 둘째 저녁), --part=vigil(서리 싸움터에서 불을 지키는 밤), --part=snow(첫눈 언덕의 눈싸움), --part=three(그 언덕에서 셋이 맞는 저녁과 아침), --part=maps(모든 맵).
+## 서로 기대지 않는 열다섯 토막으로 나눠 동시에 돌릴 수 있습니다: --part=first(감옥까지와 두 "처음부터"), --part=back(돌아온 공터부터 나루터까지), --part=night(나루터의 하룻밤과 그 밤이 생기기 전의 기록), --part=village(첫 마을), --part=kiln(마을 뒷산의 숯가마), --part=forge(그날 밤의 대장간), --part=pass(들꽃 고개의 두 싸움), --part=eve(들꽃 고개의 첫 저녁), --part=sack(붉은 안개 숲의 감자 자루), --part=woods(그 숲의 둘째 저녁), --part=vigil(서리 싸움터에서 불을 지키는 밤), --part=snow(첫눈 언덕의 눈싸움), --part=three(그 언덕에서 셋이 맞는 저녁과 아침), --part=gale(눈보라의 고개를 건너는 동안), --part=maps(모든 맵).
 ## 조각만 연 판:  ... -- --map=mountain --save  (이기고 맵을 넘어가도 아무것도 저장하지 않는지)
 ## 적은 한 번에 쓰러뜨리고 주인공은 옮겨 놓습니다. 싸움과 잠입과 장면 자체는 다른 시험이 봅니다.
 
@@ -22,7 +22,7 @@ func _ready() -> void:
 	if lent:
 		return
 	Engine.time_scale = 2.0      # 긴 장면을 기다리는 시간을 줄입니다. 한 프레임이 1/30초로, 게임이 한 번에 나아가는 가장 큰 걸음입니다
-	var parts := ["first", "back", "night", "village", "kiln", "forge", "pass", "eve", "sack", "woods", "vigil", "snow", "three", "maps"]
+	var parts := ["first", "back", "night", "village", "kiln", "forge", "pass", "eve", "sack", "woods", "vigil", "snow", "three", "gale", "maps"]
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			_shots = arg.trim_prefix("--shots=")
@@ -69,6 +69,8 @@ func _ready() -> void:
 			await _snow()
 		if "three" in parts:
 			await _three()
+		if "gale" in parts:
+			await _gale()
 		if "first" in parts:
 			await _again()
 	print("SAVE OK" if _failed == 0 else "SAVE FAIL %d" % _failed)
@@ -1038,6 +1040,54 @@ func _meet_with(id: String, off := Vector2(-20, 90)) -> void:
 	world.hero.facing = -off.normalized()
 	await _frames(4)
 	world.town.press()
+
+
+## 눈보라의 고개를 건너는 동안. 첫 숨들은 말에 맞춰 멈춰 있으므로, 도중에 껐다 켜도 바람이 멎은 채로 남거나 하지 않은 말을 건너뛰지 않아야 합니다.
+func _gale() -> void:
+	world.hero.owned.assign(["sword", "great"])
+	world.hero.wield("great")
+	await _go("blizzard_pass")
+	var stage := func() -> Stage: return world.town.stage
+	var said := func(text: String) -> bool: return world.dialog.showing() == text or world.speech.showing().has(text)
+	var wind := func() -> Array: return [world.gale.breathing(), world.gale.beat, world.gale.stay]
+	var open := Vector2(6320, 4900)
+	await _frames(5)
+	_check("막 들어서면 눈보라가 불고 있고, 담요는 아직 토비에게 있다 %s" % [wind.call()], world.gale.breathing() and not stage.call()._blanket.visible)
+	world.hero.position = _inside("wall")
+	await _cut(func() -> bool: return said.call("……아. 셋이 맞지요."))
+	_check("세다가 껐으면 세기 전이다", not world.town.did("wall") and not stage.call()._offered)
+	world.hero.position = _inside("wall")
+	await _settled_town("wall")
+	await _same("벽 앞에서 다 센 뒤")
+	_check("첫 날숨은 바람 속으로 들어설 때까지 기다린다 %s" % [wind.call()], wind.call() == [true, "rest", "rest"])
+	world.hero.position = open
+	await _cut(func() -> bool: return said.call("꼭, 눈보라가 숨을 쉬는 것 같습니다."))
+	_check("첫 숨의 말을 하다가 껐으면 말도 바람도 첫 날숨의 앞이다 %s" % [wind.call()], not world.town.did("breath") and wind.call()[1] in ["rest", "hold"])
+	world.hero.position = open
+	await _until(func() -> bool: return said.call("바위 뒤로!"), 10.0)
+	await _until(func() -> bool: return world.town.did("breath"), 40.0)
+	await _until(func() -> bool: return world.gale.beat == "hold", 10.0)
+	_check("말이 끝나면 숨이 도로 저절로 이어진다 %s" % [wind.call()], world.gale.stay == "")
+	world.hero.position = Vector2(6090, 4350)      # 둘째 바위의 뒤
+	await _cut(func() -> bool: return said.call("제 여분 담요가!"))
+	_check("담요가 날아가는 도중에 껐으면 아직 펴기 전이다 %s" % [wind.call()], not world.town.did("sneeze") and not stage.call()._blanket.visible and world.gale.stay == "")
+	world.hero.position = Vector2(6090, 4350)
+	await _settled_town("sneeze")
+	await _frames(200)
+	await _same("담요를 쫓는 동안")
+	_check("이어 해도 담요가 앞의 바위에 걸려 있고, 바람은 멈추지 않는다 %d %s" % [stage.call()._hook, wind.call()], stage.call()._blanket.visible and stage.call()._hook == 0 and world.gale.stay == "")
+	world.hero.position = Vector2(3700, 3600)      # 바위가 없는 비탈
+	await _until(func() -> bool: return world.party.calls_pack, 30.0)
+	await _same("비탈에서 토비가 부른 뒤", 0.0)
+	await _frames(5)
+	_check("이어 해도 E 로 토비를 부를 수 있다 %s" % [wind.call()], world.town.did("open") and world.party.calls_pack and world.gale.stay == "")
+	world.hero.position = Vector2(2080, 2640)      # 언덕 밑
+	await _until(func() -> bool: return not world.passage._lines.is_empty(), 60.0)
+	var last: String = world.passage._lines[0].text if not world.passage._lines.is_empty() else ""
+	_check("언덕 밑에서 한 줄로 끝난다 '%s'" % last, last == "(이 다음은 아직 만드는 중입니다)")
+	world.menu.restart.emit()
+	await _frames(5)
+	_check("멈춤 화면의 처음부터는 길의 처음이고, 담요도 한 말도 없다 %s" % [wind.call()], world.passage._lines.is_empty() and not world.town.did("wall") and not world.town.did("sneeze") and not stage.call()._blanket.visible and not stage.call()._offered and not world.party.calls_pack and world.gale.stay == "" and world.hero.position.distance_to(Fight._point(world._data.start)) < 5.0)
 
 
 ## 숯가마. 장면 도중과 싸움 사이마다 껐다 켭니다. 되찾은 칼의 수, 앉아 있는 졸개들, 안고 있는 꾸러미가 그대로여야 합니다.

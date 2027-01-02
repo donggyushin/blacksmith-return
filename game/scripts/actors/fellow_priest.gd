@@ -81,7 +81,8 @@ func _rush(dt: float) -> void:
 	world.shake(2.0)
 	world.splash(position, Vector2.UP, 14, 0.6, SnowArt.BURST)
 	Sound.play("snow_hit_big", -13.0, 0.1)
-	world.party.shout(self, "brace", CRIES.brace, 2.0)
+	if not world.gale.breathing():      # 이야기의 눈보라에서는 blizzard_pass.gd 가 대본의 차례대로 시킵니다
+		world.party.shout(self, "brace", CRIES.brace, 2.0)
 
 
 func _plan(dt: float) -> Array:
