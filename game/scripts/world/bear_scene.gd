@@ -7,7 +7,7 @@ extends Node2D
 ##   home doze offer lick heavy cough yawns thud shut  제일 장, 인내에 관하여: 졸려 죽겠는데 자기 싫은 곰을 설교로 재웁니다
 ##   peep squat stroke sigh fold cover            깨우러 올게: 플레이어가 Q 로 콧등을 쓸어 주고, 토비가 담요를 덮어 줍니다
 ##   snore over open up letter pat                돌아누우면: 코골이가 멎고 고갯길이 열립니다
-## 싸움과 함께 쓰는 자세(서 있기, 걷기, 달리기, 졸기, 땅 치기)는 여러 장이고 차례는 BEATS 에 있습니다. 장면에만 나오는 자세는 한두 장뿐이라, 숨쉬기와 눌렸다가 퍼지는 것과 비틀거림을 그림을 늘이고 옮겨서 냅니다(_show).
+## 싸움과 함께 쓰는 자세(서 있기, 걷기, 달리기, 졸기, 땅 치기)는 여러 장이고 차례는 Bear.BEATS(tools/art/bear_sheets.py 의 표)에 있습니다. 장면에만 나오는 자세는 한두 장뿐이라, 숨쉬기와 눌렸다가 퍼지는 것과 비틀거림을 그림을 늘이고 옮겨서 냅니다(_show).
 ## 언덕은 맵에 놓인 물건(hill)이고, 첫 장면이 시작될 때 같은 그림의 이 곰과 바뀝니다.
 
 const ZOOM := 2.0                      # 절반 크기로 그린 그림(bear_sheets.py)
@@ -15,8 +15,6 @@ const FOOT := Vector2(128, 214)
 const BLANKET := "res://assets/props/blanket_%s.png"
 ## 바람에 날리는 담요: 모습마다 [장의 수, 그림에서 등에 걸리는 점, 한 장의 초]. 언덕 꼭대기에서 눈보라에 펄럭이는 것과, 미끄러져 떨어지는 것입니다. 바람이 멎으면 등에 걸쳐진 그림(actors/bear_drape.gd)으로 바뀝니다
 const CLOTHS := {"hung": [6, Vector2(12, 16), 0.09], "fly": [8, Vector2(95, 75), 0.07]}
-const BEATS := "res://assets/characters/bear/beats.json"      # 자세마다 장을 보일 차례(tools/art/bear_sheets.py 의 BEATS)
-const BEAT := 0.1                      # 그 차례의 한 칸(초)
 const BREATH := {"hill": [0.012, 3.4], "sit": [0.018, 2.8], "lie": [0.016, 3.6], "side": [0.020, 4.4], "empty": [0.014, 2.6], "found": [0.020, 1.3]}      # 숨 쉴 때 부푸는 [정도, 한 번의 초]. 여러 장으로 그린 자세는 그림 안에서 숨을 쉽니다
 const SPRING := [190.0, 13.0]          # 눌렸다가 퍼지는 몸의 [되돌아오는 힘, 잦아드는 빠르기]
 const SHADE := {"hill": Vector2.ZERO, "lie": Vector2(286, 44), "side": Vector2(282, 40)}      # 발밑 그늘의 반지름. 적지 않은 선 모습은 STOOD 입니다. 언덕의 그늘은 땅에 구워 두었습니다
@@ -32,7 +30,6 @@ const YAWN := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]      # 모루�
 const LAP := Vector2(520, 88)          # 토비와 곰이 둘의 뒤를 맴도는 타원의 반지름과, 1초에 가는 거리
 const CHASE := 360.0
 const GALLOP := 0.13                   # 쫓는 동안 달리는 그림 한 장의 초. 한 바퀴에 앞발과 뒷발이 한 번씩 땅을 울립니다
-const TREAD := 160.0                   # 걷는 그림이 한 바퀴 도는 동안 가는 거리. 땅을 디딘 발이 밀리지 않는 값입니다
 const LANDS := [0, 4]                  # 걷거나 달리는 그림에서 발이 땅에 닿는 장
 const BEHIND := 0.9                    # 곰이 토비의 몇 초 뒤를 밟는지
 const TREMBLE := 2.6                   # 토비가 혼자 곰 앞까지 걸어가는 시간
@@ -96,7 +93,7 @@ func setup(of: Stage) -> void:
 	world = of.world
 	town = of.town
 	_places = world._data.town.bear
-	_beats = JSON.parse_string(FileAccess.get_file_as_string(BEATS))
+	_beats = JSON.parse_string(FileAccess.get_file_as_string(Bear.BEATS))
 	for one: Figure in [_body, _cloth]:
 		one.setup("bear", true)
 		one.zoom = ZOOM
@@ -365,7 +362,7 @@ func _at(name_: String) -> Vector2:
 	return Fight._point(_places[name_])
 
 
-## 곰의 자세를 바꿉니다. kick 은 그 순간 몸이 펴지거나(양수) 눌리는(음수) 세기입니다. 되풀이하는 차례가 BEATS 에 적힌 자세(서 있기, 불 쬐기, 졸기)는 스스로 움직입니다.
+## 곰의 자세를 바꿉니다. kick 은 그 순간 몸이 펴지거나(양수) 눌리는(음수) 세기입니다. 되풀이하는 차례가 Bear.BEATS 에 적힌 자세(서 있기, 불 쬐기, 졸기)는 스스로 움직입니다.
 func _pose_as(pose: String, frame := 0, kick := 0.0) -> void:
 	_pose = pose
 	_frame = frame
@@ -373,7 +370,7 @@ func _pose_as(pose: String, frame := 0, kick := 0.0) -> void:
 	_flat_speed += kick
 	var rows: Array = _beats.get(pose, [])
 	if rows.size() in [1, 2]:      # 셋이면 한 번 하는 자세(벼르기, 치기, 친 뒤)입니다
-		_cycle(pose, rows[0], BEAT)
+		_cycle(pose, rows[0], Bear.SPEED)
 
 
 func _cycle(pose: String, frames: Array, sec: float, beat := Callable(), on := []) -> void:
@@ -779,7 +776,7 @@ func _home(run: int) -> bool:
 	var to := _at("home")
 	_facing = (to - position).normalized() if position.distance_to(to) > 20.0 else Vector2.DOWN
 	var sec := clampf(position.distance_to(to) / 190.0, 0.8, 4.2)
-	_cycle("walk", range(8), TREAD / 8.0 / maxf(position.distance_to(to) / sec, 90.0), func() -> void:
+	_cycle("walk", range(8), Bear.WALK_LAP / 8.0 / maxf(position.distance_to(to) / sec, 90.0), func() -> void:
 		world.shake(2.5)
 		Sound.play("brute_step", -9.0, 0.08), LANDS)
 	for id: String in ["hero", "reed", "priest"]:      # 셋도 곰의 뒤를 따라 모입니다. 어디에서 끝났든 곰과 함께 닿습니다
