@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://bp7afjouic4f1"
+path="res://.godot/imported/warm.png-e964c9bf1688ba732643847b2188ecf5.res"
+
+[deps]
+
+source_file="res://assets/characters/bear/warm.png"
+dest_files=["res://.godot/imported/warm.png-e964c9bf1688ba732643847b2188ecf5.res"]
+
+[params]
+

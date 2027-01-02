@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://b72vtc6i77s22"
+path="res://.godot/imported/stroke.png-706f1bec2c98a72fdff6aac29eebe774.res"
+
+[deps]
+
+source_file="res://assets/characters/hero_bare/stroke.png"
+dest_files=["res://.godot/imported/stroke.png-706f1bec2c98a72fdff6aac29eebe774.res"]
+
+[params]
+

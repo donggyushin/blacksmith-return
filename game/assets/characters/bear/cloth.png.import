@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://oknv507d42ew"
+path="res://.godot/imported/cloth.png-67a805de47498c6f210b56f80da73434.res"
+
+[deps]
+
+source_file="res://assets/characters/bear/cloth.png"
+dest_files=["res://.godot/imported/cloth.png-67a805de47498c6f210b56f80da73434.res"]
+
+[params]
+

@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://bl1gxvy0gbxof"
+path="res://.godot/imported/cup.png-0ce631f8b808731a6b4c2c4d339d0c9b.res"
+
+[deps]
+
+source_file="res://assets/characters/hero_bare/cup.png"
+dest_files=["res://.godot/imported/cup.png-0ce631f8b808731a6b4c2c4d339d0c9b.res"]
+
+[params]
+
