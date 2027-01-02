@@ -52,6 +52,8 @@ var herd := Herd.new()
 var loot := Loot.new()
 ## 동행을 불러 함께 싸우기(맵 json 의 싸움의 mate_strike). 튕겨 나간 무기들도 여기에 있습니다.
 var tandem := Tandem.new()
+## 곰을 바위로 모는 놀이(맵 json 의 bear. 다섯째 날). 적히지 않은 맵에서는 아무 일도 하지 않습니다.
+var romp := Romp.new()
 ## 함께 싸우는 사람들(맵 json 의 party 나 `-- --party`). 적히지 않은 맵에서는 아무 일도 하지 않습니다.
 var party := Party.new()
 ## 숯가마의 장면들과 굴러 내려가는 통나무, 되찾은 칼의 셈(맵 json 의 kiln).
@@ -209,6 +211,7 @@ func _ready() -> void:
 			_roam = float(arg.trim_prefix("--away="))
 	place = map
 	_data = JSON.parse_string(FileAccess.get_file_as_string(MAP % map))
+	var den := Romp.table(_data)
 	var bouts := Snowfight.rows_of(_data)
 	passage.world = self
 	passage.tale = Save.opened.get("goods", Passage.brought).get("tale", {}).duplicate(true)      # 장면들이 setup 에서 읽을 수 있게 먼저 채웁니다
@@ -309,6 +312,8 @@ func _ready() -> void:
 		prop.setup(row[0], Vector2(row[1], row[2]), row.size() > 3 and row[3], row[4] if row.size() > 4 else 1.0)
 		_sorted.add_child(prop)
 		props.append(prop)
+	romp.world = self
+	romp.setup(den)
 	if _data.has("host"):
 		host = Host.new()
 		add_child(host)
@@ -597,6 +602,7 @@ func _retry() -> void:
 	_camera.position = hero.position
 	if party.on():
 		party.gather()
+		romp.line_up()
 	if rules.get("wild", false):      # 덤비던 무리의 곡에서 맵의 곡으로
 		play_map_music()
 	_come_back()      # 마지막 적과 함께 쓰러져 아직 보지 못했으면 여기서 봅니다
@@ -626,6 +632,7 @@ func begin(index: int, going_on := false) -> void:
 	flames.clear()
 	scars.clear()
 	_mend()
+	romp.reset()
 	for row: Array in _data.get("cracks", []):      # 앞의 싸움이 남긴 금
 		scars.crack(Vector2(row[0], row[1]), Vector2(row[2], row[3]), row[4], false, true)
 	fight = index
@@ -777,6 +784,8 @@ static func _new_foe(kind: String) -> Bandit:
 			return ArmourChief.new()
 		"ice_banner":
 			return IceBanner.new()
+		"bear":
+			return Bear.new()
 	return Bandit.new()
 
 
@@ -837,7 +846,9 @@ func _process(delta: float) -> void:
 		elif Input.is_action_just_pressed("skill_1"):
 			hero.press("skill_1")
 		elif Input.is_action_just_pressed("skill_2"):
-			if not (town.on() and town.stage.key("skill_2")):      # 눈보라의 비탈처럼, 싸우지 않는 데서도 누구를 부를 수 있습니다
+			if romp.on():
+				romp.press()
+			elif not (town.on() and town.stage.key("skill_2")):      # 눈보라의 비탈처럼, 싸우지 않는 데서도 누구를 부를 수 있습니다
 				tandem.press()
 		elif Input.is_action_just_pressed("attack"):
 			_swinging = true
@@ -890,6 +901,7 @@ func _process(delta: float) -> void:
 			_fly(dt)
 		tandem.step(real, dt)
 		party.step(dt)
+		romp.step(dt)
 		if snowfight:
 			snowfight.step(dt)
 		loot.step(dt)
@@ -1110,7 +1122,7 @@ func _see_through(dt: float) -> void:
 	elif guest != null and guest.fights():
 		bodies.append(guest.position)
 	for foe in foes:
-		if foe.awake and foe.alive() and (mist == null or mist.seen(foe.position) > 0.4):      # 안개에 묻힌 적은 물건 뒤에 있어도 비추지 않습니다
+		if foe.awake and foe.alive() and not foe is Bear and (mist == null or mist.seen(foe.position) > 0.4):      # 안개에 묻힌 적은 물건 뒤에 있어도 비추지 않습니다. 곰은 바위보다 커서 가려지지 않습니다
 			bodies.append(foe.position)
 	var veils: Array[Prop] = []      # 눈싸움에서는 누가 나무 뒤에 있든 비칩니다
 	if snowfight:
@@ -1259,6 +1271,8 @@ func _look_around(dt: float) -> void:
 		want = Vector3(want.x + off.x, want.y + off.y, lerpf(want.z, FARTHEST / _roam, off.z))
 	if hearth and hearth.busy():      # 화로와 들어오는 갑옷이 함께 보이게 물러납니다
 		want.z = FARTHEST / _roam
+	if romp.on():      # 곰을 어디로 몰지 둘레의 바위가 함께 보이게 물러납니다
+		want.z = FARTHEST / _roam
 	if snowfight and snowfight.on():      # 넷이 모두 보이게 물러나고, 마지막 판의 우스개에는 다가갑니다
 		want.z = FARTHEST / _roam * snowfight.closer()
 	_gaze = _gaze.lerp(want, 1.0 - exp(-GAZE * dt))
@@ -1299,7 +1313,7 @@ func _step_back(dt: float) -> float:
 func _looming() -> Bandit:
 	if fighting:
 		for foe in foes:
-			if (foe is FlailChief or foe is Brute or foe is Spider) and foe.alive():
+			if (foe is FlailChief or foe is Brute or foe is Spider or foe is Bear) and foe.alive():
 				return foe
 	return null
 
@@ -1426,18 +1440,18 @@ func chief() -> Chief:
 	return null
 
 
-## 쓰러져도 치우지 않고 무릎을 꿇은 채 남는 적: 우두머리나, 깃발을 멘 대장. 없으면 null. 함께 쓰러졌으면 진 것으로 하지 않습니다.
+## 쓰러져도 치우지 않고 무릎을 꿇은 채 남는 적: 우두머리나, 깃발을 멘 대장이나, 잠든 곰. 없으면 null. 함께 쓰러졌으면 진 것으로 하지 않습니다.
 func _lord() -> Bandit:
 	for foe in foes:
-		if foe is Chief or foe is ArmourChief:
+		if foe is Chief or foe is ArmourChief or foe is Bear:
 			return foe
 	return null
 
 
-## 화면 위에 체력 막대를 보일 적: 우두머리나 깃발을 멘 대장이나, 깨어난 큰 괴물과 거미. 없으면 null.
+## 화면 위에 체력 막대를 보일 적: 우두머리나 깃발을 멘 대장이나, 깨어난 큰 괴물과 거미와 곰. 없으면 null.
 func big_foe() -> Bandit:
 	for foe in foes:
-		if foe is Chief or foe is ArmourChief or ((foe is Brute or foe is Spider) and foe.awake):
+		if foe is Chief or foe is ArmourChief or ((foe is Brute or foe is Spider or foe is Bear) and foe.awake):
 			return foe
 	return null
 
@@ -2010,7 +2024,7 @@ func _keep_apart() -> void:
 			continue
 		if hero.state != "roll":
 			var gap := foe.position - hero.position
-			var need := hero.radius + foe.radius
+			var need := hero.radius + foe.girth(gap)
 			if gap.length() < need and gap != Vector2.ZERO:
 				if not foe.awake or foe.solid:      # 모르고 서 있는 적과 큰 몸은 밀리지 않습니다. 주인공이 비켜납니다
 					hero.position = settle(hero.position - gap.normalized() * (need - gap.length()))
@@ -2070,6 +2084,7 @@ func hero_strike(rules: Dictionary) -> void:
 	var ambush := false
 	var clean := false      # 휘청이던 적의 무기를 쳐냈습니다
 	var burning := hero.ablaze > 0.0 and hero.has_fire()      # 불은 대검으로 벤 것에만 붙습니다
+	var tone := ""      # 맞은 몸이 내는 소리
 	for foe: Bandit in foes.duplicate():
 		if not foe.can_be_hit() or not Rules.in_arc(hero.position, hero.facing, foe.position, foe.radius, rules.reach, rules.arc):
 			continue
@@ -2087,6 +2102,7 @@ func hero_strike(rules: Dictionary) -> void:
 		else:
 			foe.take(rules.damage, way, rules.push, heavy)
 		foe.spatter(way, 26 if unaware else (22 if heavy else 9), 1.6 if unaware else (1.5 if heavy else 1.0))
+		tone = foe.thud(heavy)
 		if burning:
 			foe.catch_fire(Rules.HERO_FIRE.cling)
 			_flying_embers(foe.position + Vector2(0, -foe.core), way, 12)
@@ -2095,7 +2111,7 @@ func hero_strike(rules: Dictionary) -> void:
 		hero.warm(minf(Rules.HEAT.most, hits * float(Rules.HEAT.heavy if slam else Rules.HEAT.hit)))
 		_stop = maxf(rules.stop, Rules.AMBUSH.stop if ambush else 0.0)
 		_shake = maxf(_shake, maxf(rules.shake, Rules.AMBUSH.shake if ambush else 0.0))
-		Sound.play("hit_heavy" if slam or ambush else rules.get("sound_hit", "hit"))
+		Sound.play(tone if tone != "" else ("hit_heavy" if slam or ambush else rules.get("sound_hit", "hit")))
 	if clean:
 		tandem.savor()
 	if slam:

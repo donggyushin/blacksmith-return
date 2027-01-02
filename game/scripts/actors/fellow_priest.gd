@@ -27,6 +27,8 @@ var _pile := {}          # 불을 지키는 싸움에서 장작을 가지러 갈
 var _laden := false      # 장작을 안고 있는지
 var _bundle: Sprite2D    # 안은 장작의 그림
 var _against := Vector2.UP      # 짐을 돌릴 쪽(바닥의 방향). 바람이나 하품이 오는 쪽입니다
+var _arrived := false       # 꿀단지를 들고 불려 와, 주인공의 곁에 닿았는지
+var _leapt := Vector2.ZERO      # 몸을 던진 쪽(화면의 방향)
 
 
 func place(at: Vector2, face: Vector2) -> void:
@@ -35,6 +37,7 @@ func place(at: Vector2, face: Vector2) -> void:
 	_scared = 0.0
 	_whom = null
 	_pile = {}
+	_arrived = false
 	_carry(false)
 
 
@@ -43,7 +46,7 @@ func _lines(key: String) -> Array:
 
 
 func motions() -> Array:
-	return super() + ["toss", "bless", "panic"] + (["shield"] if world._data.has("bear") else [])      # 짐으로 막는 그림은 눈보라와 곰이 있는 맵에서만 씁니다
+	return super() + ["toss", "bless", "panic"] + (["shield", "jar", "flop"] if world._data.has("bear") else [])      # 짐으로 막고 꿀단지를 드는 그림은 눈보라와 곰이 있는 맵에서만 씁니다
 
 
 # --- 짐으로 막기(world/party.gd 의 brace) ---
@@ -83,6 +86,75 @@ func _rush(dt: float) -> void:
 	Sound.play("snow_hit_big", -13.0, 0.1)
 	if not world.gale.breathing():      # 이야기의 눈보라에서는 blizzard_pass.gd 가 대본의 차례대로 시킵니다
 		world.party.shout(self, "brace", CRIES.brace, 2.0)
+
+
+# --- 꿀단지로 곰을 꾀기(world/romp.gd) ---
+
+## 부름을 받고 꿀단지를 든 채 주인공의 등 뒤로 달려갑니다. 갈 수 없으면 false.
+func come_lure() -> bool:
+	if not standing() or staged != "" or _blow != "" or mode in ["hurt", "dragged", "webbed", "rush", "brace", "lure", "dive"]:
+		return false
+	_carry(false)
+	_scared = 0.0
+	_way.clear()
+	_arrived = false
+	_begin("lure")
+	return true
+
+
+## 불려 와서 주인공의 곁에 닿았는지.
+func beside() -> bool:
+	return mode == "lure" and _arrived
+
+
+## 곰에게서 보아 주인공의 등 뒤로 가고, 닿은 뒤에는 주인공이 걷는 대로 그 뒤를 지킵니다. 바로 뒤가 바위이면 옆에 섭니다.
+func _lure(dt: float) -> void:
+	var it := world.romp.bear()
+	var hero := world.hero
+	if it == null:
+		_free()
+		return
+	var back := Rules.ground(hero.position - it.position).normalized()
+	var at := Vector2.INF
+	for turn: float in [0.0, 1.0, -1.0, 1.8, -1.8]:
+		var spot := hero.position + Rules.screen(back.rotated(turn)) * float(Rules.ROMP.beside)
+		if world.settle(spot).distance_to(spot) < 4.0 and (at == Vector2.INF or Rules.span(spot - position) < Rules.span(at - position) - 50.0):
+			at = spot
+	if at == Vector2.INF:
+		at = hero.position
+	_arrived = _arrived or Rules.span(hero.position - position) < float(Rules.ROMP.near)
+	if position.distance_to(at) > (10.0 if _speed > 12.0 else 26.0):
+		_advance(dt, _toward(at, dt), float(Rules.ROMP.speed) * (0.8 if _arrived else 1.0))
+		return
+	_speed = 0.0
+	facing = (it.position - position).normalized()
+
+
+## 곰이 달려들 줄이 굳었습니다. way(화면의 방향) 쪽으로 벌러덩 몸을 던집니다. 일어설 때까지 맞지 않습니다.
+func spring(way: Vector2) -> void:
+	_leapt = way
+	_arrived = false
+	_begin("dive")
+	facing = -way.normalized()      # 그림은 보는 쪽의 반대로 넘어갑니다
+	world.dust(position, 6)
+	Sound.play("roll", -6.0, 0.1)
+
+
+func take(damage: float, way: Vector2, push: float) -> bool:
+	return false if mode == "dive" else super(damage, way, push)
+
+
+## 옆으로 날아가 짐을 깔고 누웠다가 일어섭니다.
+func _dive(dt: float) -> void:
+	var now: Dictionary = Rules.ROMP
+	if t - dt < float(now.fly):
+		var x := clampf(t / float(now.fly), 0.0, 1.0)
+		position = world.settle(position + _leapt * float(now.dive) * 2.0 * (1.0 - x) / float(now.fly) * dt)
+		if t >= float(now.fly):
+			world.splash(position, _leapt, 16, 0.7, SnowArt.BURST)
+			Sound.play("snow_hit_big", -10.0, 0.1)
+	elif t >= float(now.fly) + float(now.lie) + float(now.up):
+		_free()
 
 
 func _plan(dt: float) -> Array:
@@ -227,6 +299,10 @@ func _act(dt: float) -> void:
 			_done = _done or world.gale.beat == "out"
 			if t >= Rules.BRACE.time or (_done and world.gale.beat in ["rest", "in"]):      # 눈보라의 날숨을 견뎌 냈으면 바로 짐을 거두고 함께 뜁니다
 				_free()
+		"lure":
+			_lure(dt)
+		"dive":
+			_dive(dt)
 		"toss":
 			if not _done and t >= rules.windup:
 				_done = true
@@ -297,6 +373,23 @@ func _show_act() -> void:
 		figure.show_frame("run", int(_lap * maxi(figure.row_frames("run", facing), 1)), facing)
 	elif mode == "brace":      # 두 팔을 벌리는 두 장 뒤로는 버티는 장을 되풀이합니다
 		figure.show_frame("shield", int(t / 0.07) if t < 0.14 else 2 + int(t * 9.0) % 10, facing)
+	elif mode == "lure" and _speed > 12.0:
+		figure.show_frame("run", int(_lap * maxi(figure.row_frames("run", facing), 1)), facing)
+	elif mode == "lure":      # 꿀단지를 안고 겁먹은 채 곰을 봅니다. 등을 돌린 그림은 없습니다
+		if figure.row_frames("jar", facing) > 1:
+			figure.show_frame("jar", 1, facing)
+		else:
+			figure.show_frame("idle", 0, facing)
+		figure.position.x = sin(t * 46.0) * 1.5
+	elif mode == "dive":
+		var now: Dictionary = Rules.ROMP
+		var up := t - float(now.fly) - float(now.lie)
+		if t < float(now.fly):
+			figure.show_frame("flop", mini(int(t / float(now.fly) * 4.0), 3), facing)
+		elif up < 0.0:
+			figure.show_frame("flop", 5 + int(t * 9.0) % 3, facing)
+		else:
+			figure.show_frame("rise", mini(3 + int(up / float(now.up) * 3.0), 5), facing)
 	elif mode == "toss":
 		_swing("toss", [rules.windup, 0.05, float(rules.back) * 0.5, float(rules.back) * 0.5])
 	elif mode in ["gather", "stoke"]:      # 허리를 굽혀 줍거나 넣습니다

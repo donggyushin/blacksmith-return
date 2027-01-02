@@ -380,7 +380,7 @@ func _toward(at: Vector2, dt: float) -> Vector2:
 
 ## 겹치지 않게 비켜섭니다. 주인공의 걸음을 막지 않게 동료가 비키고, 큰 괴물의 몸 안으로는 들어가지 않습니다.
 func _elbow(dt: float) -> void:
-	if mode in ["down", "dragged", "webbed", "brace"] or air > 0.0:      # 짐으로 막고 선 토비도 밀리지 않습니다
+	if mode in ["down", "dragged", "webbed", "brace", "dive"] or air > 0.0:      # 짐으로 막고 선 토비도 밀리지 않습니다
 		return
 	var push := Vector2.ZERO
 	var off := Rules.ground(position - world.hero.position)

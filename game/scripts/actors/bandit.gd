@@ -223,6 +223,16 @@ func spatter(way: Vector2, count: int, power: float) -> void:
 	world.sparks(position + Vector2(0, -core), way, count, power)
 
 
+## 맞을 때의 소리. "" 이면 때리는 무기의 소리 그대로입니다. 털이 두꺼운 곰만 둔한 소리가 납니다.
+func thud(_heavy: bool) -> String:
+	return ""
+
+
+## way(화면의 방향) 쪽에서 다가오는 사람을 막는 몸의 반지름.
+func girth(_way: Vector2) -> float:
+	return radius
+
+
 ## 눈치채지 못한 채 베이면 한 번에 쓰러지는지.
 func ambushable() -> bool:
 	return not awake

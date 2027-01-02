@@ -36,6 +36,7 @@ var _lit: Sprite2D        # 창과 등에 불이 켜진 자리만 그린 그림(
 var _foot := Vector2.ZERO
 var _image: Image
 var _wide := 0.0
+var _broad := false      # 그림자가 넓은 큰 바위인지. 비치는 동안 그림자도 함께 옅어집니다. 그러지 않으면 비친 바위 속에 검은 얼룩이 남습니다
 
 
 ## bright 는 그림의 밝기. 숲 안쪽의 나무일수록 어둡습니다.
@@ -66,6 +67,7 @@ func setup(kind_: String, at: Vector2, flip_: bool, bright := 1.0) -> void:
 	_sprite.flip_h = flip
 	_sprite.offset = -_foot
 	_sprite.modulate = Color(bright, bright, bright * 1.03)
+	_broad = row.has("shadow")
 	_wide = row.get("shadow", maxf(radius * 1.5, _image.get_width() * 0.26))      # 밑동이 막는 자리보다 그리 넓지 않은 큰 바위는 props.json 에 그림자의 너비를 적습니다
 	add_child(_sprite)
 	if row.get("lit", false):
@@ -140,6 +142,8 @@ func shine(much: float) -> void:
 func fade(clear: bool, dt: float) -> void:
 	_sprite.modulate.a = move_toward(_sprite.modulate.a, CLEAR if clear else 1.0, dt * 4.0)
 	veiled = _sprite.modulate.a < 1.0
+	if _broad:
+		self_modulate.a = _sprite.modulate.a
 
 
 ## 줄기나 바위 속으로 들어온 자리를 밖으로 밀어냅니다. body 는 사람의 반지름.
@@ -193,6 +197,7 @@ func set_broken(on: bool) -> void:
 	broken = on
 	visible = not on
 	_sprite.modulate.a = 1.0
+	self_modulate.a = 1.0
 
 
 ## 그림을 mat 으로 그립니다(타는 나무: barricade.gd).

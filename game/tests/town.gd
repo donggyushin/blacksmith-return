@@ -362,11 +362,32 @@ func settled(sec := 400.0) -> bool:
 		elif snowing():
 			if not await bout():
 				return false
+		elif romping():
+			if not await lull():
+				return false
 		elif not world.over and not world.cinema.busy and not world.passage.dark() and world.hud.visible:
 			return true
 		sec -= get_process_delta_time()
 		await frames(1)
 	return end("FAIL 장면이 끝나지 않음(%s)" % where())
+
+
+## 곰과의 싸움(눈보라의 고개)이 열렸거나, 앞의 장면이 끝나 막 열리려는지.
+func romping() -> bool:
+	return world.foes.any(func(foe: Bandit) -> bool: return foe is Bear and foe.alive()) and not world.cinema.busy and not world.passage.dark() and world.fight < world._data.fights.size() and not town.waits(world._data.fights[world.fight])
+
+
+## 곰과의 싸움. 열린 것만 보고 재운 것으로 끝냅니다. 겨루는 것은 tests/bear.gd 입니다.
+func lull() -> bool:
+	let_go()
+	if not await wait_for("곰과의 싸움이 시작되기", func() -> bool: return world.romp.on(), 4.0):
+		return false
+	await frames(50)
+	shoot("romp")
+	var it := world.romp.bear()
+	it.hp = 1.0
+	it.take(50.0, Vector2.UP, 0.0, true)
+	return await wait_for("곰이 잠들기", func() -> bool: return not world.fighting, 8.0)
 
 
 ## 눈싸움 판(첫눈 언덕)을 하는 중인지.
