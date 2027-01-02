@@ -842,6 +842,12 @@ func _vigil() -> void:
 		_check("그 싸움의 앞에 서 있다 %s %s %s" % [world.fight, world.hero.position.round(), looks.call()], world.fight == i and _at_retry(i) and looks.call() == before and world.barricade.open)
 		await _until(func() -> bool: return world.fighting)
 		await _frames(3)
+		var falls := world.deaths
+		world.hero.safe = 0.0
+		world.hero.take(999.0, Vector2.DOWN)
+		await _until(func() -> bool: return world.deaths > falls and world.hero.alive() and world.fighting, 20.0)
+		await _frames(3)
+		_check("쓰러져 다시 해도 그 싸움의 곡이 이어진다 %s" % Sound.music_id, Sound.music_id == bouts[i].music[0])
 		_check("장면 없이 곧바로 싸움이고, 온기는 처음과 같다 %.2f" % world.hearth.warmth, world.town.playing == "" and (i == 0 or absf(world.hearth.warmth - start) < 0.02))
 		world.hearth.win()
 		await _until(func() -> bool: return world.fight == i + 1 and world.town.playing != "" and world.hearth._laid == world.hearth._bout())      # 장작은 장면이 화면을 다 덮은 사이에 바뀝니다
@@ -1081,13 +1087,52 @@ func _gale() -> void:
 	await _same("비탈에서 토비가 부른 뒤", 0.0)
 	await _frames(5)
 	_check("이어 해도 E 로 토비를 부를 수 있다 %s" % [wind.call()], world.town.did("open") and world.party.calls_pack and world.gale.stay == "")
-	world.hero.position = Vector2(2080, 2640)      # 언덕 밑
-	await _until(func() -> bool: return not world.passage._lines.is_empty(), 60.0)
-	var last: String = world.passage._lines[0].text if not world.passage._lines.is_empty() else ""
-	_check("언덕 밑에서 한 줄로 끝난다 '%s'" % last, last == "(이 다음은 아직 만드는 중입니다)")
+	# 언덕 밑: 돌 틈에 꽂아 불을 붙인 대검과 맨손, 주전자
+	var camp := func() -> Array: return [world.town.playing, world.daylight.hour, Sound.music_id, stage.call()._stove.burning(), stage.call()._stove._kettle.visible, world.hero.held, world.hero.sheathed, world.party.calls_pack]
+	var foot := Fight._point(world._data.town.scenes.filter(func(row: Dictionary) -> bool: return row.id == "warm")[0].spot)
+	world.hero.position = foot
+	await _cut(func() -> bool: return said.call("……따뜻합니다. 땅이 따뜻해요!"))
+	_check("언덕 밑에서 이야기하다 껐으면 그 이야기의 앞이고, 담요는 앞쪽에 걸려 있다 %s" % [camp.call()], not world.town.did("warm") and stage.call()._blanket.visible and wind.call()[0] and camp.call().slice(0, 7) == ["", "white", "midvinter", false, false, "great", ""])
+	world.hero.position = foot
+	await _settled_town("warm")
+	await _same("따뜻한 땅에 닿은 뒤")
+	var rest := ["", "pale", "gentle_brew", false, false, "great", "", false]
+	_check("이어 해도 언덕 밑이고, 리드는 나무 곁에, 토비는 앉아서 부싯돌을 치고, 눈보라는 둘레에서만 분다 %s %s" % [world.hero.position.round(), camp.call()], camp.call() == rest and world.gale.reach(world.hero.position) < 0.02 and world.town.folk.priest.motion == "flint" and not world.town.folk.reed.following and wind.call()[0])
+	world.hero.wield("sword")
+	await _frames(30)
+	_meet_with("priest", Vector2(0, 80))
+	await _cut(func() -> bool: return stage.call().mode == "light")
+	_check("칼을 든 채 말을 걸어도 대검을 꽂고, W 를 기다릴 때 껐으면 꽂기 전이다 %s" % [camp.call()], not world.town.did("ask_flint") and stage.call().mode == "" and camp.call() == rest)
+	_meet_with("priest", Vector2(0, 80))
+	await _settled_town("ask_flint")
+	await _same("돌 틈의 대검에 불을 붙인 뒤")
+	var lit := ["", "pale", "gentle_brew", true, false, "", "great", false]
+	_check("이어 해도 대검은 돌 틈에서 타고 모루는 맨손이다 %s" % [camp.call()], camp.call() == lit and Sound._loops.has("stove"))
+	_meet_with("reed", Vector2(80, 30))
+	await _cut(func() -> bool: return said.call("섬이 아니었던 거지요. 고래의 등이었답니다!"))
+	await _bright("whale")
+	_check("고래 이야기를 하다 껐으면 그 이야기의 처음부터이고, 대검은 그대로 타고 있다 %s" % [camp.call()], world.town.did("ask_firs") and not world.town.did("whale") and camp.call().slice(3, 4) == [true] and camp.call().slice(5) == ["", "great", false])
+	# 곰과의 싸움으로 이어지고, 쓰러지고, 끄고, 재운 뒤
+	var romping := func() -> bool: return world.romp.on() and world.fighting
+	var hand := ["", "clear", "village_fete", false, true, "great"]
+	await _until(romping, 240.0)
+	_check("곰이 일어나 싸움이 열리면 대검은 손에 있고 돌 틈은 비어 있다 %s" % [camp.call()], world.town.did("spring") and camp.call().slice(0, 6) == hand)
+	var falls := world.deaths
+	world.hero.safe = 0.0
+	world.hero.take(999.0, Vector2.DOWN)
+	await _until(func() -> bool: return world.deaths > falls and world.hero.alive() and romping.call(), 20.0)
+	_check("쓰러지면 지나온 쉼터가 아니라 싸움터의 앞에서 다시 하고, 곡도 이어진다 %s %s" % [world.hero.position.round(), camp.call()], _at_retry(0) and camp.call().slice(0, 6) == hand)
+	await _same("곰과 싸우는 도중")
+	await _until(romping, 20.0)
+	_check("이어 해도 싸움터의 앞이다 %s %s" % [world.hero.position.round(), camp.call()], _at_retry(0) and camp.call().slice(0, 6) == hand)
+	world.romp.bear().hp = 1.0
+	world.romp.bear().take(50.0, Vector2.UP, 0.0, true)
+	await _cut(func() -> bool: return said.call("……제일 장. 인내에 관하여."))
+	await _bright("sermon")
+	_check("설교를 듣다 껐으면 싸움은 또 하지 않고 그 이야기의 처음부터다 %s %s" % [world.hero.position.round(), camp.call()], world.fight == 1 and not world.fighting and not world.town.did("sermon") and camp.call().slice(1, 2) == ["clear"] and camp.call().slice(3, 6) == [false, true, "great"])
 	world.menu.restart.emit()
 	await _frames(5)
-	_check("멈춤 화면의 처음부터는 길의 처음이고, 담요도 한 말도 없다 %s" % [wind.call()], world.passage._lines.is_empty() and not world.town.did("wall") and not world.town.did("sneeze") and not stage.call()._blanket.visible and not stage.call()._offered and not world.party.calls_pack and world.gale.stay == "" and world.hero.position.distance_to(Fight._point(world._data.start)) < 5.0)
+	_check("멈춤 화면의 처음부터는 길의 처음이고, 담요도 한 말도 돌 틈의 대검도 없다 %s %s" % [wind.call(), camp.call()], not world.town.did("wall") and not world.town.did("warm") and not stage.call()._blanket.visible and not stage.call()._offered and world.gale.stay == "" and camp.call().slice(3) == [false, false, "great", "", false] and not Sound._loops.has("stove") and world.hero.position.distance_to(Fight._point(world._data.start)) < 5.0)
 
 
 ## 숯가마. 장면 도중과 싸움 사이마다 껐다 켭니다. 되찾은 칼의 수, 앉아 있는 졸개들, 안고 있는 꾸러미가 그대로여야 합니다.
@@ -1499,7 +1544,7 @@ func _until(done: Callable, sec := 60.0) -> void:
 		await get_tree().process_frame
 		if not world or not is_instance_valid(world) or not world.is_inside_tree():
 			continue
-		if world.place in ["village_night", "red_forest", "frost_field", "first_snow"]:
+		if world.place in ["village_night", "red_forest", "frost_field", "first_snow", "blizzard_pass"]:
 			_swing()
 		if i % 6 == 0:
 			if world.hero.alive() and not world.fighting:

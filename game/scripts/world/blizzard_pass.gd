@@ -1,8 +1,12 @@
 extends Stage
 ## 눈보라의 고개(맵 blizzard_pass)에만 있는 일입니다: 북쪽 길의 다섯째 날. 숨 쉬는 눈보라를 켜고 끄고, 날아간 담요로 갈 길을 보이고, 눈사람이 된 주인공을 마지막으로 바람을 피한 자리까지 굴려 보냅니다.
-## 바람의 규칙은 gale.gd, 그 모습은 gale_view.gd, 담요는 spare_blanket.gd, 곰이 나오는 장면은 bear_scene.gd 에 있습니다. 대사와 차례와 자리는 tools/art/blizzard_pass_story.py 의 표에 있습니다.
+## 언덕 밑에서는 모루가 돌 틈에 대검을 꽂고, 플레이어가 W 로 불을 붙입니다.
+## 바람의 규칙은 gale.gd, 그 모습은 gale_view.gd, 담요는 spare_blanket.gd, 꽂아 둔 대검과 불은 stove.gd, 곰이 나오는 장면은 bear_scene.gd 에 있습니다. 대사와 차례와 자리는 tools/art/blizzard_pass_story.py 의 표에 있습니다.
 
-const SHEETS := [BearScene.SHEETS, {"count 1": ["priest/wave"], "sniff": ["hero_great/hurt"], "fold": ["priest/spread"]}]
+const SHEETS := [BearScene.SHEETS, {
+	"count 1": ["priest/wave"], "sniff": ["hero_great/hurt"], "fold": ["priest/spread"], "touch": ["priest/down"], "bud": ["hero_great/help", "hero/help"],
+	"stab": ["hero_great/run", "hero_great/overhead", "hero_great/slam"], "light": ["priest/sit", "hero_bare/run"],
+}]
 const BALL := preload("res://assets/props/snowball_moru.png")
 const AHEAD := 200.0                   # 담요는 늘 주인공보다 이만큼(바닥의 px) 앞에 있는 자리에 걸려 있습니다
 const FLIGHT := 1.85                   # 담요가 다음 자리까지 날아가는 시간. 들숨(Rules.GALE 의 in) 안에 닿습니다
@@ -12,8 +16,17 @@ const HEAT := 14.0                     # 눈보라 속에서 식은 대검이 �
 const FIRST := 0.3                     # 바람 속으로 이만큼(0~1) 들어서면 첫 날숨이 옵니다
 const COUNTS := [2, 4, 3, 5]           # 토비가 사람을 세며 드는 손(wave 의 장): 하나, 둘, 셋, 그리고 갈 데 없는 넷째
 const ROWS := {"hero": 30.0, "reed": 112.0, "priest": 232.0}      # 담요를 펴는 동안 바위의 뒤에 늘어서는 자리(바위의 가장자리에서. 바닥의 px)
+const THAW := [0.03, 900.0, 0.75]      # 따뜻한 땅: 바람이 이만큼도 닿지 않고, 언덕에서 이 안(바닥의 px)이면 이 초마다 몸의 눈이 한 겹씩 녹아 떨어집니다
+const TOUCH := [0, 1, 2, 3]            # 토비가 엎드려 땅을 짚어 보는 장(priest/down). 일어설 때는 거꾸로입니다
+const TIER := [3, 0.26, 0.12]          # 전나무의 층을 세는 빠르기: 처음 몇 층까지 천천히, 그때의 한 층과 그 뒤의 한 층에 걸리는 시간(초)
+const HIGH := 10                       # 대검을 머리 위로 치켜든 장(hero_great/overhead)
+const DOWN := [1, 5, 10]               # 내려꽂는 장(hero_great/slam): 처음, 돌에 닿는 장, 끝
+const START := Vector2(26, -4)         # 불길에 놀란 토비가 뒤로 펄쩍 뛰는 거리
+const CLICKS := [2, 6, 9]              # 부싯돌이 부딪는 장(priest/flint)
 const ROLL := {"speed": 950.0, "least": 0.55, "most": 1.5, "round": 46.0, "hop": 15.0, "lie": 0.45, "rise": 0.07}      # 눈사람: 구르는 빠르기(바닥의 px/초)와 시간의 범위, 눈덩이의 반지름, 튀는 높이, 누워 있는 시간, 일어나는 한 장의 시간
 
+## 무엇을 누르기를 기다리는지: "light" 불을 푸는 W. 시험(tests/town.gd)도 이것을 봅니다.
+var mode := ""
 ## 눈사람이 된 횟수(시험이 봅니다).
 var tumbles := 0
 var _rocks: Array[Prop] = []           # 바람막이 바위들. 길목에서 가까운 것부터
@@ -29,6 +42,12 @@ var _best := INF                       # 바람을 피한 자리 가운데 언�
 var _tumble := {}                      # 굴러 내려가는 중 {"from", "to", "long", "t", "hit": 부딪힌 뒤의 시간(음수면 아직), "puff"}
 var _ball := Node2D.new()
 var _round := Sprite2D.new()
+var _stove := Stove.new()
+var _pack: Prop                        # 토비가 앉으며 내려놓은 짐
+var _tiers: Array[Sprite2D] = []       # 세는 동안 빛나는 전나무의 층들. 아래부터
+var _wet := {}                         # 몸의 눈이 녹는 중인 사람 {이름: 다음 겹까지}
+var _lit := false
+var _click := -1                       # 부싯돌을 치는 토비의 지금 장
 
 
 func setup() -> void:
@@ -45,11 +64,22 @@ func setup() -> void:
 	_round.texture = BALL
 	_ball.add_child(_round)
 	world.people_layer().add_child(_ball)
+	world.add_child(_stove)
+	_stove.setup(self, world._data.town.stove)
+	_pack = _hidden("bigpack", Fight._point(world._data.town.stove.pack))
+	_pack.broken = true
+	world.props.append(_pack)
+	_light_up_fir(world._data.town.fir)
 
 
 func enter() -> void:
 	halt()
+	mode = ""
 	_bear.enter()
+	_stove.put(town.did("ask_flint") and not town.did("spring"))
+	_stove.boil(town.did("whale"))
+	for tier in _tiers:
+		tier.modulate.a = 0.0
 	_stop_rolling()
 	_hook = -1
 	_landed = false
@@ -76,6 +106,8 @@ func enter() -> void:
 
 func act(what: String, run: int) -> bool:
 	if what.begins_with("bear "):
+		if what == "bear pour":      # 어두워진 동안 물을 올려 두었습니다
+			_stove.boil(true)
 		return await _bear.act(what.trim_prefix("bear "), run)
 	var gale := world.gale
 	match what:
@@ -113,6 +145,28 @@ func act(what: String, run: int) -> bool:
 			gale.let_go(0.3)
 		"steady":
 			gale.let_go(1.0)
+		"touch":
+			_flow("priest", "down", TOUCH, 0.1)
+		"rise":
+			var up := TOUCH.duplicate()
+			up.reverse()
+			_flow("priest", "down", up, 0.09, town.act_out.bind("priest", ""))
+		"bud":
+			world.hero.facing = Vector2.DOWN
+			_flow("hero", "help", [0, 1, 2], 0.11)
+		"unbend":
+			_flow("hero", "help", [1, 0, 5], 0.1, town.act_out.bind("hero", ""))
+		"tiers":
+			return await _count_tiers(run)
+		"beside":      # 앉은 토비의 앞을 가리지 않게, 둘 가운데 가까운 옆자리로 비켜섭니다
+			var near: Array = world._data.town.stove.beside.duplicate()
+			near.sort_custom(func(a: Array, b: Array) -> bool: return world.hero.position.distance_to(Fight._point(a)) < world.hero.position.distance_to(Fight._point(b)))
+			town.send("hero", Fight._point(near[0]), Vector2(near[0][2], near[0][3]))
+			return await town.until(town.arrived, 1.5, run)
+		"stab":
+			return await _stab(run)
+		"light":
+			return await _light(run)
 	return true
 
 
@@ -127,6 +181,9 @@ func finished(id: String) -> void:
 func key(action: String) -> bool:
 	if _bear.key(action):
 		return true
+	if mode == "light":
+		_lit = _lit or action == "skill_1"
+		return true
 	if action == "skill_2" and world.party.calls_pack:      # 바위가 없는 비탈에서는 토비의 짐 뒤에 숨습니다
 		world.party.brace(world.gale.source - world.hero.position)
 		return true
@@ -134,22 +191,27 @@ func key(action: String) -> bool:
 
 
 ## 돌 틈에 꽂아 둔 불의 대검을 켜고 끕니다(bear_scene.gd 도 부름).
-func sword(_on: bool) -> void:
-	pass
+func sword(on: bool) -> void:
+	_stove.put(on)
 
 
 func step(dt: float) -> void:
 	_run_flows(dt)
 	_bear.step(dt)
+	_stove.step(dt)
+	_mind_flint()
+	_thaw(dt)
 	_blanket.step(dt, world.gale.power)
 	if _bear.visible:      # 언덕이 일어섭니다. 이제부터 담요는 곰의 등에 걸려 있습니다
 		_blanket.visible = false
+	if world.fighting:      # 곰과 놀다 쓰러지면, 지나온 쉼터가 아니라 싸움터의 앞에서 다시 합니다
+		world._camp = Vector2.INF
 	if world.halted() or not world.gale.breathing():
 		return
 	var hero := world.hero
 	var deep := world.gale.reach(hero.position)
 	_keep_pace(deep)
-	world.party.calls_pack = _offered and not world.over and _tumble.is_empty() and deep > 0.1 and _far(hero.position) < float(world._data.gale.climb[1]) + PACK_EARLY
+	world.party.calls_pack = _offered and not town.did("warm") and not world.over and _tumble.is_empty() and deep > 0.1 and _far(hero.position) < float(world._data.gale.climb[1]) + PACK_EARLY
 	if deep > 0.2:
 		hero.warm(dt / HEAT)
 	if not _tumble.is_empty():
@@ -293,6 +355,148 @@ func _chase() -> void:
 		return
 	_hook = next
 	_blanket.fly(_hooks[next][0], FLIGHT)
+
+
+# --- 여기만 봄 ---
+
+## 눈보라를 뚫고 온 사람의 몸에 쌓인 눈은 따뜻한 땅에서 한 겹씩 녹아 떨어집니다.
+func _thaw(dt: float) -> void:
+	if not world.gale.breathing():
+		return
+	for who: Node2D in world.coat.crowd():
+		if world.gale.reach(who.position) > THAW[0] or _far(who.position) > THAW[1]:
+			continue
+		var id := Snowcoat.key(who)
+		_wet[id] = _wet.get(id, randf() * THAW[2]) - dt
+		if _wet[id] <= 0.0:
+			_wet[id] = THAW[2]
+			world.coat.shake(who, maxf(world.coat.of(who) - 1.0 / 6.0, 0.0))
+
+
+## 층마다 그림에서 그 줄만 오려 밝게 겹쳐 둡니다. 세는 동안 하나씩 빛납니다.
+func _light_up_fir(rules: Dictionary) -> void:
+	var at := Fight._point(rules.at)
+	var tree: Prop = world.props[world.props.find_custom(func(prop: Prop) -> bool: return prop.position == at)]
+	for row: Array in rules.rows:
+		var tier := Sprite2D.new()
+		tier.texture = load(Prop.DIR % (tree.kind + ".png"))
+		tier.centered = false
+		tier.region_enabled = true
+		tier.region_rect = Rect2(0, row[0], tier.texture.get_width(), row[1] - row[0] + 1)
+		tier.offset = Vector2(0, row[0]) - tree.foot()
+		tier.material = CanvasItemMaterial.new()
+		tier.material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		tier.modulate = Color(1.0, 0.92, 0.62, 0.0)
+		tree.add_child(tier)
+		_tiers.append(tier)
+
+
+## 밑에서부터 한 층씩 반짝입니다. 처음 몇은 천천히, 그 뒤로는 빠르게.
+func _count_tiers(run: int) -> bool:
+	world.dialog.close()
+	for i in _tiers.size():
+		var tier := _tiers[i]
+		tier.modulate.a = 1.0
+		var fade := later()
+		fade.tween_property(tier, "modulate:a", 0.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		Sound.play("map_dot", -4.0, 0.0)
+		if not await town.wait(TIER[1] if i < int(TIER[0]) else TIER[2], run, true):
+			return false
+	return await town.wait(0.5, run)
+
+
+## 젖은 부싯돌이라 불티는 튀지 않고 소리만 납니다. 멀면 작게 들립니다.
+func _mind_flint() -> void:
+	var toby: Traveler = town.folk.priest
+	_put_pack(toby.visible and toby.figure.shown[0] in ["flint", "sit"])
+	var now: int = toby.figure.shown[2] if toby.visible and toby.figure.shown[0] == "flint" else -1
+	if now == _click:
+		return
+	_click = now
+	if now in CLICKS:
+		Sound.play("pebbles", -6.0 - clampf(Rules.span(toby.position - world.hero.position) / 70.0, 0.0, 16.0), 0.12)
+
+
+## 앉아 있는 동안에는 토비가 짐을 곁에 내려놓습니다. 그 자리는 지나갈 수 없습니다.
+func _put_pack(down: bool) -> void:
+	if down == not _pack.broken:
+		return
+	_pack.set_broken(not down)
+	world._patched = false
+	world.refit()
+
+
+## 모루가 돌 틈에 대검을 꽂습니다. 손잡이를 쥔 채로 멈춰 있습니다.
+func _stab(run: int) -> bool:
+	var hero := world.hero
+	if hero.held != "great":
+		fade_out(hero)
+		hero.wield("great")
+		fade_in(hero)
+	town.send("hero", Fight._point(world._data.town.stove.stab), Vector2.RIGHT)
+	if not await town.until(town.arrived, 4.0, run):
+		return false
+	hero.facing = Vector2.RIGHT
+	hold_frame("hero", "overhead", HIGH)
+	Sound.play("swing_heavy", -7.0)
+	if not await town.wait(0.4, run, true):
+		return false
+	Sound.play("great_slam", -5.0, 0.0)
+	for frame in range(DOWN[0], DOWN[2]):
+		hold_frame("hero", "slam", frame)
+		if frame == DOWN[1]:
+			Sound.play("blade_stick", -1.0, 0.0)
+			world.shake(4.0)
+			world.sparks(_stove.position + Vector2(-6, -12), Vector2(-0.3, -1), 12, 0.8)
+		if not await town.wait(0.05, run, true):
+			return false
+	return await town.wait(0.5, run, true)
+
+
+## 플레이어가 W 를 누르면 꽂은 대검에서 불이 솟습니다. 불길이 솟은 사이에 손을 놓아, 그림이 맨손의 모루와 꽂힌 대검으로 갈립니다.
+func _light(run: int) -> bool:
+	var hero := world.hero
+	hero.warm(1.0)
+	_lit = false
+	mode = "light"
+	world.coach.ask("release")
+	while not _lit:
+		if not await town._frame(run):
+			world.coach.ask("")
+			return false
+	mode = ""
+	world.coach.ask("")
+	world.coach.did("release")
+	hero.pose_fire(1)
+	Sound.play("fire_rush", -3.0)
+	if not await town.wait(0.16, run, true):
+		return false
+	_stove.blaze_up()
+	world.shake(8.0)
+	_startle()
+	if not await town.wait(0.9, run, true):
+		return false
+	fade_out(hero)
+	hero.sheathe()
+	hero.cool()
+	town.act_out("hero", "")
+	_stove.stick()
+	fade_in(hero)
+	return await town.wait(0.7, run, true)
+
+
+## 토비가 부싯돌을 쥐고 앉은 채로 펄쩍 뛰었다가 떱니다.
+func _startle() -> void:
+	var toby: Traveler = town.folk.priest
+	var from := toby.position
+	var to := from + START
+	hold_frame("priest", "flint", 0)
+	var jump := later()
+	jump.tween_method(func(x: float) -> void:
+		toby.position = from.lerp(to, x)
+		toby._air = 130.0 * x * (1.0 - x), 0.0, 1.0, 0.32)
+	jump.tween_callback(func() -> void: toby._squash = 1.0)
+	jump.tween_method(func(x: float) -> void: toby.position.x = to.x + roundf(2.0 * sin(x * 70.0) * (1.0 - x)), 0.0, 1.0, 1.1)
 
 
 # --- 눈사람 ---
