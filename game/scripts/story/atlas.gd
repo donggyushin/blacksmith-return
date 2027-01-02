@@ -13,7 +13,7 @@ const PLACES := {
 	"forest": {"at": Vector2(0.575, 0.385)},
 	"field": {"at": Vector2(0.588, 0.305)},
 	"snow": {"at": Vector2(0.600, 0.258)},
-	"brow": {"at": Vector2(0.607, 0.216)},
+	"brow": {"at": Vector2(0.634, 0.254)},
 	"lake": {"at": Vector2(0.60, 0.17)},
 	"capital": {"at": Vector2(0.70, 0.432), "wide": 1.5},
 }

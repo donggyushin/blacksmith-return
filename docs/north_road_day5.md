@@ -4,19 +4,21 @@
 
 그림 폴더의 `round-2026-12-29-north/` 에 계획 `PLAN_day5.md`, 대본 `SCRIPT_day5.md`(말은 글자를 바꾸지 않음), 땅의 재료 `pass/` 가 있습니다.
 
-만든 데까지(2027-01-02): 하얀 벽 앞에서 토비가 머릿수를 셈 → 숨 쉬는 눈보라의 첫 숨들 → 재채기와 날아가는 여분 담요 → 바위 없는 비탈과 토비의 짐 → 여기만 봄인 언덕 → 리드와 전나무의 층을 세고, 돌 틈에 꽂은 대검에 W 로 불 붙이기(차례 없음) → 고래 이야기부터 곰이 돌아눕는 데까지(`whale`~`turn`. 곰의 문서) → 만드는 중이라는 한 줄. 저녁(`supper`)부터는 아직 없습니다. 기획자가 아직 해 보지 않았습니다.
+만든 데까지(2027-01-02): 넷째 날의 북쪽 끝에서 이어집니다. 하얀 벽 앞에서 토비가 머릿수를 셈 → 숨 쉬는 눈보라의 첫 숨들 → 재채기와 날아가는 여분 담요 → 바위 없는 비탈과 토비의 짐 → 여기만 봄인 언덕 → 리드와 전나무의 층을 세고, 돌 틈에 꽂은 대검에 W 로 불 붙이기(차례 없음) → 고래 이야기부터 곰이 돌아눕는 데까지(`whale`~`turn`. 곰의 문서) → 만드는 중이라는 한 줄. 저녁(`supper`)부터는 아직 없습니다. 기획자가 아직 해 보지 않았습니다.
 
 ## 1. 해 보기와 시험
 
 - 해 보기: `godot --path game -- --map=blizzard_pass --both`. 도중부터: `--from=breath`(첫 날숨), `--from=sneeze`(재채기), `--from=open`(바위 없는 비탈), `--from=warm`(언덕에 닿음), `--from=ask_firs`(나무), `--from=ask_flint`(화덕)를 더합니다. 곰이 나오는 장면은 `--from=whale` 부터입니다.
+- 넷째 날의 아침부터 이어서: `godot --path game -- --map=first_snow --both --from=leave`(떠나는 아침에서 북쪽으로 나가면 눈보라의 고개).
 - 어귀부터 만든 데까지 한 판으로(곰과의 싸움은 시험이 저절로 이김): `./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=blizzard_pass --both --town --read=0.5 --every=1.0 --covers --shots=<폴더>`(게임 안의 시간으로 328초). 장면 하나만은 `--from=warm --until=warm --stop`, 칼을 든 채로는 `--arm=sword` 를 더합니다.
 - 눈보라를 말까지 이어서 건너기(언덕 밑의 `warm` 까지): `./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=blizzard_pass --both --gale --part=story --shots=<폴더> --every=0.35`. 나온 말과 그때의 바람을 한 줄씩 적습니다. `--covers` 를 더하면 초상화가 사람을 가리는 말도 찾습니다.
 - 건너기만 재기: `-- --map=blizzard_pass --both --gale --part=cross`. 사람의 버릇을 골라 더합니다: `--late=0.5`(그만큼 늦게 알아차림), `--skip`(시간이 남으면 바위를 지나쳐 달림), `--rush`(숨을 보지 않고 달리기만), `--alone`(토비를 부르지 않음), `--melt`(눈이 반쯤 쌓이면 W). `--tries=5` 는 여러 번입니다. 모두 `--part=story` 에도 쓸 수 있습니다.
 - 바람의 모습만 보기: `-- --map=blizzard_pass --both --gale --part=look --at="6078,4339;5400,4300" --shots=<폴더>`. 그 자리에 서서 한 숨을 찍습니다.
 - 도중에 껐다 켜기: `-- --save --part=gale`.
+- 넷째 날에서 넘어오는 것: `-- --journey --part=first_snow --to=blizzard_pass`. 짐, 무기, 체력, 저장, 로딩 그림, 동료 둘의 자리, 곡, 보는 쪽을 봅니다. 다섯째 날만 시작 화면의 "이어하기"로 지나는 것은 `-- --journey --part=blizzard_pass` 이고, 맨 끝의 까만 화면에서 "처음부터"도 골라 봅니다. `--again` 을 더하면 이야기 하나마다 껐다 켭니다.
 - 땅을 고쳤을 때: `tools/art/hems.py check`, `-- --map=blizzard_pass --both --kiln --part=gates,ends,edge,nook`, `./game/tests/rim.sh blizzard_pass`.
 - 소리의 크기를 볼 때: `--` 앞에 `--write-movie <파일>.avi` 를 더해 찍고 소리만 떼어 봅니다.
-- `run.sh` 에는 이야기를 읽는 사람과 달리기만 하는 사람, 어귀부터 만든 데까지 한 판, 갇히는 구석, 껐다 켜기의 다섯 줄이 들어 있습니다.
+- `run.sh` 에는 이야기를 읽는 사람과 달리기만 하는 사람, 어귀부터 만든 데까지 한 판, 갇히는 구석, 껐다 켜기, 넷째 날에서 넘어오기, 이어하기로 지나는 한 판의 일곱 줄이 들어 있습니다.
 
 ## 2. 땅
 

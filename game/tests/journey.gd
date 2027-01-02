@@ -1,15 +1,15 @@
 extends "res://tests/ferry.gd"
-## 막힌 굴 입구에서 나루터와 첫 마을을 지나 북쪽 길의 넷째 날까지를 사람처럼 한 판으로 이어 해 봅니다.
+## 막힌 굴 입구에서 나루터와 첫 마을을 지나 북쪽 길의 다섯째 날까지를 사람처럼 한 판으로 이어 해 봅니다.
 ##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --journey [--shots=폴더]
 ## 시작 화면의 "이어하기" → cave_back(더미를 태움) → mountain_back(지도를 펴고 길을 고름) → frontier(싸우며 걸음) → ferry(한 번 밀리고, 두 번 건넌 뒤 막힘)
 ## → frontier_back(슬라임을 잡음) → ferry(끝까지 건너고, 오크들을 보내고, 하룻밤 자고, 아침에 동쪽 끝까지) → 첫 마을의 일곱 맵(할 이야기를 모두 하고, 숯가마에서 싸움)
-## → flower_pass, red_forest(넷이 함께 싸우며 걷고, 하룻밤씩 야영함) → frost_field(다리의 얼음을 녹이고, 해가 뜰 때까지 예배당의 불을 지킴) → first_snow(눈싸움 세 판을 하고, 드러난 이정표를 지나 북쪽 끝까지. 눈싸움의 판은 바로 끝난 것으로 넘김). 방향키와 Q, W, E, A, M, H, I, 1, Space 만 누릅니다.
+## → flower_pass, red_forest(넷이 함께 싸우며 걷고, 하룻밤씩 야영함) → frost_field(다리의 얼음을 녹이고, 해가 뜰 때까지 예배당의 불을 지킴) → first_snow(눈싸움 세 판을 하고, 드러난 이정표를 지나 북쪽 끝까지. 눈싸움의 판은 바로 끝난 것으로 넘김) → blizzard_pass(숨 쉬는 눈보라를 건너 언덕에서 쉬고, 지금 만든 데의 끝까지. 곰과의 싸움은 열린 것만 보고 재운 것으로 넘김). 방향키와 Q, W, E, A, M, H, I, 1, Space 만 누릅니다.
 ## 맵마다 따로 하는 시험은 보지 못하는, 맵을 넘어갈 때의 일을 봅니다(_arrive): 짐·무기·체력·본 안내가 그대로인지, 바로 저장됐는지, 로딩 화면에 그 맵의 그림이 나오는지,
 ## 카메라가 주인공에게 있고 튀지 않는지, 그 맵의 곡이 흐르는지, 동행이 곁의 걸을 수 있는 자리에 서 있는지.
 ## 맵마다 한 번씩 도중에 껐다 켜, 시작 화면의 "이어하기"로 이어 갑니다. 끝까지 가면 JOURNEY OK, 어긋나면 JOURNEY FAIL.
 ##   --part=frontier   그 맵부터 시작합니다. ferry_again 은 슬라임을 잡아 온 나루터입니다.
-##   --to=village      그 맵에 들어서는 것까지만 봅니다. 자동 시험은 --to=village, --part=village --to=flower_pass, --part=flower_pass --to=red_forest, --part=red_forest --to=frost_field, --part=frost_field --to=first_snow, --part=frost_field/leave 의 여섯으로 나눠 함께 돌립니다.
-##   --part=frost_field/leave   그 맵을, 그 장면의 바로 앞까지 다 한 기록으로 이어 합니다. 밤의 싸움 다섯을 다시 하지 않고 넷째 날로 넘어가는 것만 볼 때 씁니다(지금은 이 장면에만 맞춰 두었습니다).
+##   --to=village      그 맵에 들어서는 것까지만 봅니다. 자동 시험은 --to=village, --part=village --to=flower_pass, --part=flower_pass --to=red_forest, --part=red_forest --to=frost_field, --part=frost_field --to=first_snow, --part=frost_field/leave --to=blizzard_pass, --part=blizzard_pass 의 일곱으로 나눠 함께 돌립니다.
+##   --part=frost_field/leave   그 맵을, 그 장면의 바로 앞까지 다 한 기록으로 이어 합니다. 밤의 싸움 다섯을 다시 하지 않고 넷째 날로 넘어가는 것만 볼 때 씁니다. 넷째 날에서 다섯째 날로 넘어가는 것만은 --part=first_snow/leave --to=blizzard_pass 입니다(이 두 장면에만 맞춰 두었습니다).
 ##   --every=0.15      맵이 바뀌는 앞뒤를 그 간격(초)으로 촘촘히 찍습니다.
 ##   --again           마을에서 이야기 하나를 마칠 때마다 껐다 켭니다(적지 않으면 맵마다 한 번). 장면이 바꾼 모습을 이어 할 때의 표(town 의 states)에 빠뜨리면 여기서 걸립니다.
 
@@ -17,7 +17,7 @@ const Saves := preload("res://tests/save.gd")
 const Nights := preload("res://tests/camp.gd")
 const Walkers := preload("res://tests/frost.gd")      # 마을의 손(tests/town.gd)에, 다리의 얼음을 녹이는 것을 더한 것입니다
 const Kilns := preload("res://tests/kiln.gd")
-const TOWNS := ["village", "inn", "village_day", "kiln", "village_night", "inn_morning", "village_morning", "flower_pass", "red_forest", "frost_field", "first_snow"]      # 이야기를 town 의 표로 적은 맵
+const TOWNS := ["village", "inn", "village_day", "kiln", "village_night", "inn_morning", "village_morning", "flower_pass", "red_forest", "frost_field", "first_snow", "blizzard_pass"]      # 이야기를 town 의 표로 적은 맵
 ## 싸우며 걷는 북쪽 길의 맵에서 차례로 나오는 장면(싸움 앞의 것과 이긴 뒤의 것)과, 곧장 달려도 끝까지 들려야 하는 걸으며 나누는 말(remarks 의 번호). 비켜선 자리의 말은 놓칠 수 있어 뺍니다.
 const NORTH := {
 	"flower_pass": {"beats": ["flower", "honey", "draw", "won"], "heard": [0, 2, 3, 4]},
@@ -372,7 +372,7 @@ func _story(sec := 90.0) -> bool:
 	return true
 
 
-## 이야기를 town 의 표로 적은 맵 하나. 할 이야기를 모두 하고 나갑니다. 첫 이야기가 끝난 뒤에(이야기가 하나뿐이면 나가기 전에) 한 번 껐다 켭니다. 첫눈 언덕의 북쪽 끝이 지금 만든 길의 끝입니다.
+## 이야기를 town 의 표로 적은 맵 하나. 할 이야기를 모두 하고 나갑니다. 첫 이야기가 끝난 뒤에(이야기가 하나뿐이면 나가기 전에) 한 번 껐다 켭니다. 눈보라의 고개에서 만든 데까지가 지금 만든 길의 끝입니다.
 func _live_in(map: String) -> void:
 	if map == "kiln":
 		_over = not await _on_kiln()
@@ -490,10 +490,10 @@ func _arrive(to: String) -> bool:
 	_film = false
 	_shoot("in")
 	var mates: Array[Node2D] = []
-	if world.party.on():      # 북쪽 길에서는 함께 싸우는 셋입니다
+	if world.party.on():      # 북쪽 길에서는 함께 싸우는 동료들입니다. 넷째 날에 에일라와 헤어진 뒤로는 둘입니다
 		mates.assign(world.party.mates)
-		_check("%s: 셋이 함께 걷는다 %d명" % [to, mates.size()], mates.size() == 3)
-		_check("%s: 셋 모두 다친 데 없이 서 있다" % to, world.party.mates.all(func(mate: Fellow) -> bool: return mate.hp >= mate.rules.hp and mate.visible))
+		_check("%s: 그 맵의 동료가 모두 함께 걷는다 %d명" % [to, mates.size()], mates.size() == (2 if to == "blizzard_pass" else 3))
+		_check("%s: 동료 모두 다친 데 없이 서 있다" % to, world.party.mates.all(func(mate: Fellow) -> bool: return mate.hp >= mate.rules.hp and mate.visible))
 	elif world.town.on():      # 마을에서는 지금 따라다니는 사람들입니다
 		mates.assign(world.town.folk.values().filter(func(one: Traveler) -> bool: return one.visible and one.following))
 	elif world.guest and not alone:      # 건너편에 있으면 곁에 없습니다
@@ -749,6 +749,8 @@ func _goods(from: int) -> Dictionary:
 	if from > STEPS.find("village_morning"):      # 대장장이에게 숟가락을 사고 숫돌을 받았습니다
 		bag.add("spoon")
 		bag.add("whetstone")
+	if from > STEPS.find("first_snow"):      # 헤어진 에일라가 맡긴 것입니다
+		bag.add("last_snowball")
 	var tale := {}
 	if STEPS[from] in ["frontier_back", "ferry_again"]:
 		var rules: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(Fight.MAP % "ferry")) as Dictionary).ferry
@@ -765,10 +767,15 @@ func _goods(from: int) -> Dictionary:
 ## 그 맵의 이야기를 id 의 바로 앞까지 다 한 사람의 기록. 그 장면이 기다리는 싸움은 모두 이겼고, 길을 막은 것은 치웠습니다.
 func _just_before(id: String, map: String, goods: Dictionary) -> Dictionary:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Fight.MAP % map))
-	var ids: Array = data.town.scenes.map(func(row: Dictionary) -> String: return row.id)
+	var rows: Array = data.town.scenes.slice(0, data.town.scenes.find_custom(func(row: Dictionary) -> bool: return row.id == id) + 1)
+	var over: Array = rows.slice(0, -1).map(func(row: Dictionary) -> String: return row.id)
+	for row: Dictionary in rows:      # 장면은 아니지만 그 앞에 끝나 있어야 하는 것(말 걸기, 눈싸움의 판)
+		var need: Array = row.after if row.get("after") is Array else [row.after] if row.has("after") else []
+		over.append_array(need.filter(func(one: String) -> bool: return not over.has(one) and not one.contains("/")))
 	var now := goods.duplicate(true)
-	now.tale[data.town.chapter] = {"done": {map: ids.slice(0, ids.find(id))}}
-	return {"goods": now, "fight": Town.beaten(data.town, id, data.fights) - 1, "won": true, "met": true, "begun": true, "burnt": true}
+	now.tale[data.town.chapter] = {"done": {map: over}}
+	var won := Town.beaten(data.town, id, data.fights)      # 싸움이 없는 맵(첫눈 언덕)에서는 0 입니다
+	return {"goods": now, "fight": maxi(won - 1, 0), "won": won > 0, "met": won > 0, "begun": true, "burnt": data.has("barricade")}
 
 
 func _here() -> bool:

@@ -22,7 +22,7 @@
 - 활을 어떻게 쏠지 정하기: `--aim=short,high,low,hit`(덜 당김, 위로 빗나감, 아래로 빗나감, 맞힘). 적지 않으면 한 번에 맞힙니다.
 - 껐다 켜기와 "이 맵 처음부터": `-- --save --part=vigil`.
 - 셋째 날을 한 판으로: `-- --journey --part=frost_field --to=first_snow`(창 없이 1분 반). 싸움 다섯을 실제로 싸우고, 언덕마루와 다리의 얼음 뒤에서 껐다 켜고, 첫눈 언덕에 들어서는 데까지 갑니다. 싸우는 손이 서툴러서, 이 맵에서만 체력이 줄지 않고 불이 사그라들지 않게 합니다.
-- 둘째 날에서 넘어오는 것까지는 `-- --journey --part=red_forest --to=frost_field`, 넷째 날로 넘어가는 것만은 `-- --journey --part=frost_field/leave`(창 없이 13초. 떠나는 장면부터 시작함)입니다.
+- 둘째 날에서 넘어오는 것까지는 `-- --journey --part=red_forest --to=frost_field`, 넷째 날로 넘어가는 것만은 `-- --journey --part=frost_field/leave --to=first_snow`(떠나는 장면부터 시작함)입니다.
 - `run.sh` 에는 `whole`, `night`, `turns`, `host`, `--save --part=vigil`, 위의 `--journey` 셋과 싸움의 시험이 들어 있습니다.
 
 ## 2. 땅
