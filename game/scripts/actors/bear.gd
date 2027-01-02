@@ -216,6 +216,7 @@ func fall(way: Vector2, push: float) -> void:
 	hits = {}
 	_drop_lumps()
 	world.gale.hush()
+	Sound.stop_loop(0.3, "fuss")
 	Sound.play("bear_yawn", -2.0, 0.0)
 	world.romp.lulled()
 
@@ -223,6 +224,7 @@ func fall(way: Vector2, push: float) -> void:
 func _exit_tree() -> void:
 	_drop_lumps()
 	Sound.stop_loop(0.0, "bear")
+	Sound.stop_loop(0.0, "fuss")
 
 
 # --- 예고 ---
@@ -690,7 +692,7 @@ func _wind_up(dt: float) -> void:
 		"roll":
 			_ran = 0.0
 			_dirt = 0.0
-			Sound.loop("log_roll", 1.0, "bear", 0.0, true)
+			Sound.loop("bear_roll", 0.0, "bear", 0.0, true)
 
 
 ## 달려들 길을 잽니다. 줄이 굳기 전에는 겨눈 사람을 지나 그 너머까지이고, 바위나 마른 나무가 있으면 거기까지입니다.
@@ -913,6 +915,7 @@ func _flop() -> void:
 		var out := Rules.screen(Vector2.from_angle(TAU * i / 16.0))
 		world.splash(position + out * float(now.reach) * 0.8, out, 4, 0.8, SnowArt.BURST)
 	Sound.play("bear_smack", 1.0, 0.05)
+	Sound.loop("bear_fuss", 1.0, "fuss", 0.0, true, true)
 	open_up(float(now.time) + float(now.lump.fly), false, Vector2.ZERO)
 
 
@@ -1075,6 +1078,7 @@ func _nap() -> void:
 	enter("nod")
 	open_up(_now().time, false, Vector2.ZERO)
 	world.romp.nodded()
+	Sound.stop_loop(0.3, "fuss")
 	Sound.stop_loop(0.15, "bear")
 	Sound.loop("snore", -6.0, "bear", 0.85, true)
 
@@ -1086,7 +1090,7 @@ func _startle() -> void:
 	prey = world.hero
 	world.romp.woke()
 	_begin("slam")
-	Sound.play("bear_sniff", 2.0, 0.0)
+	Sound.play("bear_wake", 0.0, 0.03)
 
 
 ## 그림에서 입이 있는 자리(화면). 뒷모습에서는 머리 너머입니다.
