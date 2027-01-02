@@ -12,7 +12,7 @@ const CELL := 256
 const FOOT := Vector2(128, 200)
 ## 칸이 256 이 아닌 시트. 256 칸을 사방으로 똑같이 넓히거나 자른 것이라 발의 자리는 그만큼 옮겨집니다(tools/art/hero_great_sheets.py, chief_flail_sheets.py, monster_sheets.py, armour_sheets.py, snow_sheets.py).
 ## 한 동작만 멀리 뻗으면 "<이름>/<동작>" 으로 그 시트만 넓힙니다.
-const CELLS := {"hero_great": 448, "chief_flail": 192, "slime": 160, "slime_small": 160, "goblin_knife": 192, "goblin_sling": 208, "orc_boss": 352, "orc_boss_bare": 352, "orc_axe": 352, "orc_club": 320, "hornet": 192, "spider": 192, "armour_shield": 272, "armour_spear/thrust": 336, "armour_chief/chop": 272, "hero_bare/heave": 288, "reed/heave": 288, "elf/heave": 288, "priest/heave": 288, "hero_bare/hoist": 400, "elf/hoist": 400, "hero_bare/flop": 320, "reed/flop": 320, "elf/flop": 320, "priest/flop": 320, "bear/hill": 320, "bear/lie": 320, "bear/side": 320, "bear/cloth": 320}
+const CELLS := {"hero_great": 448, "chief_flail": 192, "slime": 160, "slime_small": 160, "goblin_knife": 192, "goblin_sling": 208, "orc_boss": 352, "orc_boss_bare": 352, "orc_axe": 352, "orc_club": 320, "hornet": 192, "spider": 192, "armour_shield": 272, "armour_spear/thrust": 336, "armour_chief/chop": 272, "hero_bare/heave": 288, "reed/heave": 288, "elf/heave": 288, "priest/heave": 288, "hero_bare/hoist": 400, "elf/hoist": 400, "hero_bare/flop": 320, "reed/flop": 320, "elf/flop": 320, "priest/flop": 320, "bear/hill": 320, "bear/lie": 320, "bear/side": 320, "bear/cloth": 320, "bear/drape_low": 320}
 ## 줄의 방향. 여덟 줄이면 뒤집지 않습니다(주인공은 장갑이 오른손에만 있음). 그보다 적으면 왼쪽을 뒤집어 씁니다.
 const ROWS_ALL := ["S", "SE", "E", "NE", "N", "NW", "W", "SW"]
 const ROWS_8 := ["S", "SE", "E", "NE", "N"]

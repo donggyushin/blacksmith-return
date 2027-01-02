@@ -13,8 +13,8 @@ extends Node2D
 const ZOOM := 2.0                      # 절반 크기로 그린 그림(bear_sheets.py)
 const FOOT := Vector2(128, 214)
 const BLANKET := "res://assets/props/blanket_%s.png"
-## 등에 걸린 담요: 모습마다 [장의 수, 그림에서 등에 걸리는 점, 한 장의 초]. 눈보라에 펄럭이고, 바람이 멎으면 늘어지고, 미끄러져 떨어지는 동안에는 날립니다
-const CLOTHS := {"hung": [6, Vector2(12, 16), 0.09], "limp": [2, Vector2(45, 10), 0.9], "fly": [8, Vector2(95, 75), 0.07]}
+## 바람에 날리는 담요: 모습마다 [장의 수, 그림에서 등에 걸리는 점, 한 장의 초]. 언덕 꼭대기에서 눈보라에 펄럭이는 것과, 미끄러져 떨어지는 것입니다. 바람이 멎으면 등에 걸쳐진 그림(actors/bear_drape.gd)으로 바뀝니다
+const CLOTHS := {"hung": [6, Vector2(12, 16), 0.09], "fly": [8, Vector2(95, 75), 0.07]}
 const BREATH := {"hill": [0.012, 3.4], "stand": [0.016, 2.6], "sit": [0.018, 2.8], "nod": [0.014, 3.0], "lie": [0.016, 3.6], "side": [0.020, 4.4], "empty": [0.014, 2.6], "found": [0.020, 1.3]}      # 숨 쉴 때 부푸는 [정도, 한 번의 초]
 const SPRING := [190.0, 13.0]          # 눌렸다가 퍼지는 몸의 [되돌아오는 힘, 잦아드는 빠르기]
 const SHADE := {"hill": Vector2.ZERO, "lie": Vector2(286, 44), "side": Vector2(282, 40)}      # 발밑 그늘의 반지름. 적지 않은 선 모습은 STOOD 입니다. 언덕의 그늘은 땅에 구워 두었습니다
@@ -48,18 +48,21 @@ var stage: Stage
 var world: Fight
 var town: Town
 var _places := {}
-var _backs := {}                       # 동작 → 줄 → 장 → 담요가 걸리는 등의 점(back.json)
 var _body := Figure.new()
 var _cloth := Figure.new()             # 코에 덮은 담요. 누운 그림과 그대로 겹칩니다
-var _blanket := Sprite2D.new()
+var _drape := BearDrape.new()          # 등에 걸쳐진 담요
+var _blanket := Sprite2D.new()         # 바람에 날리는 담요
 var _hill: Prop
 var _firs: Array[Prop] = []
+var _drifts: Array[Prop] = []          # 고갯길을 막은 눈 둔덕
 var _bed: Prop                         # 일어서며 쏟은 눈
 var _print: Prop                       # 열두 해를 엎드려 있던 자리의 새싹
 var _jar := {}                         # 땅에 놓인 꿀단지의 모습들(가득, 빈, 쓰러진)
 var _fallen: Prop                      # 토비의 발치에 떨어진 담요
 var _air := Node2D.new()               # 쏟아지는 눈덩이와 꿀물의 김
 var _clumps: Array[Dictionary] = []
+var _arts: Array = Avalanche.CLUMPS.map(func(row: Array) -> Texture2D: return load(Avalanche.PROP % row[0]))      # 그리는 동안 붙잡아 둡니다. 놓치면 흰 네모로 나옵니다
+var _cloths := {}                      # 담요의 그림들
 var _steam: Array[String] = []         # 꿀물을 들고 있는 사람들
 
 var _pose := "hill"
@@ -73,7 +76,7 @@ var _lean := 0.0
 var _up := 0.0                         # 땅에서 뜬 높이
 var _rumble := 0.0                     # 부르르 떠는 정도
 var _calm := false                     # 숨을 죽이고 있는지
-var _hang := ""                        # 등의 담요의 모습(CLOTHS). "" 이면 걸려 있지 않습니다
+var _hang := ""                        # 등의 담요: "hung" 펄럭임, "limp" 걸쳐짐, "fly" 떨어지는 중, "" 없음
 var _slide: Array = []                 # 미끄러져 떨어지는 담요 [어디서, 어디로, 지난 시간]
 var _sway := 0.0                       # 전나무가 흔들리는 정도
 var _run := -1.0                       # 토비를 쫓아 맴돈 시간. 음수면 쫓지 않습니다
@@ -87,13 +90,16 @@ func setup(of: Stage) -> void:
 	world = of.world
 	town = of.town
 	_places = world._data.town.bear
-	_backs = JSON.parse_string(FileAccess.get_file_as_string("res://assets/characters/bear/back.json"))
 	for one: Figure in [_body, _cloth]:
 		one.setup("bear", true)
 		one.zoom = ZOOM
 		one.foot = FOOT
 		add_child(one)
+	_drape.wear(_body)
+	add_child(_drape)
 	_blanket.centered = false
+	for kind: String in CLOTHS:
+		_cloths[kind] = load(BLANKET % kind)
 	add_child(_blanket)
 	world.people_layer().add_child(self)
 	_air.draw.connect(_paint_air)
@@ -104,6 +110,8 @@ func setup(of: Stage) -> void:
 			_hill = prop
 		elif prop.kind.begins_with("fir_"):
 			_firs.append(prop)
+		elif prop.kind == "pass_drift":
+			_drifts.append(prop)
 	_bed = of._hidden("bear_bed", _at("home"))
 	_print = of._hidden("bear_print", _at("home"))
 	_fallen = of._hidden("blanket_down", _at("fallen"))
@@ -132,7 +140,14 @@ func enter() -> void:
 	var up := town.did("whale")
 	_hill.set_broken(up)
 	_hill.swell(0.0)
+	for drift in _drifts:
+		drift.modulate.a = 1.0
+		drift.scale = Vector2.ONE
+		drift.set_broken(town.did("turn"))
 	world.refit()
+	if up:
+		world.gale.breathe(false)
+		world.breeze.let_snow(0.0, 0.0)
 	visible = up and (not town.did("spring") or town.did("sermon"))      # 싸우는 동안에는 싸움의 곰이 나옵니다
 	_hang = "" if not town.did("sneeze") or town.did("promise") else "limp" if up else "hung"
 	_bed.visible = up and not town.did("turn")
@@ -140,7 +155,7 @@ func enter() -> void:
 	_print.visible = town.did("turn")
 	_fallen.visible = false
 	_cloth.visible = town.did("promise")
-	_set_jar("jar_down_2" if town.did("sermon") else "")
+	_set_jar("jar_down_2" if town.did("sermon") and not town.did("turn") else "")
 	if not up:
 		_pose_as("hill")
 	elif not town.did("sermon"):
@@ -150,6 +165,14 @@ func enter() -> void:
 	else:
 		position = _at("side")
 		_pose_as("side")
+	var last := ""
+	for scene: String in _places.stand:
+		last = scene if town.did(scene) else last
+	if last != "" and not town.did("turn") and (last != "whale" or not town.did("spring")):      # 두 장면의 사이에서 껐다가 이어 합니다. 그 장면이 끝난 자리에서 다음 장면이 시작됩니다
+		for id: String in _places.stand[last]:
+			var spot: Array = _places.stand[last][id]
+			town.who(id).position = Fight._point(spot)
+			town.who(id).facing = Vector2(spot[2], spot[3]) if spot.size() > 2 else Vector2.UP
 	_show()
 
 
@@ -165,7 +188,7 @@ func act(what: String, run: int) -> bool:
 			_pose_as("hill")
 			_hug(0, Vector2.LEFT)
 			_steam = ["priest"]
-			Sound.play("potion", -5.0)
+			Sound.play("honey_pour", 0.0, 0.0)
 			return await town.wait(0.9, run, true)
 		"cups":      # 어두운 동안
 			for id: String in LEAN:
@@ -176,6 +199,7 @@ func act(what: String, run: int) -> bool:
 			return await _tilt(run)
 		"hush":
 			_calm = true
+			_hang = "limp"
 			world.gale.breathe(false)
 			world.breeze.let_snow(0.0, LULL)
 			world.daylight.turn("clear", LULL)
@@ -195,8 +219,9 @@ func act(what: String, run: int) -> bool:
 		"rise":
 			return await _rise(run)
 		"stretch":
+			_hug(1, Vector2.LEFT)
 			_pose_as("stretch", 0, -1.2)
-			Sound.play("brute_groan", -6.0, 0.0)
+			Sound.play("bear_yawn", 0.0, 0.0)
 			if not await town.wait(1.9, run, true):
 				return false
 			_pose_as("stand", 0, 1.2)
@@ -241,7 +266,7 @@ func act(what: String, run: int) -> bool:
 					return false
 			_pose_as("sit", 1, 2.2)
 			_shed(8)
-			Sound.play("sniff" if Sound.has("sniff") else "sniffle", -4.0)
+			Sound.play("bear_sniff", -2.0)
 			return await town.wait(0.9, run, true)
 		"cough":
 			Sound.play("page_turn", -6.0)
@@ -276,7 +301,7 @@ func act(what: String, run: int) -> bool:
 		"over":
 			return await _over(run)
 		"open":
-			Sound.soften(0.0)
+			return await _open(run)
 		"up":
 			for id: String in ["hero", "reed", "priest"]:
 				stage._flow(id, "flop", [4, 2, 1, 0], 0.13, town.act_out.bind(id, ""))
@@ -314,10 +339,14 @@ func step(dt: float) -> void:
 		for fir in _firs:
 			fir.tilt(0.05 * _sway * sin(_age * 9.0 + fir.position.x))
 	_fall(dt)
+	if not _hill.broken and town.did("whale"):      # 싸움을 다시 시작하면 부서진 물건이 모두 되돌아옵니다(Fight._mend). 일어난 언덕은 그대로 없어야 합니다
+		_hill.set_broken(true)
+		world.refit()
 	if _hill.broken:
 		_show()
 	else:      # 아직 언덕입니다. 눈보라와 같은 박자로 부풉니다
 		_hill.swell(0.016 * (world.gale.lungs() * 2.0 - 1.0))
+		_drape.visible = false
 		_show_blanket(_hill.position + Vector2(8, -166.0 * (1.0 + 0.016 * world.gale.lungs())) - position)
 	_air.queue_redraw()
 
@@ -355,21 +384,26 @@ func _show() -> void:
 	_body.show_frame(_pose, _frame, _facing)
 	if _cloth.visible:
 		_cloth.show_frame("cloth", 1 if _pose == "side" else 0, Vector2.DOWN)
+	_drape.visible = _hang == "limp"
+	if _drape.visible:
+		_drape.lay(_body, _pose == "run", _age)
 	if _slide.is_empty():
-		var rows: Array = _backs[_pose]
-		var point := Fight._point(rows[mini(_body.shown[1], rows.size() - 1)][_body.shown[2]])
-		var side := Figure.cell("bear", _pose)
-		_show_blanket(_body.transform * ((point - FOOT - Vector2.ONE * (side - Figure.CELL) * 0.5) * ZOOM))
+		_show_blanket(_top())
 	queue_redraw()
 
 
-## 등의 담요를 at(이 노드에서 잰 자리)에 겁니다.
+## 담요가 걸리는 등의 자리(이 노드에서 잰 것).
+func _top() -> Vector2:
+	return _body.transform * BearDrape.spot(_body, _body.shown[0], _body.shown[1], _body.shown[2])
+
+
+## 바람에 날리는 담요를 at(이 노드에서 잰 자리)에 겁니다.
 func _show_blanket(at: Vector2) -> void:
-	_blanket.visible = _hang != ""
-	if _hang == "":
+	_blanket.visible = CLOTHS.has(_hang)
+	if not _blanket.visible:
 		return
 	var row: Array = CLOTHS[_hang]
-	_blanket.texture = load(BLANKET % _hang)
+	_blanket.texture = _cloths[_hang]
 	_blanket.hframes = row[0]
 	_blanket.frame = int(_age / row[2]) % int(row[0])
 	_blanket.position = at - row[1]
@@ -387,9 +421,14 @@ func _draw() -> void:
 func _shed(many: int, wide := 170.0, high := 290.0) -> void:
 	for k in many:
 		var x := randf_range(-1.0, 1.0)
-		var kind := [1, 2, 3, 4, 5].pick_random() as int
-		_clumps.append({"at": position + Vector2(x * wide, -high * sqrt(1.0 - 0.8 * x * x) * randf_range(0.7, 1.0)), "way": Vector2(x * randf_range(60, 260), randf_range(-160, 120)), "kind": kind,
+		_clumps.append({"at": position + Vector2(x * wide, -high * sqrt(1.0 - 0.8 * x * x) * randf_range(0.7, 1.0)), "way": Vector2(x * randf_range(60, 260), randf_range(-160, 120)), "kind": _lump(),
 			"size": randf_range(0.5, 1.0), "floor": position.y + randf_range(20, 90), "lean": randf_range(-0.4, 0.4), "wait": randf() * 0.5 * many / 60.0})
+
+
+## 눈덩이 그림 하나. 잔 것이 더 자주 나옵니다.
+func _lump() -> int:
+	var dice := randf()
+	return Avalanche.ODDS.find_custom(func(odds: float) -> bool: return dice <= odds)
 
 
 func _fall(dt: float) -> void:
@@ -422,7 +461,7 @@ func _paint_air() -> void:
 		if one.wait <= 0.0:
 			var art: Rect2 = Avalanche.CLUMPS[one.kind][1]
 			_air.draw_set_transform((one.at as Vector2).round(), one.lean, Vector2.ONE * one.size)
-			_air.draw_texture_rect_region(load(Avalanche.PROP % Avalanche.CLUMPS[one.kind][0]), Rect2(-art.size * 0.5, art.size), art)
+			_air.draw_texture_rect_region(_arts[one.kind], Rect2(-art.size * 0.5, art.size), art)
 	_air.draw_set_transform(Vector2.ZERO)
 	for id: String in _steam:
 		var from: Vector2 = town.who(id).position + Vector2(-18.0 if id == "priest" else -6.0, -104.0 if id == "priest" else -64.0)
@@ -510,7 +549,7 @@ func _sneak(run: int) -> bool:
 func _puff(run: int) -> bool:
 	_calm = false
 	_flat_speed = -1.5
-	Sound.play("bellows", -1.0, 0.0)
+	Sound.play("bear_huff", 0.0, 0.0)
 	var from := position + Vector2(0, -10)
 	for k in 5:
 		world.steam(from + Vector2(randf_range(-40, 40), 0), 5)
@@ -531,7 +570,7 @@ func _rise(run: int) -> bool:
 	_hug(1, Vector2.LEFT)
 	_shed(8, 250.0, 220.0)
 	world.shake(3.0)
-	Sound.play("brute_groan", -2.0, 0.0)
+	Sound.play("bear_groan", 0.0, 0.0)
 	if not await town.wait(1.1, run, true):
 		return false
 	_rumble = 0.0
@@ -556,7 +595,7 @@ func _glad(run: int) -> bool:
 	if not await town.wait(0.9, run, true):
 		return false
 	_pose_as("warm", 0, 0.9)
-	Sound.play("sniffle", -6.0)
+	Sound.play("bear_sniff", -4.0)
 	if not await town.wait(1.0, run, true):
 		return false
 	_pose_as("slam", 0, 1.6)
@@ -615,7 +654,7 @@ func _dig(run: int) -> bool:
 		return false
 	_rumble = 0.7
 	world.shake(4.0)
-	Sound.play("belly" if Sound.has("belly") else "mountain_snore", 0.0, 0.0)
+	Sound.play("bear_belly", 1.0, 0.0)
 	if not await town.wait(1.3, run, true):
 		return false
 	_rumble = 0.0
@@ -625,7 +664,7 @@ func _dig(run: int) -> bool:
 ## 킁킁. 코가 눈 위를 더듬더니 토비 앞에서 멎습니다. 침이 토비의 머리에 뚝 떨어집니다.
 func _sniff(run: int) -> bool:
 	_hug(0, Vector2.DOWN)
-	_cycle("sniff", [0, 1], 0.5, func() -> void: Sound.play("sniffle", -5.0, 0.08))
+	_cycle("sniff", [0, 1], 0.75, func() -> void: Sound.play("bear_sniff", -2.0, 0.08))
 	stage.later().tween_property(self, "position", _at("nose"), 2.0).set_trans(Tween.TRANS_SINE)
 	if not await town.wait(2.2, run, true):
 		return false
@@ -718,6 +757,12 @@ func _home(run: int) -> bool:
 		world.shake(2.5)
 		Sound.play("brute_step", -9.0, 0.08))
 	var sec := clampf(position.distance_to(to) / 190.0, 0.8, 4.2)
+	for id: String in ["hero", "reed", "priest"]:      # 셋도 곰의 뒤를 따라 모입니다. 어디에서 끝났든 곰과 함께 닿습니다
+		var spot: Array = _places.around[id]
+		var far := town.who(id).position.distance_to(Fight._point(spot))
+		town.send(id, Fight._point(spot), Vector2(spot[2], spot[3]), maxf(150.0, far / (sec + 0.4)))
+		if id == "hero":
+			town._stride = clampf(far / (sec + 0.4) / Rules.HERO.speed, 0.5, 1.4)
 	var walk := stage.later()
 	walk.tween_property(self, "position", to, sec)
 	walk.parallel().tween_method(func(x: float) -> void: _lean = 0.05 * sin(x * sec * 4.2), 0.0, 1.0, sec)
@@ -725,6 +770,10 @@ func _home(run: int) -> bool:
 		return false
 	_lean = 0.0
 	_facing = Vector2.DOWN
+	if world.hero.held != "":      # 재우러 온 것이라 대검은 거둡니다
+		stage.fade_out(world.hero)
+		world.hero.sheathe()
+		stage.fade_in(world.hero)
 	_pose_as("sit", 0, -2.4)
 	world.shake(8.0)
 	world.splash(to + Vector2(0, 30), Vector2.UP, 40, 1.0, SnowArt.BURST)
@@ -742,10 +791,10 @@ func _doze(run: int) -> bool:
 	_pose_as("sit", 1, 2.0)
 	if not await town.wait(0.5, run, true):
 		return false
+	Sound.play("bear_sniff", -1.0, 0.0)      # 킁, 킁
 	for k in 2:
 		_flat_speed += 0.5
-		Sound.play("sniffle", -4.0, 0.06)
-		if not await town.wait(0.35, run, true):
+		if not await town.wait(0.4, run, true):
 			return false
 	return await town.wait(0.3, run, true)
 
@@ -787,7 +836,7 @@ func _lick(run: int) -> bool:
 		return false
 	for k in LICKS:
 		_pose_as("lie", 3, 0.25)
-		Sound.play("slurp", -6.0, 0.14)
+		Sound.play("bear_lick", 0.0, 0.14)
 		_set_jar("jar_down_0" if k < 3 else "jar_down_1" if k < 6 else "jar_down_2")
 		var jar: Prop = _jar["jar_down_0" if k < 3 else "jar_down_1" if k < 6 else "jar_down_2"]
 		jar.tilt(0.14 * (-1.0 if k % 2 == 0 else 1.0))
@@ -813,6 +862,7 @@ func _yawns(run: int) -> bool:
 	town.folk.reed.facing = Vector2.DOWN
 	stage._flow("reed", "yawn", [0, 1, 1, 1, 1, 1, 2, 2, 2, 2], 0.22, town.act_out.bind("reed", ""))
 	_pose_as("sit", 0, 0.4)
+	Sound.play("bear_yawn", -9.0, 0.0)
 	if not await town.wait(1.5, run, true):
 		return false
 	_pose_as("nod", 0, -0.5)
@@ -874,13 +924,13 @@ func _let_go() -> bool:
 ## 길게 숨을 내쉽니다. 등에 걸려 있던 담요가 미끄러져 토비의 발치에 떨어집니다.
 func _sigh(run: int) -> bool:
 	_pose_as("lie", 2, 0.6)
-	Sound.play("bellows", -9.0, 0.0)
+	Sound.play("bear_huff", -7.0, 0.0)
 	stage.later().tween_property(self, "_tall", 0.975, 1.8).set_trans(Tween.TRANS_SINE)
 	for k in 8:
 		world.steam(position + Vector2(8 + randf_range(-16, 16), -56), 2)
 		if not await town.wait(0.16, run, true):
 			return false
-	_slide = [position + _blanket.position + (CLOTHS.limp[1] as Vector2), _at("fallen") + Vector2(0, -10), 0.0]
+	_slide = [position + _top(), _at("fallen") + Vector2(0, -10), 0.0]
 	if not await town.until(func() -> bool: return _slide.is_empty(), 2.0, run):
 		return false
 	return await town.wait(0.6, run, true)
@@ -937,7 +987,7 @@ func _snore(run: int) -> bool:
 func _over(run: int) -> bool:
 	_rumble = 0.0
 	var from := position
-	Sound.play("brute_groan", -4.0, 0.0)
+	Sound.play("bear_groan", -2.0, 0.0)
 	_pose_as("lie", 2, 1.4)
 	var roll := stage.later()
 	roll.tween_method(func(x: float) -> void:
@@ -964,6 +1014,29 @@ func _over(run: int) -> bool:
 	world.gale.breathe(false)
 	world.breeze.let_snow(0.0, 1.5)
 	return await town.wait(1.9, run, true)
+
+
+## 저녁 햇살이 들고, 고갯길을 막고 있던 눈 둔덕이 그 울림에 무너져 내려 길이 저 위까지 드러납니다.
+func _open(run: int) -> bool:
+	if not await town.wait(2.9, run, true):
+		return false
+	Sound.play("snow_avalanche", -7.0, 0.0)
+	world.shake(5.0)
+	for drift in _drifts:
+		for k in 20:      # 위에서부터 덩어리로 부서져 내리며 주저앉습니다
+			var x := randf_range(-1.0, 1.0)
+			_clumps.append({"at": drift.position + Vector2(x * 210.0, -190.0 * (1.0 - 0.75 * x * x) * randf_range(0.5, 1.0)), "way": Vector2(randf_range(-170, 170), randf_range(-160, 20)), "kind": _lump(), "size": randf_range(0.45, 0.95),
+				"floor": drift.position.y + randf_range(-20, 60), "lean": randf_range(-0.4, 0.4), "wait": randf() * 0.85})
+		var sink := stage.later()
+		sink.tween_property(drift, "scale:y", 0.12, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		sink.parallel().tween_property(drift, "modulate:a", 0.0, 0.35).set_delay(0.7)
+	if not await town.wait(1.1, run, true):
+		return false
+	for drift in _drifts:
+		drift.set_broken(true)
+	world.refit()
+	_set_jar("")      # 카메라가 저 위를 보는 동안 토비가 챙겼습니다
+	return await town.wait(1.2, run, true)
 
 
 ## 토비가 고갯길을 보다가, 품에서 편지를 꺼내 폅니다.

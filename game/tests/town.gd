@@ -288,8 +288,19 @@ func stands() -> bool:
 
 func _stood(id: String, spot: Array, bad: Array) -> void:
 	var at := Fight._point(spot)
-	if world.settle(at).distance_to(at) > 2.0:
+	if world.settle(at).distance_to(at) > 2.0 and not _cleared(at):
 		bad.append("%s %s → %s" % [id, at, world.settle(at).round()])
+
+
+## 이야기가 나중에 치우는 물건(town 의 clears. 일어나는 언덕)이 없을 때는 설 수 있는 자리인지.
+func _cleared(at: Vector2) -> bool:
+	var placed := world.props.filter(func(prop: Prop) -> bool: return prop.kind in world._data.town.get("clears", []) and not prop.broken)
+	for prop: Prop in placed:
+		prop.broken = true
+	var free := world.settle(at).distance_to(at) <= 2.0
+	for prop: Prop in placed:
+		prop.broken = false
+	return free
 
 
 ## 표의 일(town.gd 의 happen) 가운데 주인공이 걸어갈 자리를 모두 모읍니다.
@@ -327,7 +338,7 @@ func _find(id: String) -> Dictionary:
 ## 장면이 끝나 다시 움직일 수 있을 때까지. 그 사이의 말은 읽고 넘깁니다.
 func settled(sec := 400.0) -> bool:
 	while sec > 0.0:
-		if gone():
+		if gone() or (_until != "" and town.did(_until)):      # 다음 장면으로 그대로 이어져도 거기서 멈춥니다
 			return true
 		if world.dialog.open and world.dialog.full() and not world.dialog.passed:
 			await frames(int((_read if _read >= 0.0 else maxf(Speech.reading(_line) - (_clock - _line_at), 0.3)) * 60.0))
@@ -343,6 +354,11 @@ func settled(sec := 400.0) -> bool:
 			await _trade(_shop())
 		elif town.stage and town.stage.get("mode") in ["light", "answer", "bowls", "bow", "toss"]:
 			await _work()
+		elif world.coach._asked == "soothe":      # 곰의 콧등을 쓸어 줍니다(world/bear_scene.gd)
+			await frames(int(_read * 60.0) + 4)
+			shoot("soothe")
+			await tap(KEY_Q)
+			await frames(2)
 		elif snowing():
 			if not await bout():
 				return false

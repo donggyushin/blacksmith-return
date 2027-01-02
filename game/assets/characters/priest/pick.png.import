@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://cg26qxu0lo2g3"
+path="res://.godot/imported/pick.png-f9542eee510abb69dc824f60f60ae180.res"
+
+[deps]
+
+source_file="res://assets/characters/priest/pick.png"
+dest_files=["res://.godot/imported/pick.png-f9542eee510abb69dc824f60f60ae180.res"]
+
+[params]
+

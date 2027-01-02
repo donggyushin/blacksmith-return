@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://dqmkedbretonl"
+path="res://.godot/imported/drape.png-dcd541b1360fe6917e05fdb28322511e.res"
+
+[deps]
+
+source_file="res://assets/characters/bear/drape.png"
+dest_files=["res://.godot/imported/drape.png-dcd541b1360fe6917e05fdb28322511e.res"]
+
+[params]
+
