@@ -267,6 +267,8 @@ func _win() -> void:
 	for foe: Bandit in world.foes.duplicate():
 		if foe is Chief:      # 우두머리는 무릎을 꿇은 채 남아 다음 장면에 나옵니다
 			foe.take(foe.hp, Vector2.DOWN, 0.0, false)
+		elif foe is Bear:      # 잠든 채 서 있다가 다음 장면에서 일어납니다
+			foe.nod_off()
 		elif world.gives_up(foe.bout):      # 항복한 적은 무기를 곁에 놓고 앉아 있습니다
 			if foe.state != "yield":
 				foe.away = false

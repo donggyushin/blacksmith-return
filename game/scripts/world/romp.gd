@@ -1,0 +1,394 @@
+class_name Romp
+extends RefCounted
+## 다섯째 날의 곰을 모는 놀이(world.romp. 맵 json 의 bear). 곰(actors/bear.gd)은 꿀단지를 든 토비만 쫓으므로, 토비를 부르면(E) 곰을 어디로 달리게 할지를 주인공이 정합니다. 값은 rules.gd 의 ROMP 입니다.
+## 1. 부름: 토비가 주인공의 등 뒤로 달려오고, 곰은 그 모습을 눈으로 좇습니다. 곰이 달려들 길이 금빛 점선으로 보이고, 그 끝에 들이받을 바위나 마른 나무가 있으면 밑동에 금빛 고리가 뜹니다. 아직 위험하지 않으니 걸어 다니며 줄을 맞춥니다.
+## 2. 토비가 닿으면 곰이 엉덩이를 씰룩입니다(Bear 의 lured). 이제부터 붉은 줄이고, 달리기 lock 초 전에 굳습니다. 그 순간 토비가 옆으로 몸을 던집니다.
+## 3. 주인공이 비키면 곰은 지나쳐 달려가 들이받고, 한동안 머리를 흔듭니다. 그동안은 두드리는 것이 다 들어갑니다. 바위는 두 번 들이받히면 무너지고, 마른 나무는 한 번에 쓰러집니다.
+##
+## 맵 json 의 bear: home 곰의 자리, field 싸움터 [x, y, 너비, 높이], rocks 와 trees 들이받을 것 [[x, y, 물건의 이름], ...], retry 쓰러졌을 때 다시 하는 자리, reed 와 priest 그때 두 사람의 자리.
+## 물건의 모습은 props.json 의 <이름>, <이름>_1, <이름>_2 를 차례로 씁니다(tools/art/bear_props.py). 마지막 모습이 되면 더 들이받지 못합니다.
+## 싸움만 해 보기: godot --path game -- --map=blizzard_pass --romp --both. 잠들면 Q 로 한 판 더.
+
+const SHOULDER := 70.0   # 들이받는 몸의 반지름
+const STEP := 12.0       # 달려갈 길을 이만큼씩 살핍니다
+const HOLD := 0.3        # 조금 일찍 누른 것도 이만큼은 받아 둡니다
+const TIMBER := 0.45     # 마른 나무가 넘어가는 시간
+const GOLD := Color("ffd65a")
+## 싸우는 동안의 말(대본의 7장). 글자를 바꾸지 않습니다.
+const SAY := {
+	"call": [["hero", "토비 님, 이쪽이요!"], ["hero", "이쪽이야! 여기!"]],
+	"come": [["priest", "모루 님! 지금 갑니다!"], ["priest", "저는 맛이 없습니다!"], ["priest", "빈 단지입니다! 비었다고요!"]],
+	"chased": ["빈 단지입니다! 비었다고요!", "저는 맛이 없습니다!"],
+	"dazed": [["reed", "안마다, 안마!"], ["hero", "착하지, 자자!"]],
+	"half": ["reed", "눈꺼풀 내려온다!"],
+	"more": ["reed", "조금만 더 뛰게 해!"],
+}
+
+var world: Fight
+## 들이받을 것들: at 자리, looks 차례로 바뀌는 모습, now 지금의 모습, radius 지금 막는 반지름, tree 마른 나무인지, lean 넘어가는 쪽과 지난 시간.
+var blocks: Array[Dictionary] = []
+## 다시 부르기까지 남은 시간.
+var wait := 0.0
+var _den := {}
+var _want := 0.0
+var _since := -1.0       # 부른 뒤의 시간. 부르지 않았으면 음수
+var _came := false       # 토비가 등 뒤에 닿았는지
+var _calls := 0
+var _rams := 0           # 이번 싸움에서 들이받게 한 횟수
+var _idle := 0.0         # 마지막으로 들이받은 뒤의 시간
+var _told := {}          # 이미 한 말
+var _slept := -1.0       # 곰이 잠든 뒤의 시간
+
+
+# --- 준비 ---
+
+static func asked() -> bool:
+	return "--romp" in OS.get_cmdline_user_args()
+
+
+## 이 맵의 곰의 표. 없으면 {} 입니다. 해 보기로 연 맵에서는 이야기와 누운 곰(언덕)을 걷어 내고 곰과의 싸움 하나만 남깁니다.
+static func table(data: Dictionary) -> Dictionary:
+	if asked() and data.has("bear"):
+		for key: String in ["town", "camps"]:
+			data.erase(key)
+		var den: Dictionary = data.bear
+		data.props = data.props.filter(func(row: Array) -> bool: return row[0] != "hill")
+		data.exits = []
+		data.fights = [{"enemies": [["bear", den.home[0], den.home[1]]], "retry": den.retry, "sheathed": true, "music": ["village_fete", -9.0, 0.0]}]      # tools/art/blizzard_pass_fight.py 와 같고, 기다릴 장면만 없습니다
+		data.start = den.retry
+		data.face = [0, -1]
+	return data.get("bear", {})
+
+
+func setup(den: Dictionary) -> void:
+	_den = den
+	if den.is_empty():
+		return
+	if asked():      # 여기까지 온 사람이 이미 아는 안내는 빼고, 토비를 부르는 안내만 보입니다
+		for card: String in Coach.CARDS:
+			world.coach.done[card] = true
+		world.coach.done.erase("lure")
+	for row: Array in den.rocks + den.trees:
+		var looks: Array[Prop] = []
+		for tail: String in ["", "_1", "_2"]:
+			if not ResourceLoader.exists(Prop.DIR % (row[2] + tail + ".png")):
+				break
+			var prop := Prop.new()
+			prop.setup(row[2] + tail, Vector2(row[0], row[1]), false)
+			world.people_layer().add_child(prop)
+			prop.set_broken(true)
+			looks.append(prop)
+		blocks.append({"at": Vector2(row[0], row[1]), "looks": looks, "now": -1, "radius": 0.0, "tree": row in den.trees, "lean": Vector2.ZERO})
+		if not blocks[-1].tree:      # 무너지며 흩어질 조각은 쪼개는 데 오래 걸려 미리 만들어 둡니다
+			var last := looks[looks.size() - 2]
+			Shards.pieces(last.kind, last.picture())
+	reset()
+
+
+## 싸움을 처음부터 다시 합니다. 무너진 바위와 쓰러진 나무도 도로 섭니다.
+func reset() -> void:
+	for block in blocks:
+		_wear(block, 0)
+	wait = 0.0
+	_want = 0.0
+	_since = -1.0
+	_came = false
+	_calls = 0
+	_rams = 0
+	_idle = 0.0
+	_told.clear()
+	_slept = -1.0
+
+
+## 쓰러져 다시 할 때 두 사람이 설 자리.
+func line_up() -> void:
+	for id: String in ["reed", "priest"]:
+		var mate := world.party.mate_of(id)
+		if _den.has(id) and mate != null:
+			mate.place(world.settle(Vector2(_den[id][0], _den[id][1])), Vector2.UP)
+			mate.following = true
+
+
+## block 을 n 째 모습으로 바꿉니다. 지금의 모습 하나만 맵의 물건이 되어 길을 막습니다.
+func _wear(block: Dictionary, n: int) -> void:
+	if block.now == n and block.lean == Vector2.ZERO:
+		return
+	if block.now >= 0:
+		world.props.erase(block.looks[block.now])
+	for prop: Prop in block.looks:
+		prop.set_broken(true)
+		prop.tilt(0.0)
+	block.now = n
+	block.lean = Vector2.ZERO
+	var prop: Prop = block.looks[n]
+	prop.set_broken(false)
+	block.radius = prop.radius
+	world.props.append(prop)
+	world._patched = false
+	world.refit()
+
+
+# --- 묻기 ---
+
+## 깨어 있는 곰. 없으면 null.
+func bear() -> Bear:
+	for foe in world.foes:
+		if foe is Bear and foe.alive() and foe.awake and not foe.away:
+			return foe
+	return null
+
+
+func toby() -> FellowPriest:
+	return world.party.mate_of("priest") as FellowPriest
+
+
+## 지금 곰과 싸우는 중이라 E 로 토비를 부르는지(화면의 E 칸, 카메라, 안내).
+func on() -> bool:
+	return not blocks.is_empty() and world.fighting and bear() != null and toby() != null
+
+
+## 지금 부르면 오는지. 주저앉았거나, 곰이 머리를 흔드는 동안에는 부르지 않습니다.
+func ready() -> bool:
+	return on() and wait <= 0.0 and toby().standing() and bear().state != "reel"
+
+
+## 다시 부를 수 있을 때까지 찬 정도 0~1.
+func full() -> float:
+	return 1.0 - clampf(wait / float(Rules.ROMP.again), 0.0, 1.0)
+
+
+## 곰이 불려 가는 토비를 보고 있어야 하는지.
+func calling() -> bool:
+	return _since >= 0.0
+
+
+## 토비가 주인공의 등 뒤에 닿았는지.
+func there() -> bool:
+	return _came
+
+
+## 들이받을 수 있는 것인지(아직 마지막 모습이 아님).
+func stands(block: Dictionary) -> bool:
+	return block.now < block.looks.size() - 1 and block.lean == Vector2.ZERO
+
+
+## from 에서 way(화면의 방향, 길이는 바닥의 1)로 wish 만큼 달려들면 실제로 갈 거리와, 그 끝에서 들이받을 것. 들이받지 않으면 {} 입니다.
+func forecast(from: Vector2, way: Vector2, wish: float) -> Array:
+	var d := 0.0
+	while d < wish:
+		var at := from + way * d
+		for block in blocks:
+			if stands(block) and (block.at - at).dot(way) > 0.0 and block.looks[block.now].push_out(at, SHOULDER) != at:
+				return [d, block]
+		if d > 40.0 and not world.open_line(at, at + way * 30.0):
+			return [d, {}]
+		d += STEP
+	return [wish, {}]
+
+
+## from 에서 to 로 곧장 가는 길을 막는 것 가운데 가까운 것. more 는 바위에서 그만큼 더 떨어져야 한다는 뜻입니다. 없으면 {}.
+func between(from: Vector2, to: Vector2, more: float) -> Dictionary:
+	var best := {}
+	var least := INF
+	for block in blocks:
+		if block.radius < 45.0:      # 무너진 바위와 쓰러진 나무는 밟고 넘어갑니다
+			continue
+		var a := Vector2(from.x - block.at.x, (from.y - block.at.y) / Prop.FLAT)
+		var b := Vector2(to.x - block.at.x, (to.y - block.at.y) / Prop.FLAT)
+		var near := Geometry2D.get_closest_point_to_segment(Vector2.ZERO, a, b)
+		if near.length() < float(block.radius) + more and near.distance_to(a) < least:
+			least = near.distance_to(a)
+			best = block
+	return best
+
+
+## 곰(from)과 주인공 사이에 바위가 있어 달려들 수 없는지. 바위를 바짝 등지고 선 것은 막힌 것으로 치지 않습니다.
+func screened(from: Vector2) -> bool:
+	var at := world.hero.position
+	var d := from.distance_to(at)
+	return d > 90.0 and not between(from, at.lerp(from, 70.0 / d), 20.0).is_empty()
+
+
+# --- 부르기 ---
+
+## 부르는 키를 눌렀습니다.
+func press() -> void:
+	_want = HOLD
+
+
+## 부름을 거둡니다. 토비가 오다가 맞았거나, 너무 오래 걸렸거나, 싸움이 끝났습니다.
+func hush() -> void:
+	_since = -1.0
+	_came = false
+
+
+func step(dt: float) -> void:
+	if blocks.is_empty():
+		return
+	for block in blocks:
+		if block.lean != Vector2.ZERO:
+			_topple(block, dt)
+	if _slept >= 0.0:
+		_slept += dt
+		if asked() and _slept > 2.0 and Input.is_action_just_pressed("attack"):
+			world.restart()
+		return
+	var it := bear()
+	if it == null or not world.fighting:
+		hush()
+		return
+	wait = maxf(0.0, wait - dt)
+	_idle += dt
+	_chatter(it)
+	_want -= dt
+	if _want > 0.0 and ready() and world.hero.alive() and toby().come_lure():
+		_call()
+	if not calling():
+		return
+	_since += dt
+	_came = _came or toby().beside()
+	if toby().mode != "lure" or not world.hero.alive() or (_since > float(Rules.ROMP.call) and not _came):
+		hush()
+
+
+func _call() -> void:
+	_want = 0.0
+	wait = Rules.ROMP.again
+	_since = 0.0
+	_came = false
+	world.hud.pressed("skill_2")
+	world.coach.did("lure")
+	_speak(SAY.call[mini(_calls, 1) if _calls < 2 else _calls % 2])
+	_speak(SAY.come[_calls % SAY.come.size()], 0.75)
+	_calls += 1
+
+
+## 곰이 달려들 줄이 굳었습니다. 토비가 way 의 옆으로 몸을 던집니다. 주인공이 비키는 쪽의 반대이고, 그쪽이 막혀 있으면 트인 쪽입니다.
+func spring_aside(way: Vector2) -> void:
+	var mate := toby()
+	hush()
+	if mate == null or mate.mode != "lure":
+		return
+	var across := Rules.ground(way).normalized().orthogonal()
+	var going := across.dot(Rules.ground(world.hero.facing)) + across.dot(Rules.ground(world.hero.position - mate.position)) * 0.01
+	var side := Rules.screen(across) * (-1.0 if going > 0.0 else 1.0)
+	var far: float = Rules.ROMP.dive
+	if world.walk_way(mate.position, side, far) < far and world.walk_way(mate.position, -side, far) > world.walk_way(mate.position, side, far):
+		side = -side
+	mate.spring(side)
+
+
+# --- 들이받기 ---
+
+## 곰이 다 달렸습니다. led 는 토비를 불러 몬 것인지, block 은 들이받은 것({} 이면 없음)입니다.
+func ran(led: bool, block: Dictionary) -> void:
+	if block.is_empty():
+		return
+	_rams += 1
+	_idle = 0.0
+	var it := bear()
+	var way := it.facing
+	var prop: Prop = block.looks[block.now]
+	var top := prop.foot().y
+	world.quake(it.position + way * 90.0, 17.0)
+	world.freeze(0.11)
+	for i in 5:      # 얹혀 있던 눈이 쏟아집니다
+		world.splash(block.at + Vector2(randf_range(-0.6, 0.6) * minf(block.radius, 90.0), -top * randf_range(0.7, 1.0)), Vector2.DOWN, 9, 0.55, SnowArt.BURST)
+	Sound.play("chief_land", 0.0)
+	Sound.play("snow_hit_big", -3.0, 0.06)
+	if block.tree:
+		block.lean = Vector2(signf(way.x) if absf(way.x) > 0.1 else (1.0 if randf() < 0.5 else -1.0), 0.001)
+		Sound.play("tree_fall", -5.0, 0.0, 1.4 - TIMBER)
+	else:
+		world.chips(block.at + Vector2(0, -top * 0.4), 20, 1.25, way)
+		Sound.play("stone_crack", 0.0 if block.now == block.looks.size() - 2 else -4.0, 0.05)
+		if block.now == block.looks.size() - 2:
+			world._effects.shatter(prop, way, world)
+			world.dust(block.at, 24)
+		_wear(block, block.now + 1)
+	if led:
+		_speak(SAY.dazed[(_rams - 1) % SAY.dazed.size()], 0.5)
+
+
+## 마른 나무가 넘어가다가, 다 넘어가면 누운 모습으로 바뀝니다. lean 은 [쪽, 지난 시간] 입니다.
+func _topple(block: Dictionary, dt: float) -> void:
+	block.lean.y += dt
+	var x := clampf(block.lean.y / TIMBER, 0.0, 1.0)
+	block.looks[block.now].tilt(float(block.lean.x) * x * x * PI * 0.47)
+	if x < 1.0:
+		return
+	_wear(block, block.now + 1)
+	world.quake(block.at + Vector2(float(block.lean.x) * 120.0, 0), 10.0)
+	for i in 8:
+		world.splash(block.at + Vector2(randf_range(-170.0, 170.0), randf_range(-10.0, 20.0)), Vector2.UP, 5, 0.7, SnowArt.BURST)
+
+
+## 곰이 잠들었습니다(Bear.fall).
+func lulled() -> void:
+	hush()
+	_slept = 0.0
+
+
+# --- 말 ---
+
+## line 은 [누가, 말] 입니다.
+func _speak(line: Array, after := 0.0) -> void:
+	var who: Node2D = world.hero if line[0] == "hero" else world.party.mate_of(line[0])
+	if who != null and (line[0] == "hero" or (who as Fellow).standing()):
+		world.speech.say(who, line[1], after, 1.4)
+
+
+func _chatter(it: Bear) -> void:
+	if not _told.has("half") and it.hp < float(it.rules.hp) * 0.45 and it.state == "reel":
+		_told.half = true
+		_speak(SAY.half, 1.6)
+	elif not _told.has("more") and _idle > 24.0 and world.coach.done.has("lure"):
+		_told.more = true
+		_speak(SAY.more)
+
+
+# --- 바닥 ---
+
+## 부른 동안 곰이 달려들 길: 곰에서 주인공을 지나 그 너머까지 흐르는 금빛 점선. 붉은 예고와 달리 아직 위험하지 않습니다.
+## 땅을 치려고 벼르는 동안에는, 눈의 고리가 어디까지 퍼질지를 붉은 점선으로 미리 보입니다.
+func paint(floor_: Node2D) -> void:
+	if blocks.is_empty():
+		return
+	var it := bear()
+	if it == null:
+		return
+	if it.move == "slam" and (it.state == "warn" or it.ringing()):
+		var far: float = Rules.BEAR_MOVES.slam.wave
+		for layer: Array in [[Color(0.20, 0.02, 0.03, 0.5), 7.0], [Color(1.0, 0.45, 0.3, 0.75), 3.0]]:
+			for i in 28:
+				var from := Rules.screen(Vector2.from_angle(TAU * i / 28.0)) * far
+				var to := Rules.screen(Vector2.from_angle(TAU * (i + 0.55) / 28.0)) * far
+				floor_.draw_line(it.ring_from() + from, it.ring_from() + to, layer[0], layer[1])
+	if calling() and it.state == "heed" and not screened(it.position):
+		var to := Rules.ground(world.hero.position - it.position)
+		var way := Rules.screen(to.normalized())
+		var found := forecast(it.position, way, clampf(to.length() + float(Rules.BEAR_MOVES.charge.lure), 300.0, Rules.BEAR_MOVES.charge.far))
+		var from := it.radius + 10.0 + fmod(world.clock * 190.0, 52.0)
+		var far: float = found[0] + SHOULDER
+		while from < far - 8.0:
+			var a := it.position + way * from
+			var b := it.position + way * minf(from + 30.0, far)
+			floor_.draw_line(a, b, Color(0.16, 0.09, 0.03, 0.55), 11.0)
+			floor_.draw_line(a, b, Color(GOLD, 0.9), 5.0)
+			from += 52.0
+		if not found[1].is_empty():
+			_ring(floor_, found[1])
+	elif it.lured and not it.hits.is_empty() and it.state in ["warn", "strike"]:
+		_ring(floor_, it.hits)
+
+
+## 들이받을 것의 밑동에 뜨는 금빛 고리.
+func _ring(floor_: Node2D, block: Dictionary) -> void:
+	var beat := 0.5 + 0.5 * sin(world.clock * 12.0)
+	var points := PackedVector2Array()
+	for i in 41:
+		var out := Vector2.from_angle(TAU * i / 40.0)
+		points.append(block.at + Vector2(out.x, out.y * Prop.FLAT) * (float(block.radius) + 20.0 + 5.0 * beat))
+	floor_.draw_colored_polygon(points.slice(0, 40), Color(GOLD, 0.14 + 0.08 * beat))
+	floor_.draw_polyline(points, Color(0.16, 0.09, 0.03, 0.7), 10.0)
+	floor_.draw_polyline(points, Color(GOLD, 0.75 + 0.25 * beat), 5.0)

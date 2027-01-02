@@ -94,6 +94,9 @@ func setup(ids: Array) -> void:
 		for mate in mates:
 			for motion: String in mate.motions():
 				_cold.append([mate.id, motion])
+		if world._data.has("bear"):
+			for pose in Bear.POSES:
+				_cold.append(["bear", pose])
 
 
 func on() -> bool:
@@ -454,7 +457,8 @@ func hit(mate: Fellow, foe: Bandit, damage: float, way: Vector2, push: float, la
 	foe.take(damage, way, push, false)
 	foe.spatter(way, 14 if last else 6, 1.2 if last else 0.8)
 	_by = null
-	Sound.play("hit", -6.0 if last else -10.0, 0.1)
+	var tone := foe.thud(last)
+	Sound.play(tone if tone != "" else "hit", -6.0 if last else -10.0, 0.1)
 
 
 ## foe 가 real 만큼 다쳤습니다. 누가 그랬는지 적고, 그 괴물은 그 사람을 기억합니다.

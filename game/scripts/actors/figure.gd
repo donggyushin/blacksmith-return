@@ -432,6 +432,35 @@ func mirror(other: Sprite2D) -> void:
 		other.material = plain() if _packed(_sprite.texture) else null
 
 
+## 큰 몸 뒤에 가려진 사람을 비쳐 보이게 할 그림. 큰 몸에 달아 두고, 매 장 peek 로 자리와 몸짓을 맞춥니다(bear.gd).
+static func peeker() -> Sprite2D:
+	var out := Sprite2D.new()
+	out.material = ShaderMaterial.new()
+	(out.material as ShaderMaterial).shader = load("res://assets/shaders/peek.gdshader")
+	return out
+
+
+## copy 를 지금의 내 모습에 맞춥니다. 큰 몸 big 의 그림이 덮은 자리에서만 보입니다.
+func peek(copy: Sprite2D, big: Figure) -> void:
+	mirror(copy)
+	copy.global_transform = _sprite.global_transform
+	var over := big._sprite
+	var cell_ := over.region_rect
+	var to := over.global_transform.affine_inverse() * copy.global_transform
+	if over.flip_h:
+		to = Transform2D(Vector2.LEFT, Vector2.DOWN, Vector2(cell_.end.x + over.offset.x, cell_.position.y - over.offset.y)) * to
+	else:
+		to.origin += cell_.position - over.offset
+	var mat := copy.material as ShaderMaterial
+	mat.set_shader_parameter("body", _sprite.texture)
+	mat.set_shader_parameter("big", over.texture)
+	mat.set_shader_parameter("big_size", Vector2(whole(over.texture)))
+	mat.set_shader_parameter("big_cell", cell_)
+	mat.set_shader_parameter("to_x", to.x)
+	mat.set_shader_parameter("to_y", to.y)
+	mat.set_shader_parameter("to_at", to.origin)
+
+
 ## 지금 그린 모습을 그대로 베낀 그림 하나. 빠르게 지나간 자리에 남기는 잔상입니다.
 func ghost() -> Sprite2D:
 	var out: Sprite2D = _sprite.duplicate()
