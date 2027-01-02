@@ -1,6 +1,6 @@
 # 북쪽 길의 다섯째 날: 곰의 그림과, 곰이 나오는 장면 다섯
 
-맵 `blizzard_pass` 의 곰을 고칠 때만 읽는 문서입니다. 땅과 눈보라와 나머지 이야기는 `docs/north_road_day5.md`, 곰과의 싸움은 `docs/north_road_day5_fight.md` 에 있습니다. 무엇을 만드는지와 정한 것은 `GAME_DESIGN.md` 4.7.5 와 14장 102~104번입니다.
+맵 `blizzard_pass` 의 곰을 고칠 때만 읽는 문서입니다. 땅과 눈보라와 나머지 이야기는 `docs/north_road_day5.md`, 곰과의 싸움은 `docs/north_road_day5_fight.md` 에 있습니다. 무엇을 만드는지와 정한 것은 `GAME_DESIGN.md` 4.7.5 와 14장 102~105번입니다.
 
 그림 폴더의 `round-2026-12-29-north/` 에 대본 `SCRIPT_day5.md`(말은 글자를 바꾸지 않음), 계획 `PLAN_day5.md`, 곰의 그림 `bear/`, 사람들의 몸짓 `people/` 이 있습니다.
 
@@ -53,11 +53,11 @@
 
 `tools/art/pass_people.py` 가 그림 폴더의 `people/pose/` 에서 묶습니다(주문서 `people/BRIEF_PEOPLE.md`). 한 장이 게임의 한 칸이라 옮겨 담기만 합니다. 앞모습 한 줄뿐인 몸짓이 많으므로, 표에서 그 사람이 아래를 보게 한 뒤에 씁니다(없는 줄을 보고 있으면 모습이 사라짐).
 
-- 밤에 셋이 곰의 등에 기댈 때는 `lean` 시트를 105px 씩 띄워 앉히고, 물건 `lean_blanket` 을 가운데 사람의 발보다 2px 앞에 놓습니다.
+- 밤에 셋이 곰의 등에 기댈 때는 `lean` 시트를 105px 씩 띄워 앉히고, 물건 `lean_blanket`(그림 폴더의 `people/quilt/` 의 둘째 안)을 가운데 사람의 발보다 2px 앞에 놓습니다. 윗단이 셋의 무릎 모양대로 오르내리므로, 셋의 자리나 몸짓을 바꾸면 담요도 다시 그려야 합니다.
 
 ## 5. 소리
 
-곰의 소리 여덟(`bear_groan`, `bear_yawn`, `bear_huff`, `bear_sniff`, `bear_belly`, `bear_whine`, `bear_lick`, `honey_pour`)은 가지고 있던 녹음을 느리게 하고 겹친 것입니다. 그림 폴더의 `bear/sound/pick.py` 로 다시 만듭니다(이어 듣기는 그 폴더의 `all.wav`. 사람이 아직 듣지 않음). 코골이는 넷째 날 밤의 `mountain_snore` 그대로입니다. 그 산이 이 곰입니다.
+장면에 쓰는 소리 여덟(`bear_groan`, `bear_yawn`, `bear_huff`, `bear_sniff`, `bear_belly`, `bear_whine`, `bear_lick`, `honey_pour`)은 가지고 있던 녹음을 느리게 하고 겹친 것입니다. 그림 폴더의 `bear/sound/pick.py` 로 다시 만듭니다(이어 듣기는 그 폴더의 `all.wav`. 사람이 아직 듣지 않음). 싸움의 소리는 `docs/north_road_day5_fight.md` 에 있고 같은 도구가 만듭니다. 코골이는 넷째 날 밤의 `mountain_snore` 그대로입니다. 그 산이 이 곰입니다.
 
 ## 6. 보는 시험
 

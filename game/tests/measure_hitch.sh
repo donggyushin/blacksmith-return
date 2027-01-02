@@ -1,13 +1,13 @@
 #!/bin/bash
-# 첫 마을의 첫날부터 첫눈 언덕까지를 지나가며(셋째 날의 서리 싸움터는 없음) 화면이 멈칫하는 자리를 맵마다 차례로 잽니다.  ./game/tests/measure_hitch.sh [맵 ...]
-# 창을 뒤에 띄워 놓고 돌리며, 다 재는 데 17분쯤 걸립니다. 다른 시험이 함께 돌면 값이 크게 흔들리니 조용할 때 잽니다. SIZE=1280x720 OVER=30 READ=1 을 앞에 적어 바꿉니다.
+# 첫 마을의 첫날부터 눈보라의 고개까지를 지나가며(셋째 날의 서리 싸움터는 없음) 화면이 멈칫하는 자리를 맵마다 차례로 잽니다.  ./game/tests/measure_hitch.sh [맵 ...]
+# 창을 뒤에 띄워 놓고 돌리며, 다 재는 데 21분쯤 걸립니다. 다른 시험이 함께 돌면 값이 크게 흔들리니 조용할 때 잽니다. SIZE=1280x720 OVER=30 READ=1 을 앞에 적어 바꿉니다.
 # 읽는 법은 hitch.gd 의 첫머리에 있습니다. 시험이 끝까지 가지 못한 맵은 "끝까지 가지 못함"이라고 적습니다.
 # 화면이 켜져 있을 때 시작합니다. 꺼져 있으면 한 장이 더 짧게 나옵니다(서리 싸움터의 셋째 물결이 16.7ms 대신 13ms). 게임 창은 켜진 화면이 꺼지지 않게 할 뿐, 꺼진 화면을 켜지는 않습니다. 언제 꺼지고 켜졌는지: pmset -g log | grep "Display is turned"
 cd "$(dirname "$0")/../.." || exit 2
 pmset -g assertions 2>/dev/null | grep -q "while display is on" && echo "화면: 켜져 있음" || echo "화면: 꺼져 있거나 알 수 없음"
 out=$(mktemp) || exit 2
 trap 'rm "$out"' EXIT
-for map in ${@:-village inn village_day kiln village_night inn_morning village_morning flower_pass red_forest first_snow}; do
+for map in ${@:-village inn village_day kiln village_night inn_morning village_morning flower_pass red_forest first_snow blizzard_pass}; do
 	case $map in
 		village|village_day) how="--village --stop" ;;
 		inn|inn_morning) how="--inn --stop" ;;

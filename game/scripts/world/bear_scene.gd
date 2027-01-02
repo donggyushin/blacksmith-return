@@ -39,7 +39,7 @@ const ROLL := 0.85                     # 옆으로 돌아눕는 시간
 
 ## 이 장면들이 처음 쓰는 시트(rehearsal.gd 가 쓰기 조금 전에 읽음)
 const SHEETS := {
-	"bear pour": ["bear/hill", "priest/jar"], "bear cups": ["hero_bare/cup", "reed/cup"], "bear puff": ["priest/gust"], "bear rise": ["bear/stand"], "bear stretch": ["bear/stretch"],
+	"bear pour": ["bear/hill", "priest/jar"], "bear cups": ["hero_bare/cup", "reed/cup"], "bear hush": ["bear/drape_low"], "bear puff": ["priest/gust"], "bear rise": ["bear/stand"], "bear stretch": ["bear/stretch"],
 	"bear glad": ["bear/yawn", "bear/warm", "bear/slam", "hero_bare/flop", "reed/flop"], "bear dig": ["bear/dig", "bear/empty"], "bear unbelt": ["reed/unbelt"], "bear sniff": ["bear/sniff", "bear/found"], "bear chase": ["bear/run"],
 	"bear home": ["bear/walk", "bear/sit"], "bear doze": ["bear/nod"], "bear offer": ["priest/jar", "priest/down"], "bear lick": ["bear/lie"], "bear cough": ["priest/read"], "bear yawns": ["hero_bare/stretch", "reed/yawn"],
 	"bear squat": ["hero_bare/stroke"], "bear fold": ["priest/down", "priest/fold"], "bear cover": ["priest/lay", "bear/cloth"],
