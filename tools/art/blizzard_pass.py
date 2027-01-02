@@ -157,6 +157,7 @@ LANDMARKS = [
     ("gate_rock_b", 2880, 1985, True), ("gate_rock_a", 3385, 2330, True),
     ("pass_drift", 3000, 2075, False), ("pass_drift", 3222, 2222, True), ("snow_rock_a", 3585, 2038, False), ("snow_rock_a", 3668, 1906, True), ("snow_rock_b", 3482, 2446, False), ("cairn_snow_b", 3520, 1730, False), ("cairn_snow_a", 3060, 1640, True), ("bent_b", 2100, 1640, False), ("ledge_b", 2420, 1720, False), ("cairn_snow_a", 5230, 1330, False), ("bent_a", 4560, 1600, False), ("ledge_a", 3980, 1710, False),
 ]
+SEEN = [(6700, 2880, 7200, 3000, 2)]                   # 걸을 자리에서 조금 멀지만 세로로 긴 화면(16:10)의 귀퉁이에 걸리는 데
 SHIFTS = {("ice_bud_b", 1620, 2662): (1446, 2606)}      # 모루가 대검을 꽂는 자리의 꽃봉오리 하나를 비켜 놓습니다
 CLEARS = ["pass_drift"]                                # 이야기가 나중에 치우는 것
 BLOCKS = [[(x - 30, y) for x, y in SIDE] + [(W + 40, 5640), (W + 40, 3700), (6610, 3700)]]      # 오른쪽 산은 벼랑이 화면에 보이지 않는 쪽을 향해 있어, 걸을 자리가 산 위로 넘어가지 않게 따로 막습니다
