@@ -11,6 +11,7 @@ extends "res://tests/ferry.gd"
 ##   --to=village      그 맵에 들어서는 것까지만 봅니다. 자동 시험은 --to=village, --part=village --to=flower_pass, --part=flower_pass --to=red_forest, --part=red_forest --to=frost_field, --part=frost_field --to=first_snow, --part=frost_field/leave --to=blizzard_pass, --part=blizzard_pass 의 일곱으로 나눠 함께 돌립니다.
 ##   --part=frost_field/leave   그 맵을, 그 장면의 바로 앞까지 다 한 기록으로 이어 합니다. 밤의 싸움 다섯을 다시 하지 않고 넷째 날로 넘어가는 것만 볼 때 씁니다. 넷째 날에서 다섯째 날로 넘어가는 것만은 --part=first_snow/leave --to=blizzard_pass 입니다(이 두 장면에만 맞춰 두었습니다).
 ##   --every=0.15      맵이 바뀌는 앞뒤를 그 간격(초)으로 촘촘히 찍습니다.
+##   --read=2.0        말마다 그만큼(초) 읽고 넘깁니다. --covers 와 함께 쓰면, 말하는 동안 옮겨 가는 카메라가 사람을 가리는 데까지 여러 맵을 이어서 찾습니다.
 ##   --again           마을에서 이야기 하나를 마칠 때마다 껐다 켭니다(적지 않으면 맵마다 한 번). 장면이 바꾼 모습을 이어 할 때의 표(town 의 states)에 빠뜨리면 여기서 걸립니다.
 
 const Saves := preload("res://tests/save.gd")
@@ -27,7 +28,7 @@ const NORTH := {
 const STEPS := ["cave_back", "mountain_back", "frontier", "ferry", "frontier_back", "ferry_again"] + TOWNS
 const UNLIT := ["inn_morning"]      # 이야기가 어둠에서 이어져, 로딩 그림 없이 열리는 맵
 const WATCH := 2.2         # 새 맵이 열린 뒤 이만큼(초) 지켜봅니다
-const READ := 0.7          # 말이 다 나온 뒤 읽고 넘기기까지
+const READ := 0.7          # 말이 다 나온 뒤 읽고 넘기기까지. --read 를 적으면 그보다 짧지 않게 기다립니다
 const MISS := 0.3          # 적의 예고를 놓치는 비율. 사람처럼 가끔 맞습니다
 
 var title: Title
@@ -66,6 +67,8 @@ func _ready() -> void:
 			_scene = arg.get_slice("/", 1) if "/" in arg else ""
 		elif arg.begins_with("--to="):
 			to = STEPS.find(arg.trim_prefix("--to=")) - 1
+		elif arg.begins_with("--read="):
+			_read = float(arg.trim_prefix("--read="))
 		elif arg == "--again":
 			_often = true
 	_saves.lent = true
@@ -159,7 +162,7 @@ func _on_mountain_back() -> void:
 			_take_over()
 			_check("장면 도중에 껐다 켜면 그 장면의 처음부터 다시 나온다 %s" % world.plan.beat, world.plan.beat == "out" and world.over)
 		elif world.dialog.open and world.dialog.full() and not world.dialog.passed:
-			await _frames(int(READ * 60.0))
+			await _frames(int(maxf(READ, _read) * 60.0))
 			_shoot("line")
 			await _tap(KEY_Q, false)
 		await _frames(1)
@@ -216,6 +219,7 @@ func _on_ferry_again() -> void:
 func _go_east() -> void:
 	_nights = Nights.new()
 	_nights.lent = true
+	_nights._read = maxf(_nights._read, _read)
 	_nights._shots = _shots
 	add_child(_nights)
 	await _frames(200)
@@ -362,7 +366,7 @@ func _story(sec := 90.0) -> bool:
 	_let_go()
 	while world.over or world.cinema.busy:
 		if world.dialog.open and world.dialog.full() and not world.dialog.passed:
-			await _frames(int(READ * 60.0))
+			await _frames(int(maxf(READ, _read) * 60.0))
 			_shoot("line")
 			await _tap(KEY_Q, false)
 		sec -= get_process_delta_time()
@@ -384,6 +388,7 @@ func _live_in(map: String) -> void:
 		_walker = Walkers.new()
 		_walker.lent = func(text: String) -> bool: return text.begins_with("OK") or _end(text)
 		_walker._shots = _shots
+		_walker._read = maxf(_walker._read, _read)
 		add_child(_walker)
 	_take_over()
 	if map == "frost_field" and _scene == "" and not await _on_frost_field():

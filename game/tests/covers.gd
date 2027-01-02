@@ -3,7 +3,8 @@ extends Node
 ##   ./game/tests/godot.sh --headless --path game --fixed-fps 60 -- --map=village --village --covers
 ##   ./game/tests/godot.sh --headless --path game --fixed-fps 60 -- --journey --covers        (여러 맵을 이어서)
 ## 말하는 사람, 주인공, 그 장면에서 말한 사람의 몸이 절반(--over=0.5) 넘게 가려진 말마다 "COVER!" 한 줄이 나오고, 그러면 그 시험은 실패한 것입니다(run.sh).
-## 말마다 초상화가 선 때에 보고, 사람이 읽을 만큼(READ) 떠 있던 말은 넘기는 때에 한 번 더 봅니다. 말하는 동안 카메라가 옮겨 가다가 사람을 가리는 데는 --read=2.0 으로 천천히 넘기며 지나가야 나옵니다(-- --journey 는 --read 를 받지 않음).
+## 말마다 초상화가 선 때에 보고, 사람이 읽을 만큼(READ) 떠 있던 말은 넘기는 때에 한 번 더 봅니다. 말하는 동안 카메라가 옮겨 가다가 사람을 가리는 데는 --read=2.0 으로 천천히 넘기며 지나가야 나옵니다(-- --journey 도 받음). 끝에 적는 "넘길 때까지 본 것"이 초상화가 선 말보다 적으면, 그만큼은 너무 빨리 넘겨 보지 못한 것입니다.
+## 창 없이는 16:9 로 봅니다. 16:10 화면으로 보려면 --headless 대신 --behind --resolution 1920x1200 을 적습니다.
 ## 구경만 하는 사람은 가려져도 됩니다. 그런 말까지 보려면 --all 을 더합니다("COVER " 한 줄). 그러면 사람들이 화면(1280x720)의 어디에 섰는지도 적어, 카메라를 얼마나 옮길지 셈할 수 있습니다.
 ## 고치는 방법: 카메라를 그 말에서 조금 옮기거나(view), 카메라가 더 갈 수 없는 구석이면 표의 그 이야기에 sides 를 적습니다(world/town.gd).
 
@@ -20,6 +21,7 @@ var _since := 0.0
 var _seen := false
 var _left := false      # 넘기는 때에도 보았는지
 var _lines := 0
+var _ends := 0      # 그 가운데 넘기는 때에 한 번 더 본 것
 var _bad := 0
 var _scene := ""
 var _spoke: Array[String] = []      # 이 장면에서 말한 사람들
@@ -58,6 +60,7 @@ func _process(delta: float) -> void:
 	if not box.has_area():
 		return
 	_lines += int(not again)
+	_ends += int(again)
 	if _papered():
 		return
 	var hidden := []
@@ -118,7 +121,7 @@ func _hidden(body: Rect2, box: Rect2) -> float:
 
 func _exit_tree() -> void:
 	if _lines > 0:
-		print("COVER 맵 %s: 초상화가 선 말 %d, 이야기하는 사람을 가린 말 %d" % [world.place, _lines, _bad])
+		print("COVER 맵 %s: 초상화가 선 말 %d(넘길 때까지 본 것 %d), 이야기하는 사람을 가린 말 %d" % [world.place, _lines, _ends, _bad])
 
 
 ## 그 사람의 열쇠(names.gd). 모르면 노드의 종류입니다.
