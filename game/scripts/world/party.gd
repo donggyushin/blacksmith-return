@@ -56,6 +56,9 @@ var _pelted := 0             # 돌멩이를 쳐 내라는 말을 하고 나서 �
 var _taught := 0
 var _teach_in := 0.0
 var _said := {}
+## 지금 E 가 토비의 짐을 부르는 키인지. 눈보라의 비탈이나 곰과의 싸움이 켜고 끕니다. 켜져 있는 동안 화면의 E 칸에 짐이 보입니다(hud.gd).
+var calls_pack := false
+var _pack_wait := 0.0        # 짐을 다시 부르기까지
 var _cold := []              # 아직 읽지 않은 싸움의 그림 [사람, 동작](Fellow.motions)
 
 
@@ -175,8 +178,42 @@ func calm() -> void:
 	_pelted = 0
 	_taught = 0
 	_teach_in = 0.0
+	_pack_wait = 0.0
 	pack.reset()
 	webs.clear()
+
+
+# --- 토비의 짐을 부르기 ---
+
+## 토비가 주인공의 앞으로 달려와 against(화면의 방향. 바람이 오는 쪽)로 짐을 돌리고 버팁니다(Rules.BRACE). 부를 수 없으면 false: 주저앉았거나, 연출 중이거나, 이미 오는 중이거나, 다시 부르기에 이를 때.
+## 키는 부르는 쪽이 듣습니다: 이야기 맵은 Stage.key("skill_2"), 싸움은 tandem.gd.
+func brace(against: Vector2) -> bool:
+	var toby := mate_of("priest") as FellowPriest
+	if toby == null or _pack_wait > 0.0 or not toby.come_brace(against):
+		return false
+	_pack_wait = Rules.BRACE.again
+	if calls_pack:
+		world.hud.pressed("skill_2")
+		world.coach.did("brace")
+	return true
+
+
+## 토비가 버티고 선 자리. 버티는 중이 아니면 Vector2.INF. 바람(gale.gd)이 이 자리의 뒤를 막힌 데로 치고, 토비와 그 뒤의 사람은 BRACE.slip 만큼만 밉니다.
+func braced() -> Vector2:
+	var toby := mate_of("priest") as FellowPriest
+	return toby.position if toby != null and toby.bracing() else Vector2.INF
+
+
+## 다시 부를 수 있을 때까지 찬 정도 0~1(화면의 E 칸).
+func pack_full() -> float:
+	return 1.0 - clampf(_pack_wait / float(Rules.BRACE.again), 0.0, 1.0)
+
+
+## 짐 뒤에 바짝 붙어 설 자리. 주인공의 뒤에서 양옆으로 나눠 섭니다.
+func _lee(mate: Fellow, toby: Fellow) -> Vector2:
+	var back := Rules.ground(toby.facing).normalized()
+	var side := 34.0 if mates.find(mate) % 2 == 0 else -34.0
+	return world.settle(toby.position + Rules.screen(back * (float(Rules.BRACE.ahead) + 44.0) + Vector2(-back.y, back.x) * side))
 
 
 # --- 숲에서 날아드는 왕말벌 ---
@@ -286,6 +323,9 @@ func _nest() -> Array:
 
 ## 함께 걸을 때 mate 의 자리(Rules.PARTY.walk). 주인공의 발자취를 따라 뒤로 떨어져 옆으로 비켜섭니다. 옆이 막혀 있으면 길 가운데로 모입니다.
 func spot(mate: Fellow) -> Vector2:
+	var toby := mate_of("priest")
+	if toby != null and toby != mate and toby.mode == "brace":
+		return _lee(mate, toby)
 	var walk: Array = Rules.PARTY.walk[mate.id]
 	var left: float = walk[0]
 	var at := world.hero.position
@@ -615,6 +655,7 @@ func step(dt: float) -> void:
 	_hum()
 	if mates.is_empty():
 		return
+	_pack_wait = maxf(0.0, _pack_wait - dt)
 	if not _cold.is_empty() and Figure.warm(_cold[0][0], _cold[0][1]):
 		_cold.pop_front()
 	if _trail.is_empty() or _trail[-1].distance_to(world.hero.position) > CRUMB:

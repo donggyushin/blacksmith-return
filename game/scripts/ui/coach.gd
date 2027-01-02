@@ -23,6 +23,7 @@ const CARDS := {
 	"bow": ["활", ["활을 당기시려면", {"action": "attack"}, "를 누르고 계세요"], "손을 떼면 화살이 날아갑니다"],
 	"snowball": ["눈싸움", ["눈뭉치를 던지시려면", {"action": "attack"}, "를 누르세요"], "누르고 계시면 크게 뭉칩니다. 크게 맞은 사람은 벌러덩 넘어집니다"],
 	"snow_wall": ["함께하기", ["토비를 부르시려면", {"action": "skill_2"}, "를 누르세요"], "토비가 달려와 커다란 짐으로 눈뭉치를 막아 줍니다"],
+	"brace": ["함께하기", ["토비를 부르시려면", {"action": "skill_2"}, "를 누르세요"], "토비가 달려와 커다란 짐으로 눈보라를 막아 줍니다"],
 	"snow_scoop": ["눈뭉치", ["눈뭉치가 떨어지면", {"action": "attack"}, "를 눌러 다시 뭉치세요"], "뭉치는 동안은 맞기 쉽습니다. 눈 둔덕 뒤에 숨어서 뭉치세요"],
 	"snow_friend": ["눈사람", ["토비를 구하시려면 곁에 잠깐 멈춰 서 계세요"], "둘이 함께 눈사람이 되면 집니다"],
 	"snow_stuck": ["눈사람", ["눈을 터시려면", {"action": "attack"}, "를 여러 번 누르세요"], "토비가 무사하면 달려와서 털어 줍니다"],
@@ -175,6 +176,8 @@ func _need() -> String:
 		return "release"
 	if not done.has("ferry") and world.ferry.puzzled():
 		return "ferry"
+	if not done.has("brace") and world.party.calls_pack:
+		return "brace"
 	return ""
 
 

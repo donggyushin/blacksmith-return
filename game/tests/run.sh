@@ -121,6 +121,7 @@ one "불 지키기의 둘째 물결(창의 활, 추위)을 모두 읽고 피하�
 one "불 지키기의 셋째 물결(세 군데, 바닥나는 장작)을 모두 읽고 피하는 봇" "VIGIL OK" 60000 -- --map=frost_field --both --fight=3 --vigil --arm=sword,great --tries=2 --slip=0 --seed=7 & pids+=($!)
 one "불 지키기의 대장(내려찍기, 쓸기, 깃발, 입김)을 모두 읽고 피하는 봇" "VIGIL OK" 60000 -- --map=frost_field --both --fight=4 --vigil --arm=sword,great --tries=2 --slip=0 --seed=7 & pids+=($!)
 one "벽 바깥으로 밀려난 갑옷이 모서리에 걸리지 않고 돌아온다" "VIGIL OK" 60000 --fixed-fps 120 -- --map=frost_field --both --fight=1 --vigil --part=stray & pids+=($!)
+one "토비의 짐을 부르기: 여덟 방향 어디로든 달려와 막아 서고, 리드도 그 뒤로 모인다" "BEAR OK" 30000 -- --map=den --party=reed,priest --spot=1300,1150 --bear & pids+=($!)
 one "눈싸움의 규칙(진짜 키로)" "SNOWFIGHT OK" 9000 -- --map=first_snow --both --snow=one --snowfight --part=rules & pids+=($!)
 one "눈싸움의 첫 판을 하는 봇" "SNOWFIGHT OK" 60000 -- --map=first_snow --both --snow=one --snowfight --part=measure --tries=4 --slip=0 & pids+=($!)
 one "눈싸움의 둘째 판에만 있는 것(돌담, 나무, 벽, 곰, 반칙)" "SNOWFIGHT OK" 9000 -- --map=first_snow --both --snow=two --snowfight --part=woods & pids+=($!)

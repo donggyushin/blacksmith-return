@@ -14,6 +14,7 @@ const CRIES := {      # 모두 초안
 	"iced": ["모, 몸이…… 얼었습니다……!"],
 	"excuse": ["시, 실례합니다……! 장작 좀 넣겠습니다!", "자, 잠시만요. 지나가겠습니다……!", "조, 조금만 비켜 주십시오……!"],      # 불을 쬐는 갑옷들 사이로 장작을 넣을 때
 	"spill": ["아앗, 장작이!"],      # 장작을 안고 가다 달아날 때
+	"brace": ["안 밀립니다!", "……조금만 밀립니다!"],      # 짐을 돌리고 버틸 때(다섯째 날의 대본)
 }
 const HAND := 104.0      # 약병이 손을 떠나는 높이
 const CHEST := 70.0
@@ -25,6 +26,7 @@ var _whom: Node2D        # 약병을 받을 사람
 var _pile := {}          # 불을 지키는 싸움에서 장작을 가지러 갈 더미(Hearth.wood 의 하나). 없으면 {}
 var _laden := false      # 장작을 안고 있는지
 var _bundle: Sprite2D    # 안은 장작의 그림
+var _against := Vector2.UP      # 짐을 돌릴 쪽(바닥의 방향). 바람이나 하품이 오는 쪽입니다
 
 
 func place(at: Vector2, face: Vector2) -> void:
@@ -41,7 +43,45 @@ func _lines(key: String) -> Array:
 
 
 func motions() -> Array:
-	return super() + ["toss", "bless", "panic"]
+	return super() + ["toss", "bless", "panic"] + (["shield"] if world._data.has("bear") else [])      # 짐으로 막는 그림은 눈보라와 곰이 있는 맵에서만 씁니다
+
+
+# --- 짐으로 막기(world/party.gd 의 brace) ---
+
+## 부름을 받고 주인공의 앞으로 달려가, against(화면의 방향. 바람이 오는 쪽)로 짐을 돌리고 버팁니다. 갈 수 없으면 false.
+func come_brace(against: Vector2) -> bool:
+	if not standing() or staged != "" or _blow != "" or mode in ["hurt", "dragged", "webbed", "rush", "brace"]:
+		return false
+	if against != Vector2.ZERO:
+		_against = Rules.ground(against).normalized()
+	_carry(false)
+	_scared = 0.0
+	_way.clear()
+	_begin("rush")
+	return true
+
+
+## 지금 짐을 돌리고 버티는 중인지. 연출이 같은 자세(shield)로 세워 둔 동안도 그렇습니다.
+func bracing() -> bool:
+	return mode == "brace" if staged == "" else staged == "shield"
+
+
+## 막아설 자리: 주인공의 바람 쪽. 바위나 벽이 있으면 그 앞입니다.
+func _guard() -> Vector2:
+	return world.settle(world.hero.position + Rules.screen(_against) * float(Rules.BRACE.ahead))
+
+
+func _rush(dt: float) -> void:
+	var to := _guard()
+	if position.distance_to(to) >= 12.0 and t < Rules.BRACE.give_up:
+		_advance(dt, _toward(to, dt), Rules.BRACE.speed)
+		return
+	_begin("brace")
+	facing = -Rules.screen(_against).normalized()      # 바람을 등지므로, 등의 짐이 바람 쪽입니다
+	world.shake(2.0)
+	world.splash(position, Vector2.UP, 14, 0.6, SnowArt.BURST)
+	Sound.play("snow_hit_big", -13.0, 0.1)
+	world.party.shout(self, "brace", CRIES.brace, 2.0)
 
 
 func _plan(dt: float) -> Array:
@@ -180,6 +220,11 @@ func _to_raise() -> Fellow:
 
 func _act(dt: float) -> void:
 	match mode:
+		"rush":
+			_rush(dt)
+		"brace":
+			if t >= Rules.BRACE.time:
+				_free()
 		"toss":
 			if not _done and t >= rules.windup:
 				_done = true
@@ -246,7 +291,11 @@ func _show() -> void:
 
 
 func _show_act() -> void:
-	if mode == "toss":
+	if mode == "rush":
+		figure.show_frame("run", int(_lap * maxi(figure.row_frames("run", facing), 1)), facing)
+	elif mode == "brace":      # 두 팔을 벌리는 두 장 뒤로는 버티는 장을 되풀이합니다
+		figure.show_frame("shield", int(t / 0.07) if t < 0.14 else 2 + int(t * 9.0) % 10, facing)
+	elif mode == "toss":
 		_swing("toss", [rules.windup, 0.05, float(rules.back) * 0.5, float(rules.back) * 0.5])
 	elif mode in ["gather", "stoke"]:      # 허리를 굽혀 줍거나 넣습니다
 		_shot("bless", "raise", sin(minf(t / float(rules[mode]), 1.0) * PI))
