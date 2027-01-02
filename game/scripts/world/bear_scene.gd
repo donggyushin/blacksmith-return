@@ -493,9 +493,11 @@ func _set_jar(kind: String) -> void:
 
 
 ## 싸움의 곰. 이 맵에 없으면 null 입니다.
-func _fighter() -> Bandit:
-	var bears := world.foes.filter(func(foe: Bandit) -> bool: return foe.kind == "bear")
-	return bears[0] if not bears.is_empty() else null
+func _fighter() -> Bear:
+	for foe in world.foes:
+		if foe is Bear:
+			return foe
+	return null
 
 
 # --- 섬인 줄 알았더니 ---
@@ -737,6 +739,7 @@ func _begin(run: int) -> bool:
 	if foe:
 		foe.position = world.settle(position)
 		foe.facing = _facing
+		foe.away = false      # 같은 장에서 바뀝니다. 두 곰이 모두 없는 장이 생기지 않습니다
 	visible = false
 	return true
 
