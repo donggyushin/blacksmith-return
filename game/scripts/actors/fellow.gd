@@ -378,6 +378,31 @@ func _toward(at: Vector2, dt: float) -> Vector2:
 	return (_way[0] - position).normalized()
 
 
+## at 까지 곰을 돌아서 가려면 지금 걸을 자리. 곰의 몸이 사이에 없으면 at 그대로입니다. 곧장 가면 곰의 바로 맞은편에서는 몸에 막혀 제자리에서 달립니다. 가까운 쪽이 바위에 막혀 있으면 먼 쪽으로 돕니다.
+func _round_bear(at: Vector2) -> Vector2:
+	var it := world.romp.bear() if world.romp.on() else null
+	if it == null:
+		return at
+	var need := radius + it.radius + 14.0
+	var from := Rules.ground(position - it.position)
+	var to := Rules.ground(at - it.position)
+	var turn := wrapf(to.angle() - from.angle(), -PI, PI)
+	if absf(turn) < 0.5 or Geometry2D.get_closest_point_to_segment(Vector2.ZERO, from, to).length() >= need:
+		return at
+	var r := clampf(from.length(), need + 14.0, need + 70.0)
+	for side: float in [signf(turn), -signf(turn)]:
+		var whole := absf(turn) if side == signf(turn) else TAU - absf(turn)
+		var last := position
+		var open_ := true
+		for i in int(whole / 0.5):
+			var next := it.position + Rules.screen(Vector2.from_angle(from.angle() + side * 0.5 * (i + 1)) * r)
+			open_ = open_ and world.free_line(last, next)
+			last = next
+		if open_:
+			return it.position + Rules.screen(Vector2.from_angle(from.angle() + side * minf(whole, 0.6)) * r)
+	return at
+
+
 ## 겹치지 않게 비켜섭니다. 주인공의 걸음을 막지 않게 동료가 비키고, 큰 괴물의 몸 안으로는 들어가지 않습니다.
 func _elbow(dt: float) -> void:
 	if mode in ["down", "dragged", "webbed", "brace", "dive"] or air > 0.0:      # 짐으로 막고 선 토비도 밀리지 않습니다
@@ -391,7 +416,7 @@ func _elbow(dt: float) -> void:
 		if mate != self and off.length() < WIDE:
 			push += (off.normalized() if off != Vector2.ZERO else Vector2.from_angle(float(get_index()))) * minf(WIDE - off.length(), 230.0 * dt)
 	for foe in world.foes:
-		if foe.solid and foe.alive() and not foe.overhead():
+		if foe.solid and foe.alive() and not foe.overhead() and not (mode == "rush" and foe is Bear):      # 하품을 막으러 가는 토비는 곰의 배 밑으로 빠져나갑니다
 			off = Rules.ground(position - foe.position)
 			var need := radius + foe.radius
 			if off.length() < need:
@@ -474,12 +499,27 @@ func _escape(dt: float) -> Vector2:
 	return (_refuge - position).normalized() if _refuge.distance_to(position) > 3.0 else Vector2.ZERO
 
 
+## 곰이 하품하는 동안. 몸을 던져서는 피할 수 없으므로 숨을 데로 갑니다(Romp.haven). 바위나 짐의 뒤에서는 그칠 때까지 그대로 기다리고, 곰의 옆구리 너머에 있으면 줄이 굳은 뒤부터 하던 대로 싸웁니다.
+func _weather(dt: float) -> Array:
+	_refuge = Vector2.INF
+	var it := world.romp.bear()
+	if it.sweeps(position, 26.0, false):
+		var at: Vector2 = world.romp.haven(self)[0]
+		if at != Vector2.INF and position.distance_to(at) > (8.0 if _speed > 12.0 else 20.0):      # 그늘의 가장자리에서 멈추면 숨에 조금씩 밀려 나오므로 안쪽까지 갑니다
+			return [_toward(_round_bear(at), dt), float(rules.speed) * 1.14]
+		return STILL
+	if rules.has("evade") and not it.locked and it.state == "warn":      # 곰이 아직 돌고 있으면 달려들지 않습니다
+		return STILL
+	var next := _plan(dt)
+	return STILL if next[1] > 0.0 and it.sweeps(position + (next[0] as Vector2) * 34.0, 26.0, false) else next
+
+
 # --- 몸을 던져 피하기 ---
 
 ## 읽은 공격이 곧 닿는데 아직 그 자리에 있으면, 하던 것을 끊고 몸을 던져 빠져나갑니다. 표에 evade 가 있는 사람만입니다.
 func _evade(dt: float) -> void:
 	_evade_in -= dt
-	if _evade_in > 0.0 or safe > 0.4 or not rules.has("evade") or mode in STUCK or not fights():      # 막 맞은 다음에는 어차피 잠깐 맞지 않습니다
+	if _evade_in > 0.0 or safe > 0.4 or not rules.has("evade") or mode in STUCK or not fights() or world.romp.gusty():      # 막 맞은 다음에는 어차피 잠깐 맞지 않습니다
 		return
 	for one: Dictionary in _read.values():
 		var foe: Beast = one.foe
@@ -598,7 +638,7 @@ func _carry_on(dt: float) -> void:
 		_land(row)
 	var over := float(row.raise) + float(row.land) * times + float(row.hold)
 	if t >= over and not _closing:
-		var next := _follow_up() if fights() else -1
+		var next := _follow_up() if fights() and not (world.romp.gusty() and world.romp.bear().sweeps(position, 26.0, false)) else -1
 		if next >= 0:
 			_chain(next)
 			return
@@ -657,6 +697,8 @@ func _good(foe) -> bool:
 
 ## 싸우는 동안 다음에 갈 [쪽, 빠르기]. 비킬 것이 있으면 그것이 먼저이고, 나머지는 사람마다의 _plan 입니다.
 func _fight(dt: float) -> Array:
+	if world.romp.gusty():
+		return _weather(dt)
 	var out := _escape(dt)
 	if out != Vector2.ZERO:
 		return [out, float(rules.speed) * 1.14]

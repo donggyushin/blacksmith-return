@@ -53,7 +53,7 @@ func motions() -> Array:
 
 ## 부름을 받고 주인공의 앞으로 달려가, against(화면의 방향. 바람이 오는 쪽)로 짐을 돌리고 버팁니다. 갈 수 없으면 false.
 func come_brace(against: Vector2) -> bool:
-	if not standing() or staged != "" or _blow != "" or mode in ["hurt", "dragged", "webbed", "rush", "brace"]:
+	if not can_brace():
 		return false
 	if against != Vector2.ZERO:
 		_against = Rules.ground(against).normalized()
@@ -64,14 +64,36 @@ func come_brace(against: Vector2) -> bool:
 	return true
 
 
+func can_brace() -> bool:
+	return standing() and staged == "" and _blow == "" and not mode in ["hurt", "dragged", "webbed", "rush", "brace", "dive"]
+
+
+## 달려가는 사이에 바람이 오는 쪽이 바뀌었습니다.
+func turn_pack(against: Vector2) -> void:
+	if against != Vector2.ZERO:
+		_against = Rules.ground(against).normalized()
+
+
+## 바람이 그쳐 짐을 거둡니다.
+func drop_pack() -> void:
+	if mode in ["rush", "brace"]:
+		_free()
+
+
 ## 지금 짐을 돌리고 버티는 중인지. 연출이 같은 자세(shield)로 세워 둔 동안도 그렇습니다.
 func bracing() -> bool:
 	return mode == "brace" if staged == "" else staged == "shield"
 
 
-## 막아설 자리: 주인공의 바람 쪽. 바위나 벽이 있으면 그 앞입니다.
+## 막아설 자리: 주인공의 바람 쪽. 바위나 벽이 있으면 그 앞이고, 하품하는 곰의 몸 안으로는 들어가지 않습니다.
 func _guard() -> Vector2:
-	return world.settle(world.hero.position + Rules.screen(_against) * float(Rules.BRACE.ahead))
+	var at := world.hero.position + Rules.screen(_against) * float(Rules.BRACE.ahead)
+	if world.romp.gusty():
+		var it := world.romp.bear()
+		var off := Rules.ground(at - it.position)
+		if off.length() < it.radius + 34.0:
+			at = it.position + Rules.screen(-_against) * (it.radius + 34.0)
+	return world.settle(at)
 
 
 func _rush(dt: float) -> void:
@@ -124,7 +146,7 @@ func _lure(dt: float) -> void:
 		at = hero.position
 	_arrived = _arrived or Rules.span(hero.position - position) < float(Rules.ROMP.near)
 	if position.distance_to(at) > (10.0 if _speed > 12.0 else 26.0):
-		_advance(dt, _toward(at, dt), float(Rules.ROMP.speed) * (0.8 if _arrived else 1.0))
+		_advance(dt, _toward(_round_bear(at), dt), float(Rules.ROMP.speed) * (0.8 if _arrived else 1.0))
 		return
 	_speed = 0.0
 	facing = (it.position - position).normalized()
@@ -297,7 +319,7 @@ func _act(dt: float) -> void:
 			_rush(dt)
 		"brace":
 			_done = _done or world.gale.beat == "out"
-			if t >= Rules.BRACE.time or (_done and world.gale.beat in ["rest", "in"]):      # 눈보라의 날숨을 견뎌 냈으면 바로 짐을 거두고 함께 뜁니다
+			if (t >= Rules.BRACE.time and not world.romp.gusty()) or (_done and world.gale.beat in ["rest", "in"]):      # 눈보라의 날숨을 견뎌 냈으면 바로 짐을 거두고 함께 뜁니다
 				_free()
 		"lure":
 			_lure(dt)

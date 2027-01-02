@@ -25,6 +25,7 @@ const CARDS := {
 	"snow_wall": ["함께하기", ["토비를 부르시려면", {"action": "skill_2"}, "를 누르세요"], "토비가 달려와 커다란 짐으로 눈뭉치를 막아 줍니다"],
 	"brace": ["함께하기", ["토비를 부르시려면", {"action": "skill_2"}, "를 누르세요"], "토비가 달려와 커다란 짐으로 눈보라를 막아 줍니다"],
 	"lure": ["함께하기", ["토비를 부르시려면", {"action": "skill_2"}, "를 누르세요"], "곰은 토비의 꿀단지를 쫓아 달려듭니다. 바위를 등지고 불러 보세요"],
+	"yawn": ["함께하기", ["토비를 부르시려면", {"action": "skill_2"}, "를 누르세요"], "토비가 커다란 짐으로 곰의 하품을 막아 줍니다. 바위 뒤에 숨으셔도 됩니다"],
 	"snow_scoop": ["눈뭉치", ["눈뭉치가 떨어지면", {"action": "attack"}, "를 눌러 다시 뭉치세요"], "뭉치는 동안은 맞기 쉽습니다. 눈 둔덕 뒤에 숨어서 뭉치세요"],
 	"snow_friend": ["눈사람", ["토비를 구하시려면 곁에 잠깐 멈춰 서 계세요"], "둘이 함께 눈사람이 되면 집니다"],
 	"snow_stuck": ["눈사람", ["눈을 터시려면", {"action": "attack"}, "를 여러 번 누르세요"], "토비가 무사하면 달려와서 털어 줍니다"],
@@ -43,7 +44,7 @@ const LURE := 6.0         # 곰이 토비를 쫓아다니는 것을 먼저 본 �
 const READ := 2.5         # 이만큼 떠 있었으면 읽은 것으로 봅니다
 const SLOW := 0.12        # 회피를 알려 줄 때의 시간의 빠르기. 적의 칼이 오는 동안 읽을 수 있게 합니다
 const SLOW_FOR := 4.0
-const HOT := ["roll", "mate", "opening", "raise", "web", "chill", "lure", "snow_scoop", "snow_friend", "snow_stuck"]      # 싸우는 동안에 나오는 안내. 이때만 시간이 느려집니다
+const HOT := ["roll", "mate", "opening", "raise", "web", "chill", "lure", "yawn", "snow_scoop", "snow_friend", "snow_stuck"]      # 싸우는 동안에 나오는 안내. 이때만 시간이 느려집니다
 const GOLD := Color("e8c27a")
 const INK := Color("f7efdf")
 const FONT := "res://assets/fonts/Hahmlet-Variable.ttf"
@@ -132,6 +133,8 @@ func step(dt: float) -> void:
 		if world.party.pack_full() >= 1.0:
 			done.erase(now)
 		now = ""
+	if now == "yawn" and not world.romp.gusty():
+		now = ""
 	if now == "raise" and not _someone_down():      # 일으켜 세웠거나, 그새 토비가 일으켰습니다
 		now = ""
 	if now in ["web", "chill"] and not world.party.bound(world.hero):      # 토비의 약병이나 불에 풀렸습니다
@@ -167,7 +170,9 @@ func _need() -> String:
 		var beast := world.tandem.prey() as Beast
 		if not done.has("opening") and beast != null and beast.tough():      # 베어도 잘 들어가지 않는 괴물 앞에서만 나옵니다
 			return "opening"
-	if not done.has("lure") and _fought > LURE and world.romp.ready():
+	if not done.has("yawn") and world.romp.gusty() and world.romp.ready():
+		return "yawn"
+	if not done.has("lure") and _fought > LURE and world.romp.ready() and not world.romp.gusty():
 		return "lure"
 	if world.fighting:
 		return ""

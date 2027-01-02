@@ -2,13 +2,14 @@ class_name Bear
 extends Beast
 ## 다섯째 날의 곰(Rules.BEAR, BEAR_MOVES). 봄이 온 줄 알고 깬, 집채만 한 곰입니다. 싸워 이기는 것이 아니라 지치게 해서 재웁니다: hp 는 남은 기운이고, 화면에는 거꾸로 차오르는 졸음으로 보입니다(hud.gd).
 ## 꿀단지를 든 토비만 쫓고, 토비가 주저앉아 있는 동안에만 가까운 사람을 봅니다. 토비를 불러 이 곰을 바위로 모는 일은 world/romp.gd 가 합니다.
-## 장난은 셋입니다: charge 엉덩이를 씰룩이다가 한 줄로 달려들기(바위나 나무를 들이받으면 머리를 흔듦), slam 두 앞발로 땅을 철썩 치기(눈의 고리가 퍼짐), swipe 앞발로 두 번 휘젓기(사이가 그때마다 다름).
+## 장난은 넷입니다: charge 엉덩이를 씰룩이다가 한 줄로 달려들기(바위나 나무를 들이받으면 머리를 흔듦), slam 두 앞발로 땅을 철썩 치기(눈의 고리가 퍼짐), swipe 앞발로 두 번 휘젓기(사이가 그때마다 다름),
+## yawn 하품(졸음이 셋에 하나 찬 뒤부터. 들이쉬며 모두를 입 쪽으로 끌어당기고, 부채꼴로 눈보라를 내쉰 뒤 잠깐 눈을 비빔. 바람은 world/gale.gd).
 ## 상태: idle 걸으며 고름, heed 불려 가는 토비를 눈으로 좇음, warn 벼름, strike 침(charge 는 달리는 동안), rest 친 뒤의 틈, reel 들이받고 머리를 흔듦, dead 선 채로 꾸벅 잠듦.
 ## 베이지 않습니다. 맞은 자리에는 눈가루가 날리고, 불은 뜨거워하지 않고 신이 납니다(merry).
 ## 앞의 장면(맵 json 의 싸움의 after)을 기다리는 동안에는 보이지도 막지도 않고(away), 잠든 뒤에는 모습만 남습니다. 장면의 곰과 자리를 바꾸는 약속은 docs/north_road_day5_fight.md 에 있습니다.
 ## 그림은 assets/characters/bear/<자세>.png(tools/art/bear_sheets.py)입니다. 판정과 예고는 모두 시간으로 정하고 장 수는 시트에서 세므로, 그림은 시트만 바꾸면 됩니다. 아직 없는 자세는 서 있는 그림으로 때웁니다.
 
-const POSES := ["stand", "crouch", "run", "skid", "daze", "slam", "swipe", "nod", "drape"]      # 이 싸움에 쓰는 시트
+const POSES := ["stand", "crouch", "run", "skid", "daze", "slam", "swipe", "yawn", "nod", "drape"]      # 이 싸움에 쓰는 시트
 const ZOOM := 2.0
 const FOOT := Vector2(128, 214)      # 칸 안에서 네 발이 딛은 네모의 한가운데
 const WALK_LAP := 230.0  # 두 장을 한 바퀴 도는 동안 가는 거리
@@ -17,6 +18,8 @@ const WIGGLE := [5.0, 15.0]      # 달려들기 앞에 엉덩이를 씰룩이는
 const SWAY := [0.05, 4.2]        # 머리를 흔드는 동안 온몸이 기우뚱거리는 각도와 빠르기
 const SNORE := 3.6       # 잠든 숨 한 번
 const SWAT := 0.15       # 앞발의 바람 소리(bear_swat)가 가장 커지기까지. 젓기보다 이만큼 먼저 틉니다
+const SWELL := [0.05, 0.08]      # 들이쉰 숨에 몸이 부푸는 만큼: 옆으로, 위로
+const BREATH := [Color("ffffff"), Color("e6f0ff"), Color("cfdcf6")]      # 입에서 나오는 김과 눈
 const WIDE := 190.0      # 그림의 너비의 절반. 이 안에서 뒤에 가려진 사람이 있으면 비쳐 보입니다
 
 var move := ""           # 지금 하는(또는 방금 한) 장난
@@ -43,6 +46,10 @@ var _rung := {}          # 그 고리에 맞은 사람들
 var _shown := 0          # 처음에 하나씩 보여 준 장난의 수
 var _pause := 1.6        # 다음 장난까지. 싸움이 열리고 처음 달려들기 앞에는 둘러볼 틈을 줍니다
 var _rush_in := 0.0      # 스스로 달려들기까지
+var _yawn_in := 0.0      # 다음 하품까지
+var _yawns := 0          # 지금까지 한 하품
+var _inhaled := false    # 이번 하품에서 들이쉬기 시작했는지
+var _puff := 0.0
 var _stuck := 0.0        # 보여 줄 장난을 시작하지 못하고 기다린 시간
 var _side := 0           # 바위를 돌아가는 쪽
 var _lap := 0.0
@@ -75,6 +82,8 @@ func setup(world_: Fight, kind_: String) -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only=") and Rules.BEAR_MOVES.has(arg.trim_prefix("--only=")):
 			only = arg.trim_prefix("--only=")
+		elif arg.begins_with("--drowsy="):      # 해 보기와 시험: 졸음이 이만큼(0~1) 찬 채로 시작합니다
+			hp *= 1.0 - clampf(float(arg.trim_prefix("--drowsy=")), 0.0, 0.99)
 
 
 ## 이 싸움이 앞의 장면이 끝나기를 아직 기다리는지.
@@ -162,6 +171,7 @@ func fall(way: Vector2, push: float) -> void:
 	merry = 0.0
 	_ring = -1.0
 	hits = {}
+	world.gale.hush()
 	Sound.play("bear_yawn", -2.0, 0.0)
 	world.romp.lulled()
 
@@ -169,7 +179,7 @@ func fall(way: Vector2, push: float) -> void:
 # --- 예고 ---
 
 func warning() -> bool:
-	return alive() and (state == "warn" or _rushes() or _swings() or _ring >= 0.0)
+	return alive() and (state == "warn" or _rushes() or _swings() or yawning() or _ring >= 0.0)
 
 
 ## 지금 달려드는 중인지. 남은 앞길이 바닥에 보입니다.
@@ -180,6 +190,36 @@ func _rushes() -> bool:
 ## 한 번 젓고, 두 번째를 벼르는 중인지.
 func _swings() -> bool:
 	return state == "strike" and move == "swipe" and _blows < 2
+
+
+## 하품하는 중인지. 입을 벌린 때부터 숨을 다 내쉴 때까지입니다.
+func yawning() -> bool:
+	return move == "yawn" and state in ["warn", "strike"] and alive()
+
+
+## 바람이 드나드는 입의 자리(바닥). face 는 그때 보고 있을 쪽입니다.
+func mouth(face := facing) -> Vector2:
+	return position + Rules.screen(Rules.ground(face).normalized()) * radius * 0.7
+
+
+## 줄이 굳을 때 보고 있을 쪽의 어림. 노리는 사람이 그대로 서 있다고 보고 셈합니다. 숨을 자리의 표시와 동료가 이것을 보고 미리 움직입니다.
+func aimed() -> Vector2:
+	if locked or state != "warn" or prey == null:
+		return facing
+	var face := Rules.ground(facing).angle()
+	var most := maxf(_warn() - t - _lock(), 0.0) * float(_now().turn)
+	var off := wrapf(Rules.ground(prey.position - position).angle() - face, -PI, PI)
+	return Rules.screen(Vector2.from_angle(face + clampf(off, -most, most))).normalized()
+
+
+## 숨을 내쉴 때 at 에 서 있으면 맞는지의 어림. lee 를 끄면 바위나 짐이 막아 주는 것은 치지 않습니다.
+func sweeps(at: Vector2, body := 16.0, lee := true) -> bool:
+	if not yawning():
+		return false
+	var mark := _gust(_now().reach, aimed())
+	if not lee:
+		mark.erase("spared")
+	return covers(mark, at, body)
 
 
 ## 땅을 친 자리에서 눈의 고리가 퍼지고 있는지와, 그 한가운데.
@@ -196,6 +236,8 @@ func _now() -> Dictionary:
 
 
 func _warn() -> float:
+	if move == "yawn":
+		return float(_now().warn) + (float(_now().first) if _yawns == 1 else 0.0)
 	return Rules.ROMP.warn if lured else float(_now().warn) * (float(rules.hurry) if merry > 0.0 else 1.0)
 
 
@@ -204,7 +246,7 @@ func _lock() -> float:
 
 
 func ripe() -> float:
-	if _rushes() or _ring >= 0.0:
+	if _rushes() or _ring >= 0.0 or (yawning() and state == "strike"):
 		return 1.0
 	if _swings():
 		return clampf(_gone / _between, 0.0, 1.0)
@@ -223,6 +265,8 @@ func lands(who: Node2D) -> float:
 		return far / _spread_pace() if far > 0.0 else 0.0
 	if move == "charge" and (state == "warn" or _rushes()):
 		return left() + Rules.span(who.position - position) / _pace()
+	if yawning():
+		return left() + Rules.span(who.position - position) / float(_now().front)
 	return left()
 
 
@@ -242,9 +286,16 @@ func marks() -> Array[Dictionary]:
 		out.append({"facing": facing, "shape": "fan", "from": position, "reach": _now().reach, "arc": 360.0})
 	elif (state == "warn" and move == "swipe") or _swings():
 		out.append({"facing": facing, "shape": "fan", "from": position, "reach": _now().reach, "arc": _now().arc})
+	elif yawning():
+		out.append(_gust(_now().reach))
 	if _ring >= 0.0:
 		out.append(_wave())
 	return out
+
+
+## 내쉬는 숨이 far 까지 닿은 자리. 바람을 막아 주는 것의 뒤는 빠집니다(spared).
+func _gust(far: float, face := facing) -> Dictionary:
+	return {"facing": face, "shape": "fan", "from": position, "reach": far, "arc": _now().arc, "spared": world.gale.shelter, "pale": smoothstep(0.1, 0.7, t) if state == "strike" else 0.0}
 
 
 func _wave() -> Dictionary:
@@ -255,6 +306,8 @@ func _wave() -> Dictionary:
 
 func _live(dt: float) -> void:
 	merry = maxf(0.0, merry - dt)
+	if hp < float(rules.hp) * float(rules.sleepy):
+		_yawn_in -= dt
 	_spread(dt)
 	match state:
 		"idle":
@@ -269,6 +322,8 @@ func _live(dt: float) -> void:
 				_run(dt)
 			elif move == "swipe":
 				_swing(dt)
+			elif move == "yawn":
+				_exhale(dt)
 			elif t >= float(_now().strike):
 				enter("rest")
 		"rest":
@@ -321,6 +376,10 @@ func _think(dt: float) -> void:
 	_pause -= dt
 	_rush_in -= dt
 	if _pause <= 0.0:
+		if _sleepy():
+			prey = world.hero
+			_begin("yawn")
+			return
 		var near := _closest()
 		var id := _pick(near, dt)
 		if id != "":
@@ -332,6 +391,13 @@ func _think(dt: float) -> void:
 	_turn_to(prey.position - position, rules.turn * dt)
 	if d > radius + 60.0:
 		_walk(dt, _around(prey.position), float(rules.lively) if merry > 0.0 else 1.0)
+
+
+## 지금 하품이 나오는지. 숨을 데도, 부를 토비도 없는 사람에게는 하지 않습니다.
+func _sleepy() -> bool:
+	if only != "":
+		return only == "yawn"
+	return hp < float(rules.hp) * float(rules.sleepy) and _yawn_in <= 0.0 and world.romp.can_hide()
 
 
 ## 지금 시작할 장난. 아직 알맞은 것이 없으면 "" 이고, 그동안 쫓아갑니다.
@@ -377,6 +443,14 @@ func _begin(id: String) -> void:
 		_rush_in = randf_range(rules.rush[0], rules.rush[1])
 		_measure()
 	Sound.play("warn", -5.0, 0.1)
+	if id == "yawn":
+		_yawns += 1
+		_yawn_in = randf_range(rules.yawn[0], rules.yawn[1])
+		_inhaled = false
+		_puff = 0.0
+		world.gale.source = mouth(aimed())
+		Sound.play("bear_yawn", 3.0, 0.03)
+		return
 	Sound.play("bear_huff", -5.0, 0.12)
 
 
@@ -405,13 +479,13 @@ func _heed(dt: float) -> void:
 
 
 func _wind_up(dt: float) -> void:
-	if not lured and not locked and world.romp.calling():      # 하던 장난을 잊고 꿀단지를 봅니다. 이미 굳은 것은 그대로 합니다
+	if not lured and not locked and move != "yawn" and world.romp.calling():      # 하던 장난을 잊고 꿀단지를 봅니다. 이미 굳은 것과 나오는 하품은 그대로 합니다
 		_notice()
 		return
 	var warn := _warn()
 	if t < warn - _lock():
 		if world.party.up(prey):
-			_turn_to(prey.position - position, float(rules.turn) * (2.4 if lured else 1.5) * dt)
+			_turn_to(prey.position - position, (float(_now().turn) if move == "yawn" else float(rules.turn) * (2.4 if lured else 1.5)) * dt)
 	elif not locked:
 		locked = true
 		if lured:
@@ -424,6 +498,8 @@ func _wind_up(dt: float) -> void:
 			world.splash(position - facing * 90.0, -facing, 3, 0.35, SnowArt.BURST)
 	if move == "swipe" and warn - t <= SWAT:
 		_whiff()
+	if move == "yawn":
+		_draw_in(dt)
 	if t < warn:
 		return
 	enter("strike")
@@ -436,6 +512,11 @@ func _wind_up(dt: float) -> void:
 			_smack()
 		"swipe":
 			_paw()
+		"yawn":
+			_puff = 0.0
+			world.gale.blow(mouth(), facing, _now().arc, _now().force, _now().breath)
+			world.shake(8.0)
+			Sound.play("gale_out", 3.0, 0.03)
 
 
 ## 달려들 길을 잽니다. 줄이 굳기 전에는 겨눈 사람을 지나 그 너머까지이고, 바위나 마른 나무가 있으면 거기까지입니다.
@@ -553,6 +634,55 @@ func _swing(dt: float) -> void:
 		enter("rest")
 
 
+# --- 하품 ---
+
+## 입을 벌린 뒤 숨을 들이쉽니다. 바람이 드나드는 자리는 고개를 따라갑니다.
+func _draw_in(dt: float) -> void:
+	world.gale.source = mouth(aimed())
+	if t < float(_now().open):
+		return
+	if not _inhaled:
+		_inhaled = true
+		world.gale.inhale(mouth(aimed()), _now().pull, _warn() - float(_now().open))
+		Sound.play("gale_in", 2.0, 0.03)
+	_puff -= dt
+	if _puff <= 0.0:      # 둘레의 눈이 입으로 빨려 듭니다
+		_puff = 0.05
+		var from := _jaws() + Rules.screen(Vector2.from_angle(Rules.ground(facing).angle() + randf_range(-0.9, 0.9))) * randf_range(90.0, 190.0) + Vector2(0, randf_range(-20.0, 90.0))
+		world.splash(from, (_jaws() - from).normalized(), 2, 0.55, BREATH)
+
+
+## 숨을 내쉽니다. 숨의 머리가 닿은 데에 그대로 서 있던 사람은 한 번 맞고 날려 갑니다. 짐을 돌리고 버티는 토비는 맞지 않습니다.
+func _exhale(dt: float) -> void:
+	var now := _now()
+	if t >= float(now.breath):
+		locked = false
+		world.romp.breathed()
+		open_up(now.rest, false, Vector2.ZERO)
+		enter("rest")
+		return
+	var toby := world.romp.toby()
+	var but := _bitten.duplicate()
+	if toby != null and toby.bracing():
+		but[toby] = true
+	for who in bite(_gust(minf(now.reach, float(now.front) * t)), now.damage, now.push, mouth(), but):
+		_bitten[who] = true
+		world.romp.snowed(who)
+	world.shake(2.6)
+	_puff -= dt
+	if _puff <= 0.0:
+		_puff = 0.045
+		var half := deg_to_rad(float(now.arc)) * 0.5
+		for i in 3:
+			var way := Rules.screen(Vector2.from_angle(Rules.ground(facing).angle() + randf_range(-half, half)))
+			world.splash(_jaws() + way * randf_range(0.0, 60.0), way, 2, 1.0, BREATH)
+
+
+## 그림에서 입이 있는 자리(화면). 뒷모습에서는 머리 너머입니다.
+func _jaws() -> Vector2:
+	return position + Vector2(facing.x * 150.0, -205.0 + facing.y * 40.0)
+
+
 func _whiff() -> void:
 	if not _whiffed:
 		_whiffed = true
@@ -591,6 +721,7 @@ func _show(moved: float) -> void:
 		_dizzy.follow(head * 0.94, gap if state == "reel" else 0.0, get_process_delta_time())
 	figure.position = Vector2.ZERO
 	figure.rotation = 0.0
+	figure.scale = Vector2.ONE
 	_pose(moved)
 	# 주인공이 등 뒤에 있으면 몸이 조금 비쳐 바닥의 예고가 보입니다. 머리를 흔드는 동안에는 위험하지 않아 그대로입니다
 	_veil = move_toward(_veil, 1.0 if state in ["reel", "dead"] else 1.0 - 0.34 * _covers(world.hero.position), get_process_delta_time() * 4.0)
@@ -646,6 +777,12 @@ func _pose(moved: float) -> void:
 					_frame("crouch" if t < 0.16 else "slam")
 				"swipe":
 					_frame("swipe")
+				"yawn":      # 숨이 차는 만큼 몸이 부풉니다
+					_frame("yawn" if t > 0.16 else "stand")
+					var full := smoothstep(float(_now().open), _warn(), t)
+					figure.scale = Vector2(1.0 + float(SWELL[0]) * full, 1.0 + float(SWELL[1]) * full)
+					if locked:
+						figure.position.x = sin(t * 61.0) * 1.6
 		"strike":
 			match move:
 				"charge":
@@ -654,12 +791,20 @@ func _pose(moved: float) -> void:
 					_frame("slam", 1)
 				"swipe":
 					_frame("swipe", 1 if _gone < 0.22 else 0)
+				"yawn":      # 입술을 오므리고 내쉬는 만큼 몸이 줄어듭니다
+					_frame("yawn", 1)
+					var full := 1.0 - smoothstep(0.0, float(_now().breath), t)
+					figure.scale = Vector2(1.0 + float(SWELL[0]) * full, 0.97 + (float(SWELL[1]) + 0.03) * full)
+					figure.position.x = sin(t * 47.0) * 1.6
 		"rest":
 			match move:
 				"charge":
 					_frame("skid")
 				"slam":
 					_frame("slam", 1)
+				"yawn":      # 앞발로 눈을 비빕니다
+					_frame("daze")
+					figure.position.x = sin(t * 15.0) * 3.0
 				_:
 					_frame("swipe" if t < 0.2 else "stand", 1)
 		"reel":

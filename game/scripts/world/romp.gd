@@ -4,15 +4,20 @@ extends RefCounted
 ## 1. 부름: 토비가 주인공의 등 뒤로 달려오고, 곰은 그 모습을 눈으로 좇습니다. 곰이 달려들 길이 금빛 점선으로 보이고, 그 끝에 들이받을 바위나 마른 나무가 있으면 밑동에 금빛 고리가 뜹니다. 아직 위험하지 않으니 걸어 다니며 줄을 맞춥니다.
 ## 2. 토비가 닿으면 곰이 엉덩이를 씰룩입니다(Bear 의 lured). 이제부터 붉은 줄이고, 달리기 lock 초 전에 굳습니다. 그 순간 토비가 옆으로 몸을 던집니다.
 ## 3. 주인공이 비키면 곰은 지나쳐 달려가 들이받고, 한동안 머리를 흔듭니다. 그동안은 두드리는 것이 다 들어갑니다. 바위는 두 번 들이받히면 무너지고, 마른 나무는 한 번에 쓰러집니다.
+## 4. 곰이 하품하는 동안(Bear.yawning)의 E 는 꿀단지가 아니라 짐을 부릅니다(Party.brace). 짐이나 바위의 뒤, 곰의 옆구리 너머에서는 숨에 맞지 않습니다. 부르는 데 드는 시간은 꿀단지와 따로 셉니다.
 ##
 ## 맵 json 의 bear: home 곰의 자리, field 싸움터 [x, y, 너비, 높이], rocks 와 trees 들이받을 것 [[x, y, 물건의 이름], ...], retry 쓰러졌을 때 다시 하는 자리, reed 와 priest 그때 두 사람의 자리.
 ## 물건의 모습은 props.json 의 <이름>, <이름>_1, <이름>_2 를 차례로 씁니다(tools/art/bear_props.py). 마지막 모습이 되면 더 들이받지 못합니다.
-## 싸움만 해 보기: godot --path game -- --map=blizzard_pass --romp --both. 잠들면 Q 로 한 판 더.
+## 싸움만 해 보기: godot --path game -- --map=blizzard_pass --romp --both. 잠들면 Q 로 한 판 더. --drowsy=0.34 를 더하면 하품을 시작하는 데부터입니다.
 
 const SHOULDER := 70.0   # 들이받는 몸의 반지름
 const STEP := 12.0       # 달려갈 길을 이만큼씩 살핍니다
 const HOLD := 0.3        # 조금 일찍 누른 것도 이만큼은 받아 둡니다
 const TIMBER := 0.45     # 마른 나무가 넘어가는 시간
+const TUCK := [48.0, 430.0]      # 짐에 바짝 붙은 주인공을 짐의 뒤로 밀어 넣는 거리와 빠르기
+const WHITE := 3.2       # 숨에 맞은 사람이 눈을 뒤집어쓰고 있는 시간. 구르면 바로 털립니다
+const RUN_TO := 420.0    # 하품을 보고 걸어가 숨을 수 있는 거리
+const UPWIND := [2.0, 0.6]      # 입에서 멀어지는 길은 들숨에 끌리는 만큼 더 먼 것으로 칩니다: 주인공, 동료
 const GOLD := Color("ffd65a")
 ## 싸우는 동안의 말(대본의 7장). 글자를 바꾸지 않습니다.
 const SAY := {
@@ -20,6 +25,7 @@ const SAY := {
 	"come": [["priest", "모루 님! 지금 갑니다!"], ["priest", "저는 맛이 없습니다!"], ["priest", "빈 단지입니다! 비었다고요!"]],
 	"chased": ["빈 단지입니다! 비었다고요!", "저는 맛이 없습니다!"],
 	"dazed": [["reed", "안마다, 안마!"], ["hero", "착하지, 자자!"]],
+	"yawn": [["reed", "하품했다! 졸린 거야!"], ["priest", "저를 삼키려던 게 아니고요?!"]],
 	"half": ["reed", "눈꺼풀 내려온다!"],
 	"more": ["reed", "조금만 더 뛰게 해!"],
 }
@@ -38,6 +44,9 @@ var _rams := 0           # 이번 싸움에서 들이받게 한 횟수
 var _idle := 0.0         # 마지막으로 들이받은 뒤의 시간
 var _told := {}          # 이미 한 말
 var _slept := -1.0       # 곰이 잠든 뒤의 시간
+var _padded := false     # 하품하는 동안 토비의 짐을 불러 보았는지
+var _snowy := {}         # 숨에 맞아 눈을 뒤집어쓴 사람 → 털기까지 남은 시간
+var _lees := {}          # 하품하는 동안 바위의 뒤에 자리를 맡은 동료 → [바위, 자리의 번호, 맵의 자리]. 바위 하나에 셋이 나눠 섭니다
 
 
 # --- 준비 ---
@@ -67,7 +76,8 @@ func setup(den: Dictionary) -> void:
 	if asked():      # 여기까지 온 사람이 이미 아는 안내는 빼고, 토비를 부르는 안내만 보입니다
 		for card: String in Coach.CARDS:
 			world.coach.done[card] = true
-		world.coach.done.erase("lure")
+		for card: String in ["lure", "yawn"]:
+			world.coach.done.erase(card)
 	for row: Array in den.rocks + den.trees:
 		var looks: Array[Prop] = []
 		for tail: String in ["", "_1", "_2"]:
@@ -97,7 +107,12 @@ func reset() -> void:
 	_rams = 0
 	_idle = 0.0
 	_told.clear()
+	_lees.clear()
 	_slept = -1.0
+	world.gale.hush()
+	for who: Node2D in _snowy:
+		world.coat.shake(who)
+	_snowy.clear()
 
 
 ## 쓰러져 다시 할 때 두 사람이 설 자리.
@@ -147,14 +162,26 @@ func on() -> bool:
 	return not blocks.is_empty() and world.fighting and bear() != null and toby() != null
 
 
-## 지금 부르면 오는지. 주저앉았거나, 곰이 머리를 흔드는 동안에는 부르지 않습니다.
+## 지금 부르면 오는지. 주저앉았거나, 곰이 머리를 흔드는 동안에는 부르지 않습니다. 하품하는 동안에는 짐을 돌리고 막아 줄 수 있는지입니다.
 func ready() -> bool:
-	return on() and wait <= 0.0 and toby().standing() and bear().state != "reel"
+	if not on():
+		return false
+	if gusty():
+		return world.party.pack_full() >= 1.0 and toby().can_brace()
+	return wait <= 0.0 and toby().standing() and bear().state != "reel"
 
 
 ## 다시 부를 수 있을 때까지 찬 정도 0~1.
 func full() -> float:
-	return 1.0 - clampf(wait / float(Rules.ROMP.again), 0.0, 1.0)
+	return world.party.pack_full() if gusty() else 1.0 - clampf(wait / float(Rules.ROMP.again), 0.0, 1.0)
+
+
+## 곰이 하품하는 중인지.
+func gusty() -> bool:
+	if blocks.is_empty():
+		return false
+	var it := bear()
+	return it != null and it.yawning()
 
 
 ## 곰이 불려 가는 토비를 보고 있어야 하는지.
@@ -228,6 +255,7 @@ func step(dt: float) -> void:
 	for block in blocks:
 		if block.lean != Vector2.ZERO:
 			_topple(block, dt)
+	_melt(dt)
 	if _slept >= 0.0:
 		_slept += dt
 		if asked() and _slept > 2.0 and Input.is_action_just_pressed("attack"):
@@ -241,6 +269,10 @@ func step(dt: float) -> void:
 	_idle += dt
 	_chatter(it)
 	_want -= dt
+	if it.yawning():
+		_mind_gust(it, dt)
+		return
+	_lees.clear()
 	if _want > 0.0 and ready() and world.hero.alive() and toby().come_lure():
 		_call()
 	if not calling():
@@ -276,6 +308,133 @@ func spring_aside(way: Vector2) -> void:
 	if world.walk_way(mate.position, side, far) < far and world.walk_way(mate.position, -side, far) > world.walk_way(mate.position, side, far):
 		side = -side
 	mate.spring(side)
+
+
+# --- 하품 ---
+
+## 하품하는 동안의 E 와 짐. 토비는 숨이 오는 쪽을 보고 달려와, 곰과 주인공 사이로 비집고 들어갑니다.
+func _mind_gust(it: Bear, dt: float) -> void:
+	hush()
+	var hero := world.hero
+	var mate := toby()
+	var against := it.mouth() - hero.position
+	if _want > 0.0 and ready() and hero.alive() and world.party.brace(against):
+		_want = 0.0
+		_padded = true
+		world.hud.pressed("skill_2")
+		world.coach.did("yawn")
+	if mate == null:
+		return
+	if mate.mode == "rush":
+		mate.turn_pack(against)
+	elif mate.bracing() and hero.alive() and hero.state != "roll":      # 곰에 바짝 붙어 있던 주인공은 짐의 앞에 서 있게 됩니다. 뒤로 밀어 넣습니다
+		var way := Rules.ground(mate.position - it.mouth()).normalized()
+		var off := Rules.ground(hero.position - mate.position)
+		var ahead := off.dot(way)
+		if ahead < float(TUCK[0]) and absf(off.cross(way)) < 76.0 and off.length() < 110.0:
+			hero.position = world.settle(hero.position + Rules.screen(way * minf(float(TUCK[0]) - ahead, float(TUCK[1]) * dt)))
+
+
+## 곰이 숨을 다 내쉬었습니다(Bear). 토비는 짐을 거둡니다.
+func breathed() -> void:
+	var mate := toby()
+	if mate != null:
+		mate.drop_pack()
+	if not _padded and _snowy.has(world.hero):      # 안내를 읽는 사이에 맞았으면 다음 하품에 한 번 더 알려 줍니다
+		_padded = true
+		world.coach.done.erase("yawn")
+	var reed := world.party.mate_of("reed")
+	if not _told.has("yawn") and reed != null and reed.standing() and mate != null and mate.standing():
+		_told.yawn = true
+		_speak(SAY.yawn[0])
+		_speak(SAY.yawn[1], 1.5)
+
+
+## who 가 숨에 맞아 눈을 뒤집어썼습니다.
+func snowed(who: Node2D) -> void:
+	_snowy[who] = WHITE
+	for i in 4:
+		world.coat.lay(who, 1.0 / 6.0)
+
+
+func _melt(dt: float) -> void:
+	for who: Node2D in _snowy.keys():
+		_snowy[who] -= dt
+		if _snowy[who] <= 0.0 or who.get("state") == "roll":
+			_snowy.erase(who)
+			world.coat.shake(who)
+
+
+## 지금 하품해도 주인공에게 피할 길이 있는지: 토비가 막아 주러 올 수 있거나, 걸어가 숨을 데가 있습니다.
+func can_hide() -> bool:
+	var it := bear()
+	world.gale.source = it.mouth(world.hero.position - it.position)      # 바위의 그늘은 입이 있을 자리에서 셈합니다
+	var mate := toby()
+	if mate != null and world.party.pack_full() >= 1.0 and mate.can_brace() and Rules.span(mate.position - world.hero.position) < 760.0:
+		return true
+	return haven(world.hero)[1] < RUN_TO
+
+
+## who 가 at 까지 가는 품(바닥의 px).
+func _trip(who: Node2D, at: Vector2) -> float:
+	var off := Rules.ground(at - who.position)
+	var away := Rules.ground(who.position - world.gale.source).normalized()
+	return (off.length() + maxf(off.dot(away), 0.0) * float(UPWIND[0 if who == world.hero else 1])) * (1.0 if world.free_line(who.position, at) else 1.5)
+
+
+## who 가 하품을 피해 갈 자리와 거기까지의 품: 짐의 뒤, 바위의 뒤, 곰의 옆구리 너머 가운데 가장 쉬운 곳. 없으면 [INF, INF] 입니다. 동료와 시험의 봇이 씁니다.
+func haven(who: Node2D) -> Array:
+	var it := bear()
+	if it == null:
+		return [Vector2.INF, INF]
+	var hero := world.hero
+	var mate := toby()
+	var best := [Vector2.INF, INF]
+	if mate != null and who != mate and mate.mode in ["rush", "brace"]:      # 달려오는 중이면 주인공의 앞에 설 것이라 그 뒤로 갑니다
+		var back := Rules.ground(hero.position - world.gale.source).normalized()
+		var side := 0.0 if who == hero else 44.0 * (1.0 if Rules.ground(who.position - hero.position).cross(back) < 0.0 else -1.0)
+		var pack := mate.position if mate.bracing() else hero.position - Rules.screen(back) * float(Rules.BRACE.ahead)
+		var at := world.settle(pack + Rules.screen(back * (float(Rules.BRACE.ahead) + absf(side) * 0.6) + Vector2(-back.y, back.x) * side))
+		best = [at, _trip(who, at) - 60.0]
+		if who == hero:
+			return best
+	var mine: Array = _lees.get(who, [])
+	_lees.erase(who)
+	var took := []
+	for rock in world.gale.rocks():
+		if rock.broken or Rules.span(rock.position - who.position) - 2.0 * rock.radius > float(best[1]):
+			continue
+		var lee := world.gale.lee_of(rock)
+		var across := Vector2(-lee.way.y, lee.way.x)
+		for i in Gale.SLOTS.size():
+			var slot := Gale.SLOTS[i]
+			var at := world.settle(rock.position + Rules.screen(lee.way * (rock.radius + 26.0 + slot.x) + across * slot.y), true)
+			var same: bool = not mine.is_empty() and mine[0] == rock and mine[1] == i      # 이미 맡은 자리에서는 좀처럼 옮기지 않습니다
+			if Rules.span(at - who.position) - 60.0 > float(best[1]) or _taken(who, at) or world.gale.shelter(at) < 0.95:
+				continue
+			var far := _trip(who, at) - (60.0 if same else 0.0)
+			if far < float(best[1]):
+				best = [at, far]
+				took = [rock, i, at]
+	if who != hero or (best[1] > RUN_TO and (it.locked or it.state == "strike")):      # 곰은 모루를 보고 돌므로, 모루는 줄이 굳은 뒤에야 옆으로 빠져나갈 수 있습니다
+		var off := Rules.ground(who.position - it.position)
+		var face := Rules.ground(it.aimed()).angle()
+		var turn := wrapf(off.angle() - face, -PI, PI)
+		var left := deg_to_rad(float(Rules.BEAR_MOVES.yawn.arc)) * 0.5 + 0.28 - absf(turn)
+		var r := clampf(off.length(), it.radius + 52.0, 420.0)
+		if r * left + absf(off.length() - r) < best[1]:      # 곰의 둘레를 따라 조금씩 돌아갑니다
+			best = [world.settle(it.position + Rules.screen(Vector2.from_angle(face + turn + (1.0 if turn >= 0.0 else -1.0) * minf(left, 0.45)) * r)), r * left + absf(off.length() - r)]
+			took = []
+	if who != hero and not took.is_empty():
+		_lees[who] = took
+	return best
+
+
+## 바위 뒤의 at 에 이미 다른 사람이 있는지. 주인공은 어디에나 설 수 있고, 동료가 비켜섭니다.
+func _taken(who: Node2D, at: Vector2) -> bool:
+	if who == world.hero:
+		return false
+	return Rules.span(world.hero.position - at) < 50.0 or _lees.keys().any(func(other: Node2D) -> bool: return other != who and Rules.span((_lees[other][2] as Vector2) - at) < 46.0)
 
 
 # --- 들이받기 ---

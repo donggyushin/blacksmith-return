@@ -41,6 +41,8 @@ void vertex() {
 	float still = 1.0 - smoothstep(60.0, 420.0, abs(speed));
 	mid += still * vec2(5.0 * sin(t * 1.3 + one.w * 43.0), 7.0 * sin(t * 1.7 + one.w * 71.0) + 3.0 * shiver * sin(t * 61.0 + one.w * 97.0));
 	float strength = gale_reach(mid, way);
+	// 부르는 바람은 코앞에서 나옵니다. 눈발이 한 점에 모여 별처럼 보이지 않게, 나오는 자리의 바로 곁과 그 너머는 비워 둡니다
+	strength *= mix(1.0, smoothstep(50.0, 170.0, dot((mid - gale_from) / vec2(1.0, GALE_SQUASH), way)), gale_any);
 	// 바람의 결: 눈발이 뭉텅이로 몰려옵니다
 	float clump = 0.45 + 1.1 * (0.5 + 0.5 * sin(dot(mid, vec2(dir.y, -dir.x)) * 0.013 + 2.2 * sin((dot(mid, dir) - run) * 0.0031) + 1.7));
 	float luck = fract(one.w * 13.7 + one.x * 5.1);

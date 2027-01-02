@@ -115,6 +115,8 @@ func reaches(at: Vector2, body: float) -> bool:
 
 ## 바닥의 표시 하나(marks)의 안에 at 에 선 몸이 닿는지. 판정도 이것으로 합니다.
 static func covers(mark: Dictionary, at: Vector2, body: float) -> bool:
+	if mark.has("spared") and float(mark.spared.call(at)) > Gale.SPARED:      # 바위나 짐이 막아 주는 자리(곰의 하품)
+		return false
 	if mark.shape == "lane":
 		return Rules.in_lane(mark.from, mark.facing, at, body, mark.near, mark.far, mark.wide)
 	if mark.shape == "wave":      # 퍼져 나가는 고리. 안쪽은 이미 지나간 자리입니다

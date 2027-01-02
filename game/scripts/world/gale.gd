@@ -23,6 +23,7 @@ const LEAP := 40.0               # 한 장에 이보다 멀리(바닥의 px) 옮
 const EDGE := 14.0               # 바람 그늘의 가장자리가 흐려지는 너비의 절반(바닥의 px)
 const GRACE := 20.0              # 눈발이 빈 자리보다 이만큼 넓게 막힌 것으로 칩니다. 아슬아슬하게 걸친 사람이 억울하지 않게
 const TIP := 18.0                # 그늘의 끝에 남는 너비의 절반
+const SPARED := 0.6              # 그늘(shelter)이 이보다 짙은 자리에서는 곰의 하품에 맞지 않습니다(Beast.covers)
 const PACK := [95.0, 42.0, 190.0]      # 버티는 토비의 뒤: 너비의 절반, 끝의 너비의 절반, 길이
 const TALL := [124.0, 100.0]     # 그늘이 눈발을 비우는 높이(화면의 px): 바위 곁과 끝. 숨은 사람의 머리 위로도 눈발이 지나가지 않습니다
 const CLING := 460.0             # 주인공이 트인 데 있을 때, 동료가 이 안에 있는 바위(바닥의 px)로 달려가 붙습니다
@@ -383,13 +384,26 @@ func _carry(who: Node2D, dt: float) -> void:
 	if not wind.is_empty():
 		var along := went.dot(wind.way)
 		var much: float = wind.push * dt + along * (wind.help if along > 0.0 else -wind.drag)
-		if wind.out:
-			much *= (1.0 - shelter(who.position)) * (1.0 if who == world.hero else float(Rules.GALE.mate))      # 동료는 덜 밀립니다. 스스로 바위 뒤까지 닿아야 합니다
+		if not _gust.is_empty() and _propped(who.position):      # 부르는 바람에서는 짐을 박은 토비와 그 뒤에 붙은 사람이 함께 버팁니다. 들숨에도 거의 끌려가지 않습니다
+			much *= float(Rules.BRACE.slip)
+		elif wind.out or not _gust.is_empty():
+			var safe := shelter(who.position)
+			if not _gust.is_empty():      # 부르는 바람에서는 들숨도 그늘에 닿지 않고, 숨에 맞지 않는 자리(SPARED)에서는 조금도 밀리지 않습니다. 숨은 사람이 바위의 옆으로 미끄러져 나오지 않게 합니다
+				safe = smoothstep(0.0, SPARED, safe)
+			much *= (1.0 - safe) * (1.0 if who == world.hero else float(Rules.GALE.mate))      # 동료는 덜 밀립니다. 스스로 바위 뒤까지 닿아야 합니다
 		moved += (wind.way as Vector2) * much
 	if moved == Vector2.ZERO:
 		return
 	who.position = world.settle(who.position + Rules.screen(moved), who != world.hero)
 	_last[who] = who.position
+
+
+## at 이 버티는 토비이거나 그 짐의 뒤인지.
+func _propped(at: Vector2) -> bool:
+	var toby := world.party.braced() if world.party else Vector2.INF
+	if toby == Vector2.INF:
+		return false
+	return at == toby or lees(toby).any(func(lee: Dictionary) -> bool: return lee.prop == null and _inside(lee, at) > 0.5)
 
 
 ## 바위 없는 비탈(gale 의 climb)을 거슬러 오르면, 오른 만큼에서 얼마쯤이 도로 미끄러집니다(Rules.GALE.climb). 구르기도 마찬가지입니다.

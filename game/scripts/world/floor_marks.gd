@@ -194,6 +194,9 @@ func _draw_marks(foe: Bandit) -> void:
 		if mark.shape == "wave":
 			_draw_wave(mark)
 			continue
+		if mark.has("spared"):
+			_draw_breath(mark, ripe, foe.locked)
+			continue
 		var hot: bool = mark.get("hot", false)
 		var whole := _shape(mark, 1.0)
 		if mark.get("cold", false):      # 대장의 입김: 다치지는 않고 얼어붙는 자리라 푸르게 그립니다
@@ -255,6 +258,74 @@ func _draw_wave(mark: Dictionary) -> void:
 	draw_polyline(outer, Color(0.20, 0.02, 0.03, 0.70), 7.0)
 	draw_polyline(outer, Color(1.0, 0.8, 0.6, 0.95), 3.0)
 	draw_polyline(inner, Color(1.0, 0.45, 0.3, 0.6), 2.0)
+
+
+## 곰의 하품이 닿을 부채꼴. 바위와 짐의 뒤는 칠하지 않아, 숨을 자리가 붉은 바닥의 빈 데로 보입니다.
+## 가운데가 뚫린 모양은 한 번에 칠할 수 없어서, 숨을 자리의 한가운데를 지나는 선마다 부채꼴을 나눠 칠합니다. 내쉬는 동안에는 눈보라가 보이게 붉은빛을 거둡니다(pale).
+func _draw_breath(mark: Dictionary, ripe: float, locked: bool) -> void:
+	var from: Vector2 = mark.from
+	var face := Rules.ground(mark.facing).angle()
+	var half := deg_to_rad(mark.arc * 0.5)
+	var pale := 1.0 - 0.72 * float(mark.pale)
+	var whole := _slice(from, face - half, face + half, mark.reach, 24)
+	var holes: Array[PackedVector2Array] = []
+	var cuts: Array[float] = [-half, half]
+	for lee: Dictionary in world.gale.lees(from, float(mark.reach) + 200.0):
+		var turn := wrapf(Rules.ground((lee.at as Vector2) - from).angle() - face, -PI, PI)
+		if absf(turn) > half + 0.5:
+			continue
+		if absf(turn) < half - 0.02:
+			cuts.append(turn)
+		var side := Vector2(-lee.way.y, lee.way.x)
+		var hole := PackedVector2Array()
+		for spot: Array in [[lee.near, lee.wide], [lee.far, lee.tip], [lee.far, -lee.tip], [lee.near, -lee.wide]]:
+			hole.append((lee.at as Vector2) + Rules.screen(lee.way * float(spot[0]) + side * float(spot[1])))
+		holes.append(hole)
+	cuts.sort()
+	for layer: Array in [[1.0, Color(0.92, 0.10, 0.08, 0.26 * pale)], [ripe, Color(1.0, 0.16, 0.08, 0.24 * pale)]]:
+		var far := float(mark.reach) * float(layer[0])
+		if far < 30.0:
+			continue
+		for i in cuts.size() - 1:
+			if cuts[i + 1] - cuts[i] < 0.01:
+				continue
+			var left: Array[PackedVector2Array] = [_slice(from, face + cuts[i], face + cuts[i + 1], far, 10)]
+			for hole in holes:
+				var next: Array[PackedVector2Array] = []
+				for piece in left:
+					next.append_array(Geometry2D.clip_polygons(piece, hole))
+				left = next
+			for piece in left:
+				if piece.size() > 2 and not Geometry2D.is_polygon_clockwise(piece):
+					_fill(piece, layer[1])
+	var bright := Color(1.0, 0.8, 0.6, 0.95) if locked else Color(1.0, 0.45, 0.3, 0.7)
+	for turn: float in [-half, half]:
+		var edge := from + Rules.screen(Vector2.from_angle(face + turn)) * float(mark.reach)
+		draw_line(from, edge, Color(0.20, 0.02, 0.03, 0.70 * pale), 7.0)
+		draw_line(from, edge, Color(bright, bright.a * pale), 3.0)
+	for hole in holes:      # 숨을 자리의 테두리. 부채꼴의 바깥은 그리지 않습니다
+		for piece in Geometry2D.intersect_polygons(hole, whole):
+			piece.append(piece[0])
+			draw_polyline(piece, Color(0.10, 0.12, 0.25, 0.55), 7.0)
+			draw_polyline(piece, Color(0.92, 0.97, 1.0, 0.95), 3.0)
+
+
+## 부채꼴의 한 조각. 각도는 바닥에서 잰 것입니다.
+func _slice(from: Vector2, one: float, two: float, far: float, parts: int) -> PackedVector2Array:
+	var out := PackedVector2Array([from])
+	for k in parts + 1:
+		out.append(from + Rules.screen(Vector2.from_angle(lerpf(one, two, float(k) / parts))) * far)
+	return out
+
+
+## 오려 내고 남은 모양을 칠합니다. 점이 겹쳐 셋씩 나눌 수 없는 것은 겹친 점을 빼고, 그래도 안 되면 두고 넘어갑니다.
+func _fill(piece: PackedVector2Array, color: Color) -> void:
+	var points := PackedVector2Array()
+	for at in piece:
+		if points.is_empty() or (points[-1].distance_to(at) > 0.6 and points[0].distance_to(at) > 0.6):
+			points.append(at)
+	if points.size() > 2 and not Geometry2D.triangulate_polygon(points).is_empty():
+		draw_colored_polygon(points, color)
 
 
 ## 예고의 테두리. part 는 가까운 쪽부터 채운 정도(0~1)입니다.

@@ -500,7 +500,7 @@ func _call(at: Vector2, r: float) -> void:
 			_face.draw_circle(at, r + 14.0 + i * 4.0, Color(READY, 0.13 - i * 0.035), true, -1.0, true)
 		if wave < 1.0:
 			_face.draw_circle(at, r + 6.0 + 26.0 * wave, Color(READY, 0.9 * (1.0 - wave)), false, 3.0, true)
-	_middle("icon_honey" if world.romp.on() else ("icon_pack" if _snowing() or world.party.calls_pack else "icon_reed"), at, Color.WHITE if ready else Color(0.55, 0.52, 0.58))
+	_middle("icon_honey" if world.romp.on() and not world.romp.gusty() else ("icon_pack" if world.romp.gusty() or _snowing() or world.party.calls_pack else "icon_reed"), at, Color.WHITE if ready else Color(0.55, 0.52, 0.58))
 	_wait(at, r, 1.0 - _call_full())
 
 
