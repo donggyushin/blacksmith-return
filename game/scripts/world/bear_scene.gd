@@ -34,7 +34,8 @@ const LANDS := [0, 4]                  # 걷거나 달리는 그림에서 발이
 const BEHIND := 0.9                    # 곰이 토비의 몇 초 뒤를 밟는지
 const ROLLED := Vector2(16, 2)         # 쓰러진 단지가 굴러간 만큼. 곰의 코앞에 앉는 모루와 겹치지 않습니다
 const STONE := Vector2(40, 22)         # 돌 틈의 대검을 뽑고 도로 꽂는 모루의 자리(돌 틈에서 잰 것)
-const TREMBLE := 2.6                   # 토비가 혼자 곰 앞까지 걸어가는 시간
+const TREMBLE := 2.6                   # 토비가 혼자 곰 앞까지 걸어가는 시간과, 그동안 떼는 걸음의 수
+const TIMID := 4
 const LICKS := 9
 const STROKES := 3                     # 콧등을 쓸어 주는 번수. 번마다 눈동자의 그림이 하나씩 감깁니다
 const ROLL := 0.85                     # 옆으로 돌아눕는 시간
@@ -43,7 +44,7 @@ const ROLL := 0.85                     # 옆으로 돌아눕는 시간
 const SHEETS := {
 	"bear pour": ["bear/hill", "priest/jar"], "bear cups": ["hero_bare/cup", "reed/cup"], "bear hush": ["bear/drape_low"], "bear puff": ["priest/gust"], "bear rise": ["bear/stand"], "bear stretch": ["bear/stretch"],
 	"bear glad": ["bear/yawn", "bear/warm", "bear/slam", "hero_bare/flop", "reed/flop"], "bear dig": ["bear/dig", "bear/empty"], "bear unbelt": ["reed/unbelt", "reed/strike2"], "bear sniff": ["bear/sniff", "bear/found"], "bear chase": ["bear/run", "priest/jar_run"],
-	"bear home": ["bear/walk", "bear/sit"], "bear doze": ["bear/nod"], "bear offer": ["priest/jar", "priest/down"], "bear lick": ["bear/lie"], "bear cough": ["priest/read"], "bear yawns": ["hero_bare/stretch", "reed/yawn"],
+	"bear home": ["bear/walk", "bear/sit"], "bear doze": ["bear/nod"], "bear offer": ["priest/jar", "priest/walk", "priest/down"], "bear lick": ["bear/lie"], "bear cough": ["priest/read"], "bear yawns": ["hero_bare/stretch", "reed/yawn"],
 	"bear squat": ["hero_bare/sit"], "bear stroke": ["hero_bare/stroke"], "bear fold": ["priest/down", "priest/fold"], "bear cover": ["priest/lay", "bear/cloth"],
 	"bear snore": ["hero_bare/brace", "reed/brace", "priest/brace"], "bear over": ["bear/side", "hero_bare/flop", "reed/flop", "priest/flop"], "bear letter": ["priest/mail"], "bear pat": ["reed/knock"],
 }
@@ -864,29 +865,38 @@ func _doze(run: int) -> bool:
 	return await town.wait(0.3, run, true)
 
 
-## 토비가 단지를 내려다보다가, 후들후들 떨면서 혼자 곰의 코앞까지 걸어가 내려놓습니다.
+## 토비가 단지를 내려다보다가, 끌어안고 후들후들 떨면서 혼자 곰의 코앞까지 걸어가 내려놓습니다. 걷는 동안에는 등을 보이므로 단지가 몸에 가립니다.
 func _offer(run: int) -> bool:
 	var toby: Traveler = town.folk.priest
-	_hug(0, Vector2.DOWN)
+	_hug(1, Vector2.DOWN)
 	if not await town.wait(1.2, run, true):
 		return false
 	_hug(1, Vector2.LEFT)
 	var from := toby.position
 	var to := _at("jar") + Vector2(54, 14)
-	var t := 0.0
+	var t := -0.6      # 발을 떼지 못하고 떠는 동안
+	var step_ := -1
 	while t < TREMBLE:
 		if not await town._frame(run):
 			return false
 		t += town._tick()
-		var x := minf(t / TREMBLE, 1.0)
-		toby.position = from.lerp(to, x) + Vector2(roundf(1.6 * sin(t * 46.0)), -3.0 * absf(sin(x * PI * 8.0)))
+		var walk := clampf(t / TREMBLE, 0.0, 0.999) * TIMID
+		var pace := minf(fmod(walk, 1.0) / 0.6, 1.0)      # 한 걸음 떼고는 멈춰서 떱니다
+		if t > 0.0:
+			toby.facing = Vector2.UP
+			stage.hold_frame("priest", "walk", (int(walk) * 4 + int(pace * 3.99)) % 8)
+			if int(walk) > step_:
+				step_ = int(walk)
+				Sound.play("snow_step_%d" % (1 + step_ % 5), -15.0, 0.05)
+		toby.position = from.lerp(to, (floorf(walk) + pace) / TIMID) + Vector2(roundf(1.6 * sin(t * 46.0)), 0.0)
 	toby.position = to
-	stage.hold_frame("priest", "down", 1)
+	_hug(1, Vector2.LEFT)
 	if not await town.wait(0.35, run, true):
 		return false
-	_set_jar("jar_down_0")
+	stage.hold_frame("priest", "down", 1)
+	_set_jar("jar_down_0")      # 무릎을 꿇는 그 장에 함께 놓습니다. 늦으면 그동안 단지가 보이지 않습니다
 	Sound.play("bowl_down", -4.0, 0.0)
-	if not await town.wait(0.6, run, true):
+	if not await town.wait(0.7, run, true):
 		return false
 	_stand("priest", Vector2(-0.3, -1))
 	return await town.wait(0.3, run, true)
