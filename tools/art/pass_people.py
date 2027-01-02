@@ -42,7 +42,7 @@ BRACE_ROWS = {"S": 0, "SE": 0, "SW": 0, "N": 1, "NE": 1, "NW": 1}      # 보는 
 MARKS = ["mark_cup_0", "mark_cup_1", "mark_cup_2", "mark_eye_0", "mark_eye_1", "mark_eye_2", "mark_eye_3"]      # 둥근 확대 그림(closeup.gd). 곰의 눈은 곰의 폴더에서 eye_0~3 으로 나옵니다
 PROPS = {      # 물건: [땅에 닿는 점이 아래 끝에서 올라온 만큼, 납작한 것인지]
     "jar_down_0": (5, False), "jar_down_1": (5, False), "jar_down_2": (5, False), "blanket_down": (22, True),
-    "lean_blanket": (12, False),      # 곰의 등에 기댄 셋이 함께 덮는 담요. 셋이 105px 씩 떨어져 앉고, 담요는 가운데 사람의 발보다 2px 앞에 놓습니다
+    "lean_blanket": (21, False),      # 곰의 등에 기댄 셋이 함께 덮는 털담요(people/quilt 의 둘째 안). 셋이 105px 씩 떨어져 앉고, 담요는 가운데 사람의 발보다 2px 앞에 놓습니다
 }
 
 

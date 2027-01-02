@@ -24,6 +24,7 @@ const DEEP := {"eat": 2.5, "stars": 7.0}      # 숨이 옆구리를 위아래로
 const BACK := Vector2(0, -64)          # 앉은 사람의 발에서 곰에게 닿은 등까지
 const KNOTS := [[14, 40, 65, 90, 115, 140, 165, 190, 215, 240, 265, 290, 314], [84, 130, 175, 205, 222, 232, 240, 248, 256, 264, 272]]      # 곰의 그림을 나누는 그물의 세로줄과 가로줄(그림의 점). 땅에 가까울수록 촘촘합니다
 const CUPS := {"cup": Vector2(-8, -68), "sit": Vector2(0, -62)}      # 컵을 든 동작 → 김이 오르는 자리(발에서)
+const LIFT := Color(1.5, 1.36, 1.18)      # 밤의 눈밭은 곰보다 밝아서, 곰의 털과 담요를 그대로 두면 까맣게 묻힙니다
 const SILENT := -60.0
 const BREATHS := {"eat": -24.0, "stars": -17.0, "hush": -8.0}      # 곰의 숨소리의 크기
 const NOSE := Vector2(-284, -36)       # 누운 곰의 코. 내쉴 때마다 하얀 입김이 오릅니다
@@ -74,6 +75,7 @@ func setup(of: Stage, bear: BearScene) -> void:
 		_balls[kind] = of._hidden(kind, Fight._point(_rules.ball))
 	_quilt = of._hidden("lean_blanket", Vector2.ZERO)
 	_quilt.z_index = 1      # 셋보다 늘 앞입니다
+	_quilt.modulate = LIFT
 	_hand.texture = load(Prop.DIR % "snowball.png")
 	_hand.region_enabled = true
 	_hand.region_rect = Rect2(0, 0, 28, 28)
@@ -223,7 +225,7 @@ func _lean(how: String) -> void:
 	_deep = DEEP[how]
 	_loud = BREATHS[how]
 	_take_bear(true)
-	_hump.modulate = Color(1.5, 1.36, 1.18) if how == "stars" else Color.WHITE      # 밤의 눈밭은 곰보다 밝아서, 그대로 두면 까맣게 묻힙니다
+	_hump.modulate = LIFT if how == "stars" else Color.WHITE
 	for id: String in WHO:
 		_settle(id)
 
