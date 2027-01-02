@@ -72,7 +72,7 @@ static func table(data: Dictionary) -> Dictionary:
 		var den: Dictionary = data.bear
 		data.props = data.props.filter(func(row: Array) -> bool: return row[0] != "hill")
 		data.exits = []
-		data.fights = [{"enemies": [["bear", den.home[0], den.home[1]]], "retry": den.retry, "sheathed": true, "music": ["village_fete", -9.0, 0.0]}]      # tools/art/blizzard_pass_fight.py 와 같고, 기다릴 장면만 없습니다
+		data.fights = [{"enemies": [["bear", den.home[0], den.home[1]]], "retry": den.retry, "sheathed": true, "music": data.fights[-1].music}]      # tools/art/blizzard_pass_fight.py 와 같고, 기다릴 장면만 없습니다
 		data.start = den.retry
 		data.face = [0, -1]
 	return data.get("bear", {})

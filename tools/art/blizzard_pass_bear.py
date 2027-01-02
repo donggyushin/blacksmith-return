@@ -4,6 +4,8 @@
 표로 적을 수 없는 일("bear ...")은 game/scripts/world/bear_scene.gd 에 있습니다.
 자리는 모두 언덕(엎드린 곰)이 땅에 닿는 한가운데(HOME)에서 잰 것이라, 언덕을 옮기면 함께 옮겨집니다.
 """
+import blizzard_pass_fight
+
 HOME = [1950, 2600]                                    # blizzard_pass.py 의 언덕과 같은 자리
 
 
@@ -11,9 +13,9 @@ def at(x: float, y: float, *rest: float) -> list[float]:
     return [HOME[0] + x, HOME[1] + y, *rest]
 
 
-# 곡의 자리는 모두 제안입니다: [이름, 크기 dB, 되돌아갈 초]
+# 곡의 자리는 PLAY 말고는 모두 제안입니다: [이름, 크기 dB, 되돌아갈 초]
 BREW = ["gentle_brew", -12.0, 8.8617]                  # 꿀물을 마실 때와, 곰을 재우는 설교. 앞의 open 에서 이미 흐르고 있으면 그대로 이어집니다
-PLAY = ["village_fete", -9.0, 0.0]                     # 곰이 놀자고 할 때. 싸움(blizzard_pass.py 의 FIGHTS)도 같은 곡이라 끊기지 않습니다
+PLAY = blizzard_pass_fight.PLAY                        # 곰이 놀자고 할 때. 싸움도 같은 곡이라 끊기지 않습니다
 LULLABY = ["night_lullaby", -11.0, 9.0]                # 콧등을 쓸어 재울 때
 SPROUT = ["echoes_of_home", -6.5, 5.6]                 # 길이 열리고, 깔고 자던 봄이 드러날 때
 

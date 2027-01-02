@@ -4,7 +4,7 @@
 규칙과, 장면의 곰과 자리를 주고받는 약속은 docs/north_road_day5_fight.md 에 있습니다.
 """
 
-PLAY = ["village_fete", -9.0, 0.0]      # 바로 앞 장면(spring)이 같은 곡을 틀어 두어 끊기지 않습니다(blizzard_pass_bear.py 의 PLAY)
+PLAY = ["wacky_witnes", -9.0, 9.0113]      # 기획자가 이 싸움에 넣자고 한 곡(2027-01-02). 바로 앞 장면(spring)이 이것을 먼저 틀어, 끊기지 않고 이어집니다(blizzard_pass_bear.py 도 이 줄을 읽음)
 
 
 def fights(bear):

@@ -1116,7 +1116,7 @@ func _gale() -> void:
 	_check("고래 이야기를 하다 껐으면 그 이야기의 처음부터이고, 대검은 그대로 타고 있다 %s" % [camp.call()], world.town.did("ask_firs") and not world.town.did("whale") and camp.call().slice(3, 4) == [true] and camp.call().slice(5) == ["", "great", false])
 	# 곰과의 싸움으로 이어지고, 쓰러지고, 끄고, 재운 뒤
 	var romping := func() -> bool: return world.romp.on() and world.fighting
-	var hand := ["", "clear", "village_fete", false, true, "great"]
+	var hand := ["", "clear", "wacky_witnes", false, true, "great"]
 	await _until(romping, 240.0)
 	_check("곰이 일어나 싸움이 열리면 대검은 손에 있고 돌 틈은 비어 있다 %s" % [camp.call()], world.town.did("spring") and camp.call().slice(0, 6) == hand)
 	var falls := world.deaths
