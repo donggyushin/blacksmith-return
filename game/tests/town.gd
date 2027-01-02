@@ -505,9 +505,12 @@ func want(lines: Array) -> String:
 
 
 ## 나가는 문으로 갑니다. "만드는 중"이라는 한 줄이 나와도 끝까지 온 것입니다.
+## 장면이 이미 다음 맵으로 넘기고 있으면 바로 돌아옵니다. 손을 빌린 여정(journey.gd)이 어두워지기 시작한 이때의 짐과 체력을 다음 맵과 견주므로, 여기서 기다리면 옛 맵이 사라져 버립니다.
 func leave() -> bool:
 	if gone():
-		return await _closed()
+		if not _dead_end():
+			return true
+		return await _unmade()
 	var doors: Array = world._data.get("exits", []).filter(town.holds)
 	if doors.is_empty() and not world._data.get("exits", []).is_empty():
 		return end("FAIL 할 것이 더 없는데 나가는 문이 열리지 않음(%s)" % where())
@@ -516,24 +519,22 @@ func leave() -> bool:
 	if not await go(func() -> Vector2: return Fight._point(doors[0].at), func() -> bool: return world.passage.busy, 60.0):
 		return false
 	if doors[0].to == "":
-		await frames(60)
-		shoot("unmade")
-		return end("OK 지나온 맵 %s, %.0f초" % [_maps, _clock]) if not world.passage._lines.is_empty() else end("FAIL 만드는 중이라는 말이 나오지 않음")
+		return await _unmade()
 	return true
 
 
-## 장면이 이 맵을 끝냈을 때: 다음 맵으로 넘어가면 그만이고, 만드는 중이라는 한 줄로 끝나면 거기까지가 다입니다.
-func _closed() -> bool:
-	if not is_instance_valid(world):
-		return true
-	var here := world
-	while is_instance_valid(here) and here.is_inside_tree():
-		if not here.passage._lines.is_empty():
-			await frames(60)
-			shoot("unmade")
-			return end("OK 지나온 맵 %s, %.0f초" % [_maps, _clock])
-		await frames(1)
-	return true
+## 다 본 장면 가운데 이 맵을 "만드는 중"이라는 한 줄로 끝내는 것(to 가 빈 장면)이 있는지.
+func _dead_end() -> bool:
+	return is_instance_valid(world) and world.is_inside_tree() and world._data.get("town", {}).get("scenes", []).any(func(scene: Dictionary) -> bool: return scene.get("to", "-") == "" and town.did(scene.id))
+
+
+## "만드는 중"이라는 한 줄이 나오면 거기까지가 다입니다.
+func _unmade() -> bool:
+	if not await wait_for("만드는 중이라는 말", func() -> bool: return not world.passage._lines.is_empty(), 3.0):
+		return false
+	await frames(30)
+	shoot("unmade")
+	return end("OK 지나온 맵 %s, %.0f초" % [_maps, _clock])
 
 
 # --- 손 ---
