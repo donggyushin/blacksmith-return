@@ -339,7 +339,7 @@ func _drive_at(block: Dictionary, off: Vector2, tag: String) -> Bear:
 
 func _part_ram() -> void:
 	var romp := world.romp
-	for row: Array in [[2, Vector2(-620, -40)], [3, Vector2(60, -620)], [5, Vector2(640, -60)], [6, Vector2(-520, -240)]]:
+	for row: Array in [[2, Vector2(640, -60)], [3, Vector2(60, -620)], [5, Vector2(-620, -40)], [6, Vector2(-520, -240)]]:
 		var block: Dictionary = romp.blocks[row[0]]
 		var kind: String = block.looks[0].kind
 		var wide: float = block.radius
