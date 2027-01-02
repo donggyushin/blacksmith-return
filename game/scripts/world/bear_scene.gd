@@ -17,7 +17,7 @@ const BLANKET := "res://assets/props/blanket_%s.png"
 const CLOTHS := {"hung": [6, Vector2(12, 16), 0.09], "fly": [8, Vector2(95, 75), 0.07]}
 const BREATH := {"hill": [0.012, 3.4], "sit": [0.018, 2.8], "lie": [0.016, 3.6], "side": [0.020, 4.4], "empty": [0.014, 2.6], "found": [0.020, 1.3]}      # 숨 쉴 때 부푸는 [정도, 한 번의 초]. 여러 장으로 그린 자세는 그림 안에서 숨을 쉽니다
 const SPRING := [190.0, 13.0]          # 눌렸다가 퍼지는 몸의 [되돌아오는 힘, 잦아드는 빠르기]
-const SHADE := {"hill": Vector2.ZERO, "lie": Vector2(286, 44), "side": Vector2(282, 40)}      # 발밑 그늘의 반지름. 적지 않은 선 모습은 STOOD 입니다. 언덕의 그늘은 땅에 구워 두었습니다
+const SHADE := {"hill": Vector2.ZERO, "lie": Vector2(244, 38), "side": Vector2(282, 40)}      # 발밑 그늘의 반지름. 적지 않은 선 모습은 STOOD 입니다. 언덕의 그늘은 땅에 구워 두었습니다
 const STOOD := Vector2(196, 62)
 const LEAN := ["hero", "reed"]         # 언덕에 기대앉은 둘. 언덕이 부풀면 함께 오르내립니다
 const LULL := 5.0                      # 바람이 멎고 눈이 그치기까지
@@ -32,6 +32,8 @@ const CHASE := 360.0
 const GALLOP := 0.13                   # 쫓는 동안 달리는 그림 한 장의 초. 한 바퀴에 앞발과 뒷발이 한 번씩 땅을 울립니다
 const LANDS := [0, 4]                  # 걷거나 달리는 그림에서 발이 땅에 닿는 장
 const BEHIND := 0.9                    # 곰이 토비의 몇 초 뒤를 밟는지
+const ROLLED := Vector2(16, 2)         # 쓰러진 단지가 굴러간 만큼. 곰의 코앞에 앉는 모루와 겹치지 않습니다
+const STONE := Vector2(40, 22)         # 돌 틈의 대검을 뽑고 도로 꽂는 모루의 자리(돌 틈에서 잰 것)
 const TREMBLE := 2.6                   # 토비가 혼자 곰 앞까지 걸어가는 시간
 const LICKS := 9
 const STROKES := 3                     # 콧등을 쓸어 주는 번수. 번마다 눈동자의 그림이 하나씩 감깁니다
@@ -40,9 +42,9 @@ const ROLL := 0.85                     # 옆으로 돌아눕는 시간
 ## 이 장면들이 처음 쓰는 시트(rehearsal.gd 가 쓰기 조금 전에 읽음)
 const SHEETS := {
 	"bear pour": ["bear/hill", "priest/jar"], "bear cups": ["hero_bare/cup", "reed/cup"], "bear hush": ["bear/drape_low"], "bear puff": ["priest/gust"], "bear rise": ["bear/stand"], "bear stretch": ["bear/stretch"],
-	"bear glad": ["bear/yawn", "bear/warm", "bear/slam", "hero_bare/flop", "reed/flop"], "bear dig": ["bear/dig", "bear/empty"], "bear unbelt": ["reed/unbelt"], "bear sniff": ["bear/sniff", "bear/found"], "bear chase": ["bear/run"],
+	"bear glad": ["bear/yawn", "bear/warm", "bear/slam", "hero_bare/flop", "reed/flop"], "bear dig": ["bear/dig", "bear/empty"], "bear unbelt": ["reed/unbelt", "reed/strike2"], "bear sniff": ["bear/sniff", "bear/found"], "bear chase": ["bear/run", "priest/jar_run"],
 	"bear home": ["bear/walk", "bear/sit"], "bear doze": ["bear/nod"], "bear offer": ["priest/jar", "priest/down"], "bear lick": ["bear/lie"], "bear cough": ["priest/read"], "bear yawns": ["hero_bare/stretch", "reed/yawn"],
-	"bear squat": ["hero_bare/stroke"], "bear fold": ["priest/down", "priest/fold"], "bear cover": ["priest/lay", "bear/cloth"],
+	"bear squat": ["hero_bare/sit"], "bear stroke": ["hero_bare/stroke"], "bear fold": ["priest/down", "priest/fold"], "bear cover": ["priest/lay", "bear/cloth"],
 	"bear snore": ["hero_bare/brace", "reed/brace", "priest/brace"], "bear over": ["bear/side", "hero_bare/flop", "reed/flop", "priest/flop"], "bear letter": ["priest/mail"], "bear pat": ["reed/knock"],
 }
 
@@ -122,7 +124,7 @@ func setup(of: Stage) -> void:
 	_print = of._hidden("bear_print", _at("home"))
 	_fallen = of._hidden("blanket_down", _at("fallen"))
 	for kind: String in ["jar_down_0", "jar_down_1", "jar_down_2"]:
-		_jar[kind] = of._hidden(kind, _at("jar"))
+		_jar[kind] = of._hidden(kind, _at("jar") + (ROLLED if kind == "jar_down_2" else Vector2.ZERO))
 
 
 ## 맵에 들어섰을 때와, 처음부터 다시 하거나 이어 할 때. 끝난 장면(town.did)만 보고 그때의 모습으로 놓습니다.
@@ -245,7 +247,11 @@ func act(what: String, run: int) -> bool:
 			if not await stage.play_frames("reed", "unbelt", UNBELT, 0.07, run):
 				return false
 			town._look_at(world.hero, reed.position)
-			return await town.wait(0.9, run, true)
+			if not await town.wait(0.9, run, true):
+				return false
+			town._look_at(reed, world.hero.position)      # 풀어 쥔 칼을 든 채 돌아봅니다. 여기서부터 말하는 얼굴이 보입니다
+			stage.hold_frame("reed", "strike2", 0)
+			return await town.wait(0.25, run, true)
 		"sniff":
 			return await _sniff(run)
 		"pot":
@@ -289,10 +295,8 @@ func act(what: String, run: int) -> bool:
 		"peep":
 			_pose_as("lie", 1)
 		"squat":
-			world.hero.facing = Vector2.RIGHT      # 이 몸짓은 오른쪽을 본 모습뿐입니다
-			stage.fade_out(world.hero)
-			stage.hold_frame("hero", "stroke", 0)
-			stage.fade_in(world.hero)
+			world.hero.facing = Vector2.RIGHT      # 손을 내미는 몸짓은 오른쪽을 본 모습뿐입니다
+			_sit_down()
 			town.glass.look("eye_0")
 			return await town.wait(1.5, run, true)
 		"stroke":
@@ -737,7 +741,8 @@ func _keep_running(dt: float) -> void:
 	toby.facing = (toby.position - was).normalized()
 	toby._speed = CHASE
 	toby._lap = fposmod(toby._lap + CHASE * dt / (Companion.LAP * toby.stride), 1.0)
-	toby.figure.show_frame("run", int(toby._lap * toby.figure.row_frames("run", toby.facing)), toby.facing)
+	var act := "jar_run" if toby.figure.row_frames("jar_run", toby.facing) > 0 else "run"      # 꿀단지를 안은 채입니다. 등을 보이는 쪽은 단지가 몸에 가립니다
+	toby.figure.show_frame(act, int(toby._lap * toby.figure.row_frames(act, toby.facing)), toby.facing)
 	var late := _run - lead - BEHIND
 	if late > 0.0:
 		_facing = (_track(late + 0.05) - position).normalized()
@@ -757,7 +762,7 @@ func _track(sec: float) -> Vector2:
 ## 모루가 돌 틈에서 불의 대검을 뽑아 듭니다. 곰은 지금 있는 자리에서 그대로 싸움의 곰이 됩니다.
 func _begin(run: int) -> bool:
 	var fire := _at("fire")
-	town.send("hero", fire + Vector2(40, 22), Vector2.LEFT)
+	town.send("hero", fire + STONE, Vector2.LEFT)
 	town._stride = 1.0
 	town.look(fire + Vector2(30, -40), 0.7, 1.35)
 	if not await town.until(town.arrived, 2.0, run):
@@ -799,6 +804,9 @@ func _home(run: int) -> bool:
 		world.shake(2.5)
 		Sound.play("brute_step", -9.0, 0.08), LANDS)
 	for id: String in ["hero", "reed", "priest"]:      # 셋도 곰의 뒤를 따라 모입니다. 어디에서 끝났든 곰과 함께 닿습니다
+		if id == "hero" and world.hero.held != "":
+			_lay_sword(sec, run)      # 재우러 온 것이라, 가는 길에 대검을 도로 꽂아 둡니다
+			continue
 		var spot: Array = _places.around[id]
 		var far := town.who(id).position.distance_to(Fight._point(spot))
 		town.send(id, Fight._point(spot), Vector2(spot[2], spot[3]), maxf(150.0, far / (sec + 0.4)))
@@ -811,15 +819,31 @@ func _home(run: int) -> bool:
 		return false
 	_lean = 0.0
 	_facing = Vector2.DOWN
-	if world.hero.held != "":      # 재우러 온 것이라 대검은 거둡니다
-		stage.fade_out(world.hero)
-		world.hero.sheathe()
-		stage.fade_in(world.hero)
 	_pose_as("sit", 0, -2.4)
 	world.shake(8.0)
 	world.splash(to + Vector2(0, 30), Vector2.UP, 40, 1.0, SnowArt.BURST)
 	Sound.play("brute_fall", -4.0, 0.0)
 	return await town.wait(1.0, run, true)
+
+
+## 모루는 뽑았던 돌 틈에 들러 대검을 꽂아 두고, 맨손으로 제자리에 갑니다. 곰이 주저앉는 sec 초 안에 꽂습니다.
+func _lay_sword(sec: float, run: int) -> void:
+	var hero := world.hero
+	var stone := _at("fire") + STONE
+	town.send("hero", stone, Vector2.LEFT)
+	town._stride = clampf(hero.position.distance_to(stone) / maxf(sec - 0.3, 0.5) / Rules.HERO.speed, 0.5, 1.7)
+	if not await town.until(func() -> bool: return town._road.is_empty(), 7.0, run):      # 빈터의 먼 끝에서 재웠으면 곰보다 조금 늦게 닿습니다
+		return
+	var warm := maxf(hero.heat, minf(hero.ablaze, 1.0))
+	stage.fade_out(hero)
+	hero.sheathe()
+	hero.cool()
+	stage.lay_sword(warm)
+	stage.fade_in(hero)
+	Sound.play("blade_stick", -9.0, 0.0)
+	if await town.wait(0.35, run, true):
+		var spot: Array = _places.around.hero
+		town.send("hero", Fight._point(spot), Vector2(spot[2], spot[3]))
 
 
 ## 고개를 떨구다가, 번쩍 듭니다. 킁킁.
@@ -848,7 +872,7 @@ func _offer(run: int) -> bool:
 		return false
 	_hug(1, Vector2.LEFT)
 	var from := toby.position
-	var to := _at("jar") + Vector2(62, 16)
+	var to := _at("jar") + Vector2(54, 14)
 	var t := 0.0
 	while t < TREMBLE:
 		if not await town._frame(run):
@@ -871,7 +895,7 @@ func _offer(run: int) -> bool:
 ## 옆까지, 바닥까지, 바깥까지 핥습니다.
 func _lick(run: int) -> bool:
 	_pose_as("lie", 0, -3.0)
-	_dust(position + Vector2(0, 10), Vector2(290, 70), 30)      # 앉은 그림에서 엎드린 그림으로 바뀌는 순간을 덮습니다
+	_dust(position + Vector2(0, 10), Vector2(250, 62), 30)      # 앉은 그림에서 엎드린 그림으로 바뀌는 순간을 덮습니다
 	world.shake(5.0)
 	Sound.play("brute_fall", -10.0, 0.0)
 	if not await town.wait(0.7, run, true):
@@ -929,6 +953,13 @@ func _thud(run: int) -> bool:
 
 # --- 깨우러 올게 ---
 
+## 곰의 코앞에 앉아 손을 무릎에 둡니다.
+func _sit_down() -> void:
+	stage.fade_out(world.hero)
+	town.act_out("hero", "sit")
+	stage.fade_in(world.hero)
+
+
 ## Q 를 누를 때마다 장갑 낀 손으로 콧등을 쓸어 줍니다. 그때마다 커다란 눈이 조금씩 감깁니다.
 func _stroke(run: int) -> bool:
 	_asking = true
@@ -940,17 +971,17 @@ func _stroke(run: int) -> bool:
 				return _let_go()
 		world.coach.ask("")
 		Sound.play("cloth_wipe", -12.0 - 2.0 * k, 0.05)
-		for frame: int in [0, 1, 2]:
+		if k == 0:      # 무릎에 있던 손을 내밉니다
+			stage.fade_out(world.hero)
+			stage.fade_in(world.hero)
+		for frame: int in [0, 1]:      # 셋째 장의 손은 입까지 내려갑니다
 			stage.hold_frame("hero", "stroke", frame)
 			if frame == 1:
 				town.glass.turn("eye_%d" % (k + 1))
 				if k == STROKES - 1:
 					_pose_as("lie", 2)
-			if not await town.wait(0.3, run, true):
+			if not await town.wait(0.35 if frame == 0 else 0.6, run, true):
 				return _let_go()
-		stage.hold_frame("hero", "stroke", 1)
-		if not await town.wait(0.35, run, true):
-			return _let_go()
 	_let_go()
 	world.coach.did("soothe")
 	if not await town.wait(0.9, run, true):
@@ -965,13 +996,14 @@ func _let_go() -> bool:
 	return false
 
 
-## 길게 숨을 내쉽니다. 등에 걸려 있던 담요가 미끄러져 토비의 발치에 떨어집니다.
+## 길게 숨을 내쉽니다. 모루가 손을 거두고, 등에 걸려 있던 담요가 미끄러져 토비의 발치에 떨어집니다.
 func _sigh(run: int) -> bool:
+	_sit_down()
 	_pose_as("lie", 2, 0.6)
 	Sound.play("bear_huff", -7.0, 0.0)
 	stage.later().tween_property(self, "_tall", 0.975, 1.8).set_trans(Tween.TRANS_SINE)
 	for k in 8:
-		world.steam(position + Vector2(8 + randf_range(-16, 16), -56), 2)
+		world.steam(position + Vector2(8 + randf_range(-16, 16), -30), 2)
 		if not await town.wait(0.16, run, true):
 			return false
 	_slide = [position + _top(), _at("fallen") + Vector2(0, -10), 0.0]

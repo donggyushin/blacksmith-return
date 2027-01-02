@@ -1132,11 +1132,18 @@ func _gale() -> void:
 	world.romp.bear().take(50.0, Vector2.UP, 0.0, true)
 	await _cut(func() -> bool: return said.call("……제일 장. 인내에 관하여."))
 	await _bright("sermon")
-	_check("설교를 듣다 껐으면 싸움은 또 하지 않고 그 이야기의 처음부터다 %s %s" % [world.hero.position.round(), camp.call()], world.fight == 1 and not world.fighting and not world.town.did("sermon") and camp.call().slice(1, 2) == ["clear"] and camp.call().slice(3, 6) == [false, true, "great"])
+	_check("설교를 듣다 껐으면 싸움은 또 하지 않고 그 이야기의 처음부터다 %s %s" % [world.hero.position.round(), camp.call()], world.fight == 1 and not world.fighting and not world.town.did("sermon") and camp.call().slice(1, 2) == ["clear"] and camp.call().slice(3, 5) == [false, true])
+	var stuck := func() -> Array: return [stage.call()._stove._sword.visible, stage.call()._stove.burning(), world.hero.held]
+	var cold := [true, false, ""]      # 불 없이 돌 틈에 꽂혀 있고, 모루는 맨손입니다
+	await _until(func() -> bool: return stuck.call() == cold, 8.0)
+	_check("곰을 따라가는 길에 대검을 돌 틈에 도로 꽂는다 %s" % [stuck.call()], stuck.call() == cold)
 	# 잠든 곰에게 기대어 보내는 저녁과 밤
 	var nook := func() -> Array:
 		var it: PassCamp = stage.call()._camp
 		return [world.town.playing, world.daylight.hour, it._hump.visible, it._eating, it._sky.visible, it._quilt != null, it._balls.snowball_ears.visible, world.hero.bag.count("last_snowball"), world.town.camp.size > 0.0]
+	await _cut(func() -> bool: return said.call("미안. 아직 봄이 아니야."))
+	await _bright("promise")
+	_check("이어 해도 대검은 불 없이 돌 틈에 꽂혀 있고, 주전자도 그 돌 위에 있고, 모루는 맨손이다 %s" % [stuck.call()], stuck.call() == cold and stage.call()._stove._kettle.visible)
 	var held := func() -> bool: return world.coach._asked == "lay_ball"
 	await _cut(held)
 	var eve := FileAccess.get_file_as_bytes(Save.path())
@@ -1144,9 +1151,11 @@ func _gale() -> void:
 	_check("눈뭉치를 꺼내 들고 있을 때 껐으면 저녁의 처음부터이고, 쥔 것도 안내도 남지 않는다 %s" % [nook.call()], nook.call() == ["supper", "blush", true, true, false, false, false, 1, true] and not held.call() and not stage.call()._camp._hand.visible)
 	await _cut(func() -> bool: return said.call("휴."))
 	await _bright("supper")
+	_check("저녁에 이어 해도 그렇다 %s" % [stuck.call()], stuck.call() == cold)
 	_check("눈뭉치를 내려놓고 돌아와 앉았다가 껐으면 저녁의 처음부터이고, 눈뭉치는 도로 가방에 있다 %s" % [nook.call()], nook.call() == ["supper", "blush", true, true, false, false, false, 1, true])
 	await _cut(func() -> bool: return said.call("배를 탄 것 같습니다."))
 	await _bright("night")
+	_check("밤에 이어 해도 그렇다 %s" % [stuck.call()], stuck.call() == cold)
 	_check("밤에 껐으면 밤의 처음부터이고, 별 아래 셋이 담요를 덮고 있으며, 눈뭉치는 눈 위에 있다 %s" % [nook.call()], nook.call() == ["night", "starry", true, false, true, true, true, 0, true])
 	# 이튿날 새벽: 혼자 고갯마루에 올라 불빛을 보고, 내려와 둘을 깨우고, 셋이 함께 올라가 북쪽 길을 마칩니다
 	var morn := func() -> Array:
@@ -1158,6 +1167,7 @@ func _gale() -> void:
 	_check("새벽에 껐으면 새벽의 처음부터이고, 셋이 담요를 덮고 있다 %s" % [morn.call()], morn.call() == ["dawn", "blue", "lean_blanket", true, false, 0, 0, "", ""])
 	await _settled_town("dawn")
 	await _same("새벽에 혼자 일어난 뒤")
+	_check("새벽에도 대검은 그 돌 틈에 있다 %s" % [stuck.call()], stuck.call() == cold)
 	_check("이어 해도 둘은 담요 하나를 덮고 자고, 눈뭉치는 챙겼다 %s" % [morn.call()], morn.call() == ["", "blue", "lean_blanket_two", true, false, 0, 1, "", ""])
 	var sleepers := Fight._point(world._data.town.looks.filter(func(row: Dictionary) -> bool: return row.id == "sleepers")[0].at)
 	var belly: Vector2 = stage.call()._camp._bear.position + Vector2(0, -300)
@@ -1180,6 +1190,7 @@ func _gale() -> void:
 	await wake.call()
 	await _settled_town("wake")
 	await _same("둘을 깨운 뒤")
+	_check("떠날 채비를 하며 돌 틈의 대검을 뽑아 들었다 %s" % [stuck.call()], stuck.call() == [false, false, "great"])
 	var kept: Dictionary = world.town.story()
 	_check("이어 해도 둘이 따라오고, 꿀단지와 담요는 곰에게 있고, 꽃은 편지 사이에 있다 %s %s" % [morn.call(), kept], morn.call() == ["", "blue", null, false, true, 2, 1, "great", "with_these_hands"] and world.party.mates.all(func(mate: Node2D) -> bool: return mate.visible and mate.following) and kept.bear == {"keeps": ["blanket", "honey_jar"], "promise": "spring"} and kept.letter == "ice_bloom")
 	world.hero.position = _inside("lake")
@@ -1194,6 +1205,7 @@ func _gale() -> void:
 	_check("끝까지 본 뒤에 이어 하면 그 한 줄로 바로 간다", over.call() and world.town.did("lake"))
 	world.menu.restart.emit()
 	await _frames(5)
+	_check("멈춤 화면의 처음부터는 돌 틈이 비어 있고, 대검은 손에 있다 %s" % [stuck.call()], stuck.call() == [false, false, "great"])
 	_check("멈춤 화면의 처음부터는 길의 처음이고, 담요도 한 말도 돌 틈의 대검도 잠든 곰도 밤하늘도 없다 %s %s %s" % [wind.call(), camp.call(), nook.call()], not world.town.did("wall") and not world.town.did("warm") and not stage.call()._blanket.visible and not stage.call()._offered and world.gale.stay == "" and camp.call().slice(3, 6) == [false, false, "great"] and not camp.call()[7] and nook.call() == ["", "white", false, false, false, false, false, 1, false] and not Sound._loops.has("stove") and world.hero.position.distance_to(Fight._point(world._data.start)) < 5.0)
 	# 눈뭉치를 꺼내 들고 누르기를 기다리는 한가운데에서 "처음부터"
 	_put(eve)

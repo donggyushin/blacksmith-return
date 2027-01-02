@@ -81,6 +81,8 @@ func enter() -> void:
 	_bear.enter()
 	_camp.enter()
 	_stove.put(town.did("ask_flint") and not town.did("spring"))
+	if town.did("sermon") and not town.did("wake"):      # 곰을 재우러 온 길에 도로 꽂아 두고, 새벽에 뽑습니다(pass_camp.gd)
+		_stove.lay()
 	_stove.boil(town.did("whale") and not town.did("supper"))
 	for tier in _tiers:
 		tier.modulate.a = 0.0
@@ -202,6 +204,11 @@ func key(action: String) -> bool:
 ## 돌 틈에 꽂아 둔 불의 대검을 켜고 끕니다(bear_scene.gd 도 부름).
 func sword(on: bool) -> void:
 	_stove.put(on)
+
+
+## 불 없이 도로 꽂아 둡니다. sword(false) 로 뽑습니다.
+func lay_sword(warm := 0.0) -> void:
+	_stove.lay(warm)
 
 
 func step(dt: float) -> void:
