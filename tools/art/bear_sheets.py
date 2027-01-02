@@ -5,7 +5,7 @@
 원본은 그림 폴더의 round-2026-12-29-north/bear/pose/ 에 있고(주문서는 그 위의 BRIEF_BEAR3.md), 절반 크기라 게임이 두 배로 키웁니다.
 - 싸우는 동작은 칸이 256 이고 네 발이 딛은 네모의 한가운데가 (128, 214) 입니다(bear.gd 의 FOOT). 여덟 줄이고, 왼쪽을 보는 줄은 오른쪽을 뒤집은 것입니다. 그리지 않은 방향은 가까운 방향으로 채웁니다(NEAR).
 - 누운 모습(LAID)은 그림이 커서 칸이 320 이고(figure.gd 의 CELLS) 앞모습 한 줄뿐입니다. 이야기의 장면(bear_scene.gd)만 씁니다.
-- 등에 걸린 빨간 담요는 그림에 없고 게임이 얹습니다. 얹을 자리를 back.json 에 적습니다: {동작: [줄마다 [장마다 [x, y]]]}(칸 안의 점). 몸의 가운데 둘레에서 가장 높은 털이고, 뒷모습에서는 어깨 밑입니다.
+- 등에 걸린 빨간 담요는 그림에 없고 게임이 얹습니다(actors/bear_drape.gd). 담요만의 그림은 drape(선 곰의 여덟 방향)와 drape_low(언덕, 엎드린 곰)이고, 얹을 자리를 back.json 에 적습니다: {동작: [줄마다 [장마다 [x, y]]]}(칸 안의 점). 등의 한가운데에서 가장 높은 털이고, 뒷모습에서는 어깨 밑, 얼굴이 보이는 쪽에서는 어깨입니다(ASIDE).
 """
 import json
 import sys
@@ -23,6 +23,7 @@ WIDE = 320      # 누운 모습의 칸. 발의 자리는 사방으로 똑같이 
 ACTS = {
     "stand": ["stand"], "crouch": ["crouch"], "run": ["run_a", "run_b"], "skid": ["skid"], "daze": ["daze"], "slam": ["slam_a", "slam_b"], "swipe": ["swipe_a", "swipe_b"],
     "yawn": ["yawn_a", "yawn_b"], "nod": ["nod"], "warm": ["warm"],
+    "drape": ["drape", "drape_run"],      # 담요만의 그림. 선 곰 위에 그대로 겹치고, 둘째 장은 자락이 펄럭입니다
 }
 # 방향이 없는 동작. 왼쪽을 보는 줄만 뒤집습니다
 ROUND = {"roll": ["roll_a", "roll_b", "roll_c", "roll_d"], "flail": ["flail_a", "flail_b"]}
@@ -32,7 +33,7 @@ SCENES = {"stretch": ["stretch"], "dig": ["dig_a", "dig_b"], "empty": ["empty"],
 HILL, LIE, SIDE = (150, 184), (150, 174), (150, 160)
 LAID = {
     "hill": {"hill_0": HILL, "hill_1": HILL, "hill_2": HILL}, "lie": {"lie_0": LIE, "lie_1": LIE, "lie_2": LIE, "lie_lick": LIE, "lie_3": LIE},
-    "side": {"side_0": SIDE, "side_1": SIDE}, "cloth": {"lie_cloth": LIE, "side_cloth": SIDE},
+    "side": {"side_0": SIDE, "side_1": SIDE}, "cloth": {"lie_cloth": LIE, "side_cloth": SIDE}, "drape_low": {"drape_hill": HILL, "drape_lie": LIE},
 }
 
 # 땅에 깔리는 것: 열두 해를 엎드려 있던 자리의 새싹과, 일어서며 쏟은 눈. 게임의 크기 그대로입니다
@@ -80,11 +81,20 @@ def rows_of(frames: list[str], turned: bool) -> list[list[np.ndarray]] | None:
     return right + mirror
 
 
-def back(a: np.ndarray, rear: bool) -> list[int]:
+# 줄마다 담요가 걸리는 점이 몸의 가운데에서 비켜난 만큼(절반 크기의 px). 앞모습에서는 머리가 등을 가리므로 어깨에 걸치고, 비스듬한 앞모습에서는 머리의 반대쪽입니다
+ASIDE = {0: 66, 1: -36, 7: 36}
+# 팔을 치켜들거나 머리를 감싸 쥐어 가장 높은 데가 등이 아닌 자세는 손으로 적습니다: 동작 → (줄, 장) → 점. 왼쪽을 보는 줄은 뒤집어 씁니다
+HAND = {
+    "slam": {(0, 0): (176, 88), (1, 0): (87, 78), (2, 0): (118, 66), (3, 0): (141, 88)},
+    "daze": {(1, 0): (88, 90), (2, 0): (121, 78), (3, 0): (145, 104)},
+}
+
+
+def back(a: np.ndarray, rear: bool, aside: int = 0) -> list[int]:
     """담요가 걸리는 등의 점."""
     ys, xs = np.nonzero(a[..., 3])
-    mid = int(round(xs.mean()))
-    near = np.abs(xs - mid) <= 36
+    mid = int(round(xs.mean())) + aside
+    near = np.abs(xs - mid) <= (8 if aside else 36)
     top = int(ys[near].min())
     x = int(round(xs[near][ys[near] <= top + 3].mean()))
     return [x, top + (34 if rear else 6)]
@@ -120,8 +130,12 @@ def main() -> None:
             missing.append(motion)
             continue
         made.append(save(motion, rows))
-        if motion != "cloth":
-            backs[motion] = [[back(a, len(rows) == 8 and way in (3, 4, 5)) for a in row] for way, row in enumerate(rows)]
+        if motion not in ("cloth", "drape", "drape_low"):
+            backs[motion] = [[back(a, len(rows) == 8 and way in (3, 4, 5), 0 if motion in LAID else ASIDE.get(way, 0)) for a in row] for way, row in enumerate(rows)]
+            for (way, k), (x, y) in HAND.get(motion, {}).items():
+                backs[motion][way][k] = [x, y]
+                if way:
+                    backs[motion][8 - way][k] = [CELL - 1 - x, y]
     note.write_text(json.dumps(backs))
     props = OUT.parents[1] / "props"
     table = json.loads((props / "props.json").read_text())
