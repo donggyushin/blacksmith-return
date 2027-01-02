@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://da3qx2815jphd"
+path="res://.godot/imported/read.png-70149a31caa89081b4a516cbe9f8e9c7.res"
+
+[deps]
+
+source_file="res://assets/characters/priest/read.png"
+dest_files=["res://.godot/imported/read.png-70149a31caa89081b4a516cbe9f8e9c7.res"]
+
+[params]
+

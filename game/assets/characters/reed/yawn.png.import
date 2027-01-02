@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://cxb6d40t3ikfv"
+path="res://.godot/imported/yawn.png-63f442b2ada451c18e3f9774d025eea2.res"
+
+[deps]
+
+source_file="res://assets/characters/reed/yawn.png"
+dest_files=["res://.godot/imported/yawn.png-63f442b2ada451c18e3f9774d025eea2.res"]
+
+[params]
+

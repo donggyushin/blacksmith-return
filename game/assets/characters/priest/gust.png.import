@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://d27tit4vkj7vi"
+path="res://.godot/imported/gust.png-19652b9b5aa7e9a8b20964f0e1e4b457.res"
+
+[deps]
+
+source_file="res://assets/characters/priest/gust.png"
+dest_files=["res://.godot/imported/gust.png-19652b9b5aa7e9a8b20964f0e1e4b457.res"]
+
+[params]
+

@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://cn3kbjajuaqms"
+path="res://.godot/imported/cup.png-6a800ad72a763153fdc9fd070624bb3f.res"
+
+[deps]
+
+source_file="res://assets/characters/reed/cup.png"
+dest_files=["res://.godot/imported/cup.png-6a800ad72a763153fdc9fd070624bb3f.res"]
+
+[params]
+

@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://djg2hrcjyqtxm"
+path="res://.godot/imported/lay.png-e0c6ad2a1b00cd39848cb52d71d80556.res"
+
+[deps]
+
+source_file="res://assets/characters/priest/lay.png"
+dest_files=["res://.godot/imported/lay.png-e0c6ad2a1b00cd39848cb52d71d80556.res"]
+
+[params]
+

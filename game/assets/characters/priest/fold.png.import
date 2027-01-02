@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://bgiijea1p1f36"
+path="res://.godot/imported/fold.png-73ad4685a81c2236ddd63af514a0428b.res"
+
+[deps]
+
+source_file="res://assets/characters/priest/fold.png"
+dest_files=["res://.godot/imported/fold.png-73ad4685a81c2236ddd63af514a0428b.res"]
+
+[params]
+

@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://sghudjlgqkhn"
+path="res://.godot/imported/sniff.png-544578d997c614414a32f595f00239cf.res"
+
+[deps]
+
+source_file="res://assets/characters/bear/sniff.png"
+dest_files=["res://.godot/imported/sniff.png-544578d997c614414a32f595f00239cf.res"]
+
+[params]
+
