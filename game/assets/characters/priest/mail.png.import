@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://ckhs3sepi3xk5"
+path="res://.godot/imported/mail.png-3b2980e8d777bfd6b8013771ba0456a1.res"
+
+[deps]
+
+source_file="res://assets/characters/priest/mail.png"
+dest_files=["res://.godot/imported/mail.png-3b2980e8d777bfd6b8013771ba0456a1.res"]
+
+[params]
+

@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://cwdgavnr348yk"
+path="res://.godot/imported/roll.png-efda3d4d1684e3ac6a76eee7d530c58a.res"
+
+[deps]
+
+source_file="res://assets/characters/bear/roll.png"
+dest_files=["res://.godot/imported/roll.png-efda3d4d1684e3ac6a76eee7d530c58a.res"]
+
+[params]
+

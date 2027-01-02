@@ -27,6 +27,7 @@ SHEETS = {      # 인물/동작: {보는 쪽: 장들}
     "reed/yawn": {"S": ["reed_yawn_0", "reed_yawn_1", "reed_yawn_2"]},
     "hero_bare/stroke": {"E": ["hero_stroke_0", "hero_stroke_1", "hero_stroke_2"]},      # 콧등을 쓸어내림
     "priest/fold": {"S": ["priest_fold_0"]},
+    "priest/mail": {"S": ["priest_mail_0", "priest_mail_1", "priest_mail_2"]},      # 짐을 멘 채 품에서 편지를 꺼내 읽음. 2 는 고개를 들고 웃음
     "priest/lay": {"W": ["priest_lay_0", "priest_lay_1"]},                    # 곰의 코에 담요를 덮어 주고 토닥임
     "priest/spread": {"S": ["priest_spread_0", "priest_spread_1", "priest_spread_2"]},
     "hero_bare/lean": {"S": ["hero_lean_0", "hero_lean_1", "hero_lean_2"]},   # 곰의 등에 기대어 자는 밤

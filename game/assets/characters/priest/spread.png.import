@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://bxhna4kdxk63o"
+path="res://.godot/imported/spread.png-03d783212d3f8c9f4e14652e383e280f.res"
+
+[deps]
+
+source_file="res://assets/characters/priest/spread.png"
+dest_files=["res://.godot/imported/spread.png-03d783212d3f8c9f4e14652e383e280f.res"]
+
+[params]
+

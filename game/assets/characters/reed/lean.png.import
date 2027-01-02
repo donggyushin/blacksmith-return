@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://vwguxavcy841"
+path="res://.godot/imported/lean.png-a95464694e8978e644ee2ea168bf397d.res"
+
+[deps]
+
+source_file="res://assets/characters/reed/lean.png"
+dest_files=["res://.godot/imported/lean.png-a95464694e8978e644ee2ea168bf397d.res"]
+
+[params]
+

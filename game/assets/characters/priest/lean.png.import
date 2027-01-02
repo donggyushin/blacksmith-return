@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://lo5vk8fkqm1h"
+path="res://.godot/imported/lean.png-2323f03833b95b892792639057930e35.res"
+
+[deps]
+
+source_file="res://assets/characters/priest/lean.png"
+dest_files=["res://.godot/imported/lean.png-2323f03833b95b892792639057930e35.res"]
+
+[params]
+

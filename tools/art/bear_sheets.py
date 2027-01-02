@@ -35,6 +35,9 @@ LAID = {
     "side": {"side_0": SIDE, "side_1": SIDE}, "cloth": {"lie_cloth": LIE, "side_cloth": SIDE},
 }
 
+# 땅에 깔리는 것: 열두 해를 엎드려 있던 자리의 새싹과, 일어서며 쏟은 눈. 게임의 크기 그대로입니다
+FLOORS = {"bear_print": "print", "bear_bed": "bed_snow"}
+
 ROWS = ["s", "se", "e", "ne", "n"]                          # 오른쪽을 보는 줄. 그 아래 셋(NW, W, SW)은 ne, e, se 를 뒤집습니다
 NEAR = {"s": ["s"], "se": ["se", "e", "s"], "e": ["e", "se", "s"], "ne": ["ne", "e", "n", "s"], "n": ["n", "ne", "e", "s"]}
 
@@ -120,8 +123,19 @@ def main() -> None:
         if motion != "cloth":
             backs[motion] = [[back(a, len(rows) == 8 and way in (3, 4, 5)) for a in row] for way, row in enumerate(rows)]
     note.write_text(json.dumps(backs))
+    props = OUT.parents[1] / "props"
+    table = json.loads((props / "props.json").read_text())
+    for name, art in {} if given else FLOORS.items():
+        a = read(art)
+        if a is None:
+            missing.append(name)
+            continue
+        Image.fromarray(a).save(props / f"{name}.png", optimize=True)
+        table[name] = {"foot": [a.shape[1] // 2, a.shape[0] // 2], "radius": 0, "see": True, "flat": True}
+        print(f"props/{name} {a.shape[1]}x{a.shape[0]}")
+    (props / "props.json").write_text(json.dumps(table))
     if missing:
-        print("아직 그림이 없는 동작:", " ".join(missing))
+        print("아직 그림이 없는 것:", " ".join(missing))
     if look and made:
         page = Image.new("RGB", (max(s.shape[1] for s in made), sum(s.shape[0] for s in made)), (186, 194, 226))
         y = 0

@@ -28,6 +28,12 @@ func look(id: String) -> void:
 		_t = 0.0
 
 
+## 떠 있는 채로 그림만 바꿉니다(기우는 꿀물, 감기는 눈). 새로 튀어나오거나 반짝이지 않습니다.
+func turn(id: String) -> void:
+	_art = load(ART % id)
+	queue_redraw()
+
+
 ## 바로 사라집니다.
 func clear() -> void:
 	_on = false

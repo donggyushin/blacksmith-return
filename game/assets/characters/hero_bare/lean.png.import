@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://b7ok1ef1t5ajo"
+path="res://.godot/imported/lean.png-16bb1bb4dd260a2d35e7beadd8074592.res"
+
+[deps]
+
+source_file="res://assets/characters/hero_bare/lean.png"
+dest_files=["res://.godot/imported/lean.png-16bb1bb4dd260a2d35e7beadd8074592.res"]
+
+[params]
+
