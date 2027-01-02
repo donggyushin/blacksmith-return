@@ -1284,7 +1284,7 @@ func _follow(dt: float) -> void:
 	var quick := 7.0
 	var boss := _looming()
 	if boss != null:
-		look = _fit_both(look, boss.position)
+		look = _fit_both(look, boss)
 	if hearth and hearth.watched():
 		look = hearth.view(look)
 	if snowfight and snowfight.on():
@@ -1320,9 +1320,11 @@ func _looming() -> Bandit:
 
 ## 멀리서 싸우는 우두머리와 주인공이 함께 보이는 카메라의 자리. 둘 다 이미 보이면 그대로 둡니다.
 ## 우두머리가 위쪽에 있으면 화면 위의 체력 막대에 머리가 가리지 않을 만큼 올립니다. 둘 다 담지 못할 만큼 멀면 주인공이 먼저입니다.
-func _fit_both(look: Vector2, boss: Vector2) -> Vector2:
-	look = look.clamp(boss - Vector2(430.0, 310.0), boss + Vector2(430.0, 92.0))
-	return look.clamp(hero.position - Vector2(480.0, 285.0), hero.position + Vector2(480.0, 190.0))
+## 곰과는 훨씬 물러나서 싸우므로(_look_around) 위아래로 더 멀어져도 함께 담습니다. 바위 뒤에 숨어서도 하품하는 얼굴이 보입니다. 안내 창이 떠 있는 동안에는 주인공이 그 창에 가리지 않을 만큼만 내려갑니다.
+func _fit_both(look: Vector2, boss: Bandit) -> Vector2:
+	var wide := boss is Bear
+	look = look.clamp(boss.position - Vector2(430.0, 400.0 if wide else 310.0), boss.position + Vector2(430.0, 92.0))
+	return look.clamp(hero.position - Vector2(480.0, 400.0 if wide and coach.now == "" else 285.0), hero.position + Vector2(480.0, 260.0 if wide else 190.0))
 
 
 func _check() -> void:
