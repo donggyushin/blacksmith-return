@@ -11,6 +11,7 @@ extends Node
 ##   --trace=<파일>   장면이나 말풍선이 나오는 동안 매 장의 모습(사람마다 동작과 장과 자리, 카메라, 어둠, 대사)을 한 줄씩 적습니다. 연출의 코드를 옮기거나 다듬은 뒤 앞뒤를 견줄 때 씁니다(same_play.sh).
 
 const STEP := 12.0      # 가려는 자리에 이만큼 가까우면 다 온 것으로 봅니다
+const PRESSES := ["soothe", "lay_ball"]      # 장면이 공격 키 한 번을 기다리며 띄우는 안내(Coach.ask): 곰의 콧등 쓸어 주기(bear_scene.gd), 눈뭉치 내려놓기(pass_camp.gd)
 
 # 맵이 바뀌어도 이어지는 것
 static var _count := 0
@@ -359,9 +360,9 @@ func settled(sec := 400.0) -> bool:
 			await _trade(_shop())
 		elif town.stage and town.stage.get("mode") in ["light", "answer", "bowls", "bow", "toss"]:
 			await _work()
-		elif world.coach._asked == "soothe":      # 곰의 콧등을 쓸어 줍니다(world/bear_scene.gd)
+		elif world.coach._asked in PRESSES:
 			await frames(int(_read * 60.0) + 4)
-			shoot("soothe")
+			shoot(world.coach._asked)
 			await tap(KEY_Q)
 			await frames(2)
 		elif snowing():

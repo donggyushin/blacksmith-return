@@ -25,7 +25,7 @@ const FLEET := 600.0      # 1초에 이보다 빨리 옮겨 갔으면 걸은 것
 ## 키로 셈할 수 없는 자세(무릎 꿇기, 눕기)에서 김이 피어나는 자리와 흘러가는 쪽 [발에서 잰 x, y, 1초에 가는 x, y]. 뒤의 것은 여섯째 장부터의 것입니다(누웠다가 일어나 앉거나, 손을 뻗었다가 허리를 펴는 그림)
 const LIPS := {"knelt": [Vector4(0, -47, 0, 5)], "set_l": [Vector4(-7, -33, 0, 5), Vector4(0, -47, 0, 5)], "set_r": [Vector4(9, -37, 0, 5), Vector4(0, -47, 0, 5)], "chop": [Vector4(2, -44, 0, 5)], "bed": [Vector4(-32, -44, 8, -16)],
 	"cover": [Vector4(-44, -62, -22, -4), Vector4(-28, -70, -22, -4)], "ears": [Vector4(0, -73, 0, 5), Vector4(0, -47, 0, 5)],
-	"hero_bare/cup": [Vector4(-7, -64, 0, 5)], "reed/cup": [Vector4(-7, -76, 0, 5)], "hero_bare/stroke": [Vector4(10, -84, 14, -6)], "hero_bare/lean": [Vector4(-14, -64, 0, 5)], "reed/lean": [Vector4(5, -77, 0, 5)], "priest/lean": [Vector4(-12, -70, 0, 5)],
+	"hero_bare/cup": [Vector4(-7, -64, 0, 5)], "reed/cup": [Vector4(-7, -76, 0, 5)], "hero_bare/stroke": [Vector4(10, -84, 14, -6)], "hero_bare/hold": [Vector4(-15, -52, -9, 1)], "hero_bare/lean": [Vector4(-14, -64, 0, 5)], "reed/lean": [Vector4(5, -77, 0, 5)], "priest/lean": [Vector4(-12, -70, 0, 5)],
 	"reed/peek": [Vector4(31, -50, -8, -16), Vector4(-30, -64, -20, -9)], "priest/peek": [Vector4(-17, -53, 6, -16), Vector4(25, -62, 20, -9)]}
 const FROST := Color(0.95, 0.98, 1.0)
 

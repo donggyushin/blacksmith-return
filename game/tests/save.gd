@@ -8,6 +8,7 @@ extends Node
 ## 적은 한 번에 쓰러뜨리고 주인공은 옮겨 놓습니다. 싸움과 잠입과 장면 자체는 다른 시험이 봅니다.
 
 const Kilns := preload("res://tests/kiln.gd")
+const Towns := preload("res://tests/town.gd")
 const TITLE := "res://scenes/title.tscn"
 
 ## 다른 시험(tests/journey.gd)이 껐다 켜는 손(_same, _reopen, _opened)만 빌려 쓸 때 켭니다. 제 차례의 시험은 하지 않습니다.
@@ -1136,6 +1137,11 @@ func _gale() -> void:
 	var nook := func() -> Array:
 		var it: PassCamp = stage.call()._camp
 		return [world.town.playing, world.daylight.hour, it._hump.visible, it._eating, it._sky.visible, it._quilt != null, it._balls.snowball_ears.visible, world.hero.bag.count("last_snowball"), world.town.camp.size > 0.0]
+	var held := func() -> bool: return world.coach._asked == "lay_ball"
+	await _cut(held)
+	var eve := FileAccess.get_file_as_bytes(Save.path())
+	await _bright("supper")
+	_check("눈뭉치를 꺼내 들고 있을 때 껐으면 저녁의 처음부터이고, 쥔 것도 안내도 남지 않는다 %s" % [nook.call()], nook.call() == ["supper", "blush", true, true, false, false, false, 1, true] and not held.call() and not stage.call()._camp._hand.visible)
 	await _cut(func() -> bool: return said.call("휴."))
 	await _bright("supper")
 	_check("눈뭉치를 내려놓고 돌아와 앉았다가 껐으면 저녁의 처음부터이고, 눈뭉치는 도로 가방에 있다 %s" % [nook.call()], nook.call() == ["supper", "blush", true, true, false, false, false, 1, true])
@@ -1189,6 +1195,13 @@ func _gale() -> void:
 	world.menu.restart.emit()
 	await _frames(5)
 	_check("멈춤 화면의 처음부터는 길의 처음이고, 담요도 한 말도 돌 틈의 대검도 잠든 곰도 밤하늘도 없다 %s %s %s" % [wind.call(), camp.call(), nook.call()], not world.town.did("wall") and not world.town.did("warm") and not stage.call()._blanket.visible and not stage.call()._offered and world.gale.stay == "" and camp.call().slice(3, 6) == [false, false, "great"] and not camp.call()[7] and nook.call() == ["", "white", false, false, false, false, false, 1, false] and not Sound._loops.has("stove") and world.hero.position.distance_to(Fight._point(world._data.start)) < 5.0)
+	# 눈뭉치를 꺼내 들고 누르기를 기다리는 한가운데에서 "처음부터"
+	_put(eve)
+	await _reopen()
+	await _until(held, 60.0)
+	world.menu.restart.emit()
+	await _frames(5)
+	_check("눈뭉치를 쥔 채로 처음부터를 골라도 쥔 것도 안내도 남지 않고, 눈뭉치는 가방에 있다 %s" % [nook.call()], not held.call() and not stage.call()._camp._hand.visible and not stage.call().key("attack") and nook.call() == ["", "white", false, false, false, false, false, 1, false])
 
 
 ## 숯가마. 장면 도중과 싸움 사이마다 껐다 켭니다. 되찾은 칼의 수, 앉아 있는 졸개들, 안고 있는 꾸러미가 그대로여야 합니다.
@@ -1311,7 +1324,7 @@ func _workshop() -> Dictionary:
 		"켜진_집": world.homes.names().filter(func(id: String) -> bool: return not id.begins_with("lamp_") and world.homes.looks()[id][0] > 0.0), "곡": Sound.music_id}
 
 
-## 이야기 도중에 손으로 하는 일: 밤의 대장간에서 불을 풀고 짚은 박자대로 망치를 치며, 붉은 숲의 저녁에서 장작에 불을 풀고 그릇을 놓고, 눈보라의 고개에서 곰을 쓸어 줍니다.
+## 이야기 도중에 손으로 하는 일: 밤의 대장간에서 불을 풀고 짚은 박자대로 망치를 치며, 붉은 숲의 저녁에서 장작에 불을 풀고 그릇을 놓고, 눈보라의 고개에서 곰을 쓸어 주고 눈뭉치를 내려놓습니다.
 func _swing() -> void:
 	var stage := world.town.stage
 	if stage.mode == "toss" and stage.asking:      # 얼마나 누르고 있는지를 보는 놀이라, 진짜 키를 눌렀다가 바로 뗍니다
@@ -1320,7 +1333,7 @@ func _swing() -> void:
 	Input.action_release("attack")
 	if stage.mode == "light":
 		stage.key("skill_1")
-	elif stage.mode == "bowls" or world.coach._asked == "soothe":      # 곰의 콧등도 쓸어 줍니다
+	elif stage.mode == "bowls" or world.coach._asked in Towns.PRESSES:
 		stage.key("attack")
 	elif stage.mode == "answer" and stage.next < stage.beat.size() and (stage.next == 0 or stage._t - stage._hit_at > stage._gap() - 0.02):
 		stage.key("attack")

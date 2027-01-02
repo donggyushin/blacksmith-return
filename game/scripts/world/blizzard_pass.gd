@@ -188,7 +188,7 @@ func finished(id: String) -> void:
 
 
 func key(action: String) -> bool:
-	if _bear.key(action):
+	if _bear.key(action) or _camp.key(action):
 		return true
 	if mode == "light":
 		_lit = _lit or action == "skill_1"

@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://dkgjxlrqekmhb"
+path="res://.godot/imported/hold.png-3818edd7d53676f8869497eb9aa16d2c.res"
+
+[deps]
+
+source_file="res://assets/characters/hero_bare/hold.png"
+dest_files=["res://.godot/imported/hold.png-3818edd7d53676f8869497eb9aa16d2c.res"]
+
+[params]
+

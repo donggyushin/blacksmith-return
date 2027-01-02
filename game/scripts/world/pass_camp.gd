@@ -3,7 +3,7 @@ extends Node2D
 ## 셋이 잠든 곰의 등에 기대어 보내는 저녁과 밤, 그 이튿날 새벽(북쪽 길의 다섯째 날. 맵 blizzard_pass). 대사와 차례와 자리는 tools/art/blizzard_pass_camp.py 의 표에 있고, 표의 일 "camp <이름>" 을 blizzard_pass.gd 가 act 로 넘깁니다:
 ##   eat               저녁. 셋이 컵을 들고 곰에게 기대앉습니다
 ##   afar              카메라가 불에서 멀어집니다. 불과 냄비의 소리도 멀어집니다
-##   ball back         모루가 벌떡 일어나 눈 위에 눈뭉치를 내려놓고 / 돌아와 도로 앉습니다
+##   ball back         모루가 벌떡 일어나 달려가 눈뭉치를 꺼내 들고, 플레이어가 공격 키를 누르면 눈 위에 내려놓습니다 / 돌아와 도로 앉습니다
 ##   crack             저만치서 장작이 탁 튑니다
 ##   stars             밤. 셋이 담요 하나를 덮고 기댑니다. 곰의 뒤로 별이 가득합니다
 ##   pose 누구 동작 장  그 그림의 그 장으로 멈춰 둡니다. 여럿이면 이어 적습니다: "pose hero lean 1 reed lean 1"
@@ -25,7 +25,7 @@ extends Node2D
 
 ## 이 장면들이 처음 쓰는 시트(rehearsal.gd 가 쓰기 조금 전에 읽음)
 const SHEETS := {
-	"camp eat": ["hero_bare/cup", "reed/cup", "priest/sit"], "camp ball": ["hero_bare/run", "hero_bare/kneel", "hero_bare/set_r"], "camp pose hero lean 0": ["hero_bare/lean"],
+	"camp eat": ["hero_bare/cup", "reed/cup", "priest/sit"], "camp ball": ["hero_bare/run", "hero_bare/kneel", "hero_bare/hold", "hero_bare/set_r"], "camp pose hero lean 0": ["hero_bare/lean"],
 	"camp stars": ["hero_bare/lean", "reed/lean", "priest/lean"],
 	"camp dawn": ["hero_bare/lean", "reed/lean", "priest/lean"], "camp slip": ["hero_bare/kneel", "hero_bare/set_r"], "camp rub": ["priest/wipe"], "camp pose priest glance 0": ["priest/glance"], "camp rise": ["priest/pick", "reed/yawn"], "camp letter": ["priest/mail"],
 	"camp hike": ["hero_great/hike", "reed/hike"],
@@ -84,6 +84,8 @@ var _first := FirstLight.new()         # 마지막 아침의 첫 햇살
 var _cup: Prop                         # 모루가 땅에 내려놓은 컵
 var _balls := {}                       # 눈 위의 눈뭉치: 맨것과, 귀를 꽂은 것
 var _hand := Sprite2D.new()            # 모루의 손에 쥔 눈뭉치
+var _asking := false                   # 공격 키를 누르기를 기다리는 중
+var _pressed := false
 var _air := Node2D.new()               # 컵의 김과 곰의 입김
 var _mist: Array[Dictionary] = []      # 곰의 입김 {"at", "way", "t"}
 var _sky := Node2D.new()
@@ -154,6 +156,7 @@ func enter() -> void:
 	world.breath.warm = []
 	_cover("")
 	_hand.visible = false
+	_asking = false
 	_cup.visible = false
 	_take_bear(town.did("supper"))
 	_raise_sky(false)
@@ -502,7 +505,7 @@ func _put_ball(kind: String) -> void:
 		_balls[one].visible = one == kind
 
 
-## 모루가 벌떡 일어납니다. 불에서도 곰에서도 먼 눈 위까지 달려가 눈뭉치를 내려놓고, 잎 두 장을 도로 꽂아 줍니다.
+## 모루가 벌떡 일어납니다. 불에서도 곰에서도 먼 눈 위까지 달려가 눈뭉치를 꺼내 들고 기다립니다. 공격 키를 누르면 내려놓고, 잎 두 장을 도로 꽂아 줍니다.
 func _set_ball(run: int) -> bool:
 	world.dialog.close()
 	var hero := world.hero
@@ -525,6 +528,10 @@ func _set_ball(run: int) -> bool:
 		return false
 	Sound.play("cloth_wipe", -8.0)      # 가방에서 꺼냅니다
 	if not await town.wait(0.45, run, true):
+		return false
+	stage.fade_out(hero)
+	stage.hold_frame("hero", "hold", 0)
+	if not await town.wait(0.3, run, true) or not await _ask("lay_ball", run):
 		return false
 	_hand.visible = true
 	if not await _reach(range(0, SnowCamp.TOUCH + 1), 0.12, run):
@@ -571,6 +578,27 @@ func _keep_ball(run: int) -> bool:
 	if not await town.wait(0.4, run, true) or not await stage.play_frames("hero", "kneel", [3, 2, 1, 0], 0.08, run):
 		return false
 	town.act_out("hero", "")
+	return true
+
+
+## 안내 what 을 띄워 놓고 공격 키를 기다립니다. 누르지 않고 끝나는 것은 도중에 맵을 처음부터 다시 열었을 때뿐이고, 그때도 안내를 거둡니다.
+func _ask(what: String, run: int) -> bool:
+	_asking = true
+	_pressed = false
+	world.coach.ask(what)
+	while not _pressed and await town._frame(run):
+		pass
+	_asking = false
+	world.coach.ask("")
+	if _pressed:
+		world.coach.did(what)
+	return _pressed
+
+
+func key(action: String) -> bool:
+	if not _asking or action != "attack":
+		return false
+	_pressed = true
 	return true
 
 
