@@ -60,7 +60,7 @@ const OF := {
 		"낙엽이 바스락거리지 않는다. 밟으면 쨍, 하고 깨진다."]},
 	"first_snow": {"land": "북쪽으로 가는 길", "name": "첫눈 언덕", "art": ["first_snow_a", "first_snow_b"], "lines": [
 		"아직 아무도 밟지 않은 눈밭이다. 제일 먼저 밟는 사람은 누구일까?"]},
-	"blizzard_pass": {"land": "북쪽으로 가는 길", "name": "눈보라의 고개", "art": ["first_snow_b"], "lines": [      # 이 고개의 그림이 그려질 때까지 첫눈 언덕의 것을 빌려 둡니다
+	"blizzard_pass": {"land": "북쪽으로 가는 길", "name": "눈보라의 고개", "art": ["blizzard_pass_a", "blizzard_pass_b"], "lines": [      # 이 눈보라가 무엇인지는 비밀이라, 여기서는 비치지 않습니다
 		"나무들이 모두 한쪽으로 누워 있다. 도대체 얼마나 센 바람이 불기에!"]},
 	# 같은 맵이라도 이야기가 다른 때(at 이 고릅니다)
 	"ferry_night": {"land": "협곡 위", "name": "야영의 밤", "art": ["ferry_night"], "lines": [
@@ -73,10 +73,12 @@ const OF := {
 		"화로는 하나, 불 쬐러 온 손님은 수백 벌. 해가 뜰 때까지만 버티자!"]},
 	"first_snow_eve": {"land": "첫눈 언덕", "name": "바위 밑의 저녁", "art": ["first_snow_eve"], "lines": [
 		"눈뭉치가 녹을까 봐, 오늘은 불에서 한 뼘 떨어져 앉는다."]},
+	"blizzard_pass_eve": {"land": "눈보라의 고개", "name": "곰의 등", "art": ["blizzard_pass_eve"], "lines": [
+		"세상에서 제일 큰 베개를 찾았다. 숨을 쉴 때마다 조금 들썩거린다!"]},
 }
 
 
-## to 맵으로 갈 때 보일 것. tale 은 여기까지의 이야기(Passage.tale)입니다. 나루터나 고갯마루, 붉은 숲에서 야영하는 밤, 예배당에서 불을 지키는 밤, 바위 밑에서 셋이 보내는 밤에 이어서 하면 그 밤의 그림이 나옵니다.
+## to 맵으로 갈 때 보일 것. tale 은 여기까지의 이야기(Passage.tale)입니다. 나루터나 고갯마루, 붉은 숲에서 야영하는 밤, 예배당에서 불을 지키는 밤, 바위 밑에서 셋이 보내는 밤, 곰의 등에 기댄 밤에 이어서 하면 그 밤의 그림이 나옵니다.
 static func at(to: String, tale := {}) -> Dictionary:
 	if to == "ferry" and str(tale.get("ferry", {}).get("camp", "")) in ["fire", "watch"]:
 		return OF.ferry_night
@@ -92,4 +94,7 @@ static func at(to: String, tale := {}) -> Dictionary:
 	done = tale.get("first_snow", {}).get("done", {}).get("first_snow", [])
 	if to == "first_snow" and done.has("camp") and not done.has("leave"):
 		return OF.first_snow_eve
+	done = tale.get("blizzard_pass", {}).get("done", {}).get("blizzard_pass", [])
+	if to == "blizzard_pass" and done.has("turn") and not done.has("wake"):
+		return OF.blizzard_pass_eve
 	return OF.get(to, {})
