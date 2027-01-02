@@ -47,6 +47,10 @@ FELLED = {
 }
 RIMMED = ["snowball_moru"]      # 하얀 눈 위에서도 보이게 짙은 테두리(2px)를 두르는 것
 LOOSE = ["blanket_fly", "blanket_hung", "blanket_limp", "blanket_drop", "blanket_laid", "snowball_moru"]
+# 저녁에 모루가 눈 위에 내려놓는 눈뭉치(pass_camp.gd). 넷째 날 저녁에 엎은 그릇 위에 얹었던 그림(fork_sheets.py)에서 그릇만 뺀 것입니다: 게임의 이름 → 그 그림
+SET_DOWN = {"snowball_bare": "bowl_over_ball", "snowball_ears": "bowl_over_ears"}
+BALL_END = 33                  # 그 그림에서 그릇이 시작하는 줄
+SNOW = [(8, 35, (198, 212, 240)), (6, 33, (226, 235, 250)), (9, 30, (246, 249, 255))]      # 눈뭉치가 살짝 파묻힌 눈. 아래에서부터 한 줄씩 [왼쪽, 오른쪽, 빛깔]
 OLD = dict(snow_props.PROPS)
 village_props.PROPS.update(NEW | FELLED | OLD)
 PROPS = NEW | FELLED | OLD
@@ -88,6 +92,15 @@ def rimmed(image):
     return Image.fromarray(out)
 
 
+def set_down(image):
+    """엎은 그릇 위의 눈뭉치에서 그릇을 빼고, 밑을 눈에 살짝 묻습니다. 땅에 닿는 점은 (20, 34) 입니다."""
+    a = np.asarray(image.convert("RGBA"))[:BALL_END + len(SNOW)].copy()
+    a[BALL_END:] = 0
+    for k, (left, right, tint) in enumerate(SNOW):
+        a[len(a) - 1 - k, left:right] = (*tint, 255)
+    return Image.fromarray(a)
+
+
 def main():
     kit, to = [Path(one) for one in sys.argv[1].split(":")], Path(sys.argv[2])
     table = json.loads((to / "props.json").read_text())
@@ -105,6 +118,9 @@ def main():
         if source(name, find):
             image = hard(source(name, find))
             (rimmed(image) if name in RIMMED else image).save(to / f"{name}.png", optimize=True)
+    for name, old in SET_DOWN.items():
+        set_down(Image.open(to / f"{old}.png")).save(to / f"{name}.png", optimize=True)
+        table[name] = {"foot": [20, 34], "radius": 0, "cover": False, "see": True}
     (to / "props.json").write_text(json.dumps(table))
     print("넣음", len(NEW), "아직 네모인 것", [name for name in NEW if source(name, find) is None], "아직 없는 그림", [name for name in LOOSE if source(name, find) is None], "그늘을 적지 못한 바위", [name for name in FELLED if "lee" in FELLED[name] and name not in table])
 

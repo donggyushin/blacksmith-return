@@ -2,10 +2,11 @@
 
 말이나 자리만 고쳤으면 `blizzard_pass.py x --tell game/assets/map` 으로 1초 만에 끝납니다.
 표를 쓰는 방법은 game/scripts/world/town.gd 의 맨 위에 있고, 표로 적을 수 없는 일(숨 쉬는 눈보라, 날아가는 담요)은 game/scripts/world/blizzard_pass.gd 에 있습니다. do 에 적은 글이 그 일의 이름입니다.
-곰이 나오는 장면(whale 부터 turn 까지)은 blizzard_pass_bear.py 에 있고, 여기서 이어 붙입니다. 언덕 둘레의 자리는 모두 그 파일의 at(x, y) 로, 언덕의 발치(HOME)에서 잽니다.
+곰이 나오는 장면(whale 부터 turn 까지)은 blizzard_pass_bear.py 에, 그 뒤의 저녁과 밤은 blizzard_pass_camp.py 에 있고, 여기서 이어 붙입니다. 언덕 둘레의 자리는 모두 blizzard_pass_bear.py 의 at(x, y) 로, 언덕의 발치(HOME)에서 잽니다.
 대본은 그림 폴더의 round-2026-12-29-north/SCRIPT_day5.md 이고, 말은 글자를 바꾸지 않습니다. "지음" 은 대본에 없어 여기서 지은 말입니다.
 """
 import blizzard_pass_bear as bear
+import blizzard_pass_camp as camp
 
 NAME = "blizzard_pass"
 HOME, at = bear.HOME, bear.at
@@ -117,27 +118,24 @@ NUDGES = [      # 모두 지음
     {"after": "ask_flint", "until": "ask_firs", "wait": 14, "say": [["reed", "모루. 이 나무 좀 봐."]]},
 ]
 
-# 임시: 저녁(supper)이 생기면 이 줄을 뺍니다. 곰이 잠든 저녁 햇살에서 잠깐 머물렀다가 한 줄로 끝납니다
-SOON = {"id": "nap", "open": True, "after": "turn", "talk": [{"wait": 1.6}], "to": "", "unmade": "(이 다음은 아직 만드는 중입니다)"}
-
 # 둘은 함께 걷다가, 언덕 밑에서는 저마다 자리를 잡습니다. 곰이 눈을 뜨면 다시 함께 움직입니다
 FOLK = [
     {"id": "reed", "party": True, "until": "warm"}, {"id": "reed", "after": "warm", "until": "whale", "at": ASIDE["reed"][:2], "face": ASIDE["reed"][2:]}, {"id": "reed", "party": True, "after": "whale"},
     {"id": "priest", "party": True, "until": "warm"}, {"id": "priest", "after": "warm", "until": "ask_flint", "at": SEAT, "face": [-1, 1], "motion": "flint"},
     {"id": "priest", "after": "ask_flint", "until": "whale", "at": SEAT, "face": [-1, 1], "motion": "sit"}, {"id": "priest", "party": True, "after": "whale"},
 ]
-# 이어 할 때의 하늘빛과 곡과 맨손. 곰이 나오는 장면의 것은 bear.STATES 입니다
+# 이어 할 때의 하늘빛과 곡과 맨손. 곰이 나오는 장면의 것은 bear.STATES, 저녁부터의 것은 camp.STATES 입니다
 STATES = [
     {"after": "warm", "until": "whale", "hour": ["pale", 0], "music": bear.BREW},
     {"after": "ask_flint", "until": "spring", "bare": True},
 ]
 
 TOWN = {
-    "chapter": NAME, "stove": STOVE, "fir": {"at": TREE, "rows": TIERS},
+    "chapter": NAME, "stove": STOVE, "fir": {"at": TREE, "rows": TIERS}, "camp": camp.CAMP,
     "clears": ["hill", "pass_drift"],      # 곰의 장면이 치우는 물건입니다. 시험이 그 자리에 서는 사람을 나무라지 않습니다
     "folk": FOLK,
-    "scenes": SCENES + bear.SCENES + [SOON],
-    "states": STATES + bear.STATES,
+    "scenes": SCENES + bear.SCENES + camp.SCENES,
+    "states": STATES + bear.STATES + camp.STATES,
     "bounds": [
         {"in": [0, 0, 7200, 5800], "say": [["priest", "그쪽은 눈싸움하던 언덕입니다."]]},      # 들어온 쪽(남쪽 끝). 지음
         {"after": "warm", "until": "whale", "ring": [HOME[0], HOME[1] - 98, 600], "say": [["reed", "바람 자면 가자니까."]]},      # 눈보라 속으로 도로 나가려 할 때. 지음

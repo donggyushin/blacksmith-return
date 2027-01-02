@@ -1,9 +1,9 @@
 extends Stage
 ## 눈보라의 고개(맵 blizzard_pass)에만 있는 일입니다: 북쪽 길의 다섯째 날. 숨 쉬는 눈보라를 켜고 끄고, 날아간 담요로 갈 길을 보이고, 눈사람이 된 주인공을 마지막으로 바람을 피한 자리까지 굴려 보냅니다.
 ## 언덕 밑에서는 모루가 돌 틈에 대검을 꽂고, 플레이어가 W 로 불을 붙입니다.
-## 바람의 규칙은 gale.gd, 그 모습은 gale_view.gd, 담요는 spare_blanket.gd, 꽂아 둔 대검과 불은 stove.gd, 곰이 나오는 장면은 bear_scene.gd 에 있습니다. 대사와 차례와 자리는 tools/art/blizzard_pass_story.py 의 표에 있습니다.
+## 바람의 규칙은 gale.gd, 그 모습은 gale_view.gd, 담요는 spare_blanket.gd, 꽂아 둔 대검과 불은 stove.gd, 곰이 나오는 장면은 bear_scene.gd, 곰에게 기대어 보내는 저녁과 밤은 pass_camp.gd 에 있습니다. 대사와 차례와 자리는 tools/art/blizzard_pass_story.py 의 표에 있습니다.
 
-const SHEETS := [BearScene.SHEETS, {
+const SHEETS := [BearScene.SHEETS, PassCamp.SHEETS, {
 	"count 1": ["priest/wave"], "sniff": ["hero_great/hurt"], "fold": ["priest/spread"], "touch": ["priest/down"], "bud": ["hero_great/help", "hero/help"],
 	"stab": ["hero_great/run", "hero_great/overhead", "hero_great/slam"], "light": ["priest/sit", "hero_bare/run"],
 }]
@@ -33,6 +33,7 @@ var _rocks: Array[Prop] = []           # 바람막이 바위들. 길목에서 �
 var _offered := false                  # 토비가 제 짐 뒤로 오라고 했는지. 그때부터 E 로 부릅니다
 var _leaned := false                   # 지금 버티는 동안에 할 말을 했는지
 var _bear := BearScene.new()
+var _camp := PassCamp.new()
 var _blanket := SpareBlanket.new()
 var _hooks: Array[Array] = []          # 담요가 차례로 걸리는 자리들 [걸리는 점, 그 물건의 발]
 var _hook := -1                        # 지금 걸린 자리. -1 이면 아직 토비에게 있습니다
@@ -52,6 +53,7 @@ var _click := -1                       # 부싯돌을 치는 토비의 지금 �
 
 func setup() -> void:
 	_bear.setup(self)
+	_camp.setup(self, _bear)
 	for row: Array in world._data.town.hooks:
 		_hooks.append([Vector2(row[0], row[1]), Vector2(row[2], row[3])])
 	world.gale.carry(_blanket)
@@ -76,8 +78,9 @@ func enter() -> void:
 	halt()
 	mode = ""
 	_bear.enter()
+	_camp.enter()
 	_stove.put(town.did("ask_flint") and not town.did("spring"))
-	_stove.boil(town.did("whale"))
+	_stove.boil(town.did("whale") and not town.did("supper"))
 	for tier in _tiers:
 		tier.modulate.a = 0.0
 	_stop_rolling()
@@ -109,6 +112,10 @@ func act(what: String, run: int) -> bool:
 		if what == "bear pour":      # 어두워진 동안 물을 올려 두었습니다
 			_stove.boil(true)
 		return await _bear.act(what.trim_prefix("bear "), run)
+	if what.begins_with("camp "):
+		if what == "camp eat":      # 물은 저만치의 불에 새로 올렸습니다
+			_stove.boil(false)
+		return await _camp.act(what.trim_prefix("camp "), run)
 	var gale := world.gale
 	match what:
 		"count 1", "count 2", "count 3", "count 4":
@@ -198,6 +205,7 @@ func sword(on: bool) -> void:
 func step(dt: float) -> void:
 	_run_flows(dt)
 	_bear.step(dt)
+	_camp.step(dt)
 	_stove.step(dt)
 	_mind_flint()
 	_thaw(dt)
@@ -408,7 +416,7 @@ func _count_tiers(run: int) -> bool:
 ## 젖은 부싯돌이라 불티는 튀지 않고 소리만 납니다. 멀면 작게 들립니다.
 func _mind_flint() -> void:
 	var toby: Traveler = town.folk.priest
-	_put_pack(toby.visible and toby.figure.shown[0] in ["flint", "sit"])
+	_put_pack(toby.visible and toby.figure.shown[0] in ["flint", "sit"] and not town.did("whale"))      # 저녁에는 불 곁에 둡니다(blizzard_pass_camp.py)
 	var now: int = toby.figure.shown[2] if toby.visible and toby.figure.shown[0] == "flint" else -1
 	if now == _click:
 		return

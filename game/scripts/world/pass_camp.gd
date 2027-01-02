@@ -1,0 +1,391 @@
+class_name PassCamp
+extends Node2D
+## 셋이 잠든 곰의 등에 기대어 보내는 저녁과 밤(북쪽 길의 다섯째 날. 맵 blizzard_pass). 대사와 차례와 자리는 tools/art/blizzard_pass_camp.py 의 표에 있고, 표의 일 "camp <이름>" 을 blizzard_pass.gd 가 act 로 넘깁니다:
+##   eat               저녁. 셋이 컵을 들고 곰에게 기대앉습니다
+##   afar              카메라가 불에서 멀어집니다. 불과 냄비의 소리도 멀어집니다
+##   ball back         모루가 벌떡 일어나 눈 위에 눈뭉치를 내려놓고 / 돌아와 도로 앉습니다
+##   crack             저만치서 장작이 탁 튑니다
+##   stars             밤. 셋이 담요 하나를 덮고 기댑니다. 곰의 뒤로 별이 가득합니다
+##   pose 누구 동작 장  그 그림의 그 장으로 멈춰 둡니다. 여럿이면 이어 적습니다: "pose hero lean 1 reed lean 1"
+##   glasses           리드가 안경을 벗습니다
+##   hush              곡이 잦아들고 곰의 숨소리만 남습니다
+##
+## 셋이 기대어 있는 동안의 곰은 여기서 그립니다(_paint_bear). 누운 그림을 그물로 나누어, 배는 땅에 붙인 채 옆구리와 등만 숨에 부풀립니다. 기댄 셋과 담요도 등이 닿은 자리의 털과 똑같이 오르내립니다(_swell).
+## 땅을 비스듬히 내려다보는 그림에는 하늘이 없어서, 밤에만 곰의 바로 뒤에 하늘 한 장을 세웁니다(_sky): 눈밭의 끝, 그 너머의 산, 별. 더 북쪽의 벼랑은 그 뒤에 가려집니다.
+
+## 이 장면들이 처음 쓰는 시트(rehearsal.gd 가 쓰기 조금 전에 읽음)
+const SHEETS := {
+	"camp eat": ["hero_bare/cup", "reed/cup", "priest/sit"], "camp ball": ["hero_bare/run", "hero_bare/kneel", "hero_bare/set_r"], "camp pose hero lean 0": ["hero_bare/lean"],
+	"camp stars": ["hero_bare/lean", "reed/lean", "priest/lean"],
+}
+const WHO := ["hero", "reed", "priest"]
+const PERIOD := 4.4          # 곰의 숨 한 번(초). 숨소리의 길이와 같습니다
+const DEEP := {"eat": 2.5, "stars": 7.0}      # 숨이 옆구리를 위아래로 미는 거리. 밤에는 깊이 잠들어 크게 부풉니다
+const BACK := Vector2(0, -64)          # 앉은 사람의 발에서 곰에게 닿은 등까지
+const KNOTS := [[14, 40, 65, 90, 115, 140, 165, 190, 215, 240, 265, 290, 314], [84, 130, 175, 205, 222, 232, 240, 248, 256, 264, 272]]      # 곰의 그림을 나누는 그물의 세로줄과 가로줄(그림의 점). 땅에 가까울수록 촘촘합니다
+const CUPS := {"cup": Vector2(-8, -68), "sit": Vector2(0, -62)}      # 컵을 든 동작 → 김이 오르는 자리(발에서)
+const SILENT := -60.0
+const BREATHS := {"eat": -24.0, "stars": -17.0, "hush": -8.0}      # 곰의 숨소리의 크기
+const NOSE := Vector2(-284, -36)       # 누운 곰의 코. 내쉴 때마다 하얀 입김이 오릅니다
+const FAR_FIRE := [-22.0, -26.0]       # 멀리서 들리는 불과 냄비
+const SPAN := 1240.0         # 하늘 한 장의 반 너비. 가장 멀리 물러난 카메라보다 넓습니다
+const TALL := 900.0          # 그 높이
+const PEAKS := {"art": "frost_far.webp", "from": 190.0, "foot": 150.0, "down": 22.0}      # 눈밭 너머의 산: 그림, 그림에서 하늘의 왼쪽 끝에 오는 칸, 산의 발치가 있는 줄, 그 줄을 눈밭의 끝보다 이만큼 아래에 묻음
+const SNOW := Color(0.84, 0.85, 0.94)
+
+var stage: Stage
+var world: Fight
+var town: Town
+var _bear: BearScene
+var _rules := {}
+var _seats := {}                       # 곰에게 기댄 사람 → 숨을 따라 오르내리는 한가운데의 자리
+var _deep := 0.0                       # 지금 숨의 깊이
+var _hump := Node2D.new()              # 숨 쉬는 곰
+var _fur: ImageTexture
+var _knots := PackedVector2Array()
+var _spots := PackedVector2Array()
+var _weave := PackedInt32Array()
+var _quilt: Prop                       # 셋이 함께 덮은 담요
+var _quilt_at := Vector2.ZERO
+var _cup: Prop                         # 모루가 땅에 내려놓은 컵
+var _balls := {}                       # 눈 위의 눈뭉치: 맨것과, 귀를 꽂은 것
+var _hand := Sprite2D.new()            # 모루의 손에 쥔 눈뭉치
+var _air := Node2D.new()               # 컵의 김과 곰의 입김
+var _mist: Array[Dictionary] = []      # 곰의 입김 {"at", "way", "t"}
+var _sky := Node2D.new()
+var _low := 0.0                        # 하늘의 자리에서 눈밭의 끝까지
+var _gone: Array[Prop] = []            # 하늘 앞에 떠 보여서 감춘 마른 풀
+var _eating := false
+var _loud := SILENT
+var _part := 0.0                       # 곰의 이번 숨이 지나간 몫(0~1)
+var _t := 0.0
+
+
+func setup(of: Stage, bear: BearScene) -> void:
+	stage = of
+	world = of.world
+	town = of.town
+	_bear = bear
+	_rules = world._data.town.camp
+	var layer := world.people_layer()
+	layer.add_child(self)
+	_cup = of._hidden("cup", Fight._point(_rules.cup))
+	for kind: String in ["snowball_bare", "snowball_ears"]:
+		_balls[kind] = of._hidden(kind, Fight._point(_rules.ball))
+	_quilt = of._hidden("lean_blanket", Vector2.ZERO)
+	_quilt.z_index = 1      # 셋보다 늘 앞입니다
+	_hand.texture = load(Prop.DIR % "snowball.png")
+	_hand.region_enabled = true
+	_hand.region_rect = Rect2(0, 0, 28, 28)
+	_hand.z_index = 1
+	_hand.visible = false
+	layer.add_child(_hand)
+	_air.z_index = 2
+	_air.material = CanvasItemMaterial.new()
+	_air.material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	_air.draw.connect(_paint_air)
+	layer.add_child(_air)
+	_hang_sky(layer)
+	_stuff_bear()
+
+
+## 맵에 들어섰을 때와, 처음부터 다시 하거나 이어 할 때. 두 장면은 어둠 속에서 저마다 다 놓고 시작하므로, 여기서는 거두기만 합니다.
+func enter() -> void:
+	_seats.clear()
+	_mist.clear()
+	_eating = false
+	_loud = SILENT
+	_deep = DEEP.eat
+	world.breath.warm = []
+	_quilt.visible = false
+	_hand.visible = false
+	_cup.visible = false
+	_take_bear(town.did("supper"))
+	_raise_sky(false)
+	_put_ball("snowball_ears" if town.did("supper") else "")
+	_air.queue_redraw()
+
+
+func act(what: String, run: int) -> bool:
+	var words := what.split(" ")
+	match words[0]:
+		"eat":
+			_eating = true
+			for id: String in ["hero", "reed"]:
+				_pose(id, "cup", 0)
+			_lean("eat")
+		"afar":
+			var far := stage.later()
+			far.tween_method(func(x: float) -> void:
+				Sound.level("fire", lerpf(Campsite._loud(town.camp.size), FAR_FIRE[0], x))
+				Sound.level("pot", lerpf(-15.0, FAR_FIRE[1], x)), 0.0, 1.0, 3.0)
+		"ball":
+			return await _set_ball(run)
+		"back":
+			stage.fade_out(world.hero)
+			_pose("hero", "cup", 0)
+			stage.fade_in(world.hero)
+			_settle("hero")
+		"crack":
+			Sound.play("fire_pop", 2.0, 0.0)
+			town.camp.feed()
+			Sound.level("fire", FAR_FIRE[0])
+		"stars":
+			_eating = false
+			for id: String in WHO:
+				_pose(id, "lean", 0)
+			_quilt_at = town.who("reed").position + Vector2(0, 2)
+			_quilt.visible = true
+			_raise_sky(true)
+			_lean("stars")
+		"pose":
+			for i in range(1, words.size(), 3):
+				_pose(words[i], words[i + 1], int(words[i + 2]))
+		"glasses":
+			_pose("reed", "lean", 3)
+			Sound.play("map_pin", -17.0, 0.0)
+		"hush":
+			Sound.stop_music(5.0)
+			stage.later().tween_property(self, "_loud", BREATHS.hush, 5.0)
+	return true
+
+
+func step(dt: float) -> void:
+	_t += dt
+	if not _hump.visible:
+		return
+	_hump.queue_redraw()
+	_air.queue_redraw()
+	for id: String in _seats:
+		town.who(id).position = _seats[id] + _swell(_seats[id] + BACK - _bear.position)
+	_quilt.position = _quilt_at + _swell(_quilt_at + BACK - _bear.position)
+	_cup.visible = _eating and world.hero.figure.shown[0] != "cup"
+	var was := _part
+	_part = fposmod(_t / PERIOD + 0.25, 1.0)      # 앞의 반은 들이쉬고 뒤의 반은 내쉽니다
+	if _part < was and _loud > SILENT:
+		Sound.play("bear_breath", _loud, 0.0)
+	if was < 0.5 and _part >= 0.5:
+		for i in 6:
+			_mist.append({"at": _bear.position + NOSE + Vector2(randf_range(-6, 6), randf_range(-4, 4)), "way": Vector2(randf_range(-26, -12), randf_range(-14, -4)), "t": -0.22 * i})
+	for one in _mist:
+		one.t += dt
+	_mist = _mist.filter(func(one: Dictionary) -> bool: return one.t < 2.2)
+
+
+# --- 잠든 곰 ---
+
+## 숨 쉬는 곰의 그물을 짭니다. 코에 덮은 담요도 한 장에 겹쳐 둡니다.
+func _stuff_bear() -> void:
+	var image := Figure.cut(Figure.sheet("bear", "side"), Rect2i(0, 0, 320, 320))
+	image.blend_rect(Figure.cut(Figure.sheet("bear", "cloth"), Rect2i(320, 0, 320, 320)), Rect2i(0, 0, 320, 320), Vector2i.ZERO)
+	_fur = ImageTexture.create_from_image(image)
+	var wide: int = KNOTS[0].size()
+	for y: int in KNOTS[1]:
+		for x: int in KNOTS[0]:
+			_knots.append((Vector2(x, y) - BearScene.FOOT - Vector2(32, 32)) * BearScene.ZOOM)
+			_spots.append(Vector2(x, y) / 320.0)
+	for i in _knots.size() - wide:
+		if i % wide < wide - 1:
+			_weave.append_array([i, i + 1, i + wide, i + 1, i + wide + 1, i + wide])
+	_hump.draw.connect(_paint_bear)
+	_bear.add_child(_hump)
+	_bear.move_child(_hump, 0)
+
+
+func _paint_bear() -> void:
+	var points := PackedVector2Array()
+	for spot in _knots:
+		points.append(spot + _swell(spot))
+	RenderingServer.canvas_item_add_triangle_array(_hump.get_canvas_item(), _weave, points, PackedColorArray([Color.WHITE]), _spots, PackedInt32Array(), PackedFloat32Array(), _fur.get_rid())
+	for id: String in _seats:      # 등이 묻힌 데의 털이 눌려 어둡습니다
+		for r: float in [34.0, 46.0, 56.0]:
+			Breath.cloud(_hump, town.who(id).position - _bear.position + BACK, r, Color(0.24, 0.07, 0.05, 0.11))
+
+
+## 곰을 넘겨받거나 돌려줍니다. bear_scene.gd 의 것은 통째로만 늘었다 줄었다 해서, 셋이 기댄 데는 꼼짝하지 않기 때문입니다.
+func _take_bear(on: bool) -> void:
+	_hump.visible = on
+	for one: Figure in [_bear._body, _bear._cloth]:
+		one.modulate.a = 0.0 if on else 1.0
+
+
+## 털 위의 한 점(곰의 자리에서 잰 것)이 지금 숨에 밀려난 만큼. 땅에 닿은 배와 머리와 뒷발은 그대로이고, 숨은 머리 쪽에서 꼬리 쪽으로 물결처럼 지나갑니다.
+func _swell(at: Vector2) -> Vector2:
+	var side := clampf(at.x / 300.0, -1.0, 1.0)
+	var high := smoothstep(0.0, 36.0, 40.0 - 34.0 * side * side - at.y) * (1.0 + 0.5 * clampf(-at.y / 300.0, 0.0, 1.0))
+	return Vector2(0.35 * side, -1.0) * _deep * (1.0 - side * side) * high * sin((_t - 0.2 * side) * TAU / PERIOD)
+
+
+# --- 기댄 셋 ---
+
+## 지금 있는 자리에서, 곰의 숨을 따라 오르내리기 시작합니다.
+func _lean(how: String) -> void:
+	_deep = DEEP[how]
+	_loud = BREATHS[how]
+	_take_bear(true)
+	_hump.modulate = Color(1.5, 1.36, 1.18) if how == "stars" else Color.WHITE      # 밤의 눈밭은 곰보다 밝아서, 그대로 두면 까맣게 묻힙니다
+	for id: String in WHO:
+		_settle(id)
+
+
+func _settle(id: String) -> void:
+	_seats[id] = town.who(id).position
+	if not town.who(id) in world.breath.warm:
+		world.breath.warm.append(town.who(id))      # 곰의 등이 따뜻해서 하나도 춥지 않습니다
+
+
+func _get_up(id: String) -> void:
+	_seats.erase(id)
+	world.breath.warm.erase(town.who(id))
+
+
+## 앞모습뿐인 그림들이라, 앞을 보게 한 다음 그 장으로 멈춰 둡니다.
+func _pose(id: String, what: String, frame: int) -> void:
+	town.who(id).facing = Vector2.DOWN
+	stage.hold_frame(id, what, frame)
+
+
+## 컵의 김과 곰의 입김.
+func _paint_air() -> void:
+	var tint := Color(1.0, 0.95, 0.92).lerp(Color(0.66, 0.74, 0.98), world.breeze.night)
+	if _eating:
+		for id: String in _seats:
+			var one := town.who(id)
+			if CUPS.has(one.figure.shown[0]):
+				var from: Vector2 = one.position + CUPS[one.figure.shown[0]] + Vector2(36.0 * one.facing.x, 0)
+				for i in 12:      # 얼굴을 비켜 왼쪽으로 흘러가는 가는 김
+					var x := fposmod(_t * 0.34 + i / 12.0 + from.x * 0.013, 1.0)
+					var at := from + Vector2(-20.0 * x + 5.0 * sin(x * 6.0 - _t * 1.4 + from.x) * sqrt(x), -46.0 * x)
+					_air.draw_rect(Rect2((at * 0.5).round() * 2.0 - Vector2(1, 0), Vector2(4, 2) if i % 3 == 0 else Vector2(2, 2)), Color(tint, 0.55 * sin(PI * minf(x * 1.1 + 0.05, 1.0))))
+	for one in _mist:
+		if one.t > 0.0:
+			var x: float = one.t / 2.2
+			Breath.cloud(_air, one.at + one.way * one.t, 6.0 + 2.0 * roundf(6.0 * sqrt(x)), Color(tint, 0.30 * (1.0 - x) * minf(x * 6.0, 1.0)))
+
+
+# --- 눈뭉치 ---
+
+func _put_ball(kind: String) -> void:
+	for one: String in _balls:
+		_balls[one].visible = one == kind
+
+
+## 모루가 벌떡 일어납니다. 불에서도 곰에서도 먼 눈 위까지 달려가 눈뭉치를 내려놓고, 잎 두 장을 도로 꽂아 줍니다.
+func _set_ball(run: int) -> bool:
+	world.dialog.close()
+	var hero := world.hero
+	if not await town.wait(0.5, run, true):
+		return false
+	_get_up("hero")
+	town.act_out("hero", "")
+	hero.hop(22.0, 0.24)
+	Sound.play("bowl_down", -11.0)
+	if not await town.wait(0.36, run, true):
+		return false
+	town.send("hero", Fight._point(_rules.kneel), Vector2.DOWN)
+	town._stride = 1.0
+	town.look(Fight._point(_rules.ball) + Vector2(150, -90), 1.5, 1.0)
+	if not await town.until(town.arrived, 6.0, run):
+		return false
+	hero.facing = Vector2.DOWN
+	town.look(Fight._point(_rules.ball) + Vector2(-20, -34), 1.2, 2.5)
+	if not await stage.play_frames("hero", "kneel", range(0, 5), 0.07, run):
+		return false
+	Sound.play("cloth_wipe", -8.0)      # 가방에서 꺼냅니다
+	if not await town.wait(0.45, run, true):
+		return false
+	_hand.visible = true
+	if not await _reach(range(0, SnowCamp.TOUCH + 1), 0.12, run):
+		return false
+	_hand.visible = false
+	_put_ball("snowball_bare")
+	Sound.play("snow_step_2", -9.0, 0.0)
+	if not await town.wait(0.35, run, true) or not await _reach([2, 1, 0], 0.1, run):
+		return false
+	Sound.play("cloth_wipe", -13.0)
+	if not await town.wait(0.3, run, true) or not await _reach(range(0, SnowCamp.TOUCH + 1), 0.11, run):
+		return false
+	_put_ball("snowball_ears")
+	Sound.play("snow_step_4", -12.0, 0.0)
+	return await town.wait(0.45, run, true) and await stage.play_frames("hero", "set_r", range(SnowCamp.TOUCH, 8), 0.07, run)
+
+
+## 오른손을 뻗거나 거둡니다. 쥐고 있는 눈뭉치가 손을 따라갑니다.
+func _reach(frames: Array, sec: float, run: int) -> bool:
+	for i: int in frames:
+		stage.hold_frame("hero", "set_r", i)
+		_hand.position = world.hero.position + SnowCamp.GRIP[i]
+		if not await town.wait(sec, run, true):
+			_hand.visible = false
+			return false
+	return true
+
+
+# --- 밤하늘 ---
+
+func _hang_sky(layer: Node2D) -> void:
+	_sky.position = Vector2(_rules.sky[0], _rules.sky[1])
+	_low = _rules.sky[2]
+	_sky.visible = false
+	var hour: Array = Horizon.HOURS.starry
+	var ink := ShaderMaterial.new()
+	ink.shader = Horizon.SKY
+	for i in 4:
+		ink.set_shader_parameter(["top", "mid", "low", "glow"][i], Color(hour[i]))
+	ink.set_shader_parameter("low_at", _low - 30.0)
+	ink.set_shader_parameter("span", 620.0)
+	ink.set_shader_parameter("slide", 758.0)      # 은하수가 카메라가 내려오는 길을 비스듬히 가로지릅니다
+	ink.set_shader_parameter("sun", Vector2(0, 9000))
+	ink.set_shader_parameter("stars", 1.0)
+	_sky.material = ink
+	_sky.draw.connect(func() -> void: _sky.draw_colored_polygon(_above(_low - TALL), Color.WHITE))
+	var peaks := Node2D.new()
+	peaks.material = ShaderMaterial.new()
+	peaks.material.shader = Horizon.PAINT
+	peaks.material.set_shader_parameter("lit", Color(hour[4]))
+	peaks.material.set_shader_parameter("dim", Color(hour[5]))
+	var art: Texture2D = load(Horizon.DIR % PEAKS.art)
+	var top: float = _low + PEAKS.down - PEAKS.foot
+	peaks.draw.connect(func() -> void:
+		var points := _above(top)
+		var spots := PackedVector2Array()
+		for at in points:
+			spots.append((at + Vector2(SPAN + PEAKS.from, -top)) / art.get_size())
+		peaks.draw_colored_polygon(points, Color.WHITE, spots, art))
+	_sky.add_child(peaks)
+	var bank := Node2D.new()      # 눈밭의 끝. 마른 풀이 하늘에 바로 닿지 않게 눈 둔덕이 가로지릅니다
+	bank.draw.connect(func() -> void:
+		for x in range(-int(SPAN), int(SPAN), 2):
+			var y := _edge(x)
+			var deep := 30.0 + 10.0 * sin(x * 0.021) + 2.0 * roundf(3.0 * sin(x * 0.17) + 2.0 * sin(x * 0.53))
+			bank.draw_rect(Rect2(x, y, 2, deep), SNOW)
+			bank.draw_rect(Rect2(x, y, 2, 2), Color(1.25, 1.25, 1.3)))
+	_sky.add_child(bank)
+	layer.add_child(_sky)
+
+
+## 눈밭의 끝. 완만하게 오르내립니다.
+func _edge(x: float) -> float:
+	return _low + 2.0 * roundf(5.0 * sin(x * 0.0041 + 0.8) + 2.0 * sin(x * 0.0137))
+
+
+## top 부터 눈밭의 끝까지의 넓이.
+func _above(top: float) -> PackedVector2Array:
+	var out := PackedVector2Array([Vector2(-SPAN, top), Vector2(SPAN, top)])
+	for x in range(int(SPAN), -int(SPAN) - 1, -20):
+		out.append(Vector2(x, _edge(x) + 2.0))
+	return out
+
+
+func _raise_sky(on: bool) -> void:
+	_sky.visible = on
+	for prop in _gone:
+		prop.visible = not prop.broken
+	_gone.clear()
+	if not on:
+		return
+	var box := Rect2(_sky.position + Vector2(-SPAN, 0), Vector2(SPAN * 2.0, _low))
+	for prop: Prop in world.props:      # 눈밭의 끝보다 뒤에 선 것은 하늘에 떠 보입니다. 곰의 바로 뒤에 선 전나무만은 곰에 발치가 가려 그대로 둡니다
+		if prop.visible and box.has_point(prop.position) and not prop.kind.begins_with("fir_"):
+			prop.visible = false
+			_gone.append(prop)

@@ -2,6 +2,7 @@ class_name Campsite
 extends Node2D
 ## 길에서 하룻밤 묵는 야영지의 모닥불과 천막과 짐. 저녁마다 되풀이해 쓰도록 자리만 표에서 받습니다(맵 json 의 town 의 camp).
 ##   fire [x, y] 불의 자리. 둘레의 그을린 돌은 땅의 그림에 그려 두고, 낮에도 밟고 지나가지 못합니다
+##   folds true  그을린 돌까지 물건으로 놓는 자리. 물건이 놓여 있는 동안에만 밟고 지나가지 못합니다. 적지 않아도 됩니다
 ##   gear {무리: [[물건, x, y, 뒤집기], ...], ...} 한꺼번에 놓고 거두는 물건들(assets/props 의 이름)
 ##
 ## 놓고 거두는 것은 이야기의 일 {"camp": {"gear": [무리, ...], "fire": [크기, 초], "smoke": true}} 이고 town.gd 가 turn 을 부릅니다.
@@ -25,6 +26,8 @@ var _halo := Sprite2D.new()
 var _smoke := Node2D.new()   # 꺼진 불에서 오르는 가는 연기
 var _growing: Tween
 var _crackles := false       # 타는 소리가 흐르는지
+var _folds := false
+var _blocks := false         # 지금 이 자리를 막고 있는지
 var _t := 0.0
 
 
@@ -32,7 +35,8 @@ func setup(world: Fight, rules: Dictionary) -> void:
 	_world = world
 	_gear = rules.gear
 	position = Fight._point(rules.fire)
-	world._stands.append(position)
+	_folds = rules.get("folds", false)
+	_block(not _folds)
 	_fire = Flame.column(Vector2(0, 6), 66.0, 74.0)
 	_whole = _fire.scale
 	add_child(_fire)
@@ -74,8 +78,22 @@ func turn(what: Dictionary) -> void:
 	for group: String in what.gear:
 		if not _out.has(group):
 			_out[group] = _gear[group].map(_lay)
+	if _folds:
+		_block(not _out.is_empty())
 	_world._patched = false      # 물건이 바뀌었으니, 몸이 부딪히는 자리와 길 찾기의 칸을 다시 살핍니다
 	_world.refit()
+
+
+## 불의 자리를 밟고 지나가지 못하게 막거나, 도로 틉니다.
+func _block(on: bool) -> void:
+	if on == _blocks:
+		return
+	_blocks = on
+	if on:
+		_world._stands.append(position)
+	else:
+		_world._stands.erase(position)
+	_world.regrid(Rect2(position, Vector2.ZERO).grow(70.0))      # 길을 찾는 칸이 아직 없으면 아무 일도 하지 않습니다
 
 
 func _lay(row: Array) -> Prop:
