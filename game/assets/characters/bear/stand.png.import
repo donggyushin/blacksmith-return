@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://07rob3c1nn6s"
+path="res://.godot/imported/stand.png-06ef6b1c090143373e67eaf9e66b6e09.res"
+
+[deps]
+
+source_file="res://assets/characters/bear/stand.png"
+dest_files=["res://.godot/imported/stand.png-06ef6b1c090143373e67eaf9e66b6e09.res"]
+
+[params]
+

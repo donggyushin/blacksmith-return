@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://fjdlfx7rdf2p"
+path="res://.godot/imported/swipe.png-2d9130c3bf95a8b9952f285d0d2b63bb.res"
+
+[deps]
+
+source_file="res://assets/characters/bear/swipe.png"
+dest_files=["res://.godot/imported/swipe.png-2d9130c3bf95a8b9952f285d0d2b63bb.res"]
+
+[params]
+

@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://cju2f6v73os3x"
+path="res://.godot/imported/slam.png-d5790824c12143bea04f0ad8f0ae186c.res"
+
+[deps]
+
+source_file="res://assets/characters/bear/slam.png"
+dest_files=["res://.godot/imported/slam.png-d5790824c12143bea04f0ad8f0ae186c.res"]
+
+[params]
+
