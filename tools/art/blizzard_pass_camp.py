@@ -208,7 +208,7 @@ WAKE = [
 DAWNS = 168.7                                          # with_these_hands 가 크게 들어오는 때(초). 해가 산등성이 위로 나오는 순간과 맞춥니다
 FAREWELL = [4900, 850, 0.62]                           # 마지막 그림. 벼랑이 호수 쪽으로 기울어 내려가는 데입니다. 카메라가 여기까지 갈수록 느리게 물러나, 이야기가 끝날 때에야 멎습니다
 AHEAD = {"priest": [4394, 1092, 1, 0.1], "reed": [4254, 1102, 1, 0.1]}      # 앞서 내려간 둘이 모루를 기다리는 자리. 마지막 그림도 여기서 이어집니다
-STROLL = 96                                            # 마지막 그림에서 셋이 걷는 빠르기(1초에). 걷는 그림의 두 걸음이 1초쯤에 한 바퀴 돕니다
+STROLL = 96                                            # 마지막 그림에서 셋이 걷는 빠르기(1초에). 걷는 그림의 두 걸음이 1초쯤에 한 바퀴 돕니다. 느긋하게 걷는 그림은 동쪽뿐이라 모루도 곧은 줄로 걷습니다(straight)
 LAKE = [
     {"go": {"hero": RIM["hero"], "reed": [*RIM["reed"], 190], "priest": [*RIM["priest"], 190]}, "stride": 0.52, "view": [*SHORE, 4.8], "still": True},
     {"do": "camp lamps 5 2.8", "wait": 3.6, "firm": True},      # 얼음 한가운데에서 불빛이 하나씩, 하나씩 켜집니다
@@ -229,9 +229,9 @@ LAKE = [
     {"do": "camp answer", "wait": 2.4, "firm": True},  # 곰이 길게 숨을 내쉽니다(지음)
     {"dark": [1, 0.7], "wait": 0.8, "firm": True},
     {"put": {**AHEAD, "hero": [4100, 1094, 1, 0.1]}, "do": "camp hike", "hour": ["pearl", 0], "view": [4320, 920, 0.92, 0], "wait": 0.2, "firm": True},
-    {"dark": [0, 1.2], "go": {"priest": [4940, 1076, 1, 0.1, STROLL], "reed": [4800, 1086, 1, 0.1, STROLL], "hero": [4646, 1078, 1, 0.1]}, "stride": STROLL / 300, "view": [*FAREWELL, 20.0, 1], "music": [*DAY_TUNE, 1.0, DAWNS - 5.2], "wait": 0.6, "firm": True},      # 셋이 벼랑을 따라 내려갑니다. 카메라가 천천히 물러나며, 하얀 고개와 새파란 호수와 작은 불빛들을 한눈에 담습니다
+    {"dark": [0, 1.2], "go": {"priest": [4940, 1076, 1, 0.1, STROLL], "reed": [4800, 1086, 1, 0.1, STROLL], "hero": [4646, 1078, 1, 0.1]}, "stride": STROLL / 300, "straight": True, "view": [*FAREWELL, 20.0, 1], "music": [*DAY_TUNE, 1.0, DAWNS - 5.2], "wait": 0.6, "firm": True},      # 셋이 벼랑을 따라 내려갑니다. 카메라가 천천히 물러나며, 하얀 고개와 새파란 호수와 작은 불빛들을 한눈에 담습니다
     {"do": "camp lamps 17 4.0", "wait": 3.7, "firm": True},
-    {"do": "camp sunrise", "go": {"priest": [5840, 1312, 1, 0.1, STROLL], "reed": [5700, 1290, 1, 0.1, STROLL], "hero": [5560, 1262, 1, 0.1]}, "stride": STROLL / 300, "wait": 9.0, "firm": True},      # 곡이 크게 들어오는 때에 맞춰 해가 고개를 내밀고, 첫 햇살이 호수를 건너와 눈밭을 쓸고 지나갑니다
+    {"do": "camp sunrise", "go": {"priest": [5840, 1312, 1, 0.1, STROLL], "reed": [5700, 1290, 1, 0.1, STROLL], "hero": [5560, 1262, 1, 0.1]}, "stride": STROLL / 300, "straight": True, "wait": 9.0, "firm": True},      # 곡이 크게 들어오는 때에 맞춰 해가 고개를 내밀고, 첫 햇살이 호수를 건너와 눈밭을 쓸고 지나갑니다
     {"do": "camp onto 4.5", "wait": 5.0, "firm": True},      # 한참 뒤. 셋은 어느새 얼음 위의 길을 조그맣게 걸어갑니다
     {"wait": 5.0},
 ]

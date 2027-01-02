@@ -45,7 +45,7 @@ extends CanvasLayer
 ##
 ## 대사의 한 줄: [누가, 말, 말하기 전에 일어나는 일, 볼 쪽]. 뒤의 둘은 없어도 됩니다. 볼 쪽은 사람의 id 나 [x, y] 이고, 적지 않으면 앞서 말한 사람을 봅니다.
 ## 일은 글이면 stage.act 가 하고, 사전이면 여기서 합니다(happen). 말 없이 일만 있는 줄은 사전 하나로 적습니다.
-##   show, hide [id, ...]    put {id: [x, y, 볼 쪽 x, y]} 바로 그 자리에 놓기    go {id: [x, y, 볼 쪽 x, y, 빠르기]} 걸어가기    stride 0~1 주인공이 이번에 걷는 빠르기(go 의 빠르기는 나머지 사람의 것. 적지 않으면 STRIDE)    dress {id: 시트}
+##   show, hide [id, ...]    put {id: [x, y, 볼 쪽 x, y]} 바로 그 자리에 놓기    go {id: [x, y, 볼 쪽 x, y, 빠르기]} 걸어가기    stride 0~1 주인공이 이번에 걷는 빠르기(go 의 빠르기는 나머지 사람의 것. 적지 않으면 STRIDE)    straight true 주인공이 길 찾기의 칸을 따라 꺾지 않고 곧은 줄로 걷기(사이에 막는 것이 없을 때만)    dress {id: 시트}
 ##   face {id: 볼 id 나 [x, y]}    motion {id: 동작} 앞에 "-" 를 붙이면 그 동작을 거꾸로 풀고 섭니다    leap [id, ...]
 ##   blend [id, ...] 이 줄의 put, dress, motion 으로 바뀌는 모습을 앞 모습과 겹쳐 넘깁니다(선 사람이 툭 앉아 있지 않게)
 ##   view [x, y, 크기, 초] 나 [id, 크기, 초](0초면 장면이 바로 바뀜. 앞의 것에 다섯째 칸 1 을 적으면 처음에 빠르고 갈수록 느려짐) 또는 id 또는 "back"    sound 이름 또는 [이름, dB]    loop {갈래: [소리, dB] 또는 ""} 이어지는 소리(이미 흐르는 소리면 크기만 바꿈)
@@ -1170,6 +1170,8 @@ func happen(what: Variant, run: int) -> bool:
 		var to: Array = what.go[id]
 		send(id, Fight._point(to), Vector2(to[2], to[3]) if to.size() > 3 else Vector2.ZERO, to[4] if to.size() > 4 else WALK)
 	_stride = what.get("stride", _stride)
+	if what.get("straight", false) and not _road.is_empty():
+		_road = [_road[-1]]
 	for id: String in what.get("face", {}):
 		_turned[id] = true
 		_turn(who(id), what.face[id])
