@@ -8,5 +8,5 @@ PLAY = ["wacky_witnes", -9.0, 9.0113]      # 기획자가 이 싸움에 넣자�
 
 
 def fights(bear):
-    """after: 그 장면이 끝나야 시작합니다. sheathed: 리드는 칼집째로 두드립니다."""
-    return [{"enemies": [["bear", *bear["home"]]], "after": "spring", "sheathed": True, "retry": bear["retry"], "music": PLAY}]
+    """after: 그 장면이 끝나야 시작합니다. sheathed: 리드는 칼집째로 두드립니다. heat: 돌 틈에서 타던 대검을 뽑아 들고 시작하므로 다 달아올라 있습니다."""
+    return [{"enemies": [["bear", *bear["home"]]], "after": "spring", "sheathed": True, "heat": 1.0, "retry": bear["retry"], "music": PLAY}]

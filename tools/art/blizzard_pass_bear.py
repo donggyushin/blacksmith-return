@@ -96,7 +96,7 @@ SPRING = [
     ["reed", "토비.", {"face": {"hero": "priest"}}, "priest"],
     ["priest", "네.", {"face": {"hero": "priest"}}, "reed"],
     ["reed", "뛰어.", {"face": {"hero": "priest"}}, "priest"],
-    {"do": "bear chase", "soften": 0.0, "view": at(150, 52, 0.8, 0.8)},      # 쿵. 쿵. 쿵. 쿵.
+    {"do": "bear chase", "soften": 0.0, "view": at(220, 52, 0.8, 1.0)},      # 쿵. 쿵. 쿵. 쿵.
     ["priest", "왜 저만 쫓아옵니까아!"],
     {"do": "bear begin"},                              # 모루가 대검을 뽑아 듭니다. 여기서 싸움으로 이어집니다
 ]
@@ -140,7 +140,7 @@ CLOSE = at(-10, -6, 1.75)
 PICK_UP = at(128, 128, -0.2, 1)                        # 담요가 떨어진 토비의 발치
 LAY = at(56, 70, -1, 0)                                # 코 옆에서 까치발을 한 토비
 WATCH = at(-214, 150, 1, -0.25)                        # 모루가 곰을 재우는 동안 조금 떨어져 지켜보는 리드
-AFTER = {"hero": at(-28, 172, 1, 0), "reed": at(-128, 196, 1, -0.2), "priest": at(118, 150, -0.6, 0.6)}      # 담요를 덮어 준 뒤에 셋이 나란히 선 자리
+AFTER = {"hero": at(72, 172, 1, 0), "reed": at(-112, 196, 1, -0.2), "priest": at(206, 150, -0.6, 0.6)}      # 담요를 덮어 준 뒤에 셋이 나란히 선 자리
 PROMISE = [
     {"bare": True, "do": "bear peep", "view": at(6, 30, 1.5, 1.6), "wait": 1.9, "firm": True},      # 한쪽 눈이 아직 가늘게 떠 있습니다
     {"go": {"hero": NOSE, "reed": [*WATCH, 110]}, "music": [*LULLABY, 2.0], "stride": 0.42, "view": [*CLOSE, 2.2], "wait": 2.3, "firm": True},
@@ -155,7 +155,7 @@ PROMISE = [
     {"do": "bear cover"},                              # 곰의 코 위에 덮어 줍니다
     ["reed", "여분은 이럴 때 쓰는 거였네.", "", "priest"],
     ["priest", "이불은 덮고 자야지요.", "", "reed"],
-    {"go": {"priest": [*AFTER["priest"], 100], "hero": AFTER["hero"], "reed": [*AFTER["reed"], 90]}, "stride": 0.4, "view": at(4, 84, 1.4, 1.4), "wait": 1.5, "firm": True},      # 토비가 돌아서다가 멈춥니다
+    {"go": {"priest": [*AFTER["priest"], 100], "hero": AFTER["hero"], "reed": [*AFTER["reed"], 90]}, "stride": 0.4, "view": at(94, 84, 1.4, 1.4), "wait": 1.5, "firm": True},      # 토비가 돌아서다가 멈춥니다
     ["priest", "모루 님. 방금 '아직'이라고 하셨습니다.", "", "hero"],
     ["hero", "네?", "", "priest"],
     ["priest", "안 온다고 하지 않으시고요. ……좋은 말입니다. 적어 두겠습니다.", "", "hero"],
@@ -165,7 +165,7 @@ PROMISE = [
 LEAF = at(4, 44, 1.0)                                  # 곰 모양 새싹과 그 앞의 셋
 OPENED = at(690, -520, 0.8)                            # 눈 둔덕이 무너진 고갯길의 어귀. 왼쪽에는 돌아누운 곰의 등이 보입니다
 RIDGE = at(1420, -1090, 0.8)                           # 저 위의 마루. 어귀에서부터 길을 따라 올라가며 비춥니다
-LETTER = at(4, 92, 1.3)                                # 편지를 든 토비와 둘
+LETTER = at(94, 92, 1.3)                               # 편지를 든 토비와 둘
 TURN = [
     {"bare": True, "do": "bear snore", "music": "", "view": at(24, 46, 1.02, 1.2), "wait": 0.6, "firm": True},      # 드르르르……. 눈보라가 다시 입니다. 셋이 팔로 얼굴을 가립니다
     ["hero", "이 소리……!", "", [0, -1]],

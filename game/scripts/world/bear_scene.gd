@@ -63,6 +63,8 @@ var _jar := {}                         # 땅에 놓인 꿀단지의 모습들(�
 var _fallen: Prop                      # 토비의 발치에 떨어진 담요
 var _air := Node2D.new()               # 쏟아지는 눈덩이와 꿀물의 김
 var _clumps: Array[Dictionary] = []
+var _off := Vector2.ZERO               # 쫓기가 시작될 때 토비가 서 있던 자리와 곰이 서 있던 자리
+var _rose := Vector2.ZERO
 var _arts: Array = Avalanche.CLUMPS.map(func(row: Array) -> Texture2D: return load(Avalanche.PROP % row[0]))      # 그리는 동안 붙잡아 둡니다. 놓치면 흰 네모로 나옵니다
 var _cloths := {}                      # 담요의 그림들
 var _steam: Array[String] = []         # 꿀물을 들고 있는 사람들
@@ -157,6 +159,7 @@ func enter() -> void:
 	_bed.visible = up and not town.did("turn")
 	_bed.modulate.a = 1.0
 	_print.visible = town.did("turn")
+	_print.modulate.a = 1.0
 	_fallen.visible = false
 	_cloth.visible = town.did("promise")
 	_set_jar("jar_down_2" if town.did("sermon") and not town.did("turn") else "")
@@ -441,10 +444,18 @@ func _shed(many: int, wide := 170.0, high := 290.0) -> void:
 			"size": randf_range(0.5, 1.0), "floor": position.y + randf_range(20, 90), "lean": randf_range(-0.4, 0.4), "wait": randf() * 0.5 * many / 60.0})
 
 
+## at 의 둘레 half 안의 여기저기에서 눈가루가 솟습니다. 한 점이나 한 줄에서 나면 솜뭉치로 보입니다.
+func _dust(at: Vector2, half: Vector2, many: int) -> void:
+	for k in many:
+		var off := Vector2.from_angle(randf() * TAU) * sqrt(randf())
+		world.splash(at + off * half, Vector2(off.x * 0.7, -1.0), randi_range(6, 11), randf_range(0.7, 1.5), SnowArt.BURST)
+		if k % 3 == 0:
+			world.puff(at + off * half, randf_range(0.9, 1.6), SnowArt.MID)
+
+
 ## 눈덩이 그림 하나. 잔 것이 더 자주 나옵니다.
 func _lump() -> int:
-	var dice := randf()
-	return Avalanche.ODDS.find_custom(func(odds: float) -> bool: return dice <= odds)
+	return [0, 1, 0, 1, 4, 5].pick_random()      # 똑바로 동그란 큰 눈뭉치(2, 3)는 눈싸움의 눈뭉치로 보여 쓰지 않습니다
 
 
 func _fall(dt: float) -> void:
@@ -589,19 +600,22 @@ func _rise(run: int) -> bool:
 	_shed(8, 250.0, 220.0)
 	world.shake(3.0)
 	Sound.play("bear_groan", 0.0, 0.0)
-	if not await town.wait(1.1, run, true):
+	if not await town.wait(0.75, run, true):
+		return false
+	_shed(90, 290.0, 250.0)
+	Sound.play("snow_avalanche", -1.0, 0.0)
+	if not await town.wait(0.35, run, true):
 		return false
 	_rumble = 0.0
 	_pose_as("stand", 0, 1.0)
-	_tall = 0.6
+	_dust(position + Vector2(0, -70), Vector2(250, 110), 26)
+	_tall = 0.8
 	stage.later().tween_property(self, "_tall", 1.0, RISE).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_shed(70, 250.0, 260.0)
 	_sway = 1.0
 	_bed.visible = true
 	_bed.modulate.a = 0.0
 	stage.later().tween_property(_bed, "modulate:a", 1.0, 0.7)
 	world.shake(12.0)
-	Sound.play("snow_avalanche", -1.0, 0.0)
 	return await town.wait(2.9, run, true)
 
 
@@ -705,28 +719,32 @@ func _sniff(run: int) -> bool:
 func _chase(run: int) -> bool:
 	town.act_out("priest", "")
 	_run = 0.0
+	_off = town.folk.priest.position
+	_rose = position
 	_cycle("run", range(8), GALLOP, func() -> void:
 		world.shake(5.0)
 		world.splash(position + Vector2(0, 20), Vector2.UP, 12, 0.7, SnowArt.BURST)
 		Sound.play("brute_step", -3.0, 0.08), LANDS)
-	return await town.wait(1.5, run, true)
+	return await town.wait(2.7, run, true)      # 토비가 오른쪽 끝을 돌아 둘의 뒤로 나올 때까지. 더 이르면 곰과 초상화에 가립니다
 
 
 func _keep_running(dt: float) -> void:
 	_run += dt
 	var toby: Traveler = town.folk.priest
 	var was := toby.position
-	toby.position = _track(_run)
+	var lead := _off.distance_to(_track(0.0)) / CHASE      # 서 있던 자리에서 타원까지 곧게 달리는 시간
+	toby.position = _off.lerp(_track(0.0), _run / lead) if _run < lead else _track(_run - lead)
 	toby.facing = (toby.position - was).normalized()
 	toby._speed = CHASE
 	toby._lap = fposmod(toby._lap + CHASE * dt / (Companion.LAP * toby.stride), 1.0)
 	toby.figure.show_frame("run", int(toby._lap * toby.figure.row_frames("run", toby.facing)), toby.facing)
-	if _run > BEHIND:
-		_facing = (_track(_run - BEHIND + 0.05) - position).normalized()
-		position = _track(_run - BEHIND)
+	var late := _run - lead - BEHIND
+	if late > 0.0:
+		_facing = (_track(late + 0.05) - position).normalized()
+		position = _track(late)
 	else:
-		_facing = (toby.position - position).normalized()
-		position = position.lerp(_track(0.0), _run / BEHIND)
+		_facing = (_track(0.0) - _rose).normalized()
+		position = _rose.lerp(_track(0.0), _run / (lead + BEHIND))
 
 
 ## 쫓고 쫓기는 길. 토비가 서 있던 자리에서 오른쪽으로 떠나, 둘의 뒤에 놓인 타원을 돕니다.
@@ -746,6 +764,7 @@ func _begin(run: int) -> bool:
 		return false
 	stage.sword(false)
 	world.hero.wield("great")
+	world.hero.heat = world._first_heat(world.fight)
 	world.hero.facing = Vector2(1, 0.3)
 	Sound.play("blade_draw", -2.0, 0.0)
 	Sound.play("fire_rush", -6.0, 0.0)
@@ -851,7 +870,8 @@ func _offer(run: int) -> bool:
 
 ## 옆까지, 바닥까지, 바깥까지 핥습니다.
 func _lick(run: int) -> bool:
-	_pose_as("lie", 0, -1.6)
+	_pose_as("lie", 0, -3.0)
+	_dust(position + Vector2(0, 10), Vector2(290, 70), 30)      # 앉은 그림에서 엎드린 그림으로 바뀌는 순간을 덮습니다
 	world.shake(5.0)
 	Sound.play("brute_fall", -10.0, 0.0)
 	if not await town.wait(0.7, run, true):
@@ -873,7 +893,9 @@ func _lick(run: int) -> bool:
 
 ## 곰의 눈꺼풀이 내려옵니다. 모루가 하품합니다. 리드도 하품합니다. 토비만 모릅니다.
 func _yawns(run: int) -> bool:
-	_pose_as("sit", 0)
+	_pose_as("sit", 0, 2.4)
+	_dust(position + Vector2(0, 10), Vector2(270, 60), 24)
+	_shed(10, 200.0, 200.0)
 	if not await town.wait(0.9, run, true):
 		return false
 	_pose_as("nod", 0, -0.5)
@@ -1014,8 +1036,8 @@ func _over(run: int) -> bool:
 	var roll := stage.later()
 	roll.tween_method(func(x: float) -> void:
 		position = from.lerp(_at("side"), x)
-		_up = 90.0 * sin(x * PI)
-		_lean = lerpf(0.0, -0.5, x * 2.0) if x < 0.5 else lerpf(0.45, 0.0, x * 2.0 - 1.0)
+		_up = 46.0 * sin(x * PI)
+		_lean = lerpf(0.0, -0.2, x * 2.0) if x < 0.5 else lerpf(0.18, 0.0, x * 2.0 - 1.0)
 		if x >= 0.5 and _pose != "side":
 			_pose_as("side"), 0.0, 1.0, ROLL).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	if not await town.wait(ROLL, run, true):
@@ -1023,16 +1045,19 @@ func _over(run: int) -> bool:
 	_up = 0.0
 	_lean = 0.0
 	_flat_speed = -3.4
-	_bed.visible = false
-	_print.visible = true
+	_print.visible = true      # 눈이 걷히며 새싹이 드러납니다
+	_print.modulate.a = 0.0
+	stage.later().tween_property(_print, "modulate:a", 1.0, 0.55).set_delay(0.12)
+	stage.later().tween_property(_bed, "modulate:a", 0.0, 0.55).set_delay(0.12)
 	_sway = 1.0
 	world.shake(18.0)
-	world.splash(position + Vector2(0, 30), Vector2.UP, 70, 1.3, SnowArt.BURST)
+	_dust(position + Vector2(0, 26), Vector2(300, 34), 22)
+	_dust(_at("home") + Vector2(0, 10), Vector2(270, 120), 26)
 	Sound.play("brute_fall", 3.0, 0.0)
 	Sound.play("host_fall", -6.0, 0.0)
 	for id: String in ["hero", "reed", "priest"]:
 		town.who(id).facing = Vector2.UP
-		stage._flow(id, "flop", [0, 1, 2, 3, 4], 0.07)
+		stage._flow(id, "flop", [0, 1, 2, 3, 4, 5, 6], 0.07)      # 5, 6 까지 가야 몸이 땅에 닿습니다. 4 에서는 리드가 20px 떠 있습니다
 	world.gale.breathe(false)
 	world.breeze.let_snow(0.0, 1.5)
 	return await town.wait(1.9, run, true)
