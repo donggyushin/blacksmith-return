@@ -78,6 +78,8 @@ var host: Host
 var breath: Breath
 ## 사람의 몸에 쌓이는 눈.
 var coat := Snowcoat.new()
+## 숨 쉬는 바람: 이야기의 눈보라와 곰의 하품(다섯째 날). 아무도 부르지 않으면 아무 일도 하지 않습니다.
+var gale := Gale.new()
 ## 눈 위에 남는 발자국(맵 json 의 tracks). 없으면 null.
 var tracks: Tracks
 ## 막힌 땅의 가장자리에 심은 덤불과 바위(assets/hems). 심은 것이 없는 땅에서는 null.
@@ -327,6 +329,8 @@ func _ready() -> void:
 	daylight.world = self
 	add_child(daylight)
 	coat.world = self
+	gale.world = self
+	add_child(gale)
 	party.world = self
 	var going := Party.roster(_data)
 	if not going.is_empty():
@@ -909,6 +913,7 @@ func _process(delta: float) -> void:
 	elif guest:
 		guest.step(dt)
 		lure.step(dt)
+	gale.step(dt)
 	_marks.queue_redraw()
 	_follow(dt)
 	if vista:

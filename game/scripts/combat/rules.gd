@@ -717,6 +717,10 @@ const SNOW_BOUTS := {
 	"two": {"rest": 0.85, "scoop": 0.90, "quick": 1.1, "wall": true, "bear": true, "feint": 0.35, "last": 0.0},
 	"three": {"rest": 1.0, "scoop": 1.0, "quick": 1.0, "wall": true, "bear": false, "feint": 0.35, "last": 75.0},
 }
+## 숨 쉬는 바람(world/gale.gd). 다섯째 날의 눈보라는 날숨(out), 잠잠(rest), 들숨(in), 잠잠(hold)을 되풀이합니다(초). 나중에 그것이 곰의 숨과 같은 박자가 됩니다.
+const GALE := {
+	"out": 2.6, "rest": 0.7, "in": 2.4, "hold": 0.8,
+}
 ## 값을 바꾸면 tools/art/cave.py 의 같은 값도 바꾸고 다시 돌립니다. 숨어 갈 길이 남는지와 난이도(--plan)를 거기서 잽니다.
 ## 눈치채지 못한 적의 시야. 바닥의 노란 부채꼴과 판정이 같은 값을 읽습니다. 벽 너머는 보지 못합니다.
 const SIGHT := {
