@@ -46,7 +46,7 @@ func _lines(key: String) -> Array:
 
 
 func motions() -> Array:
-	return super() + ["toss", "bless", "panic"] + (["shield", "jar", "flop"] if world._data.has("bear") else [])      # 짐으로 막고 꿀단지를 드는 그림은 눈보라와 곰이 있는 맵에서만 씁니다
+	return super() + ["toss", "bless", "panic"] + (["shield", "jar", "jar_run", "flop"] if world._data.has("bear") else [])      # 짐으로 막고 꿀단지를 드는 그림은 눈보라와 곰이 있는 맵에서만 씁니다
 
 
 # --- 짐으로 막기(world/party.gd 의 brace) ---
@@ -395,8 +395,9 @@ func _show_act() -> void:
 		figure.show_frame("run", int(_lap * maxi(figure.row_frames("run", facing), 1)), facing)
 	elif mode == "brace":      # 두 팔을 벌리는 두 장 뒤로는 버티는 장을 되풀이합니다
 		figure.show_frame("shield", int(t / 0.07) if t < 0.14 else 2 + int(t * 9.0) % 10, facing)
-	elif mode == "lure" and _speed > 12.0:
-		figure.show_frame("run", int(_lap * maxi(figure.row_frames("run", facing), 1)), facing)
+	elif mode == "lure" and _speed > 12.0:      # 꿀단지를 안고 달립니다. 등을 보이는 쪽은 단지가 몸에 가려, 그냥 달리는 그림을 씁니다
+		var act := "jar_run" if figure.row_frames("jar_run", facing) > 0 else "run"
+		figure.show_frame(act, int(_lap * maxi(figure.row_frames(act, facing), 1)), facing)
 	elif mode == "lure":      # 꿀단지를 안고 겁먹은 채 곰을 봅니다. 등을 돌린 그림은 없습니다
 		if figure.row_frames("jar", facing) > 1:
 			figure.show_frame("jar", 1, facing)

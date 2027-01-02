@@ -8,6 +8,7 @@ extends Node
 ##   --cross   나가는 문을 지나 다음 맵이 열리는 데까지만 봅니다. 앞 맵을 도중부터 열었어도(--from) 넘어온 맵은 처음부터이고 저절로 환해져야 합니다. 창을 띄우면 로딩 화면도 게임과 똑같이 지납니다.
 ##   --hold=0.9   장면에서 눈뭉치를 던질 때(첫눈 언덕) 누르고 있는 시간(초). 길면 큰 것을 던집니다.
 ##   --arm=sword   그 무기를 들고 시작합니다.
+##   --doze=3900,3100   곰과의 싸움(눈보라의 고개)이 그 자리에서 끝난 것으로 합니다. 먼 데서 재운 뒤의 장면을 볼 때 씁니다.
 ##   --trace=<파일>   장면이나 말풍선이 나오는 동안 매 장의 모습(사람마다 동작과 장과 자리, 카메라, 어둠, 대사)을 한 줄씩 적습니다. 연출의 코드를 옮기거나 다듬은 뒤 앞뒤를 견줄 때 씁니다(same_play.sh).
 
 const STEP := 12.0      # 가려는 자리에 이만큼 가까우면 다 온 것으로 봅니다
@@ -39,6 +40,7 @@ var _heard: Array[String] = []
 var _aims: PackedStringArray = ["high", "hit"]      # 활을 어떻게 쏠지(_aim_bow)
 var _loosed := 0
 var _hold := 0.1
+var _doze := Vector2.INF
 var _line := ""              # 대화 창에 지금 나온 말과, 그 말이 나오기 시작한 때
 var _line_at := 0.0
 
@@ -64,6 +66,9 @@ func _ready() -> void:
 			_until = arg.trim_prefix("--until=")
 		elif arg.begins_with("--arm="):
 			_arm = arg.trim_prefix("--arm=")
+		elif arg.begins_with("--doze="):
+			var at := arg.trim_prefix("--doze=").split_floats(",")
+			_doze = Vector2(at[0], at[1])
 		elif arg.begins_with("--trace=") and _trace == null:
 			_trace = FileAccess.open(arg.trim_prefix("--trace="), FileAccess.WRITE)
 		elif arg == "--stop":
@@ -390,6 +395,12 @@ func lull() -> bool:
 	await frames(50)
 	shoot("romp")
 	var it := world.romp.bear()
+	if _doze != Vector2.INF:
+		it.position = world.settle(_doze)
+		world.hero.position = world.settle(it.position + Vector2(-190, 70))
+		for one in world.party.mates:
+			one.position = world.settle(it.position + Vector2(-270, 130 if one.id == "priest" else 20))
+		await frames(60)      # 카메라가 따라올 때까지
 	it.hp = 1.0
 	it.take(50.0, Vector2.UP, 0.0, true)
 	return await wait_for("곰이 잠들기", func() -> bool: return not world.fighting, 8.0)

@@ -79,7 +79,7 @@ func _exit_tree() -> void:
 
 
 func burning() -> bool:
-	return _sword.visible
+	return _size > 0.0
 
 
 ## 꽂아 둔 대검과 불을 바로 켜거나 끕니다.
@@ -93,6 +93,16 @@ func put(on: bool) -> void:
 		Sound.loop("fire_loop", LOUD, "stove")
 	else:
 		Sound.stop_loop(0.5, "stove")
+
+
+## 불 없이 도로 꽂아 둡니다(곰을 재운 뒤부터 새벽에 떠날 때까지). warm 만큼 달아올라 있던 칼날은 천천히 식습니다. put(false) 가 거둡니다.
+func lay(warm := 0.0) -> void:
+	put(false)
+	_sword.visible = true
+	_heat = warm
+	if warm > 0.0:
+		_cooling = create_tween()
+		_cooling.tween_property(self, "_heat", 0.0, SETTLE * warm)
 
 
 ## 화르륵. 돌 틈에서 불길이 확 솟았다가, 물을 끓일 만큼 잦아듭니다.
@@ -141,12 +151,13 @@ func _burn(to: float) -> void:
 
 func step(dt: float) -> void:
 	_t += dt
-	if _sword.visible:
+	_blade.visible = _heat > 0.0 or _fire > 0.0
+	if _sword.visible and _blade.visible:
 		for part: Array in [["heat", _heat], ["fire", _fire], ["clock", _t]]:
 			_blade.material.set_shader_parameter(part[0], part[1])
 	if randf() < dt * 3.0 * _size:
 		_world.ember(position + Vector2(randf_range(-14, 14), -26.0))
-	_steam.visible = _sword.visible
+	_steam.visible = burning()
 	if _kettle.visible and _steam.visible:
 		_steam.queue_redraw()
 

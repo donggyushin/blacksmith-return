@@ -135,10 +135,10 @@ SERMON = [
 ]
 
 # --- 9. 깨우러 올게 ----------------------------------------------------------------------
-NOSE = at(-52, 24, 1, 0)                               # 곰의 코 앞에 쪼그려 앉은 모루. 오른손이 콧등에 닿습니다
+NOSE = at(-56, 42, 1, 0)                               # 곰의 앞발 앞에 쪼그려 앉은 모루. 오른손이 콧등에 닿습니다
 CLOSE = at(-10, -6, 1.75)
-PICK_UP = at(128, 128, -0.2, 1)                        # 담요가 떨어진 토비의 발치
-LAY = at(56, 70, -1, 0)                                # 코 옆에서 까치발을 한 토비
+PICK_UP = at(128, 124, -0.2, 1)                        # 담요가 떨어진 자리의 바로 뒤. 담요를 밟지 않습니다
+LAY = at(90, 74, -1, 0)                                # 코 옆에서 까치발을 한 토비
 WATCH = at(-214, 150, 1, -0.25)                        # 모루가 곰을 재우는 동안 조금 떨어져 지켜보는 리드
 AFTER = {"hero": at(72, 172, 1, 0), "reed": at(-112, 196, 1, -0.2), "priest": at(206, 150, -0.6, 0.6)}      # 담요를 덮어 준 뒤에 셋이 나란히 선 자리
 PROMISE = [
@@ -189,7 +189,6 @@ TURN = [
     {"do": "bear pat"},                                # 리드가 토비의 등을 툭 칩니다
     ["reed", "그럼 답장 늦으면 안 되겠네.", "", "priest"],
     ["priest", "네. 이번에는 제가 들고 갑니다.", "", "reed"],
-    {"bare": False},
 ]
 
 # 곰의 스크립트(bear_scene.gd)가 읽는 자리
@@ -203,10 +202,10 @@ PLACES = {
         "sermon": {**AROUND, "priest": at(196, 92, -1, 0.2)},
         "promise": AFTER,
     },
-    "eye": at(-4, 6),                                  # 언덕에서 열리는 눈
+    "eye": at(48, -32),                                # 언덕에서 열리는 눈. 얼굴이 드러나면 오른쪽 눈입니다
     "nose": at(112, 62),                               # 코를 킁킁거리며 토비 앞까지 온 자리. 침이 토비의 머리에 떨어집니다
-    "jar": at(10, 62),                                 # 토비가 내려놓는 꿀단지. 누운 곰의 혀가 닿습니다
-    "fallen": PICK_UP[:2],                             # 등에서 미끄러진 담요가 떨어지는 토비의 발치
+    "jar": at(8, 50),                                  # 토비가 내려놓는 꿀단지. 누운 곰의 혀가 닿습니다
+    "fallen": at(120, 172),                            # 등에서 미끄러진 담요가 떨어지는 토비의 발치
     "side": at(0, -206),                               # 옆으로 돌아누운 자리. 누워 있던 자리의 새싹이 드러납니다
 }
 
@@ -214,9 +213,9 @@ PLACES = {
 STATES = [
     {"after": "whale", "until": "turn", "hour": ["clear", 0]},
     {"after": "whale", "until": "spring", "music": ""},
-    {"after": "sermon", "until": "promise", "music": BREW},
-    {"after": "promise", "until": "turn", "music": LULLABY},
-    {"after": "turn", "until": "supper", "hour": ["honey", 0], "music": SPROUT},
+    {"after": "sermon", "until": "promise", "bare": True, "music": BREW},      # 대검은 돌 틈에 도로 꽂혀 있습니다(bear_scene.gd 의 _lay_sword). 새벽에 뽑습니다
+    {"after": "promise", "until": "turn", "bare": True, "music": LULLABY},
+    {"after": "turn", "until": "supper", "bare": True, "hour": ["honey", 0], "music": SPROUT},
 ]
 
 SCENES = [
