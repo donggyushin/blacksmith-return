@@ -80,7 +80,7 @@ func setup(world_: Fight, row: Dictionary) -> void:
 		if not _bends.has(Ground.SWAY[kin]):
 			_bends[Ground.SWAY[kin]] = _paint(preload("res://assets/shaders/misty.gdshader"), lie, row)
 			_bends[Ground.SWAY[kin]].set_shader_parameter("bend", Ground.SWAY[kin])
-	_net = _weave()
+	_net = weave(NET)
 	_eyes.material = CanvasItemMaterial.new()
 	_eyes.material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	_eyes.draw.connect(_draw_eyes)
@@ -103,17 +103,17 @@ func _paint(shader: Shader, lie: Texture2D, row: Dictionary) -> ShaderMaterial:
 	return out
 
 
-## 0~1 의 네모를 칸으로 나눈 그물. 그릴 때 화면만 하게 늘입니다.
-static func _weave() -> ArrayMesh:
+## 0~1 의 네모를 net 만큼의 칸으로 나눈 그물. 그릴 때 화면만 하게 늘입니다.
+static func weave(net: Vector2i) -> ArrayMesh:
 	var points := PackedVector2Array()
 	var order := PackedInt32Array()
-	for y in NET.y + 1:
-		for x in NET.x + 1:
-			points.append(Vector2(x, y) / Vector2(NET))
-	for y in NET.y:
-		for x in NET.x:
-			var at := y * (NET.x + 1) + x
-			order.append_array([at, at + 1, at + NET.x + 1, at + 1, at + NET.x + 2, at + NET.x + 1])
+	for y in net.y + 1:
+		for x in net.x + 1:
+			points.append(Vector2(x, y) / Vector2(net))
+	for y in net.y:
+		for x in net.x:
+			var at := y * (net.x + 1) + x
+			order.append_array([at, at + 1, at + net.x + 1, at + 1, at + net.x + 2, at + net.x + 1])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points

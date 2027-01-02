@@ -5,6 +5,7 @@ extends RefCounted
 ## 1. 시트와 곡, 장부의 장(town.gd 에 하나씩 딸림). 큰 시트를 처음 쓰는 순간에 읽으면 그 한 장이 40~90ms 걸립니다. 무엇이 나올지 이야기의 표에서 스스로 찾아, 지금 나오는 장면, 지금 시작할 수 있는 장면과 이야기, 그것이 끝나면 시작할 것의 차례로 뒤에서 읽습니다. 표만 적은 맵은 고칠 것이 없습니다.
 ##    표에 적히지 않고 stage 의 스크립트가 직접 시키는 몸짓만 그 스크립트에 SHEETS 로 적습니다. 일(act)의 이름마다, 그 일에서 처음 쓰는 것을 쓰는 차례로 적습니다. "ledger:장" 은 장부의 그 장이고, 시트가 아닌 그림과 곡은 "res://" 부터 적습니다.
 ##      const SHEETS := {"hang": ["smith/look", "smith/hang"], "upstairs": ["res://assets/map/inn_night.webp"]}
+##    그 스크립트가 다른 스크립트에게 일을 나눠 맡기면 둘의 표를 나란히 적습니다: const SHEETS := [BearScene.SHEETS, {...}]
 ##    쓰지 않는 일에 적으면 안 됩니다. 그 일이 지나가면 쓰이지 않은 것으로 보고 놓아 버려, 정작 쓰는 순간에 다시 읽습니다(싸움이 미리 읽어 둔 것까지 놓습니다).
 ##    빠뜨린 것이 있어도 예전처럼 쓰는 순간에 읽을 뿐입니다. 무엇을 빠뜨렸는지는 tests/measure_hitch.sh 가 알려 줍니다.
 ##
@@ -139,7 +140,9 @@ static func coming(rules: Dictionary, did: Callable, worn: Dictionary, playing: 
 	var out := {}       # 같은 것은 한 번만, 먼저 쓰이는 자리에
 	var past := {}      # 여기까지 오면 끝나 있을 것들
 	var stage: Dictionary = load("res://scripts/world/%s.gd" % rules.stage).get_script_constant_map() if rules.has("stage") else {}
-	var acts: Dictionary = stage.get("SHEETS", {})
+	var acts := {}
+	for part: Dictionary in stage.SHEETS if stage.get("SHEETS") is Array else [stage.get("SHEETS", {})]:
+		acts.merge(part)
 	var bouts: Dictionary = stage.get("BOUTS", {})      # 장면 사이에 끼는 놀이(눈싸움 판). 표에는 없지만, 이것이 끝나면 이어질 장면까지 내다봅니다
 	var met := func(ids: Variant) -> bool:
 		return ([ids] if ids is String else ids).all(func(id: String) -> bool: return past.has(id) or did.call(id))

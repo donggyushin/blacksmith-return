@@ -1,0 +1,215 @@
+extends Node
+## 숨 쉬는 눈보라(world/gale.gd)의 시험입니다. 맵은 blizzard_pass 입니다.
+##   ./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=blizzard_pass --both --gale --part=look --at=6078,4339 --shots=<폴더>      그 자리에 서서 한 숨을 봅니다(--every=0.2 마다 한 장)
+##   … --gale --part=cross                  첫 바위의 앞에서 언덕 밑까지 건넙니다. 바위마다 날숨을 피하고, 바위가 없는 비탈에서는 낌새에 토비를 부릅니다
+##        --late=0.4 그만큼 늦게 알아차림   --skip 시간이 남으면 바위를 지나쳐 달림   --rush 숨을 보지 않고 달리기만 함   --alone 토비를 부르지 않음   --melt 눈이 반쯤 쌓이면 W
+##        --tries=5 여러 번 해 보고 걸린 시간과 맞은 날숨을 잼   --shots=<폴더> --every=0.5 사진(--rolls 는 눈사람이 되어 구르는 동안만)   --tell 맞을 때마다 자리를 적음
+
+const START := Vector2(6290, 5330)      # 두 돌기둥 사이
+
+var world: Fight
+var _shots := ""
+var _every := 0.0
+var _parts: Array = ["look"]
+var _spots: Array[Vector2] = []
+var _leg := 0
+var _t := 0.0
+var _next := 0.0
+var _late := 0.15
+var _flags := {}
+var _tries := 1
+var _way: Array[Vector2] = []           # 남은 길
+var _stops: Array = []                  # 바위마다 [숨는 자리, 옆으로 나가는 자리]
+var _to := 0                            # 다음에 숨을 바위
+var _in := false                        # 그 바위의 뒤에 들어와 있는지
+var _mood := ""                         # 봇이 알아차린 때와, 그것이 바뀐 지
+var _seen := 0.0
+var _hit := 0.0                         # 트인 데서 날숨을 맞은 시간
+var _most := 0.0
+var _falls := 0
+var _rolled := 0
+var _rolling := 0.0
+var _calls := 0
+var _marks := []
+var _rows := []
+
+
+func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="):
+			_shots = arg.trim_prefix("--shots=")
+		elif arg.begins_with("--every="):
+			_every = float(arg.trim_prefix("--every="))
+		elif arg.begins_with("--part="):
+			_parts = Array(arg.trim_prefix("--part=").split(","))
+		elif arg.begins_with("--late="):
+			_late = float(arg.trim_prefix("--late="))
+		elif arg.begins_with("--tries="):
+			_tries = int(arg.trim_prefix("--tries="))
+		elif arg in ["--skip", "--rush", "--alone", "--melt", "--tell", "--rolls"]:
+			_flags[arg.trim_prefix("--")] = true
+		elif arg.begins_with("--at="):
+			for pair in arg.trim_prefix("--at=").split(";"):
+				_spots.append(Vector2(float(pair.get_slice(",", 0)), float(pair.get_slice(",", 1))))
+
+
+func think(dt: float) -> Vector2:
+	return call("_" + _parts[0], dt)
+
+
+func _snap(label: String) -> void:
+	if _shots != "":
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_jpg(_shots.path_join(label + ".jpg"), 0.92)
+
+
+func _end(text: String, code: int) -> Vector2:
+	print("GALE " + text)
+	get_tree().quit(code)
+	return Vector2.ZERO
+
+
+## 그 자리에 가만히 서서 한 숨을 봅니다.
+func _look(dt: float) -> Vector2:
+	if _leg >= _spots.size():
+		return _end("OK 자리 %d곳" % _spots.size(), 0)
+	if _t == 0.0:
+		world.hero.position = _spots[_leg]
+		world.party.gather()
+		world.coat.clear()
+		world.cut_to(world._hero_view())
+		world.coach.hide()
+		world.gale.begin("hold")
+		_next = 0.0
+	_t += dt
+	var turn: float = Rules.GALE.hold + Rules.GALE.out + Rules.GALE.rest + Rules.GALE["in"]
+	if _t >= _next:
+		_next += _every if _every > 0.0 else turn / 8.0
+		_snap("gale_%02d_%04d_%s" % [_leg, int(_t * 100.0), world.gale.beat])
+	if _t > turn + 1.4:
+		_t = 0.0
+		_leg += 1
+	return Vector2.ZERO
+
+
+# --- 건너기 ---
+
+func _begin() -> void:
+	var gale := world.gale
+	world.hero.position = START
+	world.hero.douse()
+	world.hero.warm(1.0)
+	world.party.gather()
+	world.coat.clear()
+	world.town.stage.enter()
+	world.cut_to(world._hero_view())
+	gale.begin("hold")
+	_stops.clear()
+	var rocks := gale.rocks().filter(func(rock: Prop) -> bool: return Rules.span(rock.position - gale.source) > 2000.0)
+	rocks.sort_custom(func(a: Prop, b: Prop) -> bool: return Rules.span(a.position - gale.source) > Rules.span(b.position - gale.source))
+	for rock: Prop in rocks:
+		var way := Rules.ground(rock.position - gale.source).normalized()
+		_stops.append([rock.position + Rules.screen(way * (rock.radius + 70.0)), rock.position + Rules.screen(Vector2(-way.y, way.x) * (rock.radius + 80.0))])
+	_to = 0
+	_in = false
+	_way.assign([] if _flags.has("rush") else [_stops[0][0]])
+	_mood = ""
+	_hit = 0.0
+	_most = 0.0
+	_calls = 0
+	_marks = []
+	_falls = world.town.stage.tumbles
+	_rolled = 0
+	_rolling = 0.0
+
+
+func _cross(dt: float) -> Vector2:
+	if _t == 0.0:
+		_begin()
+	_t += dt
+	var gale := world.gale
+	var hero := world.hero
+	var rolls: int = world.town.stage.tumbles - _falls
+	if rolls != _rolled:
+		_rolled = rolls
+		_rolling = 3.2
+		print("GALE 눈사람 %d번째 %.1f초 %s" % [rolls, _t, hero.position.round()])
+	_rolling -= dt
+	if _every > 0.0 and _t >= _next and (_rolling > 0.0 or not _flags.has("rolls")):
+		_next = _t + _every
+		_snap("cross_%05d_%s" % [int(_t * 100.0), gale.beat])
+	if gale.power > 0.5 and gale.reach(hero.position) > 0.5 and gale.shelter(hero.position) < 0.5:
+		_hit += dt
+		if _flags.has("tell") and int(_hit * 5.0) != int((_hit - dt) * 5.0):
+			var toby := world.party.mate_of("priest")
+			print("맞음 %.1f초 %s 주인공 %s 토비 %s %s %s 막힘 %.2f" % [_t, gale.beat, hero.position.round(), toby.position.round(), toby.mode, world.party.braced(), gale.shelter(hero.position)])
+	_most = maxf(_most, world.coat.of(hero))
+	if gale.reach(hero.position) < 0.05 and Rules.span(hero.position - gale.source) < 800.0:
+		_rows.append([_t, _hit, _most, world.town.stage.tumbles - _falls, _calls])
+		print("GALE 건넘 %.1f초, 맞은 날숨 %.1f초, 가장 쌓인 눈 %.2f, 눈사람 %d번, 토비를 부른 것 %d번  %s" % [_t, _hit, _most, world.town.stage.tumbles - _falls, _calls, " ".join(_marks)])
+		_t = 0.0
+		_next = 0.0
+		_leg += 1
+		if _leg < _tries:
+			return Vector2.ZERO
+		var mean := func(k: int) -> float: return _rows.reduce(func(sum: float, row: Array) -> float: return sum + row[k], 0.0) / _rows.size()
+		return _end("OK %d번 건넘. 평균 %.1f초, 맞은 날숨 %.1f초, 눈사람 %.1f번" % [_rows.size(), mean.call(0), mean.call(1), mean.call(3)], 0)
+	if _t > 150.0:
+		return _end("FAIL 150초가 지나도 건너지 못함. 자리 %s" % hero.position, 1)
+	if gale.beat != _mood:      # 바뀐 것을 조금 늦게 알아차립니다
+		_seen += dt
+		if _seen >= _late:
+			_mood = gale.beat
+			_seen = 0.0
+	else:
+		_seen = 0.0
+	if hero.staged != "":
+		_way.clear()
+		return Vector2.ZERO
+	if _flags.has("melt") and world.coat.of(hero) >= 0.5:
+		hero.press("skill_1")
+	return _step_on()
+
+
+func _step_on() -> Vector2:
+	var gale := world.gale
+	var hero := world.hero
+	if _flags.has("rush"):      # 바위의 옆으로 난 길을 쉬지 않고 달립니다
+		if _way.is_empty():
+			var far := Rules.span(hero.position - gale.source)
+			for stop: Array in _stops:
+				if Rules.span((stop[1] as Vector2) - gale.source) < far - 40.0:
+					_way.append(stop[1])
+			_way.append(gale.source)
+		return _go()
+	if _to < _stops.size() and not _in:
+		if hero.position.distance_to(_stops[_to][0]) < 30.0:
+			_in = true
+			_marks.append("%d:%.1f" % [_to + 1, _t])
+			return Vector2.ZERO
+		if _way.is_empty():      # 눈사람이 되어 굴러 내려왔습니다
+			_way.assign([_stops[_to][0]])
+		return _go()
+	if _in:      # 바위 뒤에서 기다립니다. 들숨이 한창이면 다음 것을 기다립니다
+		if _mood in ["hold", "out"] or (_mood == "in" and gale._sec > (1.6 if _flags.has("skip") else 0.8)):
+			return Vector2.ZERO
+		_in = false
+		_to += 1
+		_way.assign([_stops[_to - 1][1], _stops[_to][0] if _to < _stops.size() else gale.source])
+		return _go()
+	if gale.hidden(hero.position) and hero.position.distance_to(_stops[-1][0]) < 60.0 and _mood in ["hold", "out"]:      # 굴러서 마지막 바위로 돌아왔습니다
+		return Vector2.ZERO
+	if _mood in ["hold", "out"] and not _flags.has("alone"):      # 바위가 없는 비탈에서는 짐 뒤에 섭니다
+		if world.party.calls_pack and world.party.pack_full() >= 1.0:
+			world.town.stage.key("skill_2")
+			_calls += int(world.party.pack_full() < 1.0)
+		return Vector2.ZERO
+	if _way.is_empty():
+		_way.assign([_stops[-1][1], gale.source] if gale.hidden(hero.position) else [gale.source])
+	return _go()
+
+
+func _go() -> Vector2:
+	while _way.size() > 1 and world.hero.position.distance_to(_way[0]) < 40.0:
+		_way.pop_front()
+	return (_way[0] - world.hero.position).normalized()

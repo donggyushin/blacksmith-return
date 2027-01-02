@@ -223,7 +223,8 @@ func _act(dt: float) -> void:
 		"rush":
 			_rush(dt)
 		"brace":
-			if t >= Rules.BRACE.time:
+			_done = _done or world.gale.beat == "out"
+			if t >= Rules.BRACE.time or (_done and world.gale.beat in ["rest", "in"]):      # 눈보라의 날숨을 견뎌 냈으면 바로 짐을 거두고 함께 뜁니다
 				_free()
 		"toss":
 			if not _done and t >= rules.windup:

@@ -17,6 +17,7 @@ import numpy as np
 from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).parent))
+import blizzard_pass_bear
 import blizzard_pass_story
 import blizzard_props
 import frost_field
@@ -317,7 +318,15 @@ HOURS = [["white", 0, []]]
 BREEZE = [{"kind": "snow", "in": [-200, -200, W + 400, H + 400], "much": {"white": 0.55}}]
 GAZE = [[2900, 1060, 2000, 420, 0, -260, 0.9]]         # 고갯마루: 얼어붙은 호수
 VISTA = {"views": [{"in": [[0, 0, W, 1900]], "low": 1690, "north": {"set": "snow", "at": [3560, 1000], "look": [1050, 430]}}]}      # 호수의 먼 풍경이 그려질 때까지 첫눈 언덕의 것을 빌려 둡니다
-DATA = {"hours": HOURS, "vista": VISTA, "gaze": GAZE, "breeze": BREEZE, "tracks": f"{NAME}_deep.png", "breath": True, "exits": EXITS, "music": ["midvinter", -12.0, 8.0], "start": [3290, 5740], "face": [0, -1], "great": True, "party": ["reed", "priest"], "fights": [], "items": [], "camps": CAMPS, "route": ROUTE, "bear": BEAR, "town": blizzard_pass_story.TOWN}
+CALM = (560, 720)                                      # 언덕에서 이 안쪽(바닥의 px)에는 바람이 없고, 여기부터는 다 붑니다. 눈이 녹은 자리(WARM)를 밟는 순간 바람이 그칩니다
+GATE = (10, 190)                                       # 비탈 아래쪽 벼랑(DROP)에서 이만큼 내려가면 바람이 없습니다. 두 돌기둥 사이가 하얀 벽입니다
+# 바위 없는 비탈에는 길손들의 낮은 돌탑 둘이 서 있습니다. 날아간 담요가 차례로 걸리는 자리는 [걸리는 점 x, y, 그 물건의 발 x, y] 이고, 셋째와 넷째 바위의 꼭대기, 두 돌탑, 언덕의 꼭대기(곰의 장면이 그리는 담요와 같은 점)입니다
+CAIRNS = [(3255, 3382), (2560, 2950)]
+HOOKS = [[5100, 3872, *ROCKS[2][1:3]], [4145, 3456, *ROCKS[3][1:3]], *[[x + 6, y - 58, x, y] for x, y in CAIRNS], [HILL[0] + 8, HILL[1] - 166, *HILL]]
+CLIMB_FAR = [(CALM[0] + CALM[1]) // 2, round(float(np.hypot(ROCKS[3][1] - HILL[0], (ROCKS[3][2] - HILL[1]) / 0.77))) - 130]      # 오르막: 바람이 그치는 데부터 넷째 바위를 막 떠난 데까지
+assert list(blizzard_pass_bear.HOME) == list(HOME), "곰의 장면(blizzard_pass_bear.py)이 언덕의 자리를 다르게 알고 있습니다"
+TOWN = blizzard_pass_story.TOWN | {"stage": NAME, "bear": blizzard_pass_bear.PLACES, "hooks": HOOKS}
+DATA = {"props": [["cairn_snow_b", x, y, k == 1] for k, (x, y) in enumerate(CAIRNS)], "hours": HOURS, "vista": VISTA, "gaze": GAZE, "breeze": BREEZE, "tracks": f"{NAME}_deep.png", "breath": True, "exits": EXITS, "music": ["midvinter", -12.0, 8.0], "start": [3290, 5740], "face": [0, -1], "great": True, "party": ["reed", "priest"], "fights": [], "items": [], "camps": CAMPS, "route": ROUTE, "bear": BEAR, "gale": {"from": list(HILL), "over": f"{NAME}_gale.png", "climb": CLIMB_FAR}, "town": TOWN}
 
 
 def deep(out):
@@ -332,8 +341,20 @@ def deep(out):
     print("눈이 쌓인 자리", round(float(snow.mean()), 3))
 
 
+def blows(out):
+    """눈보라가 부는 세기를 16px 마다 한 점으로 적은 그림(scripts/world/gale.gd). 흰 곳에 다 붑니다. 자리의 표만 보므로 땅을 굽지 않고도 만듭니다."""
+    from PIL import Image
+    wide, tall = W // 16, H // 16
+    x = (np.arange(wide) + 0.5)[None, :] * W / wide
+    y = (np.arange(tall) + 0.5)[:, None] * H / tall
+    far = np.hypot(x - HILL[0], (y - HILL[1]) / 0.77)
+    much = smooth(far, *CALM) * (1 - smooth(y - np.interp(x, *zip(*DROP)), *GATE))
+    Image.fromarray((np.broadcast_to(much, (tall, wide)) * 255).astype(np.uint8)).save(Path(out) / f"{NAME}_gale.png", optimize=True)
+
+
 def export(land, garden, image, out):
     deep(out)
+    blows(out)
 
 
 def annotate(path):
@@ -366,5 +387,5 @@ if __name__ == "__main__":
     journey_ground.run(sys.modules[__name__])
     if "--plan" in sys.argv:
         annotate(sys.argv[sys.argv.index("--plan") + 1])
-    if "--deep" in sys.argv:
-        deep(sys.argv[2])
+    if "--tell" in sys.argv:                           # 바람의 세기도 자리의 표만 보므로 함께 다시 그립니다
+        blows(sys.argv[2])
