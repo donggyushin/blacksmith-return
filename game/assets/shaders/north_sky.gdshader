@@ -7,6 +7,7 @@ uniform vec4 mid : source_color = vec4(0.5, 0.8, 1.0, 1.0);
 uniform vec4 low : source_color = vec4(0.8, 0.9, 1.0, 1.0);
 uniform vec4 glow : source_color = vec4(0.0);
 uniform float low_at = 116.0;      // 지평선이 있는 줄(화면의 위 끝에서)
+uniform float span = 190.0;        // 지평선에서 이만큼 위까지 빛깔이 바뀝니다
 uniform float slide = 0.0;         // 카메라가 옆으로 간 만큼 하늘이 밀린 정도
 uniform vec2 sun = vec2(0.0);
 uniform float stars = 0.0;
@@ -46,7 +47,7 @@ void vertex() {
 
 void fragment() {
 	vec2 p = floor(at / 2.0) * 2.0;
-	float h = clamp(1.0 - (low_at - p.y) / 190.0, 0.0, 1.0);                        // 지평선에서 190px 위까지 빛깔이 바뀝니다
+	float h = clamp(1.0 - (low_at - p.y) / span, 0.0, 1.0);
 	h = floor(h * 30.0 + dice(p) * 0.9) / 30.0;                                    // 빛깔이 층층이 겹쳐 넘어갑니다
 	vec3 sky = h < 0.55 ? mix(top.rgb, mid.rgb, h / 0.55) : mix(mid.rgb, low.rgb, (h - 0.55) / 0.45);
 	float near = clamp(1.0 - abs(p.x - sun.x) / 900.0, 0.0, 1.0);

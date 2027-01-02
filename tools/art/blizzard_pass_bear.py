@@ -221,6 +221,6 @@ SCENES = [
     {"id": "whale", "open": True, "after": ["ask_firs", "ask_flint"], "start": at(-52, 172), "talk": WHALE},
     {"id": "spring", "open": True, "after": "whale", "start": BACK_OFF["hero"][:2], "talk": SPRING},
     {"id": "sermon", "open": True, "after": "spring", "won": 1, "start": at(-118, 236), "talk": SERMON},
-    {"id": "promise", "open": True, "after": "sermon", "start": AROUND["hero"][:2], "talk": PROMISE},
-    {"id": "turn", "open": True, "after": "promise", "start": AFTER["hero"][:2], "talk": TURN},
+    {"id": "promise", "open": True, "after": "sermon", "won": 1, "start": AROUND["hero"][:2], "talk": PROMISE},
+    {"id": "turn", "open": True, "after": "promise", "won": 1, "start": AFTER["hero"][:2], "talk": TURN},
 ]

@@ -29,6 +29,8 @@ const LIPS := {"knelt": [Vector4(0, -47, 0, 5)], "set_l": [Vector4(-7, -33, 0, 5
 	"reed/peek": [Vector4(31, -50, -8, -16), Vector4(-30, -64, -20, -9)], "priest/peek": [Vector4(-17, -53, 6, -16), Vector4(25, -62, 20, -9)]}
 const FROST := Color(0.95, 0.98, 1.0)
 
+## 따뜻한 데에 있어서 지금은 김이 나지 않는 사람들(잠든 곰에게 기댄 셋. pass_camp.gd)
+var warm: Array = []
 var _world: Fight
 var _lungs := {}          # 사람 → {"at": 다음에 내쉴 때까지, "last": 앞의 자리, "tall": 키}
 var _puffs: Array[Dictionary] = []
@@ -62,7 +64,7 @@ func _mouth(one: Node2D, tall: float) -> float:
 ## seen 은 지금 화면에 보이는 자리(Fight.shown)입니다.
 func step(dt: float, seen: Rect2) -> void:
 	for one: Node2D in _people():
-		if not is_instance_valid(one) or not one.visible:
+		if not is_instance_valid(one) or not one.visible or one in warm:
 			continue
 		if not _lungs.has(one):
 			_lungs[one] = {"wait": _dice.randf() * REST, "last": one.position, "tall": (one as Traveler).tall if one is Traveler else Figure.body("hero" if one == _world.hero else one.figure.who)[0]}      # 대검을 든 그림은 어깨 위의 대검까지 키로 칩니다
@@ -127,9 +129,13 @@ func _draw() -> void:
 		var x: float = puff.age / LIFE
 		var at: Vector2 = puff.at + puff.way * puff.age * (1.0 - 0.35 * x) + Vector2(0, -10.0 * x * x)
 		var r := roundf((puff.big + 7.0 * sqrt(x)) * 0.5) * 2.0
-		var tint := Color(FROST, puff.much * (1.0 - x) * (1.0 - x) * minf(x * 9.0, 1.0))
-		at = (at * 0.5).round() * 2.0
-		for row in int(r):      # 2px 줄을 쌓은 동그라미. 다가간 장면에서도 네모로 보이지 않습니다
-			var high := row * 2.0 - r + 1.0
-			var half := roundf(sqrt(r * r - high * high) * 0.5) * 2.0
-			draw_rect(Rect2(at + Vector2(-half, high - 1.0), Vector2(half * 2.0, 2.0)), tint)
+		cloud(self, at, r, Color(FROST, puff.much * (1.0 - x) * (1.0 - x) * minf(x * 9.0, 1.0)))
+
+
+## on 에 김 한 덩이를 그립니다. 2px 줄을 쌓은 동그라미라, 다가간 장면에서도 네모로 보이지 않습니다. r 은 짝수입니다.
+static func cloud(on: CanvasItem, at: Vector2, r: float, tint: Color) -> void:
+	at = (at * 0.5).round() * 2.0
+	for row in int(r):
+		var high := row * 2.0 - r + 1.0
+		var half := roundf(sqrt(r * r - high * high) * 0.5) * 2.0
+		on.draw_rect(Rect2(at + Vector2(-half, high - 1.0), Vector2(half * 2.0, 2.0)), tint)
