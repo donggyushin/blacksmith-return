@@ -740,9 +740,9 @@ func _keep_running(dt: float) -> void:
 	toby.position = _off.lerp(_track(0.0), _run / lead) if _run < lead else _track(_run - lead)
 	toby.facing = (toby.position - was).normalized()
 	toby._speed = CHASE
-	toby._lap = fposmod(toby._lap + CHASE * dt / (Companion.LAP * toby.stride), 1.0)
+	var lap := fposmod(_run * CHASE / (Companion.LAP * toby.stride), 1.0)      # 토비의 걸음 수(_lap)는 길을 따라 걸을 때만 쌓이고, 그 밖에는 장마다 0 으로 돌아갑니다(traveler.gd 의 _show)
 	var act := "jar_run" if toby.figure.row_frames("jar_run", toby.facing) > 0 else "run"      # 꿀단지를 안은 채입니다. 등을 보이는 쪽은 단지가 몸에 가립니다
-	toby.figure.show_frame(act, int(toby._lap * toby.figure.row_frames(act, toby.facing)), toby.facing)
+	toby.figure.show_frame(act, int(lap * toby.figure.row_frames(act, toby.facing)), toby.facing)
 	var late := _run - lead - BEHIND
 	if late > 0.0:
 		_facing = (_track(late + 0.05) - position).normalized()
