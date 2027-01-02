@@ -45,6 +45,7 @@ const READ := 2.5         # 이만큼 떠 있었으면 읽은 것으로 봅니�
 const SLOW := 0.12        # 회피를 알려 줄 때의 시간의 빠르기. 적의 칼이 오는 동안 읽을 수 있게 합니다
 const SLOW_FOR := 4.0
 const HOT := ["roll", "mate", "opening", "raise", "web", "chill", "lure", "yawn", "snow_scoop", "snow_friend", "snow_stuck"]      # 싸우는 동안에 나오는 안내. 이때만 시간이 느려집니다
+const HIGH := ["brace"]      # 카메라가 갈 쪽을 멀리 내다보아 사람들이 화면 아래쪽에 서 있을 때 나오는 안내. 사람을 가리지 않게 위쪽에 띄웁니다
 const GOLD := Color("e8c27a")
 const INK := Color("f7efdf")
 const FONT := "res://assets/fonts/Hahmlet-Variable.ttf"
@@ -205,6 +206,7 @@ const SIZE := 23
 const GAP := 9.0
 const TALL := 116.0
 const MORE := 34.0        # 둘째 줄이 있으면 판자가 이만큼 커집니다
+const TOP := 24.0         # 위쪽에 띄우는 안내와 화면 끝의 사이
 const SMALL := 18
 const PLAQUE := "res://assets/ui/plaque.png"
 const GEM := "res://assets/ui/plaque_gem.png"
@@ -232,6 +234,8 @@ func _paint() -> void:
 	var more: String = CARDS[_shown][2] if CARDS[_shown].size() > 2 else ""
 	var under := _body.get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL).x if more != "" else 0.0
 	var middle := Vector2(_card.size.x * 0.5, _card.size.y - 138.0 - (MORE if more != "" else 0.0) + 16.0 * (1.0 - ease_))
+	if _shown in HIGH:
+		middle.y = TOP + TALL * 0.5 - 16.0 * (1.0 - ease_)
 	_back(middle, maxf(wide * 0.5 + 62.0, under * 0.5 + 44.0), MORE if more != "" else 0.0)
 	if more != "":
 		_card.draw_string(_body, Vector2(middle.x - under * 0.5, middle.y + 16.0 + 48.0).round(), more, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL, Color(INK, 0.86))

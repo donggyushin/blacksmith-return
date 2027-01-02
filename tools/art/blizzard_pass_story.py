@@ -59,7 +59,7 @@ ASIDE = {"reed": at(-446, -38, -1, -0.35), "hero": at(-366, -18, -1, -0.45)}    
 WARM = [
     {"go": {"hero": at(404, 196, -1, -0.5), "reed": at(500, 232, -1, -0.5), "priest": at(470, 138, -1, -0.5, 190)}, "view": at(290, -30, 0.86, 1.6), "wait": 1.7},
     ["priest", "저기 있습니다! 제 담요!", {"motion": {"priest": "panic"}}, [-1, 0]],
-    {"go": {"priest": at(146, 108, -1, 0, 250), "hero": at(272, 168, -1, -0.4, 150), "reed": at(338, 212, -1, -0.4, 150)}, "view": at(230, 50, 1.3, 1.5), "still": True},
+    {"go": {"priest": at(140, 90, -1, 0, 250), "hero": at(272, 168, -1, -0.4, 150), "reed": at(374, 168, -1, -0.4, 150)}, "view": at(230, 50, 1.3, 1.5), "still": True},
     {"face": {"priest": [-1, 1]}, "view": at(232, 54, 1.55, 1.2), "wait": 0.8, "firm": True},      # 달려가다가 멈춰서 제 발밑을 봅니다
     ["priest", "……따뜻합니다. 땅이 따뜻해요!", {"do": "touch", "music": [*bear.BREW, 2.4], "hour": ["pale", 6.0]}, [-1, 1]],
     {"go": {"hero": [BUD[0] + 6, BUD[1] - 26, 0, 1]}, "stride": 1.0, "view": [BUD[0] - 20, BUD[1] - 40, 1.8, 1.1], "still": True},
@@ -110,7 +110,7 @@ SCENES = [
 ]
 
 NUDGES = [      # 모두 지음
-    {"until": "wall", "wait": 16, "say": [["reed", "저기, 하얗게 서 있는 데. 저 속으로 가야 해."]]},
+    {"until": "wall", "wait": 16, "say": [["reed", "오른쪽이야. 하얗게 서 있는 데. 저 속으로 가야 해."]]},
     {"after": "wall", "until": "breath", "wait": 14, "say": [["reed", "들어가자. 바위가 보일 거야."]]},
     {"after": "breath", "until": "sneeze", "wait": 14, "say": [["reed", "내쉴 때는 바위 뒤로. 들이쉴 때 뛰어."]]},
     {"after": "sneeze", "until": "warm", "wait": 20, "say": [["priest", "빨간 게 보입니다! 제 담요예요!"]]},

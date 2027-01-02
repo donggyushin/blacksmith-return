@@ -334,7 +334,7 @@ HOOKS = [[5100, 3872, *ROCKS[2][1:3]], [4145, 3456, *ROCKS[3][1:3]], *[[x + 6, y
 CLIMB_FAR = [(CALM[0] + CALM[1]) // 2, round(float(np.hypot(ROCKS[3][1] - HILL[0], (ROCKS[3][2] - HILL[1]) / 0.77))) - 130]      # 오르막: 바람이 그치는 데부터 넷째 바위를 막 떠난 데까지
 assert list(blizzard_pass_bear.HOME) == list(HOME), "곰의 장면(blizzard_pass_bear.py)이 언덕의 자리를 다르게 알고 있습니다"
 TOWN = blizzard_pass_story.TOWN | {"stage": NAME, "bear": blizzard_pass_bear.PLACES, "hooks": HOOKS}
-DATA = {"props": [["cairn_snow_b", x, y, k == 1] for k, (x, y) in enumerate(CAIRNS)] + blizzard_pass_story.STONES, "hours": HOURS, "vista": VISTA, "gaze": GAZE, "breeze": BREEZE, "tracks": f"{NAME}_deep.png", "breath": True, "exits": EXITS, "music": ["midvinter", -12.0, 8.0], "start": [3290, 5740], "face": [0, -1], "great": True, "party": ["reed", "priest"], "fights": [row | {"apart": True} for row in blizzard_pass_fight.fights(BEAR)], "items": [], "camps": CAMPS, "route": ROUTE, "bear": BEAR, "gale": {"from": list(HILL), "over": f"{NAME}_gale.png", "climb": CLIMB_FAR}, "town": TOWN}
+DATA = {"props": [["cairn_snow_b", x, y, k == 1] for k, (x, y) in enumerate(CAIRNS)] + blizzard_pass_story.STONES, "hours": HOURS, "vista": VISTA, "gaze": GAZE, "breeze": BREEZE, "tracks": f"{NAME}_deep.png", "breath": True, "exits": EXITS, "music": ["midvinter", -12.0, 8.0], "start": [3290, 5740], "face": [1, 0], "great": True, "party": ["reed", "priest"], "fights": [row | {"apart": True} for row in blizzard_pass_fight.fights(BEAR)], "items": [], "camps": CAMPS, "route": ROUTE, "bear": BEAR, "gale": {"from": list(HILL), "over": f"{NAME}_gale.png", "climb": CLIMB_FAR}, "town": TOWN}
 
 
 def deep(out):

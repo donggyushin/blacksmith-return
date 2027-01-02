@@ -3,12 +3,14 @@ extends Node
 ##   ./game/tests/godot.sh --headless --path game --fixed-fps 60 -- --map=village --village --covers
 ##   ./game/tests/godot.sh --headless --path game --fixed-fps 60 -- --journey --covers        (여러 맵을 이어서)
 ## 말하는 사람, 주인공, 그 장면에서 말한 사람의 몸이 절반(--over=0.5) 넘게 가려진 말마다 "COVER!" 한 줄이 나오고, 그러면 그 시험은 실패한 것입니다(run.sh).
+## 말마다 초상화가 선 때에 보고, 사람이 읽을 만큼(READ) 떠 있던 말은 넘기는 때에 한 번 더 봅니다. 말하는 동안 카메라가 옮겨 가다가 사람을 가리는 데는 --read=2.0 으로 천천히 넘기며 지나가야 나옵니다(-- --journey 는 --read 를 받지 않음).
 ## 구경만 하는 사람은 가려져도 됩니다. 그런 말까지 보려면 --all 을 더합니다("COVER " 한 줄). 그러면 사람들이 화면(1280x720)의 어디에 섰는지도 적어, 카메라를 얼마나 옮길지 셈할 수 있습니다.
 ## 고치는 방법: 카메라를 그 말에서 조금 옮기거나(view), 카메라가 더 갈 수 없는 구석이면 표의 그 이야기에 sides 를 적습니다(world/town.gd).
 
 const BODY := Rect2(-18, -100, 36, 100)      # 발에서 잰 한 사람의 몸
 const GRID := Vector2i(6, 14)      # 몸을 이만큼의 점으로 나눠, 초상화의 그림(빈 데는 빼고)이 덮는 점을 셉니다
 const SETTLED := 0.35      # 말이 나오고 이만큼 지나, 초상화가 다 선 뒤에 봅니다
+const READ := 1.5      # 이만큼 떠 있던 말은 사람이 다 읽고 넘긴 것으로 칩니다
 
 var world: Fight
 var _over := 0.5
@@ -16,6 +18,7 @@ var _all := false
 var _line := ""
 var _since := 0.0
 var _seen := false
+var _left := false      # 넘기는 때에도 보았는지
 var _lines := 0
 var _bad := 0
 var _scene := ""
@@ -37,19 +40,24 @@ func _process(delta: float) -> void:
 		_line = now
 		_since = 0.0
 		_seen = false
+		_left = false
 	_since += delta
 	if _scene != _part():
 		_scene = _part()
 		_spoke.clear()
-	if now == "" or _seen or (_since < SETTLED and not world.dialog.passed):
+	if now == "" or _left or not (world.dialog.passed or (not _seen and _since >= SETTLED)):
 		return
+	_left = world.dialog.passed
+	if _seen and _since < READ:
+		return
+	var again := _seen      # 말하는 동안 카메라가 옮겨 가면, 처음에는 보이던 사람이 넘길 때에는 가려져 있을 수 있습니다
 	_seen = true
 	if not world.dialog._key in _spoke:
 		_spoke.append(world.dialog._key)
 	var box := world.dialog.covers()
 	if not box.has_area():
 		return
-	_lines += 1
+	_lines += int(not again)
 	if _papered():
 		return
 	var hidden := []

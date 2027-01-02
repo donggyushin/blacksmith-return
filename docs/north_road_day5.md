@@ -11,7 +11,7 @@
 - 해 보기: `godot --path game -- --map=blizzard_pass --both`. 도중부터: `--from=breath`(첫 날숨), `--from=sneeze`(재채기), `--from=open`(바위 없는 비탈), `--from=warm`(언덕에 닿음), `--from=ask_firs`(나무), `--from=ask_flint`(화덕), `--from=supper`(저녁), `--from=night`(밤), `--from=dawn`(새벽), `--from=glimmer`(고갯마루), `--from=wake`(깨우기), `--from=lake`(호수)를 더합니다. 곰이 나오는 장면은 `--from=whale` 부터입니다.
 - 넷째 날의 아침부터 이어서: `godot --path game -- --map=first_snow --both --from=leave`(떠나는 아침에서 북쪽으로 나가면 눈보라의 고개).
 - 어귀부터 호수까지 한 판으로(곰과의 싸움은 시험이 저절로 이김): `./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=blizzard_pass --both --town --read=0.5 --every=1.0 --covers --shots=<폴더>`(게임 안의 시간으로 575초). 새벽부터 끝까지는 `--from=dawn` 을 더합니다(146초). 장면 하나만은 `--from=warm --until=warm --stop`, 칼을 든 채로는 `--arm=sword` 를 더합니다.
-- 눈보라를 말까지 이어서 건너기(언덕 밑의 `warm` 까지): `./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=blizzard_pass --both --gale --part=story --shots=<폴더> --every=0.35`. 나온 말과 그때의 바람을 한 줄씩 적습니다. `--covers` 를 더하면 초상화가 사람을 가리는 말도 찾습니다.
+- 눈보라를 말까지 이어서 건너기(언덕 밑의 `warm` 까지): `./game/tests/godot.sh --behind --path game --fixed-fps 60 -- --map=blizzard_pass --both --gale --part=story --shots=<폴더> --every=0.35`. 나온 말과 그때의 바람을 한 줄씩 적습니다. `--covers` 를 더하면 초상화가 사람을 가리는 말도 찾습니다. 말하는 동안 카메라가 옮겨 가는 말은 `--read=2.0` 도 더해야 나옵니다(카메라가 다 간 뒤에 가려지기 때문).
 - 건너기만 재기: `-- --map=blizzard_pass --both --gale --part=cross`. 사람의 버릇을 골라 더합니다: `--late=0.5`(그만큼 늦게 알아차림), `--skip`(시간이 남으면 바위를 지나쳐 달림), `--rush`(숨을 보지 않고 달리기만), `--alone`(토비를 부르지 않음), `--melt`(눈이 반쯤 쌓이면 W). `--tries=5` 는 여러 번입니다. 모두 `--part=story` 에도 쓸 수 있습니다.
 - 바람의 모습만 보기: `-- --map=blizzard_pass --both --gale --part=look --at="6078,4339;5400,4300" --shots=<폴더>`. 그 자리에 서서 한 숨을 찍습니다.
 - 도중에 껐다 켜기: `-- --save --part=gale`.

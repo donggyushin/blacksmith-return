@@ -87,7 +87,7 @@ one "첫눈 언덕: 토비가 적는 전적이 플레이어가 한 대로다" "F
 one "첫눈 언덕에 장면을 지나쳐 갈 길과 갇히는 구석이 없고, 문 옆으로 지나치지 않고, 나가지지 않는 끝에서 말하며 막고, 동행이 걸리지 않는다" "KILN OK" 60000 -- --map=first_snow --both --kiln --part=skip,gates,ends,edge,nook,follow --tries=100 & pids+=($!)
 one "눈보라의 고개를 이야기까지 이어서 건너, 따뜻한 땅에서 몸의 눈이 녹는다" "GALE OK" 20000 -- --map=blizzard_pass --both --gale --part=story --covers & pids+=($!)
 one "눈보라의 고개: 숨을 보지 않고 달리기만 하거나 토비를 부르지 않아도 이야기가 막히지 않는다" "GALE OK" 20000 -- --map=blizzard_pass --both --gale --part=story --rush & pids+=($!)
-one "눈보라의 고개를 어귀부터 얼어붙은 호수가 보이는 데까지 한 판으로" "TOWN OK" 60000 -- --map=blizzard_pass --both --town --covers & pids+=($!)
+one "눈보라의 고개를 어귀부터 얼어붙은 호수가 보이는 데까지 한 판으로" "TOWN OK" 60000 -- --map=blizzard_pass --both --town --covers --read=2.0 & pids+=($!)
 one "눈보라의 고개의 새벽: 가만히 서 있으면 갈 곳을 일러 주고, 온 길로 되돌아가려 하면 말하며 막고, 자는 둘을 밟고 지나가지 못한다" "GALE OK" 12000 -- --map=blizzard_pass --both --gale --part=dawn & pids+=($!)
 one "눈보라의 고개에 갇히는 구석이 없고, 문 옆으로 지나치지 않고, 나가지지 않는 끝에서 말하며 막는다" "KILN OK" 60000 -- --map=blizzard_pass --both --kiln --part=gates,ends,edge,nook & pids+=($!)
 one "거울 못과 떨어지는 잎" "MIRROR OK" 6000 -- --map=red_forest --mirror & pids+=($!)

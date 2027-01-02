@@ -11,6 +11,7 @@ const BALL := preload("res://assets/props/snowball_moru.png")
 const AHEAD := 200.0                   # 담요는 늘 주인공보다 이만큼(바닥의 px) 앞에 있는 자리에 걸려 있습니다
 const FLIGHT := 1.85                   # 담요가 다음 자리까지 날아가는 시간. 들숨(Rules.GALE 의 in) 안에 닿습니다
 const LAST := 1.0                      # 들숨이 이보다 적게 남았으면(초) 날아가지 않고 다음 들숨을 기다립니다
+const EAGER := 0.4                     # 주인공이 담요보다 먼저 언덕에 닿으면, 불던 날숨은 이만큼(초) 뒤에 잦아듭니다
 const PACK_EARLY := 300.0              # 토비의 짐은 마지막 바위의 뒤에서부터 부를 수 있습니다(비탈이 시작되는 데보다 이만큼 앞. 바닥의 px)
 const HEAT := 14.0                     # 눈보라 속에서 식은 대검이 도로 달아오르기까지(초). W 를 누르면 몸에 쌓인 눈이 단번에 녹습니다
 const FIRST := 0.3                     # 바람 속으로 이만큼(0~1) 들어서면 첫 날숨이 옵니다
@@ -357,7 +358,14 @@ func _next_hook() -> int:
 
 ## 들숨이 부는 동안 주인공이 담요에 닿으려 하면, 담요가 다음 자리로 날아갑니다.
 func _chase() -> void:
-	if world.gale.left("in") < LAST or world.over or _blanket.flying() or not town.did("sneeze"):
+	if world.over or _blanket.flying() or not town.did("sneeze"):
+		return
+	if _hook < _hooks.size() - 1 and _far(world.hero.position) < float(world._data.gale.climb[0]):      # 담요보다 먼저 언덕에 닿았습니다. 남은 날숨을 다 기다리지 않고 곧 들이쉬어 담요를 데려옵니다
+		if world.gale.beat == "hold":
+			world.gale.begin("in")
+		elif world.gale.beat != "in":
+			world.gale.let_go(EAGER)
+	if world.gale.left("in") < LAST:
 		return
 	var next := _next_hook()
 	if next <= _hook:

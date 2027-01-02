@@ -7,6 +7,8 @@ const STAY := 1.7
 const SIZE := 23
 const PAPER := Color("f7efdf")
 const INK := Color("2a1c18")
+const WIDE := 400.0      # 이보다 길게 뻗는 말은 두 줄로 접습니다. 한 줄로 두면 곁에 선 사람의 머리를 가립니다
+const LEAD := 31.0       # 두 줄로 접은 말의 줄 사이
 const EDGE := 14.0
 const ARROW := 22.0       # 화면 밖의 사람을 가리키는 화살촉의 자리
 const GAP := 14.0         # 함께 나온 말풍선 사이의 틈. 위로 비킨 것의 꼬리가 들어갑니다
@@ -161,8 +163,8 @@ func place(line: Dictionary) -> Rect2:
 ## 저 혼자일 때 놓일 자리. 말하는 사람의 머리 위입니다.
 func _home(line: Dictionary) -> Rect2:
 	var letter: int = line.get("size", SIZE)
-	var wide := _font.get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, letter).x
-	var size := Vector2(roundf(wide) + 36.0, letter * 2.0)
+	var rows := _rows(line)
+	var size := Vector2(roundf(_wide(rows, letter)) + 36.0, letter * 2.0 + LEAD * (rows.size() - 1))
 	var tip := _tip(line)
 	var at := tip + Vector2(-size.x * 0.5, -size.y - 12.0)
 	if is_instance_valid(line.beside):
@@ -179,6 +181,29 @@ func _home(line: Dictionary) -> Rect2:
 	if above.intersects(Rect2(at, size)):
 		at.y = above.end.y + 8.0
 	return Rect2(at, size)
+
+
+## 말풍선에 적을 줄들. 너무 길면 가운데에 가까운 낱말 사이에서 한 번 접고, 그 둘레에 문장의 끝이 있으면 거기서 접습니다. 크게 외치는 말은 접지 않습니다.
+func _rows(line: Dictionary) -> PackedStringArray:
+	if not line.has("rows"):
+		line.rows = PackedStringArray([line.text])
+		if not line.has("size") and _wide(line.rows, SIZE) > WIDE:
+			var least := INF
+			for i in range(1, line.text.length() - 1):
+				if line.text[i] == " ":
+					var two := PackedStringArray([line.text.left(i), line.text.substr(i + 1)])
+					var cost := _wide(two, SIZE) - (70.0 if line.text[i - 1] in ".!?…" else 0.0)
+					if cost < least:
+						least = cost
+						line.rows = two
+	return line.rows
+
+
+func _wide(rows: PackedStringArray, letter: int) -> float:
+	var out := 0.0
+	for row in rows:
+		out = maxf(out, _font.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, letter).x)
+	return out
 
 
 ## 이름을 적어 둔 사람이 화면 밖에 있으면 그쪽(-1 왼쪽, 1 오른쪽). 화면 안이면 0.
@@ -227,7 +252,9 @@ func _bubble(line: Dictionary) -> void:
 			if half > 3.0:
 				_face.draw_rect(Rect2(roundf(x) - half + 3.0, at.y + size.y - 3.0 + i * 3.0, half * 2.0 - 6.0, 3.0), paper)
 	var letter: int = line.get("size", SIZE)
-	_face.draw_string(_font, at + Vector2(18, roundf(letter * 1.35)), line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, letter, ink)
+	var rows := _rows(line)
+	for i in rows.size():
+		_face.draw_string(_font, at + Vector2(18, roundf(letter * 1.35) + LEAD * i), rows[i], HORIZONTAL_ALIGNMENT_LEFT, -1, letter, ink)
 	var side := _away(line)
 	if side != 0.0:
 		var from := at + Vector2(size.x + 5.0 if side > 0.0 else -5.0, size.y * 0.5)
