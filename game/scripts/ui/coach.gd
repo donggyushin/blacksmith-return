@@ -126,6 +126,10 @@ func step(dt: float) -> void:
 		now = ""
 	if now.begins_with("snow") and not (world.snowfight.on() and world.snowfight.still_needs(now)):
 		now = ""
+	if now == "brace" and not world.party.calls_pack:      # 비탈에서 굴러 내려왔습니다. 아직 토비를 부른 적이 없으면 다시 오를 때 또 알려 줍니다
+		if world.party.pack_full() >= 1.0:
+			done.erase(now)
+		now = ""
 	if now == "raise" and not _someone_down():      # 일으켜 세웠거나, 그새 토비가 일으켰습니다
 		now = ""
 	if now in ["web", "chill"] and not world.party.bound(world.hero):      # 토비의 약병이나 불에 풀렸습니다

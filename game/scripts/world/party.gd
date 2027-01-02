@@ -326,6 +326,9 @@ func spot(mate: Fellow) -> Vector2:
 	var toby := mate_of("priest")
 	if toby != null and toby != mate and toby.mode == "brace":
 		return _lee(mate, toby)
+	var behind := world.gale.cover(mate)
+	if behind != Vector2.INF:
+		return behind
 	var walk: Array = Rules.PARTY.walk[mate.id]
 	var left: float = walk[0]
 	var at := world.hero.position

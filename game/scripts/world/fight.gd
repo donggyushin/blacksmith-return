@@ -331,6 +331,7 @@ func _ready() -> void:
 	coat.world = self
 	gale.world = self
 	add_child(gale)
+	gale.setup()
 	party.world = self
 	var going := Party.roster(_data)
 	if not going.is_empty():
@@ -445,7 +446,7 @@ func _ready() -> void:
 		elif arg.begins_with("--foes="):      # 이 맵에 적을 불러 세워 싸워 봅니다: --foes=slime:green,slime:pink:small,goblin_knife,goblin_sling
 			load("res://tests/monsters.gd").muster(_data, arg.trim_prefix("--foes="))
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--sack", "--forest", "--rim", "--fog", "--mirror", "--pace", "--hitch", "--covers", "--moods", "--frost", "--vigil", "--coat", "--snowfight", "--first_snow", "--hems", "--bear"]:
+		if arg in ["--bot", "--keys", "--ending", "--stroll", "--moves", "--promo", "--sneak", "--den", "--chief", "--jail", "--burrow", "--fork", "--back", "--combo", "--smash", "--flail", "--fire", "--comeback", "--lockup", "--way_out", "--lair", "--swap", "--plan", "--monsters", "--road", "--packs", "--ferry", "--camp", "--town", "--inn", "--village", "--kiln", "--forge", "--allies", "--unsheathe", "--sack", "--forest", "--rim", "--fog", "--mirror", "--pace", "--hitch", "--covers", "--moods", "--frost", "--vigil", "--coat", "--snowfight", "--first_snow", "--hems", "--bear", "--gale"]:
 			var test: Node = load("res://tests/%s.gd" % arg.trim_prefix("--")).new()
 			test.set("world", self)
 			add_child(test)
@@ -533,6 +534,7 @@ func restart() -> void:
 	daylight.reset()
 	remarks.reset()
 	coat.clear()
+	gale.reset()
 	if tracks:      # 아무도 밟지 않은 눈밭으로 돌아갑니다
 		tracks.clear()
 	begin(_first)
@@ -1252,6 +1254,9 @@ func _look_around(dt: float) -> void:
 			if Rect2(row[0], row[1], row[2], row[3]).has_point(hero.position):
 				want = Vector3(row[4], row[5], row[6])
 				break
+	if gale.breathing() and not fighting and not town.framed():      # 눈보라 속에서는 갈 쪽을 더 멀리 보고, 숨을 따라 조금씩 밀리고 끌립니다
+		var off := gale.gaze()
+		want = Vector3(want.x + off.x, want.y + off.y, lerpf(want.z, FARTHEST / _roam, off.z))
 	if hearth and hearth.busy():      # 화로와 들어오는 갑옷이 함께 보이게 물러납니다
 		want.z = FARTHEST / _roam
 	if snowfight and snowfight.on():      # 넷이 모두 보이게 물러나고, 마지막 판의 우스개에는 다가갑니다

@@ -6,7 +6,7 @@
 
 재료는 그림 폴더의 round-2026-12-29-north/pass/kit 이고, 언덕만 bear/pose 에 있습니다. 놓는 자리는 blizzard_pass.py 의 LANDMARKS 와 GROWTH 입니다. 아직 그려지지 않은 물건은 적어 둔 크기의 네모로 놓입니다.
 바람막이 바위와 마른 큰 나무(FELLED)의 그림은 부서지는 모습까지 bear_props.py 가 넣습니다. 여기서는 바람 그늘(lee)만 적습니다.
-빨간 담요(CLOTHS)는 자리에 놓는 물건이 아니라, 장이 옆으로 이어진 그림 그대로 두고 게임이 펄럭이게 합니다.
+빨간 담요와 눈사람이 되어 구르는 모루(LOOSE)는 자리에 놓는 물건이 아니라, 그림 그대로(담요는 장이 옆으로 이어짐) 두고 게임이 움직입니다.
 """
 import json
 import sys
@@ -14,6 +14,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).parent))
 import snow_props
@@ -44,7 +45,8 @@ FELLED = {
     "wind_rock_a": {"size": (330, 330), "foot": (165, 264), "radius": 136, "lee": [250, 330]}, "wind_rock_b": {"size": (260, 280), "foot": (130, 226), "radius": 110, "lee": [210, 290]}, "wind_rock_c": {"size": (200, 210), "foot": (100, 170), "radius": 84, "lee": [170, 250]},
     "snag_a": {"size": (270, 450), "foot": (120, 416), "radius": 62}, "snag_b": {"size": (220, 370), "foot": (93, 342), "radius": 48},
 }
-CLOTHS = ["blanket_fly", "blanket_hung", "blanket_limp", "blanket_drop", "blanket_laid"]
+RIMMED = ["snowball_moru"]      # 하얀 눈 위에서도 보이게 짙은 테두리(2px)를 두르는 것
+LOOSE = ["blanket_fly", "blanket_hung", "blanket_limp", "blanket_drop", "blanket_laid", "snowball_moru"]
 OLD = dict(snow_props.PROPS)
 village_props.PROPS.update(NEW | FELLED | OLD)
 PROPS = NEW | FELLED | OLD
@@ -75,6 +77,17 @@ def picture(name, find):
     return village_props.stand_in(name) if path is None else hard(path, KIT.get(name, (name, 1))[1])
 
 
+def rimmed(image):
+    """그림을 2px 씩 넓히고 둘레에 짙은 남빛 테두리를 두릅니다."""
+    wide = Image.new("RGBA", (image.width + 4, image.height + 4))
+    wide.paste(image, (2, 2))
+    solid = np.asarray(wide)[..., 3] > 127
+    edge = ndimage.binary_dilation(solid, np.ones((3, 3)), iterations=2) & ~solid
+    out = np.asarray(wide).copy()
+    out[edge] = (58, 66, 118, 255)
+    return Image.fromarray(out)
+
+
 def main():
     kit, to = [Path(one) for one in sys.argv[1].split(":")], Path(sys.argv[2])
     table = json.loads((to / "props.json").read_text())
@@ -88,11 +101,12 @@ def main():
         for each in (name, f"{name}_1") if "lee" in one else ():
             if each in table:                          # 금이 간 바위도 그대로 바람을 막습니다
                 table[each]["lee"] = one["lee"]
-    for name in CLOTHS:
+    for name in LOOSE:
         if source(name, find):
-            hard(source(name, find)).save(to / f"{name}.png", optimize=True)
+            image = hard(source(name, find))
+            (rimmed(image) if name in RIMMED else image).save(to / f"{name}.png", optimize=True)
     (to / "props.json").write_text(json.dumps(table))
-    print("넣음", len(NEW), "아직 네모인 것", [name for name in NEW if source(name, find) is None], "아직 없는 천", [name for name in CLOTHS if source(name, find) is None], "그늘을 적지 못한 바위", [name for name in FELLED if "lee" in FELLED[name] and name not in table])
+    print("넣음", len(NEW), "아직 네모인 것", [name for name in NEW if source(name, find) is None], "아직 없는 그림", [name for name in LOOSE if source(name, find) is None], "그늘을 적지 못한 바위", [name for name in FELLED if "lee" in FELLED[name] and name not in table])
 
 
 if __name__ == "__main__":
