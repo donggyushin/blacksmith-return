@@ -75,10 +75,12 @@ const OF := {
 		"눈뭉치가 녹을까 봐, 오늘은 불에서 한 뼘 떨어져 앉는다."]},
 	"blizzard_pass_eve": {"land": "눈보라의 고개", "name": "곰의 등", "art": ["blizzard_pass_eve"], "lines": [
 		"세상에서 제일 큰 베개를 찾았다. 숨을 쉴 때마다 조금 들썩거린다!"]},
+	"blizzard_pass_dawn": {"land": "북쪽으로 가는 길", "name": "고갯마루의 아침", "art": ["blizzard_pass_dawn"], "lines": [
+		"파도까지 꽁꽁 얼어붙은 호수다. 그 한가운데에 불 켜진 집들이 있다!"]},
 }
 
 
-## to 맵으로 갈 때 보일 것. tale 은 여기까지의 이야기(Passage.tale)입니다. 나루터나 고갯마루, 붉은 숲에서 야영하는 밤, 예배당에서 불을 지키는 밤, 바위 밑에서 셋이 보내는 밤, 곰의 등에 기댄 밤에 이어서 하면 그 밤의 그림이 나옵니다.
+## to 맵으로 갈 때 보일 것. tale 은 여기까지의 이야기(Passage.tale)입니다. 나루터나 고갯마루, 붉은 숲에서 야영하는 밤, 예배당에서 불을 지키는 밤, 바위 밑에서 셋이 보내는 밤, 곰의 등에 기댄 밤에 이어서 하면 그 밤의 그림이 나옵니다. 북쪽 길을 끝까지 본 뒤에는 얼어붙은 호수입니다.
 static func at(to: String, tale := {}) -> Dictionary:
 	if to == "ferry" and str(tale.get("ferry", {}).get("camp", "")) in ["fire", "watch"]:
 		return OF.ferry_night
@@ -95,6 +97,6 @@ static func at(to: String, tale := {}) -> Dictionary:
 	if to == "first_snow" and done.has("camp") and not done.has("leave"):
 		return OF.first_snow_eve
 	done = tale.get("blizzard_pass", {}).get("done", {}).get("blizzard_pass", [])
-	if to == "blizzard_pass" and done.has("turn") and not done.has("wake"):
-		return OF.blizzard_pass_eve
+	if to == "blizzard_pass" and done.has("turn"):
+		return OF.blizzard_pass_dawn if done.has("lake") else OF.blizzard_pass_eve
 	return OF.get(to, {})

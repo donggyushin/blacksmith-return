@@ -8,6 +8,7 @@ extends Node
 ## 끝까지 가면 LOADING OK, 어긋나면 LOADING FAIL.
 ##   --shots=폴더   맵마다 대검이 반쯤 달아올랐을 때와 별이 반짝일 때를 찍습니다.
 ##   --part=den     그 맵으로 넘어가는 것만(쉼표로 여럿).   --every=0.1  촘촘히 찍음.
+##   --told=turn,lake   --part 로 고른 맵의 이야기를 거기까지 한 것으로 치고 넘어갑니다(같은 맵의 밤이나 아침의 그림을 볼 때).
 ##   --time         화면을 읽지 않고 시간만 잽니다(--fixed-fps 를 빼고 돌립니다): 그림이 떠 있는 동안 가장 길었던 한 장과, 맵을 여느라 멈춘 시간.
 
 const ROUTE := ["cave", "den", "burrow", "fork", "den_back", "jail_back", "lair", "cave_back", "mountain_back", "jail", "mountain", "mountain"]
@@ -19,6 +20,7 @@ var title: Title
 var _shots := ""
 var _every := 0.0
 var _route: Array = ROUTE
+var _told := []
 var _full := 3             # 이만큼은 누르지 않고 끝까지 봅니다
 var _seen := {}
 var _bare := 0
@@ -43,6 +45,8 @@ func _ready() -> void:
 			_time = true
 		elif arg.begins_with("--part="):
 			_route = Array(arg.trim_prefix("--part=").split(","))
+		elif arg.begins_with("--told="):
+			_told = Array(arg.trim_prefix("--told=").split(","))
 	if _shots != "":
 		_full = 99
 	RenderingServer.set_default_clear_color(BLANK)
@@ -59,6 +63,8 @@ func _ready() -> void:
 		_full -= 1
 		_world().hero.hp = HP
 		_world().hero.bag.gold = 7
+		if not _told.is_empty():
+			_world().passage.tale[to] = {"done": {to: _told}}
 		_world().passage._go(to)
 		if not await _pass(to, _full <= 0):
 			return
