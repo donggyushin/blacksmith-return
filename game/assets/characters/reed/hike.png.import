@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://cdqwxpakr35o7"
+path="res://.godot/imported/hike.png-1f8223c977a6e1ce80fa5edec3b6c69a.res"
+
+[deps]
+
+source_file="res://assets/characters/reed/hike.png"
+dest_files=["res://.godot/imported/hike.png-1f8223c977a6e1ce80fa5edec3b6c69a.res"]
+
+[params]
+

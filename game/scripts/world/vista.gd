@@ -52,6 +52,10 @@ var tilt := 0.0
 ## 북쪽 풍경의 비탈에 켜진 작은 모닥불 0~1 과, 그 길을 걸어 내려간 사람 0~1(음수면 아무도 없음). 이야기가 바꿉니다(horizon.gd. 첫눈 언덕에만 있습니다).
 var fire := 0.0
 var walk := -1.0
+## 북쪽 풍경의 호수 위 마을에 켜진 불빛의 수(lake.gd. 눈보라의 고개에만 있습니다). 이야기가 하나씩 늘립니다.
+var lamps := 0
+## 그 얼음 위의 길을 셋이 걸어간 시간(초). 음수면 아무도 없습니다.
+var trek := -1.0
 var _land := Sprite2D.new()
 var _river := Sprite2D.new()
 var _lights: Array[Dictionary] = []
@@ -187,6 +191,8 @@ func step(dt: float, seen: Rect2) -> void:
 			_horizon.tilt = tilt
 			_horizon.fire = fire
 			_horizon.walk = walk
+			_horizon.lamps = lamps
+			_horizon.trek = trek
 			_horizon.step(dt, seen)
 			_birds.queue_redraw()
 		return

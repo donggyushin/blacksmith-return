@@ -6,7 +6,8 @@ extends Node2D
 ## 벼랑 바로 아래는 안개에 잠겨 있어, 그림의 가까운 나무가 벼랑 끝의 땅과 크기가 어긋나 보이지 않습니다.
 ## 셋째 날의 벼랑 끝에서는 같은 하늘 아래에 다른 땅이 보입니다: 훨씬 가까워진 호수와, 갑옷들이 지평선까지 줄지어 선 서리 평원(SETS 의 "frost").
 ## 넷째 날의 첫눈 언덕에서는 동쪽이 보입니다: 눈 덮인 비탈 아래의 초록 평야와 수도(SETS 의 "snow"). 밤에는 수도의 창문이 켜지고(city), 비탈의 작은 모닥불(fire)과 길을 걸어 내려가는 사람(walk)은 이야기가 보입니다.
-## 그림(north_far, north_near, north_clouds)은 tools/art/pass_views.py 가, 서리 평원(frost_far, frost_near, frost_host)은 frost_views.py 가, 눈 덮인 비탈(snow_far, snow_near)은 snow_views.py 가 만듭니다.
+## 다섯째 날의 고갯마루에서는 바다처럼 넓은 얼어붙은 호수가 보입니다(SETS 의 "lake"). 앞의 땅이 따로 없고, 얼음 위의 마을에 켜지는 불빛(lamps)과 아침 해의 금빛은 lake.gd 가 그립니다.
+## 그림(north_far, north_near, north_clouds)은 tools/art/pass_views.py 가, 서리 평원(frost_far, frost_near, frost_host)은 frost_views.py 가, 눈 덮인 비탈(snow_far, snow_near)은 snow_views.py 가, 호수(lake_far)는 lake_views.py 가 만듭니다.
 ##
 ## 맵 json 의 vista 의 views 에 "north": {"at": [x, y], "look": [x, y]} 로 적습니다. 카메라의 가운데가 at 에 있을 때 그림의 look 이 화면의 가운데에 옵니다(그림의 px. 뒤집어 이은 양옆은 세지 않음).
 ## 고갯마루가 아닌 풍경이면 "set": "frost" 처럼 SETS 의 이름을 더 적습니다.
@@ -18,13 +19,16 @@ const SKY := preload("res://assets/shaders/north_sky.gdshader")
 ## 풍경마다 다른 것. far 와 near 는 그림, side 는 그 양옆에 뒤집어 이은 만큼(그림을 만드는 도구의 SIDE 에 SHRINK 를 곱한 것), near_top 은 앞의 땅이 시작하는 줄, fog 는 앞의 땅의 그림에서 안개가 시작하는 줄과 가장 짙어지는 줄, ridge 는 먼 산의 능선이 있는 줄,
 ## solid 는 산의 그림에 빈 점이 없어지는 줄(하늘은 여기까지만 그립니다: 별과 은하수는 점마다 셈하는 것이 많아, 산과 땅에 가린 데까지 그리면 큰 창에서 한 장에 7ms 가 더 걸립니다),
 ## lake 와 beam 은 얼음 호수와 그 위로 솟는 빛기둥이 있는 자리, host 는 앞의 땅에 줄지어 선 갑옷들의 그림(투구의 자리는 같은 이름의 json). city 는 밤에 켜질 먼 도시의 창문들 [[x, y, 크기], ...](뒤집어 이은 양옆까지 센 그림의 점),
-## hearth 는 앞의 땅에서 작은 모닥불이 보일 자리, road 는 앞의 땅을 걸어 내려가는 길 [x, y, 그 자리에서의 사람의 키]. 이 셋은 적지 않아도 됩니다.
+## homes 는 먼 풍경 위의 마을(lake.gd)이 있는지, mist 는 안개 덩이가 흐르는 줄 [[먼 것이 놓이는 줄의 처음과 끝, 납작한 정도], [가까운 것 ...]]. near 를 적지 않으면 앞의 땅이 없는 풍경이고, 그때 fog 는 먼 그림의 줄입니다.
+## hearth 는 앞의 땅에서 작은 모닥불이 보일 자리, road 는 앞의 땅을 걸어 내려가는 길 [x, y, 그 자리에서의 사람의 키]. 이것들은 적지 않아도 됩니다.
 const SETS := {
 	"pass": {"far": "north_far.webp", "near": "north_near.webp", "side": 360.0, "near_top": 198.0, "fog": Vector2(230, 426), "ridge": 80.0, "solid": 88.0, "lake": Rect2(709, 162, 220, 58), "beam": Rect2(792, 76, 66, 88)},
 	"frost": {"far": "frost_far.webp", "near": "frost_near.webp", "side": 684.0, "near_top": 180.0, "fog": Vector2(250, 500), "ridge": 108.0, "solid": 122.0, "lake": Rect2(636, 164, 479, 57), "beam": Rect2(805, 40, 140, 126), "host": "res://assets/host/far.png"},
 	"snow": {"far": "snow_far.webp", "near": "snow_near.webp", "side": 480.0, "near_top": 390.0, "fog": Vector2(330, 640), "ridge": 124.0, "solid": 136.0, "city": "res://assets/props/snow_lights.json", "hearth": Vector2(760, 560),
 		"road": [[1912, 1010, 46], [1830, 880, 34], [1740, 790, 27], [1600, 722, 21], [1420, 690, 18], [1318, 664, 16], [1350, 634, 14], [1480, 606, 12], [1514, 590, 11], [1400, 574, 10], [1200, 568, 9], [1152, 556, 8], [1200, 532, 8], [1340, 508, 7], [1376, 492, 6], [1310, 470, 5], [1220, 452, 4], [1206, 440, 4]]},
+	"lake": {"far": "lake_far.webp", "side": 480.0, "fog": Vector2(470, 700), "ridge": 150.0, "solid": 156.0, "homes": true, "mist": [[166, 182, 0.30], [560, 650, 0.70]]},
 }
+const MIST := [[196, 214, 0.6], [290, 440, 0.95]]
 const WALKER := "res://assets/map/snow_walker.png"      # 양산을 쓰고 걸어가는 사람의 뒷모습 여덟 칸
 const TINY := 11.0         # 이보다 작아지면 점으로 그립니다
 const SILK := Color("f5a524")
@@ -38,7 +42,7 @@ const BANKS := [6, 0, 3, 5, 1, 4, 2, 5]      # 능선 바로 위에 누운 구�
 const WISPS := [7, 8, 3, 7, 8]
 const ROUND := 2300.0      # 구름과 안개가 한 바퀴 도는 너비
 
-## 때 → 빛깔들. 하늘(위, 가운데, 지평선), 해의 둘레, 산의 볕과 그늘, 언덕의 볕과 그늘, 안개, 구름의 볕과 그늘, [해의 자리(그림의 px. 가장 높은 봉우리의 서쪽 어깨 너머로 지고, 동쪽 능선에서 뜸), 해의 높이(그림의 줄), 별, 호수가 스스로 빛나는 정도]
+## 때 → 빛깔들. 하늘(위, 가운데, 지평선), 해의 둘레, 산의 볕과 그늘, 언덕의 볕과 그늘, 안개, 구름의 볕과 그늘, [해의 자리(그림의 px. 가장 높은 봉우리의 서쪽 어깨 너머로 지고, 동쪽 능선에서 뜸), 해의 높이(그림의 줄), 별, 호수가 스스로 빛나는 정도, 해가 얼음에 비친 정도(lake.gd 의 gold. 적지 않으면 0)]
 const HOURS := {
 	"morning": ["5aa9f0", "9fd1f7", "ffeccb", "fff0c800", "fffaf2", "eef2ff", "fffaf0", "f0ecff", "f4ecec", "ffffff", "e6e4f4", [1130.0, -160.0, 0.0, 0.3]],
 	"noon": ["3f9cf2", "74bdf9", "b9e2fd", "ffffff00", "ffffff", "ffffff", "ffffff", "ffffff", "dfeaf3", "ffffff", "dbe8f6", [700.0, -260.0, 0.0, 0.2]],
@@ -58,6 +62,11 @@ const HOURS := {
 	"flood": ["4f7fc8", "c9a2c4", "ffb56e", "ffd07ac0", "ffd9b0", "8f8cc8", "ffcf9c", "9a90c0", "f0c0a0", "ffd9a8", "c08fb0", [1446.0, 78.0, 0.0, 0.6]],
 	"rise": ["4f7fc8", "c9a2c4", "ffb56e", "ffd07ac0", "ffd9b0", "8f8cc8", "ffcf9c", "9a90c0", "f0c0a0", "ffd9a8", "c08fb0", [1446.0, 78.0, 0.0, 0.6]],
 	"hush": ["4f7fc8", "c9a2c4", "ffb56e", "ffd07ac0", "ffd9b0", "8f8cc8", "ffcf9c", "9a90c0", "f0c0a0", "ffd9a8", "c08fb0", [1446.0, 78.0, 0.0, 0.6]],
+	# 얼어붙은 호수의 아침: 해가 뜨기 전의 푸른 새벽 → 동쪽 하늘이 진줏빛으로 밝아 옴 → 산등성이 위로 해가 고개를 내밂
+	"blue": ["13235a", "35549c", "9fb0da", "ff9f8048", "8fb0ea", "4f6cb8", "8fb0ea", "4f6cb8", "7088c4", "93a6dc", "4c62ac", [1793.0, 200.0, 0.42, 0.0]],
+	"pearl": ["3d64ae", "8fa9da", "f2cfd0", "ffb08a88", "c8d6fa", "8ea2e2", "c8d6fa", "8ea2e2", "b4c0e6", "f3cfd6", "a692cc", [1793.0, 176.0, 0.05, 0.0]],
+	"brink": ["4f86d4", "a8c4ea", "ffdcb0", "ffc878c8", "fff6f2", "c2ccf6", "fff6f2", "c2ccf6", "dbe0f4", "ffe2c6", "cdaacb", [1793.0, 116.0, 0.0, 0.0, 1.0]],
+	"sunup": ["4f86d4", "a8c4ea", "ffdcb0", "ffc878c8", "fff6f2", "c2ccf6", "fff6f2", "c2ccf6", "dbe0f4", "ffe2c6", "cdaacb", [1793.0, 116.0, 0.0, 0.0, 1.0]],
 	"dawn": ["7fa8dc", "d6cde2", "ffdcb0", "ffe0a855", "fff0e0", "d6d4f2", "fff0dc", "d4cae4", "f6e2dc", "fff0dc", "dcc6d2", [1130.0, 46.0, 0.0, 0.5]],
 }
 
@@ -88,12 +97,20 @@ var _panes: Array = []
 var fire := 0.0
 ## 길을 걸어 내려가는 사람이 간 만큼 0~1. 음수면 아무도 없습니다.
 var walk := -1.0
+## 호수 위의 마을에 켜진 불빛의 수와, 얼음 위의 길을 걸어간 시간(lake.gd).
+var lamps := 0
+var trek := -1.0
+var _lake: Lake
 
 
 ## 이 풍경의 그림들. rules 는 맵 json 의 north 입니다.
 static func files(rules: Dictionary) -> PackedStringArray:
 	var one: Dictionary = SETS[rules.get("set", "pass")]
-	var out: PackedStringArray = [DIR % one.far, DIR % one.near, CLOUD]
+	var out: PackedStringArray = [DIR % one.far, CLOUD]
+	if one.has("near"):
+		out.append(DIR % one.near)
+	if one.has("homes"):
+		out.append_array(Lake.files())
 	if one.has("host"):
 		out.append(one.host)
 	if one.has("road"):
@@ -126,16 +143,23 @@ func setup(rules: Dictionary, world_: Fight) -> void:
 			cloud.set_meta("pace", row[2] + dice.randf_range(-0.5, 0.5))
 			_clouds.append(cloud)
 			add_child(cloud)
-	for row: Array in [[_far, _set.far], [_near, _set.near]]:
+	for row: Array in [[_far, "far"], [_near, "near"]]:
 		var layer: Sprite2D = row[0]
-		layer.texture = load(DIR % row[1])
+		if _set.has(row[1]):
+			layer.texture = load(DIR % _set[row[1]])
 		layer.centered = false
 		layer.material = _paint(Vector2(0.45, 0.92))
 		add_child(layer)
 	if _set.has("lake"):
 		_far.material.set_shader_parameter("lake", _corners(_set.lake))
 		_far.material.set_shader_parameter("beam", _corners(_set.beam))
-	_near.material.set_shader_parameter("fog", _set.fog / _near.texture.get_height())
+	var ground := _near if _set.has("near") else _far      # 벼랑 밑의 안개에 잠기는 그림
+	ground.material.set_shader_parameter("fog", _set.fog / ground.texture.get_height())
+	if _set.has("homes"):
+		_lake = Lake.new()
+		_lake.setup(_paint(Vector2(0.45, 0.92)))
+		_far.add_child(_lake)
+		_far.material.set_shader_parameter("shore", Vector2(_set.ridge, _set.ridge + 130.0))
 	if _set.has("host"):
 		_crowd = Sprite2D.new()
 		_crowd.texture = load(_set.host)
@@ -155,18 +179,19 @@ func setup(rules: Dictionary, world_: Fight) -> void:
 	_near.add_child(_lamps)
 	_spark.material = CanvasItemMaterial.new()
 	_spark.material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-	_spark.draw.connect(_twinkle if _set.has("lake") else _city)
+	_spark.draw.connect(_twinkle if _set.has("lake") else _city)      # 둘 다 없는 풍경에서는 아무것도 그리지 않습니다
 	_far.add_child(_spark)
 	for k in 9:      # 산 아래와 골짜기를 흐르는 안개
 		var low := k >= 3
+		var bank: Array = _set.get("mist", MIST)[int(low)]
 		var puff := Sprite2D.new()
 		puff.texture = load("res://assets/map/mist_%s.png" % ["a", "b", "c"][k % 3])
 		puff.material = CanvasItemMaterial.new()
 		puff.material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-		puff.set_meta("seat", Vector2((k % 3 + 0.5 * int(k >= 6) + dice.randf_range(0.0, 0.5)) / 3.0 * ROUND, dice.randf_range(290.0, 440.0) if low else dice.randf_range(196.0, 214.0)))
+		puff.set_meta("seat", Vector2((k % 3 + 0.5 * int(k >= 6) + dice.randf_range(0.0, 0.5)) / 3.0 * ROUND, dice.randf_range(bank[0], bank[1])))
 		puff.set_meta("pace", dice.randf_range(4.0, 9.0))
 		puff.set_meta("thick", dice.randf_range(0.26, 0.44))
-		puff.scale = Vector2(dice.randf_range(1.5, 2.2), 0.95 if low else 0.6)
+		puff.scale = Vector2(dice.randf_range(1.5, 2.2), bank[2])
 		_puffs.append(puff)
 		add_child(puff)
 		if not low:
@@ -196,7 +221,12 @@ func step(dt: float, seen: Rect2) -> void:
 		_room = room
 		_sky.queue_redraw()
 	_far.position = (spot - Vector2(_set.side + gone.x * SLIDE[0], 0)).round()
-	_near.position = (spot - Vector2(_set.side + gone.x * SLIDE[1], -_set.near_top)).round()
+	if _set.has("near"):
+		_near.position = (spot - Vector2(_set.side + gone.x * SLIDE[1], -_set.near_top)).round()
+	if _lake:
+		_lake.lamps = lamps
+		_lake.trek = trek
+		_lake.step(dt)
 	for one: Sprite2D in _clouds + _puffs:
 		var seat: Vector2 = one.get_meta("seat")
 		one.position = Vector2(fposmod(seat.x + one.get_meta("pace") * _t, ROUND) + _far.position.x - 100.0, seat.y + spot.y).round()
@@ -237,12 +267,19 @@ func _turn() -> void:
 		_hour = hour
 	_part = part
 	var to := _colors(hour)
-	_now = range(to.size()).map(func(i: int) -> Variant: return _was[i].lerp(to[i], part) if to[i] is Color else range(4).map(func(k: int) -> float: return lerpf(_was[i][k], to[i][k], part)))
+	_now = range(to.size()).map(func(i: int) -> Variant: return _was[i].lerp(to[i], part) if to[i] is Color else range(5).map(func(k: int) -> float: return lerpf(_was[i][k], to[i][k], part)))
 	var ink: ShaderMaterial = _sky.material
 	for i in 4:
 		ink.set_shader_parameter(["top", "mid", "low", "glow"][i], _now[i])
 	ink.set_shader_parameter("stars", _now[11][2])
-	for row: Array in [[_far, 4, 0.0], [_near, 6, 0.94], [_clouds[0], 9, 0.0]]:
+	var rows := [[_far, 4, 0.0 if _set.has("near") else 0.94], [_near, 6, 0.94], [_clouds[0], 9, 0.0]]
+	if _lake:
+		rows.append([_lake.sunny, 4, 0.0])
+		_lake.gold = _now[11][4]
+		_lake.reek = _now[9]
+		_lake.tone = _now[4]
+		_far.material.set_shader_parameter("sheen", Color(_now[2], 0.55))      # 지평선의 하늘빛이 먼 얼음에 비칩니다
+	for row: Array in rows:
 		var mat: ShaderMaterial = row[0].material
 		mat.set_shader_parameter("lit", _now[row[1]])
 		mat.set_shader_parameter("dim", _now[row[1] + 1])
@@ -255,7 +292,7 @@ func _turn() -> void:
 
 
 func _colors(hour: String) -> Array:
-	return HOURS[hour].map(func(one: Variant) -> Variant: return Color(one) if one is String else one)
+	return HOURS[hour].map(func(one: Variant) -> Variant: return Color(one) if one is String else one if one.size() > 4 else one + [0.0])
 
 
 ## 얼음 호수에서 이따금 번쩍이는 빛과, 어두울수록 또렷해지는 빛기둥.
@@ -299,7 +336,7 @@ func _kindle() -> void:
 
 ## 먼 도시의 창문. 어두워질수록 하나둘 켜지고, 저마다 천천히 깜박입니다.
 func _city() -> void:
-	if _now.is_empty() or _now[11][2] <= 0.0:
+	if _now.is_empty() or _panes.is_empty() or _now[11][2] <= 0.0:
 		return
 	for i in _panes.size():
 		var pane: Array = _panes[i]
@@ -314,6 +351,8 @@ func _city() -> void:
 
 ## 비탈의 작은 모닥불과, 길을 걸어 내려가는 사람.
 func _light_up() -> void:
+	if not _set.has("near"):
+		return
 	var off := Vector2(_set.side, -_set.near_top)
 	if fire > 0.0:
 		var at: Vector2 = (_set.hearth + off).round()

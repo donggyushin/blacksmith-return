@@ -4,6 +4,7 @@
     ~/tools/ace-step/.venv/bin/python tools/sound/make_sfx.py [이름...]
 """
 import sys
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -242,12 +243,27 @@ def wind_hush():
     return (out / np.max(np.abs(out)) * 0.6).astype(np.float32)      # finish 는 끝을 작게 줄여 되풀이할 때 끊깁니다
 
 
+ICE_NOTES = ("D6", "A6", "F#6", "B5", "E6", "A5")      # 이때 흐르는 곡(with_these_hands)이 D 장조라, 그 조에서 어느 둘이 겹쳐도 거슬리지 않는 다섯 음만 씁니다
+
+
+def ice_light(name):
+    """멀리 얼음 위에서 불빛 하나가 켜지는 소리. 유리잔을 살짝 울린 듯한 여린 음이 얼음판에 두 번 되울립니다."""
+    s = 2.4
+    t = t_of(s)
+    ring = sum(a * np.sin(2 * np.pi * note(name) * ratio * t) * np.exp(-t * fade) for ratio, a, fade in ((1.0, 1.0, 2.6), (1.003, 0.35, 2.2), (2.0, 0.16, 6.0), (2.76, 0.07, 9.0)))
+    ring *= np.clip(t / 0.012, 0, 1)
+    total = ring.copy()
+    for at, amp, cutoff in ((0.31, 0.34, 2600), (0.67, 0.17, 1700)):
+        place(total, lowpass(ring, cutoff) * amp, at)
+    return finish(total * np.clip((s - t) / 0.5, 0, 1), 0.5)
+
+
 SOUNDS = {
     "roll": roll, "hurt": hurt, "fall": fall,
     "warn": warn, "bow_draw": bow_draw, "gate": gate, "potion": potion,
     "boing": boing, "lamp": lamp, "pot_clang": pot_clang, "boat_rise": boat_rise, "boat_fright": boat_fright,
     "wind_hush": wind_hush,
-}
+} | {f"ice_light_{i}": partial(ice_light, name) for i, name in enumerate(ICE_NOTES)}
 
 
 def main(names):

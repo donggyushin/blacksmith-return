@@ -282,7 +282,7 @@ func _done() -> void:
 func _gait() -> Array:
 	var calm := gentle or not (following or airborne() or _run_speed >= SLOW)
 	if figure.columns("run") > 0 and not (calm and figure.row_frames("walk", facing) > 0):
-		return ["amble", Figure.AMBLES[figure.who], facing] if calm and figure.ambling(facing, _run_speed) else ["run", LAPS.get(figure.who, LAP), facing]
+		return [figure.easy, Figure.AMBLES[figure.who], facing] if calm and figure.ambling(facing, _run_speed) else ["run", LAPS.get(figure.who, LAP), facing]
 	return ["walk", PACES.get(figure.who, TRUDGE), facing]
 
 

@@ -158,7 +158,8 @@ LANDMARKS = [
     ("pass_drift", 3000, 2075, False), ("pass_drift", 3222, 2222, True), ("snow_rock_a", 3585, 2038, False), ("snow_rock_a", 3668, 1906, True), ("snow_rock_b", 3482, 2446, False), ("cairn_snow_b", 3520, 1730, False), ("cairn_snow_a", 3060, 1640, True), ("bent_b", 2100, 1640, False), ("ledge_b", 2420, 1720, False), ("cairn_snow_a", 5230, 1330, False), ("bent_a", 4560, 1600, False), ("ledge_a", 3980, 1710, False),
 ]
 SEEN = [(6700, 2880, 7200, 3000, 2)]                   # 걸을 자리에서 조금 멀지만 세로로 긴 화면(16:10)의 귀퉁이에 걸리는 데
-SHIFTS = {("ice_bud_b", 1620, 2662): (1446, 2606)}      # 모루가 대검을 꽂는 자리의 꽃봉오리 하나를 비켜 놓습니다
+# 모루가 대검을 꽂는 자리의 꽃봉오리 하나를 비켜 놓고, 벼랑 끝의 휜 나무 하나는 마지막 그림에서 얼음 위의 길과 마을을 가리지 않게 왼쪽으로 옮깁니다
+SHIFTS = {("ice_bud_b", 1620, 2662): (1446, 2606), ("bent_b", 4481, 1028): (3990, 1012)}
 CLEARS = ["pass_drift"]                                # 이야기가 나중에 치우는 것
 BLOCKS = [[(x - 30, y) for x, y in SIDE] + [(W + 40, 5640), (W + 40, 3700), (6610, 3700)]]      # 오른쪽 산은 벼랑이 화면에 보이지 않는 쪽을 향해 있어, 걸을 자리가 산 위로 넘어가지 않게 따로 막습니다
 LEAN = ("bent_", "hay_", "creep_")                     # 바람에 누운 것은 모두 오른쪽으로 기웁니다. 흩뿌릴 때 뒤집지 않습니다
@@ -289,12 +290,15 @@ def bloom(walk):
 
 CAST = (0.95, 0.27)                                    # 첫눈 언덕과 같은 볕. 키 1 만큼의 그늘이 땅에서 오른쪽과 아래로 뻗는 만큼
 DIM = np.array([0.765, 0.800, 0.945], np.float32)      # 그늘진 눈의 빛깔(곱함)
+BRINK = 1400                                           # 벼랑 끝의 눈밭(이 줄보다 북쪽). 여기는 해가 뜨기 전에만 서 보므로 발치의 그늘만 굽고, 첫 햇살의 긴 그림자는 게임이 눕힙니다(first_light.gd)
 
 
 def shadows(image, garden):
     """물건의 그늘을 눈밭에 길게 굽습니다. 부서지는 바위와 나무(FELLED), 나중에 치우는 눈 둔덕의 그늘은 굽지 않습니다."""
     from types import SimpleNamespace
-    snow_cover.shadows(image, SimpleNamespace(rows=[row for row in garden.rows if row[0] not in blizzard_props.FELLED and row[0] != "pass_drift"], solid=garden.solid), CAST, DIM)
+    rows = [(name, *SHIFTS.get((name, x, y), (x, y)), flip) for name, x, y, flip in garden.rows if name not in blizzard_props.FELLED and name != "pass_drift"]
+    for some, cast in ([row for row in rows if row[2] >= BRINK], CAST), ([row for row in rows if row[2] < BRINK], (0.16, 0.05)):
+        snow_cover.shadows(image, SimpleNamespace(rows=some, solid=garden.solid), cast, DIM)
 
 
 def sow(image, garden):
@@ -316,12 +320,12 @@ def lee(x, y, back, aside=0):
 # 바위마다 바람을 등진 쪽에 섰다가, 아래쪽으로 돌아 나가 다음 바위로 갑니다
 HIDES = [(lee(x, y, blizzard_props.FELLED[name]["radius"] + 70), lee(x, y, 0, blizzard_props.FELLED[name]["radius"] + 80)) for name, x, y, _ in ROCKS]
 ROUTE = at(WAY[:WAY.index("gate") + 1]) + [spot for pair in HIDES for spot in pair] + at(["open", "eye", "mouth"]) + [[x, y] for x, y, _ in CLIMB[::2]] + at(["pass", "top", "top_e", "down", "exit"])
-EXITS = [{"at": [x, y], "near": 90, "to": "", "unmade": "(얼어붙은 호수로 가는 길은 아직 만드는 중입니다)"} for x, y in ((5900, 1360), (5900, 1470), (5900, 1580), (5900, 1690))]
+EXITS = [{"at": [x, y], "near": 90, "to": "", "unmade": blizzard_pass_story.camp.END} for x, y in ((5900, 1360), (5900, 1470), (5900, 1580), (5900, 1690))]
 CAMPS = [[3300, 5620], [5090, 5290], [6320, 4900], [3560, 1400]]      # 언덕 밑에는 두지 않습니다. 거기서는 이야기가 끝난 자리에서 이어 하고(town.gd), 쓰러지면 싸움터의 앞(BEAR 의 retry)에서 다시 합니다
 HOURS = [["white", 0, []]]
 BREEZE = [{"kind": "snow", "in": [-200, -200, W + 400, H + 400], "much": {"white": 0.55, "pale": 0.26}}]
 GAZE = [[2900, 1060, 2000, 420, 0, -260, 0.9]]         # 고갯마루: 얼어붙은 호수
-VISTA = {"views": [{"in": [[0, 0, W, 1900]], "low": 1690, "north": {"set": "snow", "at": [3560, 1000], "look": [1050, 430]}}]}      # 호수의 먼 풍경이 그려질 때까지 첫눈 언덕의 것을 빌려 둡니다
+VISTA = {"views": [{"in": [[0, 0, W, 1900]], "low": 1690, "north": {"set": "lake", "at": [3560, 1000], "look": [940, 468]}}]}
 CALM = (560, 720)                                      # 언덕에서 이 안쪽(바닥의 px)에는 바람이 없고, 여기부터는 다 붑니다. 눈이 녹은 자리(WARM)를 밟는 순간 바람이 그칩니다
 GATE = (10, 190)                                       # 비탈 아래쪽 벼랑(DROP)에서 이만큼 내려가면 바람이 없습니다. 두 돌기둥 사이가 하얀 벽입니다
 # 바위 없는 비탈에는 길손들의 낮은 돌탑 둘이 서 있습니다. 날아간 담요가 차례로 걸리는 자리는 [걸리는 점 x, y, 그 물건의 발 x, y] 이고, 셋째와 넷째 바위의 꼭대기, 두 돌탑, 언덕의 꼭대기(곰의 장면이 그리는 담요와 같은 점)입니다

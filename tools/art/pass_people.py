@@ -1,9 +1,10 @@
 """다섯째 날(눈보라의 고개)의 장면에서만 쓰는 사람들의 몸짓과, 손에 들거나 땅에 놓는 작은 물건을 게임에 넣습니다.
 
-    uv run --no-project --with pillow --with numpy python -I tools/art/pass_people.py [인물/동작]...
+    uv run --no-project --with pillow --with numpy --with scipy python -I tools/art/pass_people.py [인물/동작 또는 물건]...
 
 원본은 그림 폴더의 round-2026-12-29-north/people/pose/ 에 codex 가 그린 것이고, 주문서는 그 위의 BRIEF_PEOPLE.md 입니다. 한 장이 게임의 한 칸(256)이고 발의 자리도 같아, 옮겨 담기만 합니다.
 앞모습뿐인 몸짓은 한 줄, 옆모습이 있는 것은 여덟 줄이고 그린 방향만 채웁니다. 옆모습을 한쪽만 그린 것은 반대쪽을 뒤집어 채웁니다(모루는 장갑이 오른손에만 있어 뒤집지 않음).
+마지막 그림에서 동쪽으로 느긋하게 걷는 걸음(hike)은 새로 그린 것이 아니라 게임에 있는 시트를 이어 만듭니다.
 아직 그려지지 않은 것은 건너뜁니다. 넣은 뒤에는 --import 를 두 번 돌리고 그 사이에 tools/art/pack_sheets.py 를 돌립니다.
 """
 import json
@@ -44,6 +45,22 @@ PROPS = {      # 물건: [땅에 닿는 점이 아래 끝에서 올라온 만큼
     "jar_down_0": (5, False), "jar_down_1": (5, False), "jar_down_2": (5, False), "blanket_down": (22, True),
     "lean_blanket": (21, False),      # 곰의 등에 기댄 셋이 함께 덮는 털담요(people/quilt 의 둘째 안). 셋이 105px 씩 떨어져 앉고, 담요는 가운데 사람의 발보다 2px 앞에 놓습니다
 }
+# 새벽에 모루가 먼저 일어난 뒤 둘만 덮은 담요(lean_blanket_two). 같은 그림에서 모루의 무릎이 있던 칸(TWO 의 앞부터 뒤까지)을 들어내고 끝자락을 이어 붙입니다. 셋째 수는 두 조각이 겹치는 폭의 반입니다
+TWO = (41, 159, 11)
+# 대검을 멘 모루의 걸음(hero_great/hike): 맨손으로 서쪽으로 걷는 그림(hero_bare/amble)을 뒤집어 다리를 쓰고, 대검을 메고 선 그림(hero_great/idle 의 동쪽)의 윗몸을 얹습니다.
+# 걷는 그림에서는 팔과 장갑이 바지를 가려, 장마다 바지의 뒤 끝과 앞 끝을 재어 두고(줄 120, 130, 140, 150 에서) 그 안을 둘레의 바지 빛깔로 메웁니다
+TROUSERS = [
+    ([110, 109, 110, 111], [138, 138, 139, 138]), ([110, 110, 109, 109], [138, 139, 141, 143]), ([109, 108, 108, 106], [138, 140, 143, 145]), ([109, 109, 110, 112], [138, 139, 140, 141]),
+    ([110, 111, 113, 118], [138, 138, 138, 141]), ([110, 110, 111, 111], [138, 139, 141, 144]), ([110, 109, 107, 105], [138, 139, 141, 145]), ([110, 108, 105, 101], [138, 139, 142, 145]),
+    ([110, 108, 106, 103], [138, 139, 141, 143]), ([110, 110, 110, 110], [138, 138, 139, 140]), ([110, 111, 113, 115], [138, 138, 138, 137]),
+]
+# 곁에 핀 꽃을 보는 토비(priest/glance): 0 놀람, 1 웃음. 앉은 그림(priest/wipe 의 첫 장)에서 두 눈동자를 꽃이 있는 오른쪽으로 두 점 옮기고, 웃는 장은 입가를 한 점 올립니다
+EYES = [(120, 125), (132, 136)]                        # 두 눈의 왼쪽 끝과 오른쪽 끝
+EYE_ROWS = range(104, 110)                             # 첫 줄은 속눈썹입니다
+MOUTH = (125, 131, 116)                                # 입의 왼쪽 끝과 오른쪽 끝, 줄
+GREAT = 448                                            # 대검을 든 시트의 칸. 256칸의 (x, y) 는 여기서 (x + 96, y + 96) 입니다
+HIP, WAIST, KNEE = -7, 116, 152                        # 윗몸을 옮길 만큼, 다리로 쓸 첫 줄, 팔이 바지를 가리는 마지막 줄
+HEAD = 42                                              # 걷는 그림에서 머리가 가장 높은 장의 머리끝. 윗몸이 걸음을 따라 이만큼에서부터 내려앉습니다
 
 
 def read(path: Path) -> np.ndarray:
@@ -71,6 +88,25 @@ def pack(name: str, ways: dict[str, list[str]]) -> bool:
     return True
 
 
+def join(a: np.ndarray, cut: tuple[int, int, int]) -> np.ndarray:
+    """그림에서 i 칸부터 j 칸까지를 들어내고 양쪽을 붙입니다. 겹치는 데서 두 그림의 빛깔이 가장 비슷한 길을 따라 잘라 이음매가 보이지 않습니다."""
+    i, j, half = cut
+    sides = [a[:, x - half:x + half].astype(int) for x in (i, j)]
+    cost = np.abs(sides[0] - sides[1]).sum(2)
+    back = np.zeros_like(cost)
+    for y in range(1, len(cost)):
+        for x in range(2 * half):
+            near = range(max(0, x - 1), min(2 * half, x + 2))
+            back[y, x] = min(near, key=lambda k: cost[y - 1, k])
+            cost[y, x] += cost[y - 1, back[y, x]]
+    out = np.concatenate([a[:, :i], a[:, j:]], axis=1)
+    x = int(np.argmin(cost[-1]))
+    for y in range(len(cost) - 1, -1, -1):
+        out[y, i - half:i + half] = np.concatenate([a[y, i - half:i - half + x], a[y, j - half + x:j + half]])
+        x = back[y, x]
+    return out
+
+
 def brace() -> bool:
     path = ART.parents[1] / "pass/kit" / BRACE[0]
     if not path.is_file():
@@ -89,9 +125,75 @@ def brace() -> bool:
     return True
 
 
+def legs(a: np.ndarray, back: list[int], front: list[int]) -> np.ndarray:
+    """걷는 그림 한 칸에서 다리만. 바지를 가린 팔과 장갑을 걷어 내고 메웁니다."""
+    from scipy import ndimage
+    r, g, b = (a[..., k].astype(int) for k in range(3))
+    y, x = np.mgrid[0:CELL, 0:CELL]
+    on, high = a[..., 3] > 0, (y >= WAIST) & (y < KNEE)
+    arm = on & (y < KNEE) & ((r > 150) | ((r > 62) & (r - g > 34) & (r - b > 34)))      # 살갗과 소매와 붉은 장갑
+    near = ndimage.binary_dilation(arm, np.ones((3, 3)))
+    back, front = (np.interp(np.arange(CELL), [120, 130, 140, 150], line).round()[:, None] for line in (back, front))
+    inside = (x >= back) & (x <= front) & high
+    good = (inside & (y >= WAIST + 5) | (y >= KNEE) & (y < KNEE + 8)) & ~near & (a[..., 3] == 255) & (r >= b) & (r < 125)
+    iy, ix = ndimage.distance_transform_edt(~good, sampling=(0.6, 1.0), return_indices=True)[1]
+    out = a.copy()
+    fill = inside & (near | (a[..., 3] < 255) | (y < WAIST + 5))
+    out[fill] = a[iy[fill], ix[fill]]
+    out[high & ((x == back) | (x == front))] = (20, 13, 17, 255)
+    out[(y < WAIST) | high & ~inside] = 0
+    return out
+
+
+def hike() -> None:
+    """동쪽으로 느긋하게 걷는 모루(대검을 멤)와 리드. 여덟 줄 가운데 동쪽 줄만 채웁니다. 리드는 서쪽으로 걷는 그림(reed/amble)을 뒤집습니다."""
+    from scipy import ndimage
+    cell = lambda who, motion, way, k, side: np.array(Image.open(GAME / "characters" / who / f"{motion}.png").convert("RGBA").crop((k * side, ROWS.index(way) * side, (k + 1) * side, (ROWS.index(way) + 1) * side)))
+    top = cell("hero_great", "idle", "E", 0, GREAT)
+    y = np.mgrid[0:GREAT, 0:GREAT][0] - 96
+    belly = (top[..., 3] > 0) & (top[..., 0] > 170) & (top[..., 1] > 100) & (y >= 110) & (y < 130)      # 셔츠 밑으로 드러난 살과 뒤쪽 손은 허리띠보다 아래까지 내려옵니다
+    top[~((y < 120) | ndimage.binary_dilation(belly, np.ones((3, 3))) & (y < 130))] = 0
+    made = {"hero_great": [], "reed": []}
+    for k, (back, front) in enumerate(TROUSERS):
+        walk = cell("hero_bare", "amble", "W", k, CELL)[:, ::-1]
+        page = np.zeros((GREAT, GREAT, 4), np.uint8)
+        page[96:96 + CELL, 96:96 + CELL] = legs(walk, back, front)
+        body = np.roll(top, (int(np.nonzero(walk[..., 3])[0].min()) - HEAD, HIP), (0, 1))
+        page[body[..., 3] > 0] = body[body[..., 3] > 0]
+        made["hero_great"].append(page)
+    for k in range(Image.open(GAME / "characters/reed/amble.png").width // CELL):
+        made["reed"].append(cell("reed", "amble", "W", k, CELL)[:, ::-1])
+    for who, pages in made.items():
+        side = len(pages[0])
+        sheet = np.zeros((side * len(ROWS), side * len(pages), 4), np.uint8)
+        sheet[ROWS.index("E") * side:(ROWS.index("E") + 1) * side] = np.concatenate(pages, axis=1)
+        Image.fromarray(sheet).save(GAME / "characters" / who / "hike.png", optimize=True)
+        print(f"{who}/hike {sheet.shape[1]}x{sheet.shape[0]}")
+
+
+def glance() -> None:
+    people = GAME / "characters/priest"
+    plain = np.array(Image.open(people / "wipe.png").convert("RGBA").crop((0, 0, 256, 256)))
+    shy = plain.copy()
+    for left, right in EYES:
+        for y in EYE_ROWS:
+            shy[y, left + 2:right + 1] = plain[y, left:right - 1]
+            shy[y, left:left + 2] = (0, 0, 0, 255) if y == EYE_ROWS[0] else (255, 255, 254, 255)
+    glad = shy.copy()
+    left, right, y = MOUTH
+    glad[y - 1, [left, right]] = (91, 62, 63, 255)
+    glad[y, left + 1:right] = (0, 0, 0, 255)
+    Image.fromarray(np.hstack([shy, glad])).save(people / "glance.png", optimize=True)
+    print("priest/glance 2장")
+
+
 def main() -> None:
     given = sys.argv[1:]
     missing = [name for name, ways in SHEETS.items() if (not given or name in given) and not pack(name, ways)]
+    if not given or "hike" in given:
+        hike()
+    if not given or "glance" in given:
+        glance()
     if not given and not brace():
         missing.append("brace")
     for mark in [] if given else MARKS:
@@ -101,7 +203,9 @@ def main() -> None:
         else:
             missing.append(mark)
     table = json.loads((GAME / "props/props.json").read_text())
-    for prop, (up, flat) in {} if given else PROPS.items():
+    for prop, (up, flat) in PROPS.items():
+        if given and prop not in given:
+            continue
         if not (ART / f"{prop}.png").is_file():
             missing.append(prop)
             continue
@@ -111,6 +215,9 @@ def main() -> None:
         table[prop] = {"foot": [a.shape[1] // 2, a.shape[0] - up], "radius": 0, "see": True} | ({"flat": True} if flat else {})
         Image.fromarray(a).save(GAME / "props" / f"{prop}.png", optimize=True)
         print(f"props/{prop} {a.shape[1]}x{a.shape[0]}")
+        if prop == "lean_blanket":
+            Image.fromarray(join(a, TWO)).save(GAME / "props" / f"{prop}_two.png", optimize=True)
+            table[f"{prop}_two"] = {**table[prop], "foot": [a.shape[1] // 2 - TWO[1] + TWO[0], a.shape[0] - up]}
     (GAME / "props/props.json").write_text(json.dumps(table))
     if missing:
         print("아직 그림이 없는 것:", " ".join(missing))

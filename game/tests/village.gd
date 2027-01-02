@@ -4,6 +4,7 @@ extends "res://tests/town.gd"
 ##   --tour          이야기와 막힌 자리를 치워 놓고, 마을의 갈 만한 데를 모두 차례로 걸어 가 봅니다(TOUR).
 ##   --at=x,y;x,y    걷지 않고 그 자리들에 서서 한 장씩 찍습니다. 함께 쓸 수 있는 것: --zoom=0.6(카메라의 크기),
 ##                   --set=turn:dusk;light:*:1;shut:inn:1;door:inn:1;smoke:smithy:1 (때와 집의 모습을 바꿔 놓고 찍음. homes.gd 와 daylight.gd 의 함수 이름)
+##                   lamps:17 은 얼어붙은 호수의 마을에 켜진 불빛의 수, trek:8 은 얼음 위를 걷기 시작한 지 8초가 지난 셋(둘 다 lake.gd), calm 은 눈보라와 눈을 거둠. --hold=240 은 자리마다 찍기 전에 기다리는 장 수
 ##   --shops         이튿날의 가게 셋을 네 가지로 사 봅니다(SPREES). --from=bread 와 함께 씁니다.
 ##   --orders        대장간을 나온 뒤의 망치 표시 셋을 여섯 차례로 모두 찾아봅니다. --from=villager_well 과 함께 씁니다.
 ## --read, --every, --beat, --stop, --until 은 town.gd 와 같습니다.
@@ -98,6 +99,7 @@ func _held_back(at: Vector2, line: String) -> bool:
 
 func _look_around() -> void:
 	var size := 1.0
+	var hold := 36
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--set="):
 			for row in arg.trim_prefix("--set=").split(";"):
@@ -106,15 +108,22 @@ func _look_around() -> void:
 					"turn": world.daylight.turn(part[1])
 					"light": world.homes.light(part[1], float(part[2]))
 					"smoke": world.homes.smoke(part[1], float(part[2]), true)
+					"lamps": world.vista.lamps = int(part[1])
+					"trek": world.vista.trek = float(part[1])
+					"calm":
+						world.gale.breathe(false)
+						world.breeze.let_snow(0.0, 0.0)
 					_: world.homes.call(part[0], part[1], part[2] == "1")
 		elif arg.begins_with("--zoom="):
 			size = float(arg.trim_prefix("--zoom="))
+		elif arg.begins_with("--hold="):
+			hold = int(arg.trim_prefix("--hold="))
 	for at in _views:
 		world.hero.position = at
 		world.cut_to(world._hero_view())
 		if size != 1.0:
 			world.town.look(at, 0.01, size)
-		await frames(36)
+		await frames(hold)
 		shoot("%d_%d" % [int(at.x), int(at.y)])
 		await frames(2)
 	end("OK 사진 %d장" % _views.size())

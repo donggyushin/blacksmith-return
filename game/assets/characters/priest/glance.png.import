@@ -1,0 +1,15 @@
+[remap]
+
+importer="blacksmith.sheet"
+importer_version=1
+type="PortableCompressedTexture2D"
+uid="uid://bnte4thpn6i3j"
+path="res://.godot/imported/glance.png-3d4e6aa413d2615ea72b8b88ff2234a0.res"
+
+[deps]
+
+source_file="res://assets/characters/priest/glance.png"
+dest_files=["res://.godot/imported/glance.png-3d4e6aa413d2615ea72b8b88ff2234a0.res"]
+
+[params]
+

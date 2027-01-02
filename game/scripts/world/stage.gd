@@ -80,6 +80,7 @@ func fade_out(one: Node2D, sec := DISSOLVE) -> void:
 	var ghost := Node2D.new()
 	var figure := Figure.new()
 	ghost.position = one.position
+	ghost.modulate = Color(one.modulate, 1.0)
 	ghost.add_child(figure)
 	world.people_layer().add_child(ghost)
 	figure.setup(one.figure.who, true)

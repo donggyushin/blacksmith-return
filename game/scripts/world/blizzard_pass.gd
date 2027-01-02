@@ -1,7 +1,7 @@
 extends Stage
 ## 눈보라의 고개(맵 blizzard_pass)에만 있는 일입니다: 북쪽 길의 다섯째 날. 숨 쉬는 눈보라를 켜고 끄고, 날아간 담요로 갈 길을 보이고, 눈사람이 된 주인공을 마지막으로 바람을 피한 자리까지 굴려 보냅니다.
 ## 언덕 밑에서는 모루가 돌 틈에 대검을 꽂고, 플레이어가 W 로 불을 붙입니다.
-## 바람의 규칙은 gale.gd, 그 모습은 gale_view.gd, 담요는 spare_blanket.gd, 꽂아 둔 대검과 불은 stove.gd, 곰이 나오는 장면은 bear_scene.gd, 곰에게 기대어 보내는 저녁과 밤은 pass_camp.gd 에 있습니다. 대사와 차례와 자리는 tools/art/blizzard_pass_story.py 의 표에 있습니다.
+## 바람의 규칙은 gale.gd, 그 모습은 gale_view.gd, 담요는 spare_blanket.gd, 꽂아 둔 대검과 불은 stove.gd, 곰이 나오는 장면은 bear_scene.gd, 곰에게 기대어 보내는 저녁과 밤과 이튿날 새벽은 pass_camp.gd 에 있습니다. 대사와 차례와 자리는 tools/art/blizzard_pass_story.py 의 표에 있습니다.
 
 const SHEETS := [BearScene.SHEETS, PassCamp.SHEETS, {
 	"count 1": ["priest/wave"], "sniff": ["hero_great/hurt"], "fold": ["priest/spread"], "touch": ["priest/down"], "bud": ["hero_great/help", "hero/help"],
@@ -178,6 +178,7 @@ func act(what: String, run: int) -> bool:
 
 
 func finished(id: String) -> void:
+	_camp.finished(id)
 	match id:
 		"wall":
 			_hold_breath()

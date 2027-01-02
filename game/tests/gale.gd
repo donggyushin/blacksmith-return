@@ -4,10 +4,12 @@ extends Node
 ##   … --gale --part=cross                  첫 바위의 앞에서 언덕 밑까지 건넙니다. 바위마다 날숨을 피하고, 바위가 없는 비탈에서는 낌새에 토비를 부릅니다
 ##        --late=0.4 그만큼 늦게 알아차림   --skip 시간이 남으면 바위를 지나쳐 달림   --rush 숨을 보지 않고 달리기만 함   --alone 토비를 부르지 않음   --melt 눈이 반쯤 쌓이면 W
 ##   … --gale --part=story                  말까지 그대로 두고, 길목의 앞에서 시작해 언덕 밑의 이야기(warm)를 마치고 조작이 돌아올 때까지 이어 합니다. 대화 창의 말은 --read=0.6 초 뒤에 넘깁니다. 위의 --late, --skip 들을 함께 쓸 수 있습니다
+##   … --gale --part=dawn                   눈보라가 그친 이튿날 새벽, 조작이 돌아오는 세 때(혼자 일어난 뒤, 불빛을 본 뒤, 둘을 깨운 뒤)마다 가만히 서 있으면 귀띔이 나오는지, 온 길(불빛을 본 뒤에는 고갯마루의 동쪽 끝도)로 가려 하면 까닭을 말하며 막는지, 자는 둘과 꿀단지를 밟고 지나가지 못하는지 봅니다
 ##        --tries=5 여러 번 해 보고 걸린 시간과 맞은 날숨을 잼   --shots=<폴더> --every=0.5 사진(--rolls 는 눈사람이 되어 구르는 동안만)   --tell 맞을 때마다 자리를 적음
 
 const START := Vector2(6290, 5330)      # 두 돌기둥 사이
 const AFORE := Vector2(5980, 5440)      # 그 앞의 길
+const MORNS := {"dawn": "glimmer", "glimmer": "wake", "wake": "lake"}      # 그 장면의 뒤에 조작이 돌아오고, 그다음 장면까지 걸어갑니다
 const TOLD := ["wall", "breath", "sneeze", "open", "warm"]      # 건너는 동안 나와야 하는 장면들. 토비를 불렀으면 slip 도 나옵니다
 
 var world: Fight
@@ -40,6 +42,7 @@ var _full := 0.0                        # 대화 창의 말이 다 찍힌 지
 var _clock := 0.0
 var _said: Array[String] = []           # 나온 말들(말풍선과 대화 창)
 var _spent := {}                        # 장면마다 걸린 시간
+var _push := Vector2.ZERO               # 새벽에 누르고 있는 쪽
 
 
 func _ready() -> void:
@@ -131,6 +134,65 @@ func _look(dt: float) -> Vector2:
 		_t = 0.0
 		_leg += 1
 	return Vector2.ZERO
+
+
+# --- 새벽 ---
+
+func _dawn(_dt: float) -> Vector2:
+	if _t == 0.0:
+		_t = 1.0
+		_mornings()
+	return _push
+
+
+func _mornings() -> void:
+	var town := world.town
+	var bad := []
+	for id: String in MORNS:
+		var now := func(rule: Dictionary) -> bool: return rule.get("after", "") == id and rule.get("until", "") == MORNS[id]
+		world.passage.tale.erase("blizzard_pass")
+		world.begin(1)
+		town.skip([id])
+		await _wait(0.5)
+		var hint: String = town._rules.nudges.filter(now)[0].say[0][1]
+		var heard := 0.0
+		while heard < 20.0 and not world.speech.showing().has(hint):
+			heard += 0.1
+			await _wait(0.1)
+		if heard >= 20.0 or heard < 8.0:
+			bad.append("%s 뒤의 귀띔이 %.1f초에 나옴" % [id, heard])
+		await _wait(5.0)
+		var rule: Dictionary = town._rules.bounds.filter(now)[0]
+		var ways := [[Vector2(3400, rule["in"][3] - 90.0), Vector2.DOWN]]
+		if id == "glimmer":      # 나머지 두 때에는 고갯마루에 올라서면 바로 다음 장면입니다
+			ways.append([Vector2(rule["in"][2] - 90.0, 1400), Vector2.RIGHT])
+		for way: Array in ways:
+			world.hero.position = world.settle(way[0])
+			var said := false
+			_push = way[1]
+			for i in 15:
+				await _wait(0.1)
+				said = said or world.speech.showing().has(rule.say[0][1])
+			_push = Vector2.ZERO
+			if not said or Town.kept(rule, world.hero.position).distance_to(world.hero.position) > 1.0:
+				bad.append("%s 뒤에 %s 에서 %s 쪽으로 걸어 %s 에 닿음. 말 %s" % [id, way[0], way[1], world.hero.position.round(), said])
+			await _wait(4.0)
+		var bed: Array = town._rules.camp.walls["jar" if id == "wake" else "nest"][0]
+		world.hero.position = world.settle(Vector2(bed[0] + 2.0, bed[1] + 150.0))
+		_push = Vector2.UP
+		for i in 15:
+			await _wait(0.1)
+			var off := world.hero.position - Vector2(bed[0], bed[1])
+			if Vector2(off.x, off.y / Prop.FLAT).length() < bed[2]:
+				bad.append("%s 뒤에 %s 를 밟고 지나감" % [id, bed])
+				break
+		_push = Vector2.ZERO
+		print("GALE %s 뒤: 귀띔 %.1f초, 그때 선 자리 %s" % [id, heard, world.hero.position.round()])
+	_end("OK 새벽의 세 때" if bad.is_empty() else "FAIL %s" % [bad], int(not bad.is_empty()))
+
+
+func _wait(sec: float) -> void:
+	await get_tree().create_timer(sec, true, true).timeout
 
 
 # --- 건너기 ---

@@ -11,6 +11,9 @@ uniform vec2 fog = vec2(0.0, 1.0);
 uniform vec4 lake = vec4(-1.0);               // 얼음 호수와 그 위의 빛기둥이 있는 네모(그림의 점: 왼쪽, 위, 오른쪽, 아래). ice 만큼 때와 상관없이 스스로 빛납니다
 uniform vec4 beam = vec4(-1.0);
 uniform float ice = 0.0;
+uniform vec4 sheen : source_color = vec4(0.0);   // 지평선의 하늘빛이 먼 얼음에 비친 것. shore 는 지평선의 줄과, 비친 빛이 다 사라지는 줄(그림의 점)
+uniform vec2 shore = vec2(0.0, 1.0);
+uniform float spread = 1.0;                   // 해가 얼음에 비친 그림(lake.gd 의 sunny)이 지평선에서부터 이쪽으로 뻗어 온 만큼 0~1
 uniform float night = 0.0;                    // 밤에 빛깔이 빠지는 정도. 별빛 아래의 초록 들판은 푸르스름하게만 보입니다
 
 void fragment() {
@@ -25,6 +28,8 @@ void fragment() {
 	vec2 up = (spot - 0.5 * (beam.xy + beam.zw)) / max(0.5 * (beam.zw - beam.xy), vec2(1.0));
 	own = max(own, smoothstep(1.0, 0.55, abs(up.x)) * smoothstep(-1.0, 0.4, up.y) * step(up.y, 1.25) * smoothstep(0.26, 0.42, cyan) * 0.8);
 	tone = mix(tone, c.rgb * mix(1.0, 1.06, ice), own * ice);
+	float flat_ = clamp((shore.y - spot.y) / (shore.y - shore.x), 0.0, 1.0);
+	tone = mix(tone, sheen.rgb * (0.55 + 0.55 * light), sheen.a * flat_ * flat_ * step(shore.x, spot.y));
 	float bank = clamp((UV.y - fog.x) / (fog.y - fog.x), 0.0, 1.0);
-	COLOR = vec4(mix(tone, haze.rgb, thick * bank * bank * (3.0 - 2.0 * bank)), c.a);
+	COLOR = vec4(mix(tone, haze.rgb, thick * bank * bank * (3.0 - 2.0 * bank)), c.a * (1.0 - smoothstep(spread * 1.3 - 0.3, spread * 1.3, UV.y)));
 }

@@ -48,7 +48,7 @@ extends CanvasLayer
 ##   show, hide [id, ...]    put {id: [x, y, 볼 쪽 x, y]} 바로 그 자리에 놓기    go {id: [x, y, 볼 쪽 x, y, 빠르기]} 걸어가기    stride 0~1 주인공이 이번에 걷는 빠르기(go 의 빠르기는 나머지 사람의 것. 적지 않으면 STRIDE)    dress {id: 시트}
 ##   face {id: 볼 id 나 [x, y]}    motion {id: 동작} 앞에 "-" 를 붙이면 그 동작을 거꾸로 풀고 섭니다    leap [id, ...]
 ##   blend [id, ...] 이 줄의 put, dress, motion 으로 바뀌는 모습을 앞 모습과 겹쳐 넘깁니다(선 사람이 툭 앉아 있지 않게)
-##   view [x, y, 크기, 초] 나 [id, 크기, 초](0초면 장면이 바로 바뀜) 또는 id 또는 "back"    sound 이름 또는 [이름, dB]    loop {갈래: [소리, dB] 또는 ""} 이어지는 소리(이미 흐르는 소리면 크기만 바꿈)
+##   view [x, y, 크기, 초] 나 [id, 크기, 초](0초면 장면이 바로 바뀜. 앞의 것에 다섯째 칸 1 을 적으면 처음에 빠르고 갈수록 느려짐) 또는 id 또는 "back"    sound 이름 또는 [이름, dB]    loop {갈래: [소리, dB] 또는 ""} 이어지는 소리(이미 흐르는 소리면 크기만 바꿈)
 ##   music [곡, dB, 되돌아갈 초, 커지는 초], "map" 맵의 곡, "" 뚝 끊기    soften dB 또는 [dB, true 면 천천히가 아니라 바로] 곡을 그만큼 낮춤(장면이 끝나면 저절로 돌아옴)    hour [때, 초] 하늘빛(daylight.gd)
 ##   homes [[집, "shut", true, 창 번호(없으면 모두)], [집, "door", true], [집, "light", 0~1, 초], [집, "smoke", 0~1], ...] 창과 문, 불, 굴뚝(homes.gd)
 ##   props {물건: false 치우기, true 도로 놓기, "그림" 다른 그림으로} 맵의 물건(앉은 사람의 그림에 걸상이 들어 있으면 놓인 걸상을 치움)
@@ -1347,15 +1347,15 @@ func _see(what: Variant) -> void:
 	if what is Array and what[0] is String:
 		look(who(what[0]).position + LOW, what[2] if what.size() > 2 else 0.8, what[1] if what.size() > 1 else 1.0)
 	elif what is Array:
-		look(Fight._point(what), what[3] if what.size() > 3 else 0.9, what[2] if what.size() > 2 else 1.0)
+		look(Fight._point(what), what[3] if what.size() > 3 else 0.9, what[2] if what.size() > 2 else 1.0, what.size() > 4)
 	elif what == "back":
 		look_back()
 	else:
 		look(who(what).position + LOW, 0.8, world.ending.zoom)
 
 
-## 카메라를 sec 초에 걸쳐 at 으로 옮깁니다. 0초면 장면이 바뀌듯 바로 옮깁니다.
-func look(at: Vector2, sec := 0.8, size := 1.0) -> void:
+## 카메라를 sec 초에 걸쳐 at 으로 옮깁니다. 0초면 장면이 바뀌듯 바로 옮깁니다. trailing 이면 처음에 빠르고 갈수록 느려집니다(걷는 사람을 따라가다가 놓아주며 오래 물러나는 그림).
+func look(at: Vector2, sec := 0.8, size := 1.0, trailing := false) -> void:
 	if _pan:
 		_pan.kill()
 	if sec <= 0.0:
@@ -1368,8 +1368,8 @@ func look(at: Vector2, sec := 0.8, size := 1.0) -> void:
 	if gaze == Vector2.INF:
 		gaze = world.eye()
 	_pan = create_tween()
-	_pan.tween_property(self, "gaze", at, sec).set_trans(Tween.TRANS_SINE)
-	zoom(size, sec)
+	_pan.tween_property(self, "gaze", at, sec).set_trans(Tween.TRANS_QUAD if trailing else Tween.TRANS_SINE).set_ease(Tween.EASE_OUT if trailing else Tween.EASE_IN_OUT)
+	zoom(size, sec, trailing)
 
 
 ## 이야기가 카메라의 자리를 정해 두었는지. 아니면 주인공을 따라갑니다.
@@ -1394,11 +1394,11 @@ func look_back(sec := 0.6) -> void:
 	_pan.tween_callback(func() -> void: gaze = Vector2.INF)
 
 
-func zoom(size: float, sec: float) -> void:
+func zoom(size: float, sec: float, trailing := false) -> void:
 	if _close:
 		_close.kill()
 	_close = create_tween()
-	_close.tween_property(world.ending, "zoom", size, sec).set_trans(Tween.TRANS_SINE)
+	_close.tween_property(world.ending, "zoom", size, sec).set_trans(Tween.TRANS_QUAD if trailing else Tween.TRANS_SINE).set_ease(Tween.EASE_OUT if trailing else Tween.EASE_IN_OUT)
 
 
 # --- 기다리기 ---

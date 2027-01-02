@@ -66,8 +66,8 @@ void fragment() { COLOR = tint * sheet(TEXTURE, UV, TEXTURE_PIXEL_SIZE);
 
 ## 천천히 걷는 연출(calm)이라도 1초에 이보다 빨리 가면 달리는 그림을 씁니다.
 const CALM := 90.0
-## 옆으로 느긋하게 걷는 그림(amble. 아직 서쪽만)의 한 바퀴에 가는 거리(디딘 발이 미끄러지지 않게 그림에서 잰 값)와, 그 그림을 쓰는 가장 빠른 걸음(1초에).
-const AMBLES := {"hero_bare": 84.0, "reed": 90.0}
+## 옆으로 느긋하게 걷는 그림(amble 은 서쪽만, hike 는 동쪽만)의 한 바퀴에 가는 거리(디딘 발이 미끄러지지 않게 그림에서 잰 값)와, 그 그림을 쓰는 가장 빠른 걸음(1초에).
+const AMBLES := {"hero_bare": 84.0, "hero_great": 84.0, "reed": 90.0}
 const AMBLE := 130.0
 
 static var _sheets := {}
@@ -84,8 +84,10 @@ var spare := ""
 var eight := true
 ## 천천히 걷는 연출 중인지(stroll.gd). 걷는 그림(walk.png)이 있으면 달리는 그림 대신 씁니다.
 var calm := false
-## 느리게 옆으로 갈 때 amble 을 쓸지. 켜지 않으면 달리는 그림이 느리게 돕니다. 앞선 날들의 걸음이 달라지지 않게, 켠 맵(첫눈 언덕)에서만 씁니다.
+## 느리게 옆으로 갈 때 느긋한 걸음을 쓸지. 켜지 않으면 달리는 그림이 느리게 돕니다. 앞선 날들의 걸음이 달라지지 않게, 켠 맵(첫눈 언덕)에서만 씁니다.
 var ambles := false
+## 그 걸음의 시트. 동쪽으로 걷는 hike 는 다섯째 날의 마지막 그림(pass_camp.gd)에서만 씁니다.
+var easy := "amble"
 ## 임시 그림에서 쓸 칼의 각도(facing 기준, 라디안)와 몸짓.
 var blade := 0.9
 var lean := 0.0
@@ -319,11 +321,11 @@ func gait(facing: Vector2, run_lap: float, walk_lap: float, pace := INF) -> Arra
 		for way: Vector2 in [facing, Vector2.DOWN]:
 			if row_frames("walk", way) > 0 and way.dot(facing) > 0.5:
 				return ["walk", walk_lap, way]
-	return ["amble", AMBLES[who], facing] if ambling(facing, pace) else ["run", run_lap, facing]
+	return [easy, AMBLES[who], facing] if ambling(facing, pace) else ["run", run_lap, facing]
 
 
 func ambling(facing: Vector2, pace: float) -> bool:
-	return ambles and pace < AMBLE and row_frames("amble", facing) > 0
+	return ambles and pace < AMBLE and row_frames(easy, facing) > 0
 
 
 static func _count(texture: Texture2D, side: int) -> Array[int]:

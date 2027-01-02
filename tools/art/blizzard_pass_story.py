@@ -2,7 +2,7 @@
 
 말이나 자리만 고쳤으면 `blizzard_pass.py x --tell game/assets/map` 으로 1초 만에 끝납니다.
 표를 쓰는 방법은 game/scripts/world/town.gd 의 맨 위에 있고, 표로 적을 수 없는 일(숨 쉬는 눈보라, 날아가는 담요)은 game/scripts/world/blizzard_pass.gd 에 있습니다. do 에 적은 글이 그 일의 이름입니다.
-곰이 나오는 장면(whale 부터 turn 까지)은 blizzard_pass_bear.py 에, 그 뒤의 저녁과 밤은 blizzard_pass_camp.py 에 있고, 여기서 이어 붙입니다. 언덕 둘레의 자리는 모두 blizzard_pass_bear.py 의 at(x, y) 로, 언덕의 발치(HOME)에서 잽니다.
+곰이 나오는 장면(whale 부터 turn 까지)은 blizzard_pass_bear.py 에, 그 뒤의 저녁과 밤과 이튿날 새벽은 blizzard_pass_camp.py 에 있고, 여기서 이어 붙입니다. 언덕 둘레의 자리는 모두 blizzard_pass_bear.py 의 at(x, y) 로, 언덕의 발치(HOME)에서 잽니다.
 대본은 그림 폴더의 round-2026-12-29-north/SCRIPT_day5.md 이고, 말은 글자를 바꾸지 않습니다. "지음" 은 대본에 없어 여기서 지은 말입니다.
 """
 import blizzard_pass_bear as bear
@@ -133,12 +133,14 @@ STATES = [
 TOWN = {
     "chapter": NAME, "stove": STOVE, "fir": {"at": TREE, "rows": TIERS}, "camp": camp.CAMP,
     "clears": ["hill", "pass_drift"],      # 곰의 장면이 치우는 물건입니다. 시험이 그 자리에 서는 사람을 나무라지 않습니다
-    "folk": FOLK,
+    "folk": FOLK + camp.FOLK,
+    "looks": camp.LOOKS,
     "scenes": SCENES + bear.SCENES + camp.SCENES,
     "states": STATES + bear.STATES + camp.STATES,
     "bounds": [
         {"in": [0, 0, 7200, 5800], "say": [["priest", "그쪽은 눈싸움하던 언덕입니다."]]},      # 들어온 쪽(남쪽 끝). 지음
         {"after": "warm", "until": "whale", "ring": [HOME[0], HOME[1] - 98, 600], "say": [["reed", "바람 자면 가자니까."]]},      # 눈보라 속으로 도로 나가려 할 때. 지음
+        *camp.BOUNDS,
     ],
-    "nudges": NUDGES,
+    "nudges": NUDGES + camp.NUDGES,
 }
