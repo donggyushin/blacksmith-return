@@ -16,6 +16,7 @@ const STEP := 12.0       # 달려갈 길을 이만큼씩 살핍니다
 const HOLD := 0.3        # 조금 일찍 누른 것도 이만큼은 받아 둡니다
 const TIMBER := 0.45     # 마른 나무가 넘어가는 시간
 const TUCK := [48.0, 430.0]      # 짐에 바짝 붙은 주인공을 짐의 뒤로 밀어 넣는 거리와 빠르기
+const CLEAR := 34.0      # 곰의 몸에서 짐까지. fellow_priest.gd 의 _guard 와 같은 값입니다
 const WHITE := 3.2       # 숨에 맞은 사람이 눈을 뒤집어쓰고 있는 시간. 구르면 바로 털립니다
 const RUN_TO := 420.0    # 하품을 보고 걸어가 숨을 수 있는 거리
 const UPWIND := [2.0, 0.6]      # 입에서 멀어지는 길은 들숨에 끌리는 만큼 더 먼 것으로 칩니다: 주인공, 동료
@@ -54,6 +55,7 @@ var _idle := 0.0         # 마지막으로 들이받은 뒤의 시간
 var _told := {}          # 이미 한 말
 var _slept := -1.0       # 곰이 잠든 뒤의 시간
 var _padded := false     # 하품하는 동안 토비의 짐을 불러 보았는지
+var pinned := false      # 짐 뒤의 주인공이 벽에 막혀 더 물러날 데가 없는지. 그동안에는 토비도 바람에 밀리지 않습니다(gale.gd). 밀리면 주인공을 지나쳐 가서, 짐 뒤에 있던 사람이 숨에 맞습니다
 var _snowy := {}         # 숨에 맞아 눈을 뒤집어쓴 사람 → 털기까지 남은 시간
 var _lees := {}          # 하품하는 동안 바위의 뒤에 자리를 맡은 동료 → [바위, 자리의 번호, 맵의 자리]. 바위 하나에 셋이 나눠 섭니다
 
@@ -343,6 +345,7 @@ func hush() -> void:
 func step(dt: float) -> void:
 	if blocks.is_empty():
 		return
+	pinned = false
 	for block in blocks:
 		if block.lean != Vector2.ZERO:
 			_topple(block, dt)
@@ -408,7 +411,7 @@ func _mind_gust(it: Bear, dt: float) -> void:
 	hush()
 	var hero := world.hero
 	var mate := toby()
-	var against := it.mouth() - hero.position
+	var against := _upwind(it)
 	if _want > 0.0 and ready() and hero.alive() and world.party.brace(against):
 		_want = 0.0
 		_padded = true
@@ -423,7 +426,17 @@ func _mind_gust(it: Bear, dt: float) -> void:
 		var off := Rules.ground(hero.position - mate.position)
 		var ahead := off.dot(way)
 		if ahead < float(TUCK[0]) and absf(off.cross(way)) < 76.0 and off.length() < 110.0:
-			hero.position = world.settle(hero.position + Rules.screen(way * minf(float(TUCK[0]) - ahead, float(TUCK[1]) * dt)))
+			var push := minf(float(TUCK[0]) - ahead, float(TUCK[1]) * dt)
+			var was := hero.position
+			hero.position = world.settle(was + Rules.screen(way * push))
+			pinned = Rules.ground(hero.position - was).dot(way) < push * 0.5
+
+
+## 짐을 댈 쪽(화면의 방향. 바람이 오는 쪽). 여느 때는 입이 있는 쪽입니다.
+## 곰에 바짝 붙어 있으면 짐은 곰의 몸 둘레에 섭니다(FellowPriest._guard). 그때도 입에서 재면, 곰이 아직 돌아앉는 동안에는 주인공이 없는 쪽에 섭니다. 바위와 곰의 틈 건너편이면 걸어 들어갈 수도 없어서, 곰의 한가운데에서 잽니다.
+func _upwind(it: Bear) -> Vector2:
+	var hugs := Rules.span(world.hero.position - it.position) < it.radius + CLEAR + float(Rules.BRACE.ahead)
+	return (it.position if hugs else it.mouth()) - world.hero.position
 
 
 ## 곰이 숨을 다 내쉬었습니다(Bear). 토비는 짐을 거둡니다.

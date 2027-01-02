@@ -9,6 +9,7 @@ extends "res://tests/allies.gd"
 ## 4. wait: 앞의 장면을 기다리는 동안에는 보이지도 막지도 않고, 끝나면 장면이 놓아 준 자리에서 이어진다
 ## 5. again: 쓰러지면 정해진 자리에서 처음부터 다시 하고, 리드와 토비도 다시 함께 싸운다
 ## 6. yawn: 졸음이 셋에 하나 차면 하품한다. 들이쉬는 동안 끌려가고, 트인 데 서 있으면 한 번 맞고 날려 간다. 바위의 뒤, 토비의 짐 뒤, 곰의 옆구리 너머에서는 맞지 않는다. 곰에 붙어 있다가 불러도 짐의 뒤로 들어가고, 그늘의 끝에 걸쳐도 새어 나가지 않는다. 다 내쉬면 작은 틈이 난다
+##    wedge: 바위와 곰의 사이에 끼인 채 하품을 맞아도, 토비를 부르면 걸어서 짐의 뒤로 들어간다(마흔여덟 곳. --gaps 는 삼백예순 곳 모두, --why 는 맞은 자리를 적음)
 ## 7. twice: 졸음이 셋에 하나 찬 뒤로는, 달려들다 헛디디면 미끄러지며 돌아앉아 모루에게 한 번 더 온다. 그 사이에 토비를 부르면 꿀단지를 보고, 바위를 사이에 두면 제 발로 들이받는다. 세 번은 오지 않는다
 ## 8. fit: 졸음이 셋에 둘 차면 잠투정한다. 걷어차인 눈덩이는 보인 자리에 보인 때에 떨어지고, 구르는 곰은 처음에 보인 길을 그대로 굴러 보인 자리에 멈춘다. 그 뒤에는 늘 꾸벅 존다. 주인공이 두 번 토닥일 때까지는 모르고(동료의 것은 세지 않음), 세 번째에 깬다
 ## 9. warm: 바닥에 남은 불을 보면 그 앞에 앉아 앞발을 쬔다. 그동안은 틈이고, 꿀단지가 먼저이며, 금방 또 쬐지는 않는다. 바위 너머의 불과 곧 꺼질 불은 거들떠보지 않는다
@@ -23,6 +24,7 @@ extends "res://tests/allies.gd"
 ##   --set=hp:3200,hide:0.35    파일을 고치지 않고 BEAR 의 값을 바꿔 잽니다. --why 는 모루가 맞은 순간마다 까닭을 한 줄 적습니다.
 
 var _rocks := false      # drill 에서 모루를 바위의 뒤에 세웁니다
+var _every_gap := false  # wedge 에서 바위 다섯과 틈 셋을 모두 봅니다
 var _trace := -1         # drill 의 그 번만, 리드의 움직임을 0.2초마다 적습니다
 var _why := false        # 맞은 순간마다 까닭을 적습니다
 var _cold := false       # duel 의 봇이 W 를 누르지 않습니다
@@ -53,7 +55,7 @@ var _last_at := Vector2.ZERO
 
 
 func _ready() -> void:
-	_parts.assign(["ram", "sleep", "wait", "again", "yawn", "twice", "fit", "warm", "duel"] if Romp.asked() else ["brace"])
+	_parts.assign(["ram", "sleep", "wait", "again", "yawn", "wedge", "wall", "twice", "fit", "warm", "duel"] if Romp.asked() else ["brace"])
 	_read_args()
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--alone":
@@ -62,6 +64,8 @@ func _ready() -> void:
 			_cold = true
 		elif arg == "--rocks":
 			_rocks = true
+		elif arg == "--gaps":
+			_every_gap = true
 		elif arg == "--why":
 			_why = true
 		elif arg.begins_with("--fit="):
@@ -211,6 +215,7 @@ func _face_bear(arm := "sword") -> Bear:
 		world.hero.own(id)
 	world.hero.wield(arm)
 	world.hero.cool()
+	world.hero.heat = world._first_heat(0) if world.hero.has_fire() else 0.0      # 맵에 적힌 열로 시작합니다(적지 않았으면 HEAT 의 start)
 	world.party.gather()
 	world.romp.line_up()
 	_last_hp = world.hero.hp
@@ -364,7 +369,9 @@ func _hide_from(it: Bear) -> Vector2:
 	if far > 90.0 and (toby == null or not toby.bracing()) and (it.locked or far > 200.0) and it.reaches(hero.position, 0.0) and _tap <= 0.0:      # 들숨을 거슬러 가는 길은 구르면 빠릅니다
 		_tap = 0.3
 		hero.press("roll")
-	return _way(at) if hero.position.distance_to(at) > 10.0 else Vector2.ZERO
+	if far <= 10.0:
+		return Vector2.ZERO
+	return (at - hero.position).normalized() if far < 130.0 else _way(at)      # 바로 곁이면 곧장 갑니다. 바위와 곰의 사이에 끼면, 길 찾기가 곰의 몸 쪽으로 둘러 가라고 해서 제자리에 섭니다
 
 
 ## 곰과 들이받을 것 사이에서, 그것을 바짝 등진 자리. 곰이 달려올 거리가 있고 가까운 것을 고릅니다.
@@ -840,6 +847,108 @@ func _part_drill() -> void:
 					print("  %d: 모루가 맞음 %s, 곰 %s 를 보고 %s, 토비 %s %s" % [n, hero.position, it.position, it.facing, _mate("priest").mode, _mate("priest").position])
 			await _frames(1)
 	print("하품 %d번: 맞은 수 모루 %d, 리드 %d, 토비 %d" % [done, hits.hero, hits.reed, hits.priest])
+
+
+## 모루가 바위와 곰의 사이에 끼인 채 하품이 시작되는 자리를 모두 만들어 봅니다: 바위마다 곰을 둘레의 열두 쪽에서 바짝 붙여 세우고, 모루를 그 구석의 이쪽과 저쪽에 둡니다.
+## 구르지 않고 걷기만 하는 사람이 토비를 부르고, 짐이 서면 그 뒤로 곧장 걸어갑니다. 짐이 틈의 건너편에 서면 들어가지 못하고 맞습니다. --alone 이면 토비를 부르지 않아 모두 맞습니다.
+func _part_wedge() -> void:
+	await _squeeze("바위와 곰의 사이에 끼어 있어도", _gaps(await _face_bear()))
+
+
+## 모루가 빈터의 끝에 등을 대고 있고 곰이 안쪽에서 막고 선 자리에서 같은 것을 봅니다. 짐 뒤로 더 물러날 데가 없고, 곰이 바짝 붙어 있으면 토비보다 앞에 서게 됩니다.
+func _part_wall() -> void:
+	await _squeeze("빈터의 끝에 등을 대고 있어도", _walls(await _face_bear()))
+
+
+## 바위와 곰의 사이: [모루의 자리, 곰의 자리, 어느 바위의 어디인지].
+func _gaps(it: Bear) -> Array:
+	var body: float = it.radius + world.hero.radius
+	var out := []
+	for i in (5 if _every_gap else 2):
+		for turn in 12:
+			for gap: float in ([72.0, 100.0, 128.0] if _every_gap else [100.0]):
+				for hand: float in [-1.0, 1.0]:
+					var rock: Dictionary = world.romp.blocks[i]
+					var way := Vector2.from_angle(TAU * turn / 12.0)
+					var den: Vector2 = rock.at + Rules.screen(way * (float(rock.radius) + gap))
+					var at: Vector2 = (rock.at + den) * 0.5 + Rules.screen(way.orthogonal() * hand * 20.0)
+					for k in 60:      # 바위와 곰에서 함께 밀려난 자리가 구석입니다
+						var off := Rules.ground(at - den)
+						if off.length() < body:
+							at = den + Rules.screen(off.normalized() * body)
+						at = world.settle(at)
+					if world.settle(den).distance_to(den) > 6.0 or Rules.span(at - den) < body - 6.0 or Rules.ground(at - rock.at).cross(way) * hand < 0.0:
+						continue
+					out.append([at, den, "바위 %d 의 %d도, 틈 %d, %s쪽" % [i, turn * 30, gap, "왼" if hand < 0.0 else "오른"]])
+	return out
+
+
+## 빈터의 끝에 등을 대고 선 자리들.
+func _walls(it: Bear) -> Array:
+	var body: float = it.radius + world.hero.radius
+	var out := []
+	for turn in (24 if _every_gap else 12):
+		var way := Vector2.from_angle(TAU * turn / (24.0 if _every_gap else 12.0))
+		var at := Vector2(world.romp._middle)
+		while world.settle(at + Rules.screen(way * 8.0)).distance_to(at) > 4.0 and Rules.span(at - world.romp._middle) < 2400.0:
+			at = world.settle(at + Rules.screen(way * 8.0))
+		for gap: float in ([2.0, 14.0, 30.0, 50.0, 70.0] if _every_gap else [2.0, 30.0]):
+			for lean: float in ([-0.6, 0.0, 0.6] if _every_gap else [0.0]):
+				var den := at - Rules.screen(way.rotated(lean) * (body + gap))
+				if world.settle(den).distance_to(den) > 6.0:
+					continue
+				out.append([at, den, "끝의 %d도, 틈 %d, 기운 정도 %.1f" % [turn * (15 if _every_gap else 30), gap, lean]])
+	return out
+
+
+## 그 자리들에서 곰이 하품하게 하고, 토비를 불러 짐의 뒤로 들어가 봅니다.
+func _squeeze(what: String, spots: Array) -> void:
+	var hero := world.hero
+	var lost := 0
+	var late := 0
+	for i in spots.size():
+		if _trace >= 0 and _trace != i:
+			continue
+		var at: Vector2 = spots[i][0]
+		var den: Vector2 = spots[i][1]
+		var way := Rules.ground(den - at).normalized()
+		var it := await _make_yawn(at, den - at)
+		hero.position = at
+		it.position = den
+		it.facing = Rules.screen(Rules.ground(at - den).rotated([1.6, -1.6, 2.4, -2.4, 0.0][i % 5])).normalized()      # 딴 데를 보다가 돌아봅니다. 토비가 먼저 와서 짐을 내려놓을 때도 있습니다
+		for off: float in [300.0, -300.0, 220.0, -220.0, 150.0, -150.0]:      # 토비는 곧게 달려올 수 있는 옆에서 옵니다
+			var from := at + Rules.screen(way.orthogonal() * (off if i % 4 < 2 else -off) + way * 60.0)
+			_mate("priest").position = world.settle(from)
+			if world.settle(from).distance_to(from) < 6.0 and world.free_line(from, at):
+				break
+		_mate("reed").position = world.settle(at + Vector2(0, 420))
+		_mind = func(_dt: float) -> Vector2:
+			var pack := world.party.braced()
+			if pack == Vector2.INF or world.gale.shelter(hero.position) > 0.95:      # 가려졌으면 섭니다
+				return Vector2.ZERO
+			var lee := pack + Rules.screen(Rules.ground(pack - it.mouth()).normalized() * 62.0)
+			return (lee - hero.position).normalized() if lee.distance_to(hero.position) > 8.0 else Vector2.ZERO
+		var asked := false
+		var pack := Vector2.INF
+		while it.yawning():
+			if not asked and not _alone and it.t > 0.55:
+				asked = true
+				world.romp.press()
+			if pack == Vector2.INF and world.party.braced() != Vector2.INF:
+				pack = world.party.braced()
+				if _trace >= 0:
+					await _shoot("wedge_pack")
+			await _frames(1)
+			if _trace >= 0 and it.state == "strike" and it.t < 0.02:
+				await _shoot("wedge_blow")
+		_mind = Callable()
+		late += 1 if pack == Vector2.INF else 0
+		if hero.hp < float(Rules.HERO.hp):
+			lost += 1
+			if _why:
+				print("  %d: %s: 모루 %s, 곰 %s, 짐 %s, 맞은 뒤 %s" % [i, spots[i][2], Vector2i(at), Vector2i(den), Vector2i(pack) if pack != Vector2.INF else "없음", Vector2i(hero.position)])
+	print("%s %d곳: 맞은 것 %d, 짐이 늦거나 오지 못한 것 %d" % [what, spots.size(), lost, late])
+	_check("%s, 토비를 부르면 짐의 뒤로 들어간다 (%d곳에서 %d번 맞음)" % [what, spots.size(), lost], lost == 0)
 
 
 ## 하품 한 번을 처음부터 끝까지 촘촘히 찍습니다.

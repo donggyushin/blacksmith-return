@@ -25,6 +25,7 @@ const GRACE := 20.0              # 눈발이 빈 자리보다 이만큼 넓게 �
 const TIP := 18.0                # 그늘의 끝에 남는 너비의 절반
 const SPARED := 0.6              # 그늘(shelter)이 이보다 짙은 자리에서는 곰의 하품에 맞지 않습니다(Beast.covers)
 const PACK := [95.0, 42.0, 190.0]      # 버티는 토비의 뒤: 너비의 절반, 끝의 너비의 절반, 길이
+const FRONT := -40.0             # 곰이 하품하는 동안에는 등에 멘 짐의 앞면부터 막힌 것으로 칩니다. 곰과 벽의 사이가 좁아 토비보다 앞에 서게 된 주인공도 짐에 가려집니다
 const TALL := [124.0, 100.0]     # 그늘이 눈발을 비우는 높이(화면의 px): 바위 곁과 끝. 숨은 사람의 머리 위로도 눈발이 지나가지 않습니다
 const CLING := 460.0             # 주인공이 트인 데 있을 때, 동료가 이 안에 있는 바위(바닥의 px)로 달려가 붙습니다
 const ROOM := 50.0               # 바위 뒤에서 서로 떨어져 설 거리와, 설 만한 자리들(바위의 바로 뒤에서 [뒤로, 옆으로])
@@ -207,7 +208,7 @@ func lees(at: Vector2, within := NEARBY) -> Array[Dictionary]:
 			out.append(lee_of(rock))
 	var toby := world.party.braced() if world.party else Vector2.INF
 	if toby != Vector2.INF:
-		out.append({"at": toby, "way": _way(toby), "near": 0.0, "far": PACK[2], "wide": PACK[0], "tip": PACK[1], "tall": TALL, "much": 1.0 - float(Rules.BRACE.slip), "prop": null})
+		out.append({"at": toby, "way": _way(toby), "near": 0.0 if _gust.is_empty() else FRONT, "far": PACK[2], "wide": PACK[0], "tip": PACK[1], "tall": TALL, "much": 1.0 - float(Rules.BRACE.slip), "prop": null})
 	return out
 
 
@@ -385,7 +386,7 @@ func _carry(who: Node2D, dt: float) -> void:
 		var along := went.dot(wind.way)
 		var much: float = wind.push * dt + along * (wind.help if along > 0.0 else -wind.drag)
 		if not _gust.is_empty() and _propped(who.position):      # 부르는 바람에서는 짐을 박은 토비와 그 뒤에 붙은 사람이 함께 버팁니다. 들숨에도 거의 끌려가지 않고, 밀릴 때는 토비와 같은 쪽으로 밀려 그늘 밖으로 새어 나가지 않습니다
-			much *= float(Rules.BRACE.slip)
+			much *= 0.0 if world.romp.pinned else float(Rules.BRACE.slip)
 			wind.way = _wind(world.party.braced()).get("way", wind.way)
 		elif wind.out or not _gust.is_empty():
 			var safe := shelter(who.position)
