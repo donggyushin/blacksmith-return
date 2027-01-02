@@ -18,6 +18,7 @@ const WIGGLE := [5.0, 15.0]      # 달려들기 앞에 엉덩이를 씰룩이는
 const SWAY := [0.05, 4.2]        # 머리를 흔드는 동안 온몸이 기우뚱거리는 각도와 빠르기
 const SNORE := 3.6       # 잠든 숨 한 번
 const SWAT := 0.15       # 앞발의 바람 소리(bear_swat)가 가장 커지기까지. 젓기보다 이만큼 먼저 틉니다
+const NUDGE := [0.4, 520.0]      # 달려와 멈춘 자리에 들어와 있던 사람을 밀어내는 시간과 빠르기
 const SWELL := [0.05, 0.08]      # 들이쉰 숨에 몸이 부푸는 만큼: 옆으로, 위로
 const BREATH := [Color("ffffff"), Color("e6f0ff"), Color("cfdcf6")]      # 입에서 나오는 김과 눈
 const WIDE := 190.0      # 그림의 너비의 절반. 이 안에서 뒤에 가려진 사람이 있으면 비쳐 보입니다
@@ -36,6 +37,7 @@ var _far := 0.0
 var _wish := 0.0         # 막는 것이 없으면 갈 거리
 var _ran := 0.0
 var _bitten := {}        # 이번에 이미 맞은 사람들
+var _nudge := 0.0        # 달려와 멈춘 뒤, 몸 안에 든 사람을 밀어내는 남은 시간
 var _blows := 0          # 앞발을 저은 횟수
 var _gone := 0.0         # 마지막으로 저은 뒤의 시간
 var _between := 0.0      # 둘째로 젓기까지의 사이
@@ -105,6 +107,11 @@ func step(dt: float) -> void:
 ## 비스듬히 내려다보므로, 앞뒤로는 그만큼 가까이 다가갈 수 있습니다.
 func girth(way: Vector2) -> float:
 	return radius / Rules.span(way.normalized())
+
+
+## 달려드는 동안에는 사람을 밀지 않고 치고 지나갑니다. 밀면 바로 앞에 선 사람이 맞지도 않고 앞으로 끌려가기만 합니다.
+func overhead() -> bool:
+	return _rushes() or _nudge > 0.0
 
 
 func opens() -> bool:
@@ -309,6 +316,7 @@ func _live(dt: float) -> void:
 	if hp < float(rules.hp) * float(rules.sleepy):
 		_yawn_in -= dt
 	_spread(dt)
+	_make_room(dt)
 	match state:
 		"idle":
 			if awake:
@@ -555,6 +563,7 @@ func _run(dt: float) -> void:
 		return
 	var block := hits
 	locked = false
+	_nudge = NUDGE[0]
 	world.romp.ran(lured, block)
 	lured = false
 	if block.is_empty():      # 들이받을 것이 없으면 엉덩방아를 찧으며 미끄러져 섭니다
@@ -566,6 +575,20 @@ func _run(dt: float) -> void:
 	if alive():
 		open_up(rules.daze, true, -way)
 		Sound.play("bear_groan", -1.0, 0.08)
+
+
+## 달려와 멈춘 자리에 들어와 있던 사람은 튕기지 않고 옆으로 밀려납니다.
+func _make_room(dt: float) -> void:
+	if _nudge <= 0.0:
+		return
+	_nudge -= dt
+	for who in world.party.people():
+		var off := who.position - position
+		if off == Vector2.ZERO or (who == world.hero and world.hero.state == "roll"):
+			continue
+		var need := float(who.get("radius")) + girth(off)
+		if off.length() < need:
+			who.position = world.settle(who.position + off.normalized() * minf(need - off.length(), float(NUDGE[1]) * dt))
 
 
 ## 두 앞발로 땅을 칩니다. 바로 곁에 있던 사람은 떠밀려 나가고, 눈의 고리가 둘레로 퍼집니다.

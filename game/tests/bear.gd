@@ -422,6 +422,27 @@ func _part_ram() -> void:
 		await _frames(30)
 		_check("%s: 두 번이면 무너져 지나다닐 수 있다 (%d, %d)" % [kind, block.now, block.radius], block.now == 2 and block.radius == 0.0 and not romp.stands(block))
 		await _shoot(kind + "_gone")
+	# 줄 안에 가만히 서 있으면 어디에서든 한 번 맞습니다. 몸에 밀려 앞으로 끌려가기만 하지 않습니다
+	var missed := []
+	for off: float in [0.0, 50.0, 100.0]:
+		for far: float in [190.0, 300.0, 450.0]:
+			var it := await _face_bear()
+			it._shown = 3
+			it.only = "charge"
+			it._pause = 0.1
+			it.position = Vector2(1700, 2900)
+			it.facing = Vector2.RIGHT
+			world.hero.position = Vector2(2100, 2900)
+			_mate("priest").position = Vector2(2150, 2905)
+			_mate("reed").position = Vector2(1500, 3300)
+			await _until(func() -> bool: return it.state == "warn" and it.locked, 4.0)
+			var along := Rules.ground(it.facing).normalized()
+			world.hero.position = it.position + Rules.screen(along * far + along.orthogonal() * off)
+			_mate("priest").position = Vector2(1700, 3250)
+			await _until(func() -> bool: return it.state not in ["warn", "strike"], 3.0)
+			if _hits != 1 or world.hero.hp != 100 - int(Rules.BEAR_MOVES.charge.damage):
+				missed.append([off, far, _hits])
+	_check("달려드는 줄 안에 서 있으면 어디에서든 한 번 맞는다 %s" % [missed], missed.is_empty())
 	await _face_bear()
 	_check("다시 하면 모두 도로 선다", romp.blocks.all(func(one: Dictionary) -> bool: return one.now == 0 and one.looks[0].visible and not one.looks[1].visible))
 
